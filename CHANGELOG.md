@@ -4,6 +4,24 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed (product site redesign, after the first review)
+- 2026-11-03: **Hero:**
+  - a rotating headline: "Run your homestay / hotel / restaurant / dhaba / café smarter, with or without internet", in Hindi as "अपना … चलाइए";
+  - an auto-playing screenshot slider in a glowing device frame, with dots, a progress line, swipe and arrow keys;
+  - floating "live" cards (room ready, KOT to the tandoor, GST bill, offline and saved);
+  - a starry sky, a moving grid floor, and a hill ridge with lit homestay cottages.
+- 2026-11-03: **New sections:**
+  - **Numbers:** count-up stats.
+  - **Built for stays and kitchens:** illustrated homestay (moonlit cottage, string lights, chimney smoke) and restaurant (glowing tandoor, steaming chai, thali, KOT) cards.
+  - **A screen for every job:** a tabbed slider over 6 real screens, in English and Hindi.
+  - **A day with Pahuna:** a timeline from 06:30 to 23:30.
+  - **New FAQ question:** "only a restaurant or dhaba".
+- 2026-11-03: **Motion and accessibility:**
+  - sections reveal on scroll;
+  - sliders pause on hover, when off-screen and in background tabs, and stop once someone picks a screen;
+  - everything moving is off under "reduce motion";
+  - the page is fully readable without JavaScript.
+
 ### Added (product site: pahuna.cynatech.in)
 - 2026-11-03: **Product site** (`apps/site`, static, no build step). Hindi/English switch (follows the browser, remembered).
   - **Sections:** what you get, offline vs online edition, the enquiry form, questions owners ask, privacy.

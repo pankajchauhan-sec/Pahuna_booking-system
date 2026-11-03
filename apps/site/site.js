@@ -1,30 +1,134 @@
-// pahuna.cynatech.in: Hindi/English switch and the enquiry form. No libraries.
+// pahuna.cynatech.in: Hindi/English, the rotating headline, the two screen sliders, scroll reveals and the enquiry form.
+// No libraries. Autoplay and animation stay off for people who ask for reduced motion.
 (() => {
-  const $$ = s => [...document.querySelectorAll(s)];
+  document.documentElement.classList.add('js');
+  const $ = s => document.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = { get: () => { try { return localStorage.getItem('pahuna-lang'); } catch { return null; } }, set: v => { try { localStorage.setItem('pahuna-lang', v); } catch { /* private window */ } } };
 
-  // Language: ?lang=hi, then the last choice, then the browser's language.
+  /* ---------- language ---------- */
   const qs = new URLSearchParams(location.search).get('lang');
   let lang = qs === 'hi' || qs === 'en' ? qs : store.get() ?? (navigator.language?.startsWith('hi') ? 'hi' : 'en');
+  const T = (en, hi) => (lang === 'hi' ? hi : en);
   for (const el of $$('[data-hi]')) el.dataset.en = el.innerHTML;
   for (const el of $$('[data-hi-placeholder]')) el.dataset.enPlaceholder = el.placeholder;
   for (const el of $$('[data-hi-src]')) el.dataset.enSrc = el.getAttribute('src');
+  const listeners = [];
   function apply() {
     document.documentElement.lang = lang;
     for (const el of $$('[data-hi]')) el.innerHTML = lang === 'hi' ? el.dataset.hi : el.dataset.en;
     for (const el of $$('[data-hi-placeholder]')) el.placeholder = lang === 'hi' ? el.dataset.hiPlaceholder : el.dataset.enPlaceholder;
     for (const el of $$('[data-hi-src]')) el.src = lang === 'hi' ? el.dataset.hiSrc : el.dataset.enSrc;
     for (const a of $$('a[href^="/demo/"]')) a.href = `/demo/?tour${lang === 'hi' ? '&lang=hi' : ''}`;
-    const b = document.querySelector('[data-lang-toggle]');
-    b.textContent = lang === 'hi' ? 'English' : 'हिंदी';
-    b.setAttribute('aria-label', lang === 'hi' ? 'View in English' : 'हिंदी में देखें');
+    const b = $('[data-lang-toggle]');
+    b.textContent = T('हिंदी', 'English');
+    b.setAttribute('aria-label', T('हिंदी में देखें', 'View in English'));
+    listeners.forEach(f => f());
   }
-  document.querySelector('[data-lang-toggle]').addEventListener('click', () => { lang = lang === 'hi' ? 'en' : 'hi'; store.set(lang); apply(); });
+  $('[data-lang-toggle]').addEventListener('click', () => { lang = lang === 'hi' ? 'en' : 'hi'; store.set(lang); apply(); });
+
+  /* ---------- header turns solid after the hero starts scrolling ---------- */
+  const top = $('.top');
+  const solid = () => top.classList.toggle('solid', scrollY > 40);
+  addEventListener('scroll', solid, { passive: true }); solid();
+
+  /* ---------- rotating word in the headline ---------- */
+  const WORDS = { en: ['homestay', 'hotel', 'restaurant', 'dhaba', 'café'], hi: ['होमस्टे', 'होटल', 'रेस्टोरेंट', 'ढाबा', 'कैफ़े'] };
+  const word = $('.rot-word'), rot = $('.rot');
+  let wi = 0;
+  const fitRot = () => { // the box takes the width of the current word, so the line doesn't jump
+    rot.style.width = `${word.getBoundingClientRect().width}px`;
+  };
+  const setWord = () => { word.textContent = WORDS[lang][wi % WORDS[lang].length]; fitRot(); };
+  listeners.push(setWord);
+  if (!calm) setInterval(() => {
+    word.classList.add('out');
+    setTimeout(() => {
+      wi++; word.classList.remove('out'); word.classList.add('in'); setWord();
+      void word.offsetWidth; // apply the start position now, so the slide-in animates (no rAF: it pauses in background tabs)
+      word.classList.remove('in');
+    }, 420);
+  }, 2600);
+  addEventListener('resize', fitRot);
+
+  /* ---------- a small slider used twice ---------- */
+  function slider({ root, items, controls, onChange, every }) {
+    let i = 0, timer = null, stopped = calm, visible = true, hovering = false;
+    const go = (n, user = false) => {
+      i = (n + items.length) % items.length;
+      items.forEach((el, k) => el.classList.toggle('on', k === i));
+      controls.forEach((c, k) => { c.setAttribute('aria-selected', String(k === i)); c.tabIndex = k === i ? 0 : -1; });
+      onChange?.(i);
+      if (user) stopped = true; // someone chose a screen: stop moving under them
+      schedule();
+    };
+    // Progress bars ([data-bar]) fill up over the time until the next slide; they reset whenever the timer does.
+    const schedule = () => {
+      clearTimeout(timer);
+      const bars = $$('[data-bar]', root);
+      bars.forEach(b => b.classList.remove('run'));
+      if (stopped || !visible || hovering) return;
+      for (const b of bars) {
+        if (b.dataset.bar !== 'all' && !b.closest('[aria-selected=true]')) continue;
+        void b.offsetWidth; // restart the transition from empty
+        b.style.setProperty('--dur', `${every}ms`); b.classList.add('run');
+      }
+      timer = setTimeout(() => go(i + 1), every);
+    };
+    controls.forEach((c, k) => {
+      c.addEventListener('click', () => go(k, true));
+      c.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); go(i + (e.key === 'ArrowRight' ? 1 : -1), true); controls[i].focus(); }
+      });
+    });
+    root.addEventListener('mouseenter', () => { hovering = true; schedule(); });
+    root.addEventListener('mouseleave', () => { hovering = false; schedule(); });
+    let x0 = null;
+    root.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+    root.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(i + (dx < 0 ? 1 : -1), true); x0 = null; });
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; schedule(); }, { threshold: .3 }).observe(root);
+    document.addEventListener('visibilitychange', () => { visible = !document.hidden; schedule(); });
+    go(0);
+    return { go, current: () => i };
+  }
+
+  // Hero: screenshots in the device frame, with dots and a progress line.
+  const hero = $('#hero-slider'), heroSlides = $$('.slide', hero), dotsBox = $('.dots'), nameBox = $('.slide-name', hero);
+  const dots = heroSlides.map(() => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'tab');
+    dotsBox.append(b); return b;
+  });
+  const bar = $('.progress i', hero); bar.dataset.bar = 'all';
+  const labelDots = () => dots.forEach((b, k) => b.setAttribute('aria-label', lang === 'hi' ? heroSlides[k].dataset.nameHi : heroSlides[k].dataset.name));
+  const heroS = slider({ root: hero.parentElement, items: heroSlides, controls: dots, every: 5000,
+    onChange: k => { nameBox.textContent = lang === 'hi' ? heroSlides[k].dataset.nameHi : heroSlides[k].dataset.name; } });
+  listeners.push(labelDots, () => { const s = heroSlides[heroS.current()]; nameBox.textContent = lang === 'hi' ? s.dataset.nameHi : s.dataset.name; });
+
+  // Tour: tabs on the left, the matching screen on the right.
+  const tour = $('#tour-slider'), tabs = $$('[role=tab]', tour);
+  const addBars = () => tabs.forEach(t => { if (!t.querySelector('.bar')) t.insertAdjacentHTML('beforeend', '<i class="bar" data-bar aria-hidden="true"></i>'); });
+  const tourTexts = $$('.tt', tour), tourShots = $$('.ts', tour);
+  addBars(); listeners.push(addBars); // switching language rewrites the tab text
+  slider({ root: tour, items: tourShots, controls: tabs, every: 6000, onChange: k => tourTexts.forEach((t, n) => t.classList.toggle('on', n === k)) });
+
+  /* ---------- reveal on scroll, count-up numbers ---------- */
+  const countUp = el => {
+    const to = Number(el.dataset.to), t0 = performance.now(), dur = 1200;
+    const step = t => { const p = Math.min(1, (t - t0) / dur); el.textContent = String(Math.round(to * (1 - Math.pow(1 - p, 3)))); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  };
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add('in'); io.unobserve(e.target);
+    if (!calm) $$('.count', e.target).forEach(countUp);
+  }), { threshold: .15, rootMargin: '0px 0px -40px 0px' });
+  $$('.reveal').forEach(el => io.observe(el));
+
   apply();
 
-  // Enquiry form → POST /api/enquiry (same origin; Caddy forwards it to the API).
-  const form = document.getElementById('enquiry-form'), errBox = document.getElementById('form-error'), done = document.getElementById('form-done');
-  const T = (en, hi) => (lang === 'hi' ? hi : en);
+  /* ---------- enquiry form → POST /api/enquiry (same origin; Caddy forwards it to the API) ---------- */
+  const form = $('#enquiry-form'), errBox = $('#form-error'), done = $('#form-done');
   const WHY = {
     name: () => T('Please enter your name.', 'अपना नाम लिखें।'),
     phone: () => T('Enter a 10-digit mobile number.', '10 अंकों का मोबाइल नंबर लिखें।'),
