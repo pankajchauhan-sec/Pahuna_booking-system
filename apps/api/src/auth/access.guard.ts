@@ -27,7 +27,7 @@ export class AccessGuard implements CanActivate {
     if (meta<boolean>(NO_TENANT)) return true;
     const req = ctx.switchToHttp().getRequest<Req>();
 
-    const slug = siteFromHost(req.headers.host, this.cfg.BASE_DOMAINS);
+    const slug = this.cfg.FIXED_SITE ?? siteFromHost(req.headers.host, this.cfg.BASE_DOMAINS);
     const tenant = slug ? await resolveProperty(this.db, slug) : null;
     if (!tenant) return fail(404, 'no_property', 'There is no property at this address.');
     req.tenant = tenant;

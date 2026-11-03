@@ -22,6 +22,30 @@ export function isValidKey(input: string): boolean {
   return b.length === 16 && keyCheckChar(b.slice(0, 15)) === b[15];
 }
 
+// ---- signed licence file (offline edition) -----------------------------------------------------------
+/**
+ * What the cloud signs (Ed25519) and the offline PC keeps in licence.json. Valid for 60 days and renewed on every sync;
+ * after that, 30 days of warnings, then new bookings are restricted. Billing, checkout and exports never lock.
+ */
+export interface LicencePayload {
+  v: 1; propertyId: string; slug: string; name: string; plan: 'rooms' | 'rest' | 'both';
+  status: 'trial' | 'active' | 'suspended'; trialEndsAt: string | null; validUntil: string | null;
+  device: string; issuedAt: string; expiresAt: string;
+}
+export const LICENCE_DAYS = 60, LICENCE_GRACE_DAYS = 30;
+
+/** Stable JSON (sorted keys) so the bytes that were signed can be rebuilt exactly. */
+export const canonicalJson = (o: object): string =>
+  JSON.stringify(o, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
+
+export type LicenceState = { state: 'valid'; daysLeft: number } | { state: 'grace'; daysLeft: number } | { state: 'expired' };
+export function licenceState(p: Pick<LicencePayload, 'expiresAt'>, now: Date): LicenceState {
+  const left = (Date.parse(p.expiresAt) - now.getTime()) / 86_400_000;
+  if (left >= 0) return { state: 'valid', daysLeft: Math.floor(left) };
+  if (left >= -LICENCE_GRACE_DAYS) return { state: 'grace', daysLeft: Math.floor(LICENCE_GRACE_DAYS + left) };
+  return { state: 'expired' };
+}
+
 /** New random key. `randomBytes` is injected so this stays pure (pass crypto.randomBytes on the server). */
 export function generateKey(randomBytes: (n: number) => Uint8Array): string {
   const bytes = randomBytes(15);

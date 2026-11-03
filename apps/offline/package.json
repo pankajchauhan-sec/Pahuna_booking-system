@@ -1,0 +1,29 @@
+{
+  "name": "@pahuna/offline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pahuna offline edition (Local Server) for a hotel's own Windows PC: activation, signed licence, embedded PostgreSQL, the same API, nightly backups.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": { "pahuna-local": "./dist/cli.js" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "cli": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@pahuna/api": "workspace:*",
+    "@pahuna/db": "workspace:*",
+    "@pahuna/domain": "workspace:*",
+    "embedded-postgres": "16.15.0-beta.19",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/pg": "8.23.1",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

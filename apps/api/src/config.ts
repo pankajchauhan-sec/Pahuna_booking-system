@@ -9,6 +9,10 @@ const Env = z.object({
   COOKIE_SECURE: z.enum(['true', 'false']).default('true').transform(v => v === 'true'),
   SESSION_HOURS: z.coerce.number().int().min(1).max(24 * 30).default(12),
   INVITE_HOURS: z.coerce.number().int().min(1).default(72),
+  /** Offline edition: one property per computer, reached as localhost / LAN IP, so the site is fixed instead of read from the address. */
+  FIXED_SITE: z.string().regex(/^[a-z0-9-]+$/).optional(),
+  /** Cloud only: Ed25519 private key (PEM) that signs offline licences. Without it, activation answers 503. */
+  LICENCE_PRIVATE_KEY: z.string().optional(),
 });
 export type Config = z.infer<typeof Env>;
 

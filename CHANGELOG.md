@@ -4,6 +4,17 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (offline edition, separate package)
+- 2026-11-03: **`apps/offline`**, the offline edition as its own package, wrapping the shared API for one hotel PC.
+  - **Activation** (internet once): checks the key's checksum locally, then the cloud ties it to this one computer and returns a licence signed by Cynatech (Ed25519) with the property and the owner's login (password hash only).
+  - **Running offline:** local PostgreSQL 16 plus the same API fixed to that property. Email-only sign-in; staff switch with their PIN.
+  - **Nightly backups** without extra tools (newest 14 kept). Restore brings the audit hash chain back intact.
+  - Protection against edited licences and against copying a licence to another PC.
+  - `pahuna-local` commands: activate, start, backup, restore, status, make-keys.
+  - README explaining the hierarchy: what's shared, what's cloud only, what's offline only.
+- 2026-11-03: Cloud side: `POST /licence/activate` (migration 0003: one key per PC, audited, rate-limited). The API can be fixed to one property (`FIXED_SITE`) for offline use.
+- 2026-11-03: 10 more end-to-end tests (139 in total, all passing).
+
 ### Added (S0: engineering foundations)
 - 2026-10-31: **Monorepo** (pnpm 10, TypeScript strict, Vitest): `packages/domain`, `packages/db`, `apps/api`, `infra/`.
 - 2026-10-31: **GST engine** (`@pahuna/domain`). Pure functions, with rules as effective-dated data:
