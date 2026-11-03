@@ -1,8 +1,8 @@
 import { Inject, Injectable, SetMetadata, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { resolveProperty, type Db } from '@pahuna/db';
-import { accessMode, AREA_MODULE, hasModule, roleCanOpen, type Area } from '@pahuna/domain';
-import { AREA, CONFIG, DB, fail, NO_TENANT, PUBLIC, type Req } from '../common.js';
+import { accessMode, AREA_MODULE, hasModule, roleCanOpen, type Area, type ReadOnlyReason } from '@pahuna/domain';
+import { AREA, CONFIG, DB, fail, LICENCE_GATE, NO_TENANT, PUBLIC, type LicenceGate, type Req } from '../common.js';
 import type { Config } from '../config.js';
 import { siteFromHost } from '../tenancy.js';
 import { COOKIE, Sessions } from './sessions.js';
@@ -11,6 +11,13 @@ const READ_ONLY_OK = 'pahuna:read_only_ok';
 /** Writes that must still work when the account is view-only (signing out, switching user). */
 export const AllowWhenReadOnly = () => SetMetadata(READ_ONLY_OK, true);
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
+const READ_ONLY_WHY: Record<ReadOnlyReason, string> = {
+  trial_ended: 'Your free trial has ended. Everything is view-only until you choose a plan; your data is safe.',
+  suspended: 'This account is view-only right now. Please contact Cynatech.',
+  expired: 'This account is view-only right now. Please contact Cynatech.',
+  licence_expired: 'This computer has not renewed its licence for too long. Connect to the internet once to renew; your data is safe.',
+  clock_behind: 'This computer’s date and time are set in the past. Correct the clock (bills must carry the real date), then reload.',
+};
 
 /**
  * Runs before every route, in this order:
@@ -20,7 +27,8 @@ const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 @Injectable()
 export class AccessGuard implements CanActivate {
   constructor(@Inject(Reflector) private readonly reflector: Reflector, @Inject(DB) private readonly db: Db,
-    @Inject(CONFIG) private readonly cfg: Config, @Inject(Sessions) private readonly sessions: Sessions) {}
+    @Inject(CONFIG) private readonly cfg: Config, @Inject(Sessions) private readonly sessions: Sessions,
+    @Inject(LICENCE_GATE) private readonly gate: LicenceGate | null) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const meta = <T>(key: string) => this.reflector.getAllAndOverride<T>(key, [ctx.getHandler(), ctx.getClass()]);
@@ -29,9 +37,15 @@ export class AccessGuard implements CanActivate {
 
     const slug = this.cfg.FIXED_SITE ?? siteFromHost(req.headers.host, this.cfg.BASE_DOMAINS);
     const tenant = slug ? await resolveProperty(this.db, slug) : null;
-    if (!tenant) return fail(404, 'no_property', 'There is no property at this address.');
-    req.tenant = tenant;
-    req.access = accessMode({ status: tenant.status, trialEndsAt: tenant.trial_ends_at, validUntil: tenant.valid_until }, new Date());
+    if (!tenant || (this.gate && tenant.id !== this.gate.propertyId)) return fail(404, 'no_property', 'There is no property at this address.');
+    if (this.gate) {
+      const g = this.gate.check();
+      req.tenant = { ...tenant, plan: g.plan };
+      req.access = g.access; req.licence = g.licence;
+    } else {
+      req.tenant = tenant;
+      req.access = accessMode({ status: tenant.status, trialEndsAt: tenant.trial_ends_at, validUntil: tenant.valid_until }, new Date());
+    }
 
     const writing = !SAFE.has(req.method);
     // Browsers can't add custom headers cross-site without CORS, so this (plus SameSite cookies) stops CSRF.
@@ -50,9 +64,7 @@ export class AccessGuard implements CanActivate {
       if (!roleCanOpen(user.role, area)) return fail(403, 'role_not_allowed', 'Your role can’t open this.');
     }
     if (writing && req.access.mode === 'read_only' && !meta<boolean>(READ_ONLY_OK))
-      return fail(402, 'subscription_inactive', req.access.reason === 'trial_ended'
-        ? 'Your free trial has ended. Everything is view-only until you choose a plan; your data is safe.'
-        : 'This account is view-only right now. Please contact Cynatech.', { reason: req.access.reason });
+      return fail(402, 'subscription_inactive', READ_ONLY_WHY[req.access.reason], { reason: req.access.reason });
     return true;
   }
 }

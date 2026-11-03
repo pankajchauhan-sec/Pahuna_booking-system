@@ -5,7 +5,7 @@
 import { createApp, loadConfig } from '@pahuna/api';
 import { freePort, seedDemo, startTestDatabase, type RunningDb } from '@pahuna/db/testing';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
@@ -99,6 +99,46 @@ describe('running offline', () => {
       await c.end();
       expect((await err(restore(file, fresh.ownerUrl))).message).toMatch(/not empty/);
     } finally { await fresh.stop(); }
+  });
+
+  // Someone with the database password from settings.json, or control of the Windows clock, tries to stretch the trial.
+  const DAY = 86_400_000;
+  const ownerUrl = () => { const s = JSON.parse(readFileSync(paths(home).settings, 'utf8')); return `postgres://postgres:${encodeURIComponent(s.ownerPassword)}@127.0.0.1:${s.dbPort}/${s.database}`; };
+  const restart = async (now: Date) => {
+    await local?.stop();
+    local = await startLocalServer({ home, publicKeyPem: PUB, fingerprint: PC, appPort: await freePort(), host: '127.0.0.1', now: () => now });
+    const ok = await fetch(`${local.url}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-pahuna': '1' }, body: JSON.stringify({ id: 'ritu.bhatt@gmail.com', password: PW }) });
+    const cookie = ok.headers.get('set-cookie')!.split(';')[0]!;
+    const me: any = await (await fetch(`${local.url}/auth/me`, { headers: { cookie } })).json();
+    const write = await fetch(`${local.url}/staff`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-pahuna': '1', cookie }, body: JSON.stringify({ name: 'Test Person', mobile: '9000033333', role: 'housekeeper' }) });
+    return { me, write: { status: write.status, body: await write.json() as { reason: string; message: string } } };
+  };
+
+  it('editing plan and trial in the local database changes nothing: the signed licence decides', async () => {
+    const c = new pg.Client({ connectionString: ownerUrl() }); await c.connect(); // the server (and its database) is still running
+    await c.query(`UPDATE property SET plan = 'both', status = 'active', trial_ends_at = '2099-01-01', valid_until = '2099-01-01'`);
+    await c.end();
+    const trialOver = new Date(Date.parse(JSON.parse(readFileSync(paths(home).licence, 'utf8')).payload.trialEndsAt) + DAY);
+    const r = await restart(trialOver);
+    expect(r.me.property.plan).toBe('rooms');
+    expect(r.me.areas).not.toContain('pos');
+    expect(r.me.access).toEqual({ mode: 'read_only', reason: 'trial_ended' });
+    expect(r.write).toMatchObject({ status: 402, body: { reason: 'trial_ended' } });
+  });
+
+  it('setting the Windows clock back is caught (from clock.json), and the trial does not reopen', async () => {
+    const r = await restart(new Date());
+    expect(local!.access).toEqual({ mode: 'read_only', reason: 'clock_behind' });
+    expect(r.me.access.reason).toBe('clock_behind');
+    expect(r.write).toMatchObject({ status: 402, body: { reason: 'clock_behind' } });
+    expect(r.write.body.message).toMatch(/date and time/);
+  });
+
+  it('…and still caught after deleting clock.json, from the newest audit entry', async () => {
+    await local?.stop(); local = undefined;
+    rmSync(paths(home).clock);
+    const r = await restart(new Date(Date.now() - 2 * DAY));
+    expect(r.me.access.reason).toBe('clock_behind');
   });
 
   it('a hand-edited licence (e.g. a longer trial) is rejected', async () => {

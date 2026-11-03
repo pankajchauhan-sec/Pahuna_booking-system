@@ -4,6 +4,7 @@
  *   C:\ProgramData\Pahuna\            (PAHUNA_HOME overrides; ~/.pahuna on Linux/macOS)
  *     settings.json                   local-only database passwords and ports (created on first run)
  *     licence.json                    signed by Cynatech; renewed on every sync
+ *     clock.json                      latest time seen (the clock may not be set back)
  *     db\                             PostgreSQL 16 data
  *     backups\                        nightly backups, newest 14 kept
  *     logs\
@@ -21,7 +22,7 @@ export function defaultHome(): string {
 export interface Settings { dbPort: number; appPort: number; ownerPassword: string; appPassword: string; database: string }
 
 export const paths = (home: string) => ({
-  home, settings: join(home, 'settings.json'), licence: join(home, 'licence.json'),
+  home, settings: join(home, 'settings.json'), licence: join(home, 'licence.json'), clock: join(home, 'clock.json'),
   db: join(home, 'db'), backups: join(home, 'backups'), logs: join(home, 'logs'),
 });
 

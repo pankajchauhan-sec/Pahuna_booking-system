@@ -121,7 +121,7 @@ export class AuthController {
     return {
       user: { id: u.id, name: u.name, role: u.role, roleName: { en: ROLES[u.role].en, hi: ROLES[u.role].hi } },
       property: { id: t.id, name: t.name, city: t.city, plan: t.plan, status: t.status, mode: t.mode },
-      access: req.access, areas: AREAS.filter(a => canOpen(t.plan, u.role, a)),
+      access: req.access, areas: AREAS.filter(a => canOpen(t.plan, u.role, a)), ...(req.licence ? { licence: req.licence } : {}),
     };
   }
 }

@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Security (offline edition, licence protection, step 1)
+- 2026-11-03: **The signed licence alone decides the plan and the subscription.** The local database still holds a copy (its passwords are on the hotel PC), but the API now ignores it for the offline edition. Editing plan, trial or validity in the database changes nothing.
+- 2026-11-03: **The clock can't be wound back.** The app never uses a time earlier than the latest one already seen: the signed issue time, the newest audit entry and `clock.json`. A PC clock set back more than 10 minutes makes the app view-only with a clear message until it is corrected. Bills must carry the real date anyway. Deleting `clock.json` doesn't help, and nor does jumping the clock far forward and back.
+- 2026-11-03: Two new view-only reasons with messages: `licence_expired` (not renewed for 60 + 30 days) and `clock_behind`. `/auth/me` shows the licence state in the offline edition.
+- 2026-11-03: More reserved web-address names (`pahuna`, `demo`, `mail`, `tally`, …) so no hotel can take a Cynatech subdomain.
+- 2026-11-03: 16 more tests (155 in total, all passing), including real-PostgreSQL attacks: database edit, clock set back, clock.json deleted.
+
 ### Added (offline edition, separate package)
 - 2026-11-03: **`apps/offline`**, the offline edition as its own package, wrapping the shared API for one hotel PC.
   - **Activation** (internet once): checks the key's checksum locally, then the cloud ties it to this one computer and returns a licence signed by Cynatech (Ed25519) with the property and the owner's login (password hash only).

@@ -43,7 +43,9 @@ export const assignableRoles = (): Role[] => ROLE_LIST.filter(r => r !== 'owner'
 export const TRIAL_DAYS = 7;
 export type SubscriptionStatus = 'trial' | 'active' | 'suspended';
 export interface Subscription { status: SubscriptionStatus; trialEndsAt?: Date | null; validUntil?: Date | null }
-export type AccessMode = { mode: 'full' } | { mode: 'read_only'; reason: 'trial_ended' | 'suspended' | 'expired' };
+/** `licence_expired` and `clock_behind` only happen in the offline edition (see offlineAccess in licence.ts). */
+export type ReadOnlyReason = 'trial_ended' | 'suspended' | 'expired' | 'licence_expired' | 'clock_behind';
+export type AccessMode = { mode: 'full' } | { mode: 'read_only'; reason: ReadOnlyReason };
 
 /**
  * After the 7-day trial (or when suspended/lapsed) everything becomes view-only: reads, prints and exports
@@ -58,5 +60,10 @@ export function accessMode(sub: Subscription, now: Date): AccessMode {
 export const trialEnd = (start: Date) => new Date(start.getTime() + TRIAL_DAYS * 86_400_000);
 
 // ---- client web address ---------------------------------------------------------------------------
-export const RESERVED_SLUGS = ['admin', 'www', 'api', 'app', 'console', 'mail', 'help', 'status', 'cdn'];
+/** Clients share cynatech.in with Cynatech's own sites, so these names can never be given to a hotel. */
+export const RESERVED_SLUGS = [
+  'admin', 'www', 'api', 'app', 'console', 'mail', 'help', 'status', 'cdn', 'pahuna', 'demo', 'docs', 'support', 'blog',
+  'shop', 'portal', 'login', 'billing', 'dev', 'staging', 'test', 'beta', 'ftp', 'smtp', 'imap', 'pop', 'webmail', 'vpn',
+  'ns1', 'ns2', 'tally', 'cloud', 'static', 'assets', 'media', 'files', 'download', 'downloads', 'update', 'updates',
+];
 export const isValidSlug = (s: string) => /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(s) && !s.includes('--') && !RESERVED_SLUGS.includes(s);

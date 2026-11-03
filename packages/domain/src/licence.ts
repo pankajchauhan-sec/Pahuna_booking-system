@@ -1,3 +1,5 @@
+import { accessMode, type AccessMode, type Plan } from './access.js';
+
 /**
  * Offline edition activation keys: PHN-XXXX-XXXX-XXXX-XXXX.
  * 32-character alphabet without 0/O and 1/I (easy to read out on a phone call); the 16th character is a checksum,
@@ -44,6 +46,36 @@ export function licenceState(p: Pick<LicencePayload, 'expiresAt'>, now: Date): L
   if (left >= 0) return { state: 'valid', daysLeft: Math.floor(left) };
   if (left >= -LICENCE_GRACE_DAYS) return { state: 'grace', daysLeft: Math.floor(LICENCE_GRACE_DAYS + left) };
   return { state: 'expired' };
+}
+
+// ---- offline edition: what the licence allows, on a clock that can't be wound back -------------------
+/** Small backward jumps (time sync, BIOS battery drift) are forgiven; anything bigger is treated as the clock being set back. */
+export const CLOCK_TOLERANCE_MS = 10 * 60_000;
+export interface TrustedClock { now: Date; behindMs: number }
+
+/**
+ * The hotel PC's clock is under the owner's control, so setting it back could stretch a trial or a licence.
+ * Never use a time earlier than the latest one already seen: the signed issue time, the newest audit entry and the
+ * saved high-water mark. Time can only move forward; `behindMs` says how far the PC clock is behind that.
+ */
+export function trustedClock(now: Date, seen: readonly (Date | string | null | undefined)[]): TrustedClock {
+  const latest = Math.max(now.getTime(), ...seen.map(d => (d ? new Date(d).getTime() : NaN)).filter(Number.isFinite));
+  return { now: new Date(latest), behindMs: latest - now.getTime() };
+}
+
+export interface OfflineAccess { plan: Plan; access: AccessMode; licence: LicenceState }
+
+/**
+ * Offline edition: plan and subscription come from the signed licence only. The local database also holds a copy, but
+ * its passwords are on the PC, so that copy is never trusted. A clock set back far enough to matter makes the account
+ * view-only until it is corrected: bills dated in the past are a GST problem as well as a licence one.
+ */
+export function offlineAccess(p: LicencePayload, clock: TrustedClock): OfflineAccess {
+  const licence = licenceState(p, clock.now);
+  const access: AccessMode = clock.behindMs > CLOCK_TOLERANCE_MS ? { mode: 'read_only', reason: 'clock_behind' }
+    : licence.state === 'expired' ? { mode: 'read_only', reason: 'licence_expired' }
+    : accessMode({ status: p.status, trialEndsAt: p.trialEndsAt ? new Date(p.trialEndsAt) : null, validUntil: p.validUntil ? new Date(p.validUntil) : null }, clock.now);
+  return { plan: p.plan, access, licence };
 }
 
 /** New random key. `randomBytes` is injected so this stays pure (pass crypto.randomBytes on the server). */

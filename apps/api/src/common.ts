@@ -1,14 +1,24 @@
 import { HttpException, SetMetadata } from '@nestjs/common';
 import type { ResolvedProperty } from '@pahuna/db';
-import type { AccessMode, Area, Role } from '@pahuna/domain';
+import type { AccessMode, Area, LicenceState, Plan, Role } from '@pahuna/domain';
 import type { FastifyRequest } from 'fastify';
 import type { ZodType, ZodTypeDef } from 'zod';
 
 export const DB = Symbol('DB');
 export const CONFIG = Symbol('CONFIG');
+export const LICENCE_GATE = Symbol('LICENCE_GATE');
+
+/**
+ * Offline edition only: the signed licence decides the plan and whether writes are allowed. The local database's copy
+ * of those fields is ignored, because its passwords live on the hotel's PC. Absent in the cloud.
+ */
+export interface LicenceGate {
+  propertyId: string;
+  check(): { plan: Plan; access: AccessMode; licence: LicenceState };
+}
 
 export interface SessionUser { id: string; name: string; role: Role; sessionId: string }
-export type Req = FastifyRequest & { tenant?: ResolvedProperty; user?: SessionUser; access?: AccessMode };
+export type Req = FastifyRequest & { tenant?: ResolvedProperty; user?: SessionUser; access?: AccessMode; licence?: LicenceState };
 
 /** Every error the API returns: { code, message }. `code` is stable for the UI; `message` is for people. */
 export const fail = (status: number, code: string, message: string, extra: Record<string, unknown> = {}): never => {
