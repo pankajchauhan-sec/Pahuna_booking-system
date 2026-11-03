@@ -1,0 +1,58 @@
+import { Inject, Injectable, SetMetadata, type CanActivate, type ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { resolveProperty, type Db } from '@pahuna/db';
+import { accessMode, AREA_MODULE, hasModule, roleCanOpen, type Area } from '@pahuna/domain';
+import { AREA, CONFIG, DB, fail, NO_TENANT, PUBLIC, type Req } from '../common.js';
+import type { Config } from '../config.js';
+import { siteFromHost } from '../tenancy.js';
+import { COOKIE, Sessions } from './sessions.js';
+
+const READ_ONLY_OK = 'pahuna:read_only_ok';
+/** Writes that must still work when the account is view-only (signing out, switching user). */
+export const AllowWhenReadOnly = () => SetMetadata(READ_ONLY_OK, true);
+const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * Runs before every route, in this order:
+ * 1. property from the web address (404 if none)   2. anti-CSRF header on writes
+ * 3. session → user (401)   4. plan module + role for the route's area (403)   5. view-only subscription blocks writes (402)
+ */
+@Injectable()
+export class AccessGuard implements CanActivate {
+  constructor(@Inject(Reflector) private readonly reflector: Reflector, @Inject(DB) private readonly db: Db,
+    @Inject(CONFIG) private readonly cfg: Config, @Inject(Sessions) private readonly sessions: Sessions) {}
+
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const meta = <T>(key: string) => this.reflector.getAllAndOverride<T>(key, [ctx.getHandler(), ctx.getClass()]);
+    if (meta<boolean>(NO_TENANT)) return true;
+    const req = ctx.switchToHttp().getRequest<Req>();
+
+    const slug = siteFromHost(req.headers.host, this.cfg.BASE_DOMAINS);
+    const tenant = slug ? await resolveProperty(this.db, slug) : null;
+    if (!tenant) return fail(404, 'no_property', 'There is no property at this address.');
+    req.tenant = tenant;
+    req.access = accessMode({ status: tenant.status, trialEndsAt: tenant.trial_ends_at, validUntil: tenant.valid_until }, new Date());
+
+    const writing = !SAFE.has(req.method);
+    // Browsers can't add custom headers cross-site without CORS, so this (plus SameSite cookies) stops CSRF.
+    if (writing && req.headers['x-pahuna'] !== '1') return fail(403, 'csrf', 'Request blocked. Reload the page and try again.');
+    if (meta<boolean>(PUBLIC)) return true;
+
+    const token = (req.cookies as Record<string, string | undefined> | undefined)?.[COOKIE];
+    const user = token ? await this.sessions.lookup(tenant.id, token) : null;
+    if (!user) return fail(401, 'signed_out', 'Please sign in.');
+    req.user = user;
+
+    const area = meta<Area>(AREA);
+    if (area) {
+      const mod = AREA_MODULE[area];
+      if (mod && !hasModule(tenant.plan, mod)) return fail(403, 'module_not_in_plan', 'This is not part of your plan. Ask Cynatech to add it.');
+      if (!roleCanOpen(user.role, area)) return fail(403, 'role_not_allowed', 'Your role can’t open this.');
+    }
+    if (writing && req.access.mode === 'read_only' && !meta<boolean>(READ_ONLY_OK))
+      return fail(402, 'subscription_inactive', req.access.reason === 'trial_ended'
+        ? 'Your free trial has ended. Everything is view-only until you choose a plan; your data is safe.'
+        : 'This account is view-only right now. Please contact Cynatech.', { reason: req.access.reason });
+    return true;
+  }
+}

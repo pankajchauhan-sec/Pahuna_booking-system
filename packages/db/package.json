@@ -1,0 +1,44 @@
+{
+  "name": "@pahuna/db",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PostgreSQL schema (SQL migrations with row-level security), Drizzle table definitions, tenant-scoped transactions, seed and a dev database.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    }
+  },
+  "files": [
+    "dist",
+    "migrations"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "dev-db": "node dist/cli/dev-db.js",
+    "migrate": "node dist/cli/migrate.js",
+    "seed": "node dist/cli/seed.js"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "2.2.2",
+    "@pahuna/domain": "workspace:*",
+    "drizzle-orm": "0.44.7",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/pg": "8.23.1",
+    "embedded-postgres": "16.15.0-beta.19",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

@@ -1,0 +1,52 @@
+# Pahuna on one server (India region VPS, decision D-09).
+#   docker compose --env-file .env -f infra/docker-compose.yml --profile cloud up -d
+# The offline Windows edition does NOT use Docker: it ships Node + embedded PostgreSQL as Windows services.
+name: pahuna
+
+services:
+  db:
+    image: postgres:16.10-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pahuna
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d pahuna"], interval: 5s, retries: 20 }
+    # No published port: the database is reachable only from the api and migrate containers.
+
+  migrate:   # one-shot: applies SQL migrations as the owner, then sets the app role's password
+    build: { context: .., dockerfile: infra/Dockerfile }
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_OWNER_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/pahuna
+      PAHUNA_APP_PASSWORD: ${PAHUNA_APP_PASSWORD:?set PAHUNA_APP_PASSWORD in .env}
+    command: ["node", "-e", "import('@pahuna/db').then(async m => { await m.migrate(process.env.DATABASE_OWNER_URL, console.log); await m.setAppPassword(process.env.DATABASE_OWNER_URL, process.env.PAHUNA_APP_PASSWORD); })"]
+    restart: "no"
+
+  api:
+    build: { context: .., dockerfile: infra/Dockerfile }
+    restart: unless-stopped
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    environment:
+      DATABASE_URL: postgres://pahuna_app:${PAHUNA_APP_PASSWORD}@db:5432/pahuna
+      BASE_DOMAINS: ${BASE_DOMAINS:-cynatech.in}
+      APP_ORIGIN_TEMPLATE: ${APP_ORIGIN_TEMPLATE:-https://{slug}.cynatech.in}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:     # HTTPS for *.cynatech.in (wildcard certificate via DNS-01)
+    profiles: [cloud]
+    build: { context: ., dockerfile: Caddy.Dockerfile }
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ["80:80", "443:443"]
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN}
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddydata:/data]
+
+volumes:
+  pgdata:
+  caddydata:

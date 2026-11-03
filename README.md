@@ -1,2 +1,40 @@
-# Pahuna_booking-system
-This is our software for hotel and restraunt booking system
+# Pahuna (working name)
+
+Front desk, bookings, housekeeping, restaurant POS/KOT and GST billing for small and mid-size hotels, homestays and restaurants in Uttarakhand. Built by Cynatech, Dehradun.
+
+> **Status:** slice S0 (foundations) in progress. The design is agreed (prototype + brand). The backend foundations are built and tested: GST engine, multi-tenant PostgreSQL with row-level security, sign-in, staff access. The real web app (React) starts in S1.
+
+## Documents
+
+| Document | What's in it |
+|---|---|
+| [docs/01-product-requirements.md](docs/01-product-requirements.md) | Personas, MVP scope, what's left out, where the brief is challenged, success metrics |
+| [docs/02-architecture.md](docs/02-architecture.md) | Stack and why, tenancy, sign-in and staff access, offline strategy, tax engine, security, data model |
+| [docs/03-screens.md](docs/03-screens.md) | Every screen, by app |
+| [docs/04-delivery-plan.md](docs/04-delivery-plan.md) | Slices, milestones, pilot, release freeze |
+| [docs/runbook.md](docs/runbook.md) | **Developers and ops:** set up, run, test, deploy, back up |
+| [design/](design/README.md) | Clickable prototype (v2) and the brand: logo family, colours, rules |
+| [OPEN_DECISIONS.md](OPEN_DECISIONS.md) | Decisions waiting for the product owner |
+| [CHANGELOG.md](CHANGELOG.md) | What changed, when |
+
+## Code
+
+```
+packages/domain   Pure business rules (no I/O): GST engine + CA case table, money in paise, invoice numbering,
+                  Aadhaar/GSTIN/mobile validators, activation keys, roles × plans × trial access, input schemas
+packages/db       PostgreSQL 16: SQL migrations with row-level security, hash-chained audit log, outbox,
+                  tenant-scoped transactions, demo seed, embedded Postgres for dev/tests/offline edition
+apps/api          NestJS on Fastify: property from the web address, sessions, sign-in, invites, PIN switch,
+                  Staff & access, plan/role/trial guards
+infra/            Dockerfile, docker-compose (cloud), Caddy wildcard HTTPS
+```
+
+Quick start (Windows, macOS or Linux; Node 22; no Docker needed). Details are in the [runbook](docs/runbook.md).
+
+```bash
+npx pnpm@10.34.9 install && npx pnpm@10.34.9 -r build
+npx pnpm@10.34.9 -r test          # 129 tests: GST table, real-Postgres isolation, API end to end
+npx pnpm@10.34.9 db:up            # PostgreSQL 16 on :54329 (leave running)
+```
+
+> ⚠️ **GST and legal note.** Tax rates, slabs, SAC codes, place-of-supply rules and ID-handling rules in this software are configurable and change over time. **Every hotel must confirm its rates and settings with its Chartered Accountant before going live** (the case table is `packages/domain/test/tax-cases.csv`). Cynatech provides the software, not tax or legal advice.

@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Packages with install scripts we trust (native binaries / Postgres binaries).
+onlyBuiltDependencies:
+  - "@node-rs/argon2"
+  - "@swc/core"
+  - esbuild
+  - embedded-postgres
+  - "@embedded-postgres/windows-x64"
+  - "@embedded-postgres/linux-x64"

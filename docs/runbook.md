@@ -1,0 +1,110 @@
+# Runbook v1
+
+For Cynatech developers and whoever operates the servers. Commands assume the repo root.
+
+## 1. Developer setup (Windows, macOS, Linux)
+
+Needs **Node 22** and git. Docker is not needed for development: PostgreSQL 16 runs embedded from Node, the same way the offline Windows edition will ship.
+
+```bash
+npx pnpm@10.34.9 install          # or: corepack enable && pnpm install
+npx pnpm@10.34.9 -r build
+```
+
+If `corepack` complains about a missing `pnpm.cjs`, its cache is broken. Use `npx pnpm@10.34.9 …`, which always works.
+
+## 2. Run it locally
+
+Use three terminals (commands are bash / Git Bash syntax; in PowerShell set variables with `$env:NAME="value"` first).
+
+```bash
+# 1. Database: PostgreSQL 16 in ./.pgdata on port 54329, migrated. Leave it running; Ctrl+C stops it cleanly.
+npx pnpm@10.34.9 db:up
+
+# 2. Demo data (safe to run twice). Prints the client addresses and offline activation keys.
+DATABASE_OWNER_URL=postgres://postgres:dev-owner-only@127.0.0.1:54329/pahuna npx pnpm@10.34.9 db:seed
+
+# 3. API on http://localhost:3000
+cd apps/api
+DATABASE_URL=postgres://pahuna_app:dev-app-only@127.0.0.1:54329/pahuna COOKIE_SECURE=false \
+APP_ORIGIN_TEMPLATE='http://{slug}.localhost:3000' npx pnpm@10.34.9 dev
+```
+
+**Client sites on your laptop:** browsers treat `*.localhost` as your own machine, so `http://pineridge.localhost:3000` is Hotel Pine Ridge and `http://doondhaba.localhost:3000` is Doon Dhaba. With curl, send the `Host` header:
+
+```bash
+curl -H "Host: pineridge.localhost:3000" localhost:3000/auth/site
+curl -c ck.txt -H "Host: pineridge.localhost:3000" -H "x-pahuna: 1" -H "content-type: application/json" \
+     -d '{"id":"98370 00001","password":"Pahuna@2026"}' localhost:3000/auth/login
+curl -b ck.txt -H "Host: pineridge.localhost:3000" localhost:3000/auth/me
+```
+
+Every demo account's password is `Pahuna@2026`. Counter PINs are `1234`.
+
+| Address | Who | Sign in with |
+|---|---|---|
+| pineridge | Owner Mr. Negi | `negi@pineridge.in` or `98370 00001` |
+| pineridge | Meena Rawat, housekeeping supervisor (sees only Housekeeping) | `98370 10004` |
+| pineridge | Kamla Devi, housekeeper (phone app only) | `98370 10015` |
+| doondhaba | Owner Aman Chauhan (restaurant-only plan) | `aman@doondhaba.com` |
+| gangaview | Ritu Bhatt, offline edition, trial | `ritu.bhatt@gmail.com` (email only) |
+| himalayannest | Deepak Rana, offline edition, **trial ended → view-only** | `deepak@himalayannest.in` |
+
+## 3. Tests
+
+```bash
+npx pnpm@10.34.9 -r test
+```
+
+- `packages/domain`: 96 tests, including **every row of `test/tax-cases.csv`**. That CSV is the GST table for the CA to review. Its expected values come from a separate Python calculation (`test/make-tax-cases.py`), so the engine is checked against a second implementation. Add or adjust cases there, re-run the script, then run the tests.
+- `packages/db`: row-level security, people rules and the audit chain, on a throwaway PostgreSQL 16 (it starts in a temp folder and is deleted afterwards).
+- `apps/api`: end-to-end HTTP tests (sign-in, roles, plans, staff, PIN switch, trial view-only) against a throwaway PostgreSQL.
+
+## 4. API at a glance (S0)
+
+All errors are `{ code, message }`. `code` is stable for the UI, and `message` is meant to be shown to people. Every write must send the header `x-pahuna: 1` (CSRF protection).
+
+| Route | Who | Notes |
+|---|---|---|
+| `GET /health` | anyone | no property needed |
+| `GET /auth/site` | anyone | name, city, logo and sign-in methods for this address |
+| `POST /auth/login` | anyone | `{ id: mobile or email, password }`; 5 wrong tries → 15-minute lock |
+| `POST /auth/accept-invite` | invitee | `{ token, password }` from the WhatsApp link |
+| `GET /auth/me` | signed in | user, property, access mode, areas they can open |
+| `POST /auth/switch` | counter roles | `{ userId, pin }`; the old session ends |
+| `POST /auth/logout` | signed in | works even when view-only |
+| `GET /staff`, `POST /staff`, `POST /staff/:id/remove`, `POST /staff/:id/restore` | owner | Staff & access |
+
+Status codes: 401 signed out · 402 view-only (trial ended or account paused) · 403 plan/role/CSRF · 404 unknown address · 409 number already used · 410 invite expired · 422 invalid input · 429 locked.
+
+## 5. Database rules worth knowing
+
+- Migrations live in `packages/db/migrations/NNNN_name.sql` and are applied in order, once each. **Never edit an applied migration.** The migrator refuses (it checks a hash), so add a new file instead.
+- Two roles:
+  - The owner role runs migrations.
+  - The API uses `pahuna_app`. It has no `DELETE` anywhere, can't change property identity, and can't bypass row-level security.
+- Every query for hotel data goes through `withTenant(db, propertyId, …)`. Without it, the app role sees no rows at all.
+- The audit log is append-only and hash-chained. Check it with `select verify_audit_chain('<property id>')`: `NULL` means intact, otherwise it returns the id of the first tampered row.
+- Timestamps from raw `db.execute` come back as **text**. Compare times in SQL (`locked_until > now()`), or convert with `toDate()`. A test caught this bug once already.
+
+## 6. Deploy (cloud, India VPS)
+
+```bash
+cp .env.example .env        # fill in passwords and the Cloudflare DNS token; never commit .env
+docker compose --env-file .env -f infra/docker-compose.yml --profile cloud up -d --build
+```
+
+What this starts:
+- **db:** PostgreSQL 16, not exposed outside the server.
+- **migrate:** a one-shot job that applies migrations and sets the app role's password.
+- **api:** read-only filesystem, non-root user.
+- **caddy:** HTTPS for `*.cynatech.in` with one wildcard certificate (DNS challenge), so a new client's address works as soon as Cynatech creates it.
+
+DNS needs a wildcard record `*.cynatech.in → server IP` (decision D-27).
+
+> Docker files are written but have **not yet been run**, because Docker isn't installed on the development PC. The first deploy must be done on the staging VPS and checked with `curl https://pineridge.cynatech.in/health`.
+
+## 7. Backups (to finish in S0 week 3)
+
+- Nightly `pg_dump -Fc` to object storage (Backblaze B2 / Cloudflare R2), 30 daily + 12 monthly copies. The weekly restore test goes into a scratch database, then `verify_audit_chain` is run for every property.
+- Offline edition: nightly dump to a second disk/USB drive (14 kept) + cloud copy whenever online.

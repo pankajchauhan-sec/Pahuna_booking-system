@@ -1,0 +1,33 @@
+import { HttpException, SetMetadata } from '@nestjs/common';
+import type { ResolvedProperty } from '@pahuna/db';
+import type { AccessMode, Area, Role } from '@pahuna/domain';
+import type { FastifyRequest } from 'fastify';
+import type { ZodType, ZodTypeDef } from 'zod';
+
+export const DB = Symbol('DB');
+export const CONFIG = Symbol('CONFIG');
+
+export interface SessionUser { id: string; name: string; role: Role; sessionId: string }
+export type Req = FastifyRequest & { tenant?: ResolvedProperty; user?: SessionUser; access?: AccessMode };
+
+/** Every error the API returns: { code, message }. `code` is stable for the UI; `message` is for people. */
+export const fail = (status: number, code: string, message: string, extra: Record<string, unknown> = {}): never => {
+  throw new HttpException({ code, message, ...extra }, status);
+};
+
+export function parse<T>(schema: ZodType<T, ZodTypeDef, unknown>, body: unknown): T {
+  const r = schema.safeParse(body);
+  if (!r.success) fail(422, 'invalid_input', r.error.issues[0]?.message ?? 'Invalid input', { fields: Object.fromEntries(r.error.issues.map(i => [i.path.join('.'), i.message])) });
+  return (r as { data: T }).data;
+}
+
+// Route metadata read by AccessGuard.
+export const NO_TENANT = 'pahuna:no_tenant';
+export const PUBLIC = 'pahuna:public';
+export const AREA = 'pahuna:area';
+/** Route works without a property (health checks). */
+export const NoTenant = () => SetMetadata(NO_TENANT, true);
+/** Route works without a signed-in user (login, invite acceptance). */
+export const Public = () => SetMetadata(PUBLIC, true);
+/** Route belongs to an area of the product: checked against the plan (module) and the role. */
+export const RequiresArea = (area: Area) => SetMetadata(AREA, area);

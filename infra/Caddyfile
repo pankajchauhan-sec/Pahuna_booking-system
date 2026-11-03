@@ -1,0 +1,17 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# Every client site: pineridge.cynatech.in, doondhaba.cynatech.in, ...
+# One wildcard certificate (DNS-01), so a new client works the moment Cynatech creates it.
+*.cynatech.in {
+	tls {
+		dns cloudflare {$CLOUDFLARE_API_TOKEN}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	encode zstd gzip
+	reverse_proxy api:3000
+}
