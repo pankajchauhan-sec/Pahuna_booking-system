@@ -1,0 +1,161 @@
+# Changelog
+
+All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
+
+## [Unreleased]
+
+### Added (S0: engineering foundations)
+- 2026-10-31: **Monorepo** (pnpm 10, TypeScript strict, Vitest): `packages/domain`, `packages/db`, `apps/api`, `infra/`.
+- 2026-10-31: **GST engine** (`@pahuna/domain`). Pure functions, with rules as effective-dated data:
+  - Room slab per night: 5% up to ₹7,500, 18% above (12%/18% before 22 Sep 2025).
+  - Packages taxed on the package value.
+  - Restaurant at 5%, or 18% in specified premises. Laundry at 18%. Liquor outside GST.
+  - Place of supply is the property, so a company from another state still pays CGST + SGST. SEZ handled with or without LUT.
+  - Composition and unregistered regimes produce a bill of supply.
+  - Credit notes mirror invoices to the paisa. Round-off line to the rupee.
+- 2026-10-31: **GST case table for the CA:** `packages/domain/test/tax-cases.csv`, 66 named cases with expected values from an independent calculation. Also property-based tests: CGST = SGST, totals add up, credit note = −invoice.
+- 2026-10-31: Validators and rules:
+  - Aadhaar (Verhoeff, masked only), GSTIN (check character, state codes), Indian mobile/email.
+  - Invoice numbers (FY series, 16-character legal limit).
+  - Offline activation keys (checksum).
+  - Roles × plans × 7-day-trial view-only. Client web addresses.
+- 2026-10-31: **Database** (`@pahuna/db`, PostgreSQL 16):
+  - Row-level security on every hotel table. The API's role cannot bypass it, delete, or change property identity.
+  - One owner per property. Staff mobile numbers are unique among current staff.
+  - Append-only, hash-chained audit log with `verify_audit_chain`.
+  - Transactional outbox (with scheduled delivery for "after checkout" pushes).
+  - Offline licence keys stored as hashes. Demo seed matching the prototype.
+  - Embedded PostgreSQL for development, tests and the future Windows edition.
+- 2026-10-31: **API** (`apps/api`, NestJS 11 on Fastify):
+  - The property comes only from the web address.
+  - Server-side sessions in host-only cookies, with argon2id passwords and timing-safe failure.
+  - 5-try lockout; CSRF header.
+  - WhatsApp-invite flow (set password, then signed in).
+  - Shared-counter PIN switch.
+  - Staff & access: add, remove (signs out everywhere, reassigns work), restore.
+  - Plan/role guards; 402 view-only after the trial.
+- 2026-10-31: Docker Compose (cloud), Caddy wildcard HTTPS for `*.cynatech.in`, GitHub Actions CI, `.env.example`, runbook v1.
+- 2026-10-31: **129 automated tests**, all passing (96 domain, 11 database, 22 API end to end).
+### Fixed (found by the new tests before any client saw them)
+- 2026-10-31: Rounding a tiny negative amount gave −0, which would print "−₹0.00" on a credit note.
+- 2026-10-31: Timestamps from the database arrived as text, so "locked until" and "trial ends" comparisons were always false: locked accounts could keep trying, and expired trials could keep writing. Times are now compared in SQL and converted at the boundary.
+
+### Added (S0: design v2.7, final brand)
+- 2026-10-31: **Logo family approved.**
+  - **Main logo:** Tibari with the doorway lamp.
+  - **Monogram:** Doorway P with a tibari arch, for app icons, browser tab, push notifications, anywhere 32 px or smaller, and inside app stores at every size.
+  - **New one-colour main logo** for thermal bills and stamps.
+- 2026-10-31: Final files in `design/brand/`: mark (light, dark, mono), logo lockups with the PAHUNA wordmark (light and dark), monogram, and app icon.
+- 2026-10-31: Brand sheet `design/brand/index.html` rebuilt: the family and when to switch, the idea, the construction grid, lockups (including Hindi), in use (phone home screen, push, browser tab, thermal bill), colours, and size and usage rules.
+- 2026-10-31: The earlier Doorway-P files are kept as concepts in `design/brand/concepts/`.
+
+### Changed (S0: design v2.6, logo family)
+- 2026-10-31: You liked Tibari and Doorway lamp, so they're combined (`design/brand/tibari-lamp.html`). Three merges are shown: A tibari with the diya in the middle arch, B lit arch with diya silhouette, C Doorway P with a tibari arch.
+- 2026-10-31: The prototype now uses the **family**:
+  - **A** is the main logo (sign-in header, side menu "Powered by"), with the wordmark in Manrope capitals: PAHUNA.
+  - **C** is the monogram (browser tab, Pahuna Admin, staff-app notifications).
+
+### Added (S0: design v2.5, logo concepts)
+- 2026-10-31: **Six logo concepts** rooted in Uttarakhand (`design/brand/concepts.html`, SVGs in `design/brand/concepts/`):
+  - Doorway lamp
+  - **Tibari** (carved three-arch Pahadi window, middle arch lit; recommended)
+  - Peak P
+  - Aipan (Kumaoni floor art on geru red)
+  - Buransh (state flower)
+  - प monogram
+
+  Each is shown on light and dark, as an app icon at 96/32/16 px, as a wordmark lockup, and in use (staff push, thermal bill, browser tab), with strengths and risks.
+
+### Added (S0: design v2.4, real sign-in, staff access, logo)
+- 2026-10-31: **Pahuna logo**: a P whose inner space is an arched doorway with a lamp (diya) lit inside, "a light left on for the guest". Mark, one-colour version, app icon, light/dark lockups and a brand sheet are in `design/brand/`. Used on sign-in, the side menu, Pahuna Admin, the staff app and the browser tab.
+- 2026-10-31: **Sign-in per client address** (`<slug>.cynatech.in`). The page shows that property's name and logo and only accepts its accounts. The property list after sign-in is removed. Accounts from another property get the same generic error as a wrong password.
+- 2026-10-31: **Input validation on sign-in.**
+  - Mobile numbers are digits only, at most 10, shown with `+91` and formatted `98370 11223`. Pasted `+91…` or `0…` numbers are cleaned.
+  - Messages say what's wrong ("needs 10 digits (7 entered)", "starts with 6, 7, 8 or 9", "email not complete").
+  - Caps Lock warning, 5 tries then a 15-minute lock, loading state.
+- 2026-10-31: **Offline edition activation:** activation key screen (auto-format, typo check, revoked-key message), activation progress, then sign-in with the **registered email**. Pahuna Admin shows, copies and re-issues keys.
+- 2026-10-31: **Admin → Staff & access** (client owner):
+  - Add an employee (name, validated mobile, role) with a WhatsApp invite.
+  - Remove access (signs them out everywhere, reassigns their rooms), restore access, reset password.
+  - Role matrix and former-staff list.
+- 2026-10-31: **Role-based menus.** Each role sees only its modules. The housekeeping supervisor sees Housekeeping only; housekeepers get only the phone app.
+- 2026-10-31: **Housekeeping push notifications:**
+  - Assigning a room pushes to the housekeeper's phone.
+  - "After checkout" assignments are scheduled and fire the moment the desk checks the guest out.
+  - The housekeeping board has a live staff-phone preview; housekeepers start and finish rooms from the phone.
+- 2026-10-31: **Switch user with PIN** moved inside the app (shared counters), with wrong-PIN countdown.
+- 2026-10-31: Pahuna Admin client editor gets **Sign-in & access**: web address (unique, reserved names blocked), owner login email and mobile (validated), cloud vs offline, activation key.
+### Changed
+- 2026-10-31: Sign-in page redesigned. The generic tagline, feature chips and floating stats card are gone. The page now shows the property itself, set in Fraunces, with "अतिथि देवो भव" and a night scene of a hill lodge with its lights on. Cynatech's page shows a network of properties instead. The background is kept.
+- 2026-10-31: Cynatech sign-in moved to `admin.cynatech.in`. The Staff PIN tab is removed from the login page.
+
+### Added (S0: design v2.3, sign-in & new look)
+- 2026-10-31: **Sign-in pages** (opening `index.html` now starts here):
+  - **Client sign-in:** two tabs.
+    - *Owner / Manager:* mobile or email plus password, or a one-time code on WhatsApp. If the account has several properties, a property picker shows each one's plan and trial status.
+    - *Staff PIN:* a shared counter (front desk PC, captain tablet). Staff pick their face and type a 4-digit PIN, then land on their own screen: front desk → Front desk, captain → Restaurant, housekeeping → Housekeeping. Wrong PINs count down to a 5-minute lock.
+  - **Cynatech sign-in** (`#login/admin`, `admin.pahuna.in` in the product): separate page, `@cynatech.in` emails only, **2-step code is mandatory**, "every sign-in is recorded".
+  - **Sign out** and **switch user (PIN)** in the side menu of both apps.
+  - Futuristic background (aurora light, grid, stars, Himalayan ridge, glass card) in Hindi and English, phone-friendly.
+### Changed
+- 2026-10-31: **New colour palette, "Midnight indigo"**, replacing pine green: navy menu with a soft glow, indigo-violet brand, gradient primary buttons, cyan accents. "Arriving today" moved to magenta so it doesn't look like the brand. Green is kept only where it means "ready / available".
+
+### Added (S0: design v2.2, Cynatech admin app & trials)
+- 2026-10-30: **Pahuna Admin** (Cynatech's own app) replaces the console page inside the hotel app. It has no hotel modules. Sections:
+  - **Overview:** recurring revenue at demo prices, trials ending, expired trials to convert, requests, servers needing attention.
+  - **Clients:** filters, edit, activate.
+  - **Requests:** change and upgrade requests from clients, with a "done" action.
+  - **Plans & pricing:** editable demo prices.
+  - **System health:** cloud vs local, last sync, backups, versions.
+- 2026-10-30: **Support view:** "Open as client" opens the client's own app with a banner and **Back to Cynatech console**.
+- 2026-10-30: **7-day free trial:**
+  - The client sees a "days left" banner.
+  - After expiry everything is **view-only**: viewing, printing and running orders still work, and all edits are blocked.
+  - **Choose a plan** (monthly/yearly, UPI to Cynatech) activates instantly, and all trial data is editable again.
+- 2026-10-30: Client "Request a change" and "Ask Cynatech to add it" now land in Pahuna Admin → Requests.
+
+### Added (S0: design v2.1, subscriptions & client identity)
+- 2026-10-30: **Cynatech console** (Cynatech staff only):
+  - Client list showing plan, status, GSTIN, renewal date and owner contact.
+  - Create and edit a client's name, legal name, address, GSTIN (validated), GST regime, invoice prefix and **logo upload**, with a live preview of the client's menu and invoice. Changes apply only on Save.
+  - "Open as client" support view, recorded in the client's audit log.
+- 2026-10-30: **Subscription plans** (Rooms / Restaurant / Rooms + Restaurant):
+  - Modules outside the plan are greyed out with a lock and show an "ask Cynatech to add it" page.
+  - Billing shows only the numbers that apply to the plan.
+  - Room service and post-to-room are hidden without the Rooms module.
+  - The admin home has a "Your plan" card.
+- 2026-10-30: **Logo or initials** everywhere: menu, invoices (A4) and thermal bills.
+
+### Fixed
+- 2026-10-30: Admin → Setup → Property: the fields were not connected, so the preview and the property name never updated. Identity fields are now **read-only for clients**, with a "Request a change" button. Checkout time stays editable and updates the preview live.
+
+### Added (S0: design v2, after review)
+- 2026-10-30: **Prototype v2** (`design/prototypes/v2/`): one app shell (left menu like POS products) covering front desk, bookings, housekeeping, restaurant POS, kitchen display, billing and admin, in Hindi and English.
+  - **Bookings:** Yesterday/Today/Tomorrow plus a month calendar with per-day occupancy (replaces week paging); 7/14/30-day views; drag to move or extend with clash checks; quick booking and holds; occupancy row.
+  - **Housekeeping:** staff board, priority order, assign/auto-assign, start → done → inspect. **Assignments show on front-desk tiles and the room drawer**, and checkout notifies the assigned person.
+  - **Billing:** period presets plus a calendar range picker; KPI tiles with trends; sales-by-day, payment-mode, busiest-hours and top-dish charts (validated palette, tooltips, table view); GST summary; bills list.
+  - **Printing fixed everywhere:** documents open centred with Print/PDF/WhatsApp/Email and an A4 or 80 mm choice. Print and Ctrl+P output only the document, verified via the browser print pipeline.
+  - **Restaurant (Petpooja-style):** order types; table states; item codes; modifiers; KOT split by station; customer mobile with visits and points; settle by cash (change), UPI, card, split, due or post to room; "settle & print" prints only the bill; menu availability.
+  - **Kitchen display:** station filter, timers (amber 10 min, red 20 min), tap to mark ready, bump, recall.
+
+### Added (S0: design)
+- 2026-10-30: Design system v0.1 (`design/design-system.md`): principles, tokens, Hindi + English type, components.
+- 2026-10-30: Slice-0 clickable prototype (`design/prototypes/slice-0/pahuna-s0.html`).
+  - **Front desk:** live room rack with filters and keyboard shortcuts, and a timed walk-in/arrival check-in with returning-guest lookup.
+  - **Aadhaar:** checksum validation with masked-only storage, and simulated offline QR verification.
+  - **Check-in summary:** GST per the night slab, UPI advance, DPDP consent.
+  - **Admin panel:** home task list, a 7-step setup wizard with live invoice/rack/KOT previews (GST regimes, GSTIN check, bulk room add, rates with the specified-premises warning, role cards), and change history with undo.
+  - Design system page; both languages; cloud/local/offline banners.
+- 2026-10-30: Design review guide (`design/README.md`).
+
+### Changed
+- 2026-10-30: Offline edition now installs on the hotel's own Windows i3+ PC/laptop via a native installer (no mini PC, no Docker). Background cloud sync/backup whenever online, expected every 1–2 days (D-14, D-16 closed).
+- 2026-10-30: Planning docs revised to v0.2 after review. Stack approved.
+  - UI/UX made the top priority, with a design-first process per slice and an expanded admin panel.
+  - New **offline edition** (local mode on a box at the property, push-sync to cloud).
+  - Android + iOS via PWA and Capacitor store apps.
+  - Aadhaar approach decided: checksum + masked storage, optional offline QR verify.
+  - Plan re-sequenced: offline edition is now slice S4, with a remote-homestay pilot from Feb 2027.
+
+### Added
+- 2026-10-30: Step 1 planning documents for approval: product requirements (`docs/01-product-requirements.md`), architecture and data model (`docs/02-architecture.md`), screen list (`docs/03-screens.md`), delivery plan (`docs/04-delivery-plan.md`), and `OPEN_DECISIONS.md`.

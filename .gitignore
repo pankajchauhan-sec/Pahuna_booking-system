@@ -1,0 +1,37 @@
+# dependencies & builds
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# env & secrets (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# local data
+*.dump
+*.sql.gz
+backups/
+.minio/
+pgdata/
+
+# tooling
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+playwright-report/
+test-results/
+
+# embedded dev database
+.pgdata/
+.pgdata-devdb.log
+.api-dev.log
+*.log

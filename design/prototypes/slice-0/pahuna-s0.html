@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pahuna Slice 0 Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=Mukta:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F4F3; --surface:#FFFFFF; --surface-2:#F6F8F7; --ink:#17201C; --muted:#56635D; --line:#DDE3E0; --line-2:#B9C4BF;
+  --pine:#1E5B45; --pine-soft:#E2EFE9; --on-pine:#FFFFFF; --top:#173E30; --top-ink:#E7F1EC; --top-muted:#A8C2B6; --top-active:#24543F;
+  --vac:#1D7548; --vac-soft:#E1F2E7; --occ:#2A5DB0; --occ-soft:#E5ECF9; --due:#C26A00; --due-soft:#FCEFDC;
+  --arr:#6A44B5; --arr-soft:#EEE8FA; --dirty:#8F5B00; --dirty-soft:#FBF0D9; --ooo:#6A7286; --ooo-soft:#ECEEF1;
+  --red:#B3261E; --red-soft:#FBE9E7; --paper:#FFFFFF; --paper-ink:#17201C; --paper-line:#D7DDDA;
+  --scrim:rgba(10,20,16,.45); --shadow:0 1px 2px rgba(16,32,24,.06),0 4px 16px rgba(16,32,24,.06);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#101513; --surface:#18201C; --surface-2:#1E2823; --ink:#E6EEEA; --muted:#9FB0A8; --line:#2A3631; --line-2:#465650;
+    --pine:#7FC8A6; --pine-soft:#183229; --on-pine:#0B1F17; --top:#0F2219; --top-ink:#E7F1EC; --top-muted:#94B3A5; --top-active:#1C3B2E;
+    --vac:#74CDA0; --vac-soft:#15302A; --occ:#7FA3E6; --occ-soft:#1C2843; --due:#F0A64A; --due-soft:#3A2A14;
+    --arr:#B9A3F2; --arr-soft:#2A2343; --dirty:#E9BC62; --dirty-soft:#3A2E15; --ooo:#9AA2B5; --ooo-soft:#262C33;
+    --red:#F19A91; --red-soft:#3B1F1D; --scrim:rgba(0,0,0,.6); --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#101513; --surface:#18201C; --surface-2:#1E2823; --ink:#E6EEEA; --muted:#9FB0A8; --line:#2A3631; --line-2:#465650;
+  --pine:#7FC8A6; --pine-soft:#183229; --on-pine:#0B1F17; --top:#0F2219; --top-ink:#E7F1EC; --top-muted:#94B3A5; --top-active:#1C3B2E;
+  --vac:#74CDA0; --vac-soft:#15302A; --occ:#7FA3E6; --occ-soft:#1C2843; --due:#F0A64A; --due-soft:#3A2A14;
+  --arr:#B9A3F2; --arr-soft:#2A2343; --dirty:#E9BC62; --dirty-soft:#3A2E15; --ooo:#9AA2B5; --ooo-soft:#262C33;
+  --red:#F19A91; --red-soft:#3B1F1D; --scrim:rgba(0,0,0,.6); --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{height:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 "Onest","Mukta",system-ui,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+html[lang="hi"] body{line-height:1.6}
+h1,h2,h3,h4{margin:0;font-weight:700;letter-spacing:-.01em}
+h1{font-size:24px} h2{font-size:20px} h3{font-size:17px}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--pine);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .small{font-size:13px} .xs{font-size:12px}
+.row{display:flex;align-items:center;gap:8px} .grow{flex:1} .wrap{flex-wrap:wrap}
+.stack{display:flex;flex-direction:column;gap:12px}
+.ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ic.lg{width:22px;height:22px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:var(--top);color:var(--top-ink);display:flex;align-items:center;gap:14px;padding:0 16px;min-height:56px}
+.brand{display:flex;align-items:center;gap:10px;flex:none}
+.logo{width:30px;height:30px;border-radius:8px;background:#E7F1EC;color:#173E30;display:grid;place-items:center;font-weight:800;font-size:16px}
+.brand b{font-size:19px;font-weight:800;letter-spacing:-.02em;display:block;line-height:1.1}
+.brand small{display:block;font-size:12px;color:var(--top-muted);line-height:1.2}
+.apps{display:flex;gap:2px;background:rgba(255,255,255,.06);padding:3px;border-radius:9px}
+.apps a{color:var(--top-ink);text-decoration:none;padding:6px 12px;border-radius:7px;font-weight:600;font-size:14px;white-space:nowrap}
+.apps a[aria-current="page"]{background:var(--top-active)}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;font-size:13px;font-weight:600;background:rgba(255,255,255,.08);color:var(--top-ink);border:0;cursor:pointer;white-space:nowrap}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:#5BD08F}
+.pill.off .dot{background:#F0A64A}
+.lang{display:flex;background:rgba(255,255,255,.08);border-radius:99px;padding:2px}
+.lang button{border:0;background:none;color:var(--top-muted);padding:4px 10px;border-radius:99px;font-weight:700;font-size:13px;cursor:pointer}
+.lang button[aria-pressed="true"]{background:var(--top-ink);color:var(--top)}
+.user{display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--top-ink);cursor:pointer;padding:4px;border-radius:8px}
+.avatar{width:30px;height:30px;border-radius:50%;background:#2E6B53;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff}
+.user span{font-size:13px;line-height:1.15;text-align:left}
+.user span small{display:block;color:var(--top-muted)}
+
+/* sub nav */
+.sub{display:flex;gap:4px;padding:10px 16px 0;border-bottom:1px solid var(--line);background:var(--surface);overflow-x:auto}
+.sub a{padding:9px 12px;border-bottom:3px solid transparent;text-decoration:none;color:var(--muted);font-weight:600;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.sub a[aria-current="page"]{color:var(--ink);border-color:var(--pine)}
+.sub .kbd{margin-left:2px}
+
+.banner{display:flex;align-items:center;gap:10px;padding:8px 16px;font-size:14px;font-weight:500}
+.banner.offline{background:var(--due-soft);color:var(--ink);border-bottom:1px solid var(--line)}
+.banner.local{background:var(--pine-soft);color:var(--ink);border-bottom:1px solid var(--line)}
+
+main{padding:16px;max-width:1440px;margin:0 auto}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--pine);border-color:var(--pine);color:var(--on-pine)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.primary[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.btn.ghost{border-color:transparent;background:none}
+.btn.ghost:hover{background:var(--surface-2)}
+.btn.danger{color:var(--red);border-color:var(--red)}
+.btn.lg{min-height:48px;font-size:16px;padding:0 22px}
+.btn.sm{min-height:32px;padding:0 10px;font-size:13px}
+.kbd{display:inline-block;min-width:20px;padding:0 5px;border:1px solid var(--line-2);border-bottom-width:2px;border-radius:5px;font-size:11px;font-weight:700;color:var(--muted);text-align:center;line-height:17px;background:var(--surface)}
+
+/* fields */
+.field{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:14px}
+.field .hint{font-weight:400;font-size:13px;color:var(--muted)}
+.field .err{font-weight:500;font-size:13px;color:var(--red);display:flex;gap:6px;align-items:center}
+.field .ok{font-weight:500;font-size:13px;color:var(--vac);display:flex;gap:6px;align-items:center}
+.inp{height:44px;padding:0 12px;border:1px solid var(--line-2);border-radius:9px;background:var(--surface);font-weight:500;width:100%;min-width:0}
+.inp:focus{outline:2px solid var(--pine);outline-offset:-1px;border-color:var(--pine)}
+.inp.bad{border-color:var(--red)}
+.inp.good{border-color:var(--vac)}
+.inp.big{height:52px;font-size:19px;letter-spacing:.04em}
+select.inp{padding-right:30px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+
+.seg{display:inline-flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;padding:0 14px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.seg button[aria-pressed="true"]{background:var(--pine-soft);border-color:var(--pine);color:var(--ink);box-shadow:inset 0 0 0 1px var(--pine)}
+.seg button small{font-weight:500;color:var(--muted)}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line-2);border-radius:9px;overflow:hidden;background:var(--surface)}
+.stepper button{width:40px;height:42px;border:0;background:none;font-size:20px;font-weight:600;cursor:pointer}
+.stepper button:hover{background:var(--surface-2)}
+.stepper output{min-width:36px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* tags */
+.tag{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.tag .ic{width:14px;height:14px}
+.t-vac{background:var(--vac-soft);color:var(--vac)} .t-occ{background:var(--occ-soft);color:var(--occ)}
+.t-dueout{background:var(--due-soft);color:var(--due)} .t-arr{background:var(--arr-soft);color:var(--arr)}
+.t-dirty{background:var(--dirty-soft);color:var(--dirty)} .t-ooo{background:var(--ooo-soft);color:var(--ooo)}
+.t-red{background:var(--red-soft);color:var(--red)} .t-pine{background:var(--pine-soft);color:var(--pine)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow)}
+
+/* rack */
+.rack-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.search{position:relative;flex:1;min-width:220px;max-width:420px}
+.search .ic{position:absolute;left:12px;top:13px;color:var(--muted)}
+.search .inp{padding-left:38px}
+.search .kbd{position:absolute;right:10px;top:13px}
+.counts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.count{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:600;font-size:14px}
+.count b{font-size:20px;font-variant-numeric:tabular-nums}
+.count[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.count .sw{width:10px;height:10px;border-radius:3px}
+.floor{margin-bottom:16px}
+.floor h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:10px}
+.tile{position:relative;min-width:0;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px 11px 16px;cursor:pointer;min-height:104px;display:flex;flex-direction:column;gap:3px;box-shadow:var(--shadow)}
+.tile::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:5px;border-radius:0 4px 4px 0;background:var(--c)}
+.tile:hover{border-color:var(--line-2)}
+.tile .no{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.tile .ty{font-size:12px;color:var(--muted);font-weight:600}
+.tile .st{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--c)}
+.tile .st .ic{width:15px;height:15px}
+.tile .gn{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .sb{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.dim{opacity:.32}
+.tile.hit{outline:3px solid var(--pine);outline-offset:1px}
+.tile.flash{animation:flash 1.4s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 6px var(--vac-soft)}100%{box-shadow:var(--shadow)}}
+.s-vac{--c:var(--vac)} .s-occ{--c:var(--occ)} .s-dueout{--c:var(--due)} .s-arr{--c:var(--arr)} .s-dirty{--c:var(--dirty)} .s-ooo{--c:var(--ooo)}
+
+.layout-desk{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
+.side .card{padding:14px}
+.side h3{font-size:15px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.list li:first-child{border-top:0}
+.list .rn{font-weight:800;font-variant-numeric:tabular-nums;min-width:34px}
+
+/* drawer & sheet */
+.scrim{position:fixed;inset:0;background:var(--scrim);z-index:40;display:none}
+.scrim.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--surface);z-index:41;transform:translateX(100%);transition:transform .15s ease-out;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.15)}
+.drawer.on{transform:none}
+.dh{display:flex;align-items:flex-start;gap:10px;padding:16px;border-bottom:1px solid var(--line)}
+.db{padding:16px;overflow:auto;flex:1}
+.df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:8px 12px;margin:0;font-size:14px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:600}
+
+.sheet{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;flex-direction:column}
+.sheet.on{display:flex}
+.sh-top{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.timer{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-variant-numeric:tabular-nums;padding:4px 10px;border-radius:99px;font-size:15px}
+.timer.g{background:var(--vac-soft);color:var(--vac)} .timer.a{background:var(--due-soft);color:var(--due)} .timer.r{background:var(--red-soft);color:var(--red)}
+.sh-body{flex:1;overflow:auto;padding:16px}
+.ci-wrap{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:1fr 330px;gap:16px;align-items:start}
+.sec{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+.sec-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.sec-n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;background:var(--surface-2);border:1px solid var(--line-2)}
+.sec.done .sec-n{background:var(--vac);border-color:var(--vac);color:#fff}
+.sec-h h3{flex:1}
+.found{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--pine-soft);margin-top:10px;font-size:14px}
+.verified{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--vac-soft);margin-top:10px;font-size:14px}
+.verified .ic{color:var(--vac);margin-top:2px}
+.qrwait{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;border:1px dashed var(--line-2);margin-top:10px;font-size:14px}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line-2);border-top-color:var(--pine);animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.summary{position:sticky;top:0}
+.sum-line{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:14px}
+.sum-line.tot{border-top:1px solid var(--line);margin-top:6px;padding-top:10px;font-size:17px;font-weight:800}
+.missing{font-size:13px;color:var(--muted);margin-top:8px}
+.missing b{color:var(--due)}
+.upi{display:flex;gap:14px;align-items:center;margin-top:12px;padding:12px;border-radius:10px;background:var(--surface-2)}
+.upi svg{width:96px;height:96px;background:#fff;border-radius:6px;padding:4px;flex:none}
+.consent{display:flex;gap:10px;align-items:flex-start;padding:10px 0;font-size:14px;cursor:pointer}
+.consent input{width:20px;height:20px;margin-top:2px;accent-color:var(--pine);flex:none}
+.success{max-width:520px;margin:40px auto;text-align:center}
+.success .big{width:64px;height:64px;border-radius:50%;background:var(--vac-soft);color:var(--vac);display:grid;place-items:center;margin:0 auto 16px}
+
+/* admin */
+.layout-admin{display:grid;grid-template-columns:232px 1fr;min-height:calc(100vh - 56px)}
+.anav{background:var(--surface);border-right:1px solid var(--line);padding:12px 8px}
+.anav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;text-decoration:none;color:var(--ink);font-weight:500;font-size:14.5px}
+.anav a:hover{background:var(--surface-2)}
+.anav a[aria-current="page"]{background:var(--pine-soft);color:var(--pine);font-weight:700}
+.anav .badge{margin-left:auto;font-size:11px;font-weight:800;background:var(--due-soft);color:var(--due);padding:1px 7px;border-radius:99px}
+.anav hr{border:0;border-top:1px solid var(--line);margin:8px 4px}
+.amain{padding:20px 24px;max-width:1240px}
+.progress{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;border:1px solid var(--line)}
+.progress i{display:block;height:100%;background:var(--pine);border-radius:99px}
+.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.task{display:flex;flex-direction:column;gap:8px}
+.task .row .ic{color:var(--c,var(--muted))}
+.wiz{display:grid;grid-template-columns:200px minmax(0,1fr) 360px;gap:20px;align-items:start}
+.steps{list-style:none;margin:0;padding:0;position:sticky;top:72px}
+.steps li button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:8px 6px;border-radius:8px;cursor:pointer;font-weight:500;color:var(--muted)}
+.steps li button[aria-current="step"]{color:var(--ink);font-weight:700;background:var(--surface)}
+.steps .sn{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line-2);display:grid;place-items:center;font-size:12px;font-weight:800;flex:none}
+.steps .done .sn{background:var(--vac);border-color:var(--vac);color:#fff}
+.steps button[aria-current="step"] .sn{border-color:var(--pine);color:var(--pine)}
+.preview{position:sticky;top:72px}
+.preview .lbl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px;display:flex;gap:6px;align-items:center}
+.paper{background:var(--paper);color:var(--paper-ink);border:1px solid var(--paper-line);border-radius:8px;padding:16px;font-size:12px;box-shadow:var(--shadow)}
+.paper h4{font-size:14px}
+.paper table{width:100%;border-collapse:collapse;margin-top:8px}
+.paper th,.paper td{padding:4px 2px;border-bottom:1px solid var(--paper-line);text-align:left;font-variant-numeric:tabular-nums}
+.paper th{font-size:11px;color:#56635D;font-weight:600}
+.paper .r{text-align:right}
+.paper .tot td{font-weight:800;border-bottom:0;font-size:13px}
+.radio-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.rc{border:1px solid var(--line-2);border-radius:12px;padding:12px;cursor:pointer;background:var(--surface);text-align:left;display:flex;flex-direction:column;gap:4px}
+.rc b{font-size:14.5px} .rc span{font-size:13px;color:var(--muted);font-weight:400}
+.rc[aria-pressed="true"]{border-color:var(--pine);box-shadow:inset 0 0 0 1px var(--pine);background:var(--pine-soft)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 6px 4px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);font-weight:700;font-size:13.5px;font-variant-numeric:tabular-nums}
+.chip button{border:0;background:none;cursor:pointer;color:var(--muted);padding:0 2px;display:grid}
+.chip button .ic{width:14px;height:14px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:600;padding:8px;border-bottom:1px solid var(--line)}
+.tbl td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl .inp{height:38px}
+.note{display:flex;gap:10px;padding:12px;border-radius:10px;font-size:14px;align-items:flex-start}
+.note.warn{background:var(--due-soft)} .note.warn .ic{color:var(--due)}
+.note.info{background:var(--pine-soft)} .note.info .ic{color:var(--pine)}
+.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.wiz-foot{display:flex;gap:8px;justify-content:space-between;margin-top:16px}
+.hist li{align-items:flex-start}
+
+/* misc */
+.toasts{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast{background:#17201C;color:#fff;padding:10px 12px 10px 16px;border-radius:10px;display:flex;gap:14px;align-items:center;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.toast button{background:none;border:0;color:#9FE0BE;font-weight:700;cursor:pointer}
+.proto{position:fixed;left:12px;bottom:12px;z-index:60;background:var(--surface);border:1px solid var(--line-2);border-radius:12px;box-shadow:var(--shadow);font-size:13px;max-width:280px}
+.proto summary{cursor:pointer;padding:8px 12px;font-weight:700;list-style:none;display:flex;gap:6px;align-items:center}
+.proto .pb{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.proto label{display:flex;gap:8px;align-items:center}
+.placeholder{max-width:560px;margin:60px auto;text-align:center}
+.placeholder .ic{width:40px;height:40px;color:var(--muted)}
+.pinpad{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;margin-top:12px}
+.pinpad button{height:52px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);font-size:20px;font-weight:700;cursor:pointer}
+.pindots{display:flex;gap:12px;justify-content:center;margin-top:12px}
+.pindots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line-2)}
+.pindots i.f{background:var(--ink);border-color:var(--ink)}
+.swatch{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.swatch i{display:block;height:44px;border-radius:8px;border:1px solid var(--line)}
+.kit{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.kit-sec{margin-bottom:24px}
+.kit-sec>h2{margin-bottom:10px}
+
+@media (max-width:1180px){ .wiz{grid-template-columns:180px minmax(0,1fr)} .preview{grid-column:2;position:static} }
+@media (max-width:980px){
+  .layout-desk{grid-template-columns:1fr} .ci-wrap{grid-template-columns:1fr} .summary{position:static}
+  .layout-admin{grid-template-columns:1fr} .anav{display:flex;overflow-x:auto;padding:6px;border-right:0;border-bottom:1px solid var(--line)} .anav hr{display:none} .anav a{white-space:nowrap}
+  .wiz{grid-template-columns:1fr} .steps{position:static;display:flex;overflow-x:auto;gap:4px} .steps li button{white-space:nowrap} .preview{grid-column:auto}
+  .user span,.brand small{display:none}
+}
+@media (max-width:640px){
+  .top{flex-wrap:wrap;padding:8px 12px;gap:8px} .tb-right{margin-left:0;width:100%;justify-content:space-between}
+  .apps a{padding:6px 8px;font-size:13px}
+  main{padding:12px} .amain{padding:14px 12px}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))} .grid2,.grid3,.radio-cards,.roles{grid-template-columns:1fr}
+  .search .kbd,.sub .kbd,.rack-head .kbd,.bd{display:none}
+  .apps{max-width:100%;overflow-x:auto} .search{flex-basis:100%;max-width:none;min-width:0} .rack-head .grow{display:none}
+  .rack-head .btn{flex:1}
+  .proto{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<div id="banner"></div>
+<div id="app"></div>
+<div class="scrim" id="scrim" data-act="close"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dt"></aside>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="st"></section>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<details class="proto" id="proto">
+  <summary><svg class="ic" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Prototype controls</summary>
+  <div class="pb">
+    <label><input type="radio" name="mode" value="cloud" checked> Cloud mode</label>
+    <label><input type="radio" name="mode" value="local"> Local mode (offline edition)</label>
+    <label><input type="checkbox" id="pc-off"> Simulate internet down</label>
+    <label><input type="checkbox" id="pc-dark"> Dark theme</label>
+    <button class="btn sm" data-act="reset">Reset demo data</button>
+    <span class="muted xs">Not part of the product. Only for review.</span>
+  </div>
+</details>
+
+<script>
+'use strict';
+/* ---------- icons ---------- */
+const P = {
+  check:'M5 12l5 5L20 7', user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  out:'M10 4H5v16h5M14 8l4 4-4 4M18 12H9', in:'M14 4h5v16h-5M9 8l4 4-4 4M13 12H3',
+  clean:'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
+  wrench:'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
+  search:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3', plus:'M12 5v14M5 12h14', x:'M18 6L6 18M6 6l12 12',
+  cloud:'M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 7.9z', server:'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
+  qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2',
+  phone:'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2',
+  clock:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2', alert:'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+  print:'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z',
+  msg:'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', home:'M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  bed:'M3 18V6M21 18v-5a3 3 0 0 0-3-3H3M3 14h18M7 10V8', users:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.1a4 4 0 0 1 0 7.8M22 21a7 7 0 0 0-4-6.3',
+  food:'M4 3v8a3 3 0 0 0 3 3v7M7 3v8M10 3v8M17 3c-2 0-3 3-3 7h3v11', receipt:'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',
+  devices:'M4 5h12v9H4zM8 18h4M20 9v10h-6V9z', shield:'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z', history:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l4 2',
+  undo:'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', rupee:'M6 4h12M6 9h12M14 20L7 13h3a4 4 0 0 0 0-9', idcard:'M3 5h18v14H3zM7 15a2 2 0 1 1 4 0M9 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM14 9h4M14 13h4',
+  wifioff:'M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M12 20h.01',
+  arrow:'M5 12h14M13 6l6 6-6 6', back:'M19 12H5M11 18l-6-6 6-6', lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', key:'M15 7a4 4 0 1 1-3.9 5H3v3h3v3h3v-3h2.1A4 4 0 0 1 15 7z'
+};
+const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+
+/* ---------- i18n ---------- */
+const HI = {
+  'Front desk':'फ्रंट डेस्क','Admin panel':'एडमिन पैनल','Design system':'डिज़ाइन सिस्टम',
+  'Rooms':'कमरे','Bookings':'बुकिंग','Guests':'मेहमान','Billing':'बिलिंग','Reports':'रिपोर्ट','Shift':'शिफ़्ट',
+  'Ready':'तैयार','Occupied':'ठहरे हुए','Leaving today':'आज जा रहे हैं','Arriving today':'आज आ रहे हैं','Needs cleaning':'सफ़ाई बाकी','Out of order':'बंद',
+  'Free tonight':'आज रात खाली','All':'सभी','Floor':'मंज़िल','Walk-in':'वॉक-इन','New booking':'नई बुकिंग',
+  'Search room, guest or phone':'कमरा, मेहमान या फ़ोन खोजें','Check in':'चेक-इन करें','Check out':'चेक-आउट करें','Mark clean':'साफ़ हो गया',
+  'Business date':'कारोबारी तारीख','Online':'ऑनलाइन','Offline: changes are saved and will sync':'इंटरनेट बंद है: सब सेव हो रहा है, बाद में सिंक होगा',
+  'Local server':'लोकल सर्वर','Front desk staff':'फ्रंट डेस्क स्टाफ़',
+  "Today's arrivals":'आज के आगमन',"Today's departures":'आज के प्रस्थान','Tonight':'आज रात',
+  'rooms sold':'कमरे बिके','occupancy':'ऑक्यूपेंसी','Leaving by 11:00 am':'11 बजे तक जाना है','Arriving, room ready':'आ रहे हैं, कमरा तैयार',
+  'Arriving, not cleaned yet':'आ रहे हैं, सफ़ाई बाकी','Night':'रात','of':'में से','Guest left at':'मेहमान गए','Since':'से',
+  'Room':'कमरा','Guest':'मेहमान','Phone':'फ़ोन','Stay':'ठहराव','Balance':'बाकी रकम','Paid':'जमा','Close':'बंद करें',
+  'Walk-in check in':'वॉक-इन चेक-इन','Target 60 s':'लक्ष्य 60 सेकंड',
+  'Guest phone':'मेहमान का फ़ोन','We look up returning guests by phone.':'पुराने मेहमान फ़ोन नंबर से मिल जाते हैं।',
+  'Returning guest':'पुराने मेहमान','Use these details':'यही जानकारी लें','Full name':'पूरा नाम','City':'शहर',
+  'ID proof':'पहचान पत्र','Aadhaar':'आधार','Passport':'पासपोर्ट','Driving licence':'ड्राइविंग लाइसेंस','Voter ID':'वोटर आईडी',
+  'Aadhaar number':'आधार नंबर','Scan Aadhaar QR':'आधार QR स्कैन करें','Waiting for scanner…':'स्कैनर का इंतज़ार…',
+  'Type the 12 digits or scan the QR on the card.':'12 अंक लिखें या कार्ड का QR स्कैन करें।',
+  'Number is valid. Only the last 4 digits will be saved.':'नंबर सही है। सिर्फ़ आख़िरी 4 अंक सेव होंगे।',
+  'This number has a typo. Please check the card again.':'नंबर में गलती है। कार्ड दोबारा देखें।',
+  'Aadhaar numbers are 12 digits.':'आधार नंबर 12 अंकों का होता है।',
+  'QR signature verified (offline)':'QR सिग्नेचर सत्यापित (ऑफ़लाइन)','Details filled from the card.':'जानकारी कार्ड से भरी गई।',
+  'Passport number':'पासपोर्ट नंबर','Nationality':'राष्ट्रीयता','Visa number':'वीज़ा नंबर',
+  'Foreign guest: we will prepare the Form C details for the FRRO portal.':'विदेशी मेहमान: FRRO पोर्टल के लिए Form C की जानकारी तैयार कर देंगे।',
+  'ID number':'आईडी नंबर','Take photo of ID':'आईडी की फ़ोटो लें',
+  'Nights':'रातें','Adults':'वयस्क','Children':'बच्चे','Meal plan':'भोजन प्लान','Room only':'सिर्फ़ कमरा','With breakfast':'नाश्ते के साथ','Breakfast + dinner':'नाश्ता + डिनर',
+  'Rate a night':'एक रात का किराया','Change room':'कमरा बदलें',
+  'Advance':'एडवांस','Full stay':'पूरा ठहराव','None':'कुछ नहीं','Cash':'नकद','Card':'कार्ड','UPI':'UPI',
+  'Guest scans with any UPI app. Payment shows here automatically.':'मेहमान किसी भी UPI ऐप से स्कैन करें। भुगतान अपने आप यहाँ दिखेगा।',
+  'Consent':'सहमति',
+  'Guest agrees that their ID details are kept for police and government records as the law requires, and the ID photo is deleted 30 days after checkout.':'मेहमान सहमत हैं कि उनकी पहचान की जानकारी क़ानून के अनुसार पुलिस/सरकारी रिकॉर्ड के लिए रखी जाएगी, और आईडी की फ़ोटो चेक-आउट के 30 दिन बाद मिटा दी जाएगी।',
+  'Send offers on WhatsApp (optional)':'WhatsApp पर ऑफ़र भेजें (वैकल्पिक)',
+  'Summary':'सारांश','Room charges':'कमरे का किराया','GST':'GST','Total':'कुल','Advance now':'अभी एडवांस','Still to collect':'बाकी वसूली',
+  'Still needed':'अभी बाकी','name':'नाम','phone':'फ़ोन','valid ID':'सही आईडी','consent':'सहमति',
+  'Checked in':'चेक-इन हो गया','Time taken':'लगा समय','Print registration card':'रजिस्ट्रेशन कार्ड प्रिंट करें','Send welcome on WhatsApp':'WhatsApp पर स्वागत भेजें','Back to rooms':'कमरों पर वापस',
+  'Cancel':'रद्द करें','Home':'होम','Setup':'सेटअप','Rooms & rates':'कमरे और रेट','Staff':'स्टाफ़','Menu':'मेन्यू','Billing & GST':'बिलिंग और GST',
+  'Devices':'डिवाइस','Controls':'नियंत्रण','Data & privacy':'डेटा और गोपनीयता','Change history':'बदलाव का इतिहास',
+  'Finish setup':'सेटअप पूरा करें','steps left':'चरण बाकी','Continue setup':'सेटअप जारी रखें',
+  'Things that need you':'आपका ध्यान चाहिए','Back':'पीछे','Save and continue':'सेव करें और आगे बढ़ें',
+  'Property':'प्रॉपर्टी','GST & invoices':'GST और इनवॉइस','Rates':'रेट','Printers & devices':'प्रिंटर और डिवाइस','Go live':'शुरू करें',
+  'Live preview':'लाइव प्रीव्यू','Undo':'वापस लें','Saved':'सेव हो गया',
+  'Coming in a later slice':'अगले चरण में आएगा'
+};
+let lang = 'en';
+const t = (s, v) => { let out = (lang === 'hi' && HI[s]) || s; if (v) for (const k in v) out = out.replaceAll('{' + k + '}', v[k]); return out; };
+
+/* ---------- utils ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr = new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR', maximumFractionDigits:0});
+const inr2 = new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR', minimumFractionDigits:2});
+
+// Verhoeff checksum (Aadhaar). Same algorithm will live in packages/domain/aadhaar.
+const VD = [[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
+const VP = [[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
+const VINV = [0,4,3,2,1,5,6,7,8,9];
+const verhoeffValid = num => { let c = 0; const d = num.split('').reverse().map(Number); for (let i = 0; i < d.length; i++) c = VD[c][VP[i % 8][d[i]]]; return c === 0; };
+const verhoeffDigit = num => { let c = 0; const d = num.split('').reverse().map(Number); for (let i = 0; i < d.length; i++) c = VD[c][VP[(i + 1) % 8][d[i]]]; return VINV[c]; };
+const aadhaarValid = n => /^[2-9]\d{11}$/.test(n) && verhoeffValid(n);
+const sampleAadhaar = () => { let b = String(2 + Math.floor(Math.random() * 8)); for (let i = 0; i < 10; i++) b += Math.floor(Math.random() * 10); return b + verhoeffDigit(b); };
+
+// GSTIN check character (mod 36). Same algorithm will live in packages/domain/gstin.
+const GA = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const gstinCheck = s14 => { let sum = 0; for (let i = 0; i < 14; i++) { const p = GA.indexOf(s14[i]) * (i % 2 ? 2 : 1); sum += Math.floor(p / 36) + (p % 36); } return GA[(36 - (sum % 36)) % 36]; };
+const gstinValid = g => /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g) && gstinCheck(g.slice(0, 14)) === g[14];
+const STATES = {'05':'Uttarakhand','07':'Delhi','09':'Uttar Pradesh','06':'Haryana','03':'Punjab','02':'Himachal Pradesh','08':'Rajasthan','27':'Maharashtra','29':'Karnataka'};
+const DEMO_GSTIN = '05AAHFP2210L1Z' + gstinCheck('05AAHFP2210L1Z');
+
+// GST on rooms: slab per night on actual value. Prototype uses rupees; product uses paise + effective-dated rules.
+const roomGst = perNight => perNight <= 7500 ? 5 : 18;
+
+/* ---------- data ---------- */
+const RT = {STD:{n:'Standard', hi:'स्टैंडर्ड', r:{EP:2800, CP:3200, MAP:3900}}, DLX:{n:'Deluxe', hi:'डीलक्स', r:{EP:3900, CP:4300, MAP:5000}},
+            PRM:{n:'Premium valley view', hi:'प्रीमियम वैली व्यू', r:{EP:5200, CP:5600, MAP:6300}}, STE:{n:'Suite', hi:'सुइट', r:{EP:7800, CP:8400, MAP:9200}}};
+const rtName = k => lang === 'hi' ? RT[k].hi : RT[k].n;
+function seed(){
+  const R = [
+    ['101','STD','vac'],['102','STD','occ','Anjali Rawat','98370 12345',2,3],['103','STD','dueout','Vikram Joshi','98971 22001'],['104','STD','vac'],['105','DLX','dirty',null,null,0,0,'10:40'],['106','DLX','arr','Mehta family','98100 55210'],
+    ['201','DLX','occ','Sunita Negi','94120 33012',1,2],['202','DLX','occ','Karan Malhotra','98110 77345',3,4],['203','DLX','vac'],['204','DLX','dueout','Priya Iyer','98450 11290'],['205','PRM','arr','Arjun Kapoor','98990 44120',0,0,null,true],['206','PRM','occ','Emma Clarke','+44 7700 900123',2,5],['207','PRM','ooo',null,null,0,0,null,null,'Geyser leaking'],
+    ['301','PRM','vac'],['302','PRM','occ','Rahul Bhatt','97600 22018',1,2],['303','STE','dueout','Neha Agarwal','98330 66741'],['304','STE','vac'],['305','STE','dirty',null,null,0,0,'09:55']
+  ];
+  return R.map(([no, type, s, guest, phone, night, of, leftAt, notClean, ooo]) => ({no, type, floor:no[0], s, guest, phone, night, of, leftAt, notClean, ooo}));
+}
+let rooms = seed();
+let filter = 'all', query = '';
+const S = {app:'desk', deskTab:'rooms', adminTab:'home', step:0, mode:'cloud', offline:false};
+const STATUS = {vac:['Ready','check'], occ:['Occupied','user'], dueout:['Leaving today','out'], arr:['Arriving today','in'], dirty:['Needs cleaning','clean'], ooo:['Out of order','wrench']};
+
+/* ---------- top bar ---------- */
+function renderTop(){
+  const conn = S.mode === 'local'
+    ? `<button class="pill ${S.offline ? 'off' : ''}" title="${t('Local server')}">${ic('server')}<span>${t('Local server')}</span><span class="dot"></span></button>`
+    : `<button class="pill ${S.offline ? 'off' : ''}">${ic(S.offline ? 'wifioff' : 'cloud')}<span>${S.offline ? 'Offline' : t('Online')}</span><span class="dot"></span></button>`;
+  $('#top').innerHTML = `
+  <div class="brand"><div class="logo" aria-hidden="true">प</div><div><b>Pahuna</b><small>Hotel Pine Ridge, Mussoorie</small></div></div>
+  <nav class="apps" aria-label="App">
+    <a href="#desk" ${S.app === 'desk' ? 'aria-current="page"' : ''}>${t('Front desk')}</a>
+    <a href="#admin" ${S.app === 'admin' ? 'aria-current="page"' : ''}>${t('Admin panel')}</a>
+    <a href="#ui" ${S.app === 'ui' ? 'aria-current="page"' : ''}>${t('Design system')}</a>
+  </nav>
+  <div class="tb-right">
+    <span class="small bd" style="color:var(--top-muted)">${t('Business date')}: <b style="color:var(--top-ink)">${lang === 'hi' ? 'शुक्र, 30 अक्टू' : 'Fri, 30 Oct'}</b></span>
+    ${conn}
+    <div class="lang" role="group" aria-label="Language"><button data-act="lang" data-v="en" aria-pressed="${lang === 'en'}">EN</button><button data-act="lang" data-v="hi" aria-pressed="${lang === 'hi'}">हि</button></div>
+    <button class="user" data-act="pinswitch" title="Switch staff (PIN)"><span class="avatar">R</span><span>Ramesh<small>${t('Front desk staff')}</small></span></button>
+  </div>`;
+}
+function renderBanner(){
+  let h = '';
+  if (S.offline && S.mode === 'cloud') h = `<div class="banner offline">${ic('wifioff')}<span>${t('Offline: changes are saved and will sync')}</span></div>`;
+  else if (S.mode === 'local') h = `<div class="banner local">${ic('server')}<span>${lang === 'hi' ? 'लोकल सर्वर पर चल रहा है। सब कुछ बिना इंटरनेट काम करता है।' : 'Running on the local server. Everything works without internet.'} <span class="muted">${S.offline ? (lang === 'hi' ? 'इंटरनेट नहीं है · आख़िरी क्लाउड बैकअप 26 घंटे पहले' : 'No internet · last cloud backup 26 h ago') : (lang === 'hi' ? 'क्लाउड बैकअप 2 मिनट पहले' : 'Cloud backup 2 min ago')}</span></span></div>`;
+  $('#banner').innerHTML = h;
+}
+
+/* ---------- desk: rack ---------- */
+function roomLine(r){
+  if (r.s === 'occ') return `${t('Night')} ${r.night} ${t('of')} ${r.of}`;
+  if (r.s === 'dueout') return t('Leaving by 11:00 am');
+  if (r.s === 'arr') return r.notClean ? t('Arriving, not cleaned yet') : t('Arriving, room ready');
+  if (r.s === 'dirty') return `${t('Guest left at')} ${r.leftAt}`;
+  if (r.s === 'ooo') return r.ooo;
+  return `${inr.format(RT[r.type].r.EP)} · ${t('Tonight')}`;
+}
+function tile(r){
+  const [label, icon] = STATUS[r.s];
+  const q = query.trim().toLowerCase();
+  const match = !q || r.no.includes(q) || (r.guest || '').toLowerCase().includes(q) || (r.phone || '').replace(/\s/g, '').includes(q.replace(/\s/g, ''));
+  const dim = (filter !== 'all' && filter !== r.s && !(filter === 'free' && (r.s === 'vac' || r.s === 'dirty'))) || !match;
+  const hit = q && match && /^\d{3}$/.test(q) && r.no === q;
+  return `<button class="tile s-${r.s}${dim ? ' dim' : ''}${hit ? ' hit' : ''}" data-act="room" data-no="${r.no}" id="tile-${r.no}" aria-label="${t('Room')} ${r.no}, ${t(label)}${r.guest ? ', ' + esc(r.guest) : ''}">
+    <span class="row"><span class="no">${r.no}</span><span class="ty grow" style="text-align:right">${esc(rtName(r.type))}</span></span>
+    <span class="st">${ic(icon)}${t(label)}</span>
+    ${r.guest ? `<span class="gn">${esc(r.guest)}</span>` : ''}
+    <span class="sb">${esc(roomLine(r))}</span>
+  </button>`;
+}
+function renderDesk(){
+  const c = k => rooms.filter(r => r.s === k).length;
+  const sold = rooms.filter(r => ['occ','dueout','arr'].includes(r.s)).length;
+  const sellable = rooms.filter(r => r.s !== 'ooo').length;
+  const tabs = [['rooms','Rooms','bed'],['bookings','Bookings','receipt'],['guests','Guests','users'],['billing','Billing','rupee'],['reports','Reports','history'],['shift','Shift','key']];
+  const sub = `<nav class="sub" aria-label="Front desk">${tabs.map(([k, l, i]) => `<a href="#desk/${k}" ${S.deskTab === k ? 'aria-current="page"' : ''}>${ic(i)}${t(l)}</a>`).join('')}</nav>`;
+  if (S.deskTab !== 'rooms') { $('#app').innerHTML = sub + placeholder(); return; }
+  const counts = [['all','All',null,rooms.length],['arr','Arriving today','var(--arr)',c('arr')],['dueout','Leaving today','var(--due)',c('dueout')],['occ','Occupied','var(--occ)',c('occ')],['dirty','Needs cleaning','var(--dirty)',c('dirty')],['ooo','Out of order','var(--ooo)',c('ooo')],['free','Free tonight','var(--vac)',c('vac') + c('dirty')]];
+  const floors = [...new Set(rooms.map(r => r.floor))];
+  const arrivals = rooms.filter(r => r.s === 'arr'), departures = rooms.filter(r => r.s === 'dueout');
+  $('#app').innerHTML = sub + `<main>
+  <div class="rack-head">
+    <div class="search">${ic('search')}<input class="inp" id="q" placeholder="${t('Search room, guest or phone')}" value="${esc(query)}" autocomplete="off" aria-label="${t('Search room, guest or phone')}"><span class="kbd">/</span></div>
+    <span class="grow"></span>
+    <button class="btn" data-act="newbooking">${ic('plus')}${t('New booking')} <span class="kbd">N</span></button>
+    <button class="btn primary" data-act="walkin">${ic('user')}${t('Walk-in')} <span class="kbd" style="background:transparent;color:inherit;border-color:rgba(255,255,255,.5)">W</span></button>
+  </div>
+  <div class="counts" role="group" aria-label="Filter rooms">${counts.map(([k, l, col, n]) => `<button class="count" data-act="filter" data-k="${k}" aria-pressed="${filter === k}">${col ? `<span class="sw" style="background:${col}"></span>` : ''}${t(l)} <b>${n}</b></button>`).join('')}</div>
+  <div class="layout-desk">
+    <div>${floors.map(f => `<section class="floor"><h3>${t('Floor')} ${f}</h3><div class="tiles">${rooms.filter(r => r.floor === f).map(tile).join('')}</div></section>`).join('')}</div>
+    <aside class="side stack">
+      <div class="card"><h3>${ic('bed')}${t('Tonight')}</h3>
+        <div class="row" style="align-items:baseline;gap:6px"><b style="font-size:30px" class="num">${Math.round(sold / sellable * 100)}%</b><span class="muted">${t('occupancy')}</span></div>
+        <div class="muted small">${sold} / ${sellable} ${t('rooms sold')}</div>
+        <div class="progress" style="margin-top:8px"><i style="width:${Math.round(sold / sellable * 100)}%"></i></div>
+      </div>
+      <div class="card"><h3>${ic('in')}${t("Today's arrivals")} <span class="tag t-arr">${arrivals.length}</span></h3>
+        <ul class="list">${arrivals.map(r => `<li><span class="rn">${r.no}</span><span class="grow">${esc(r.guest)}<br><span class="muted xs">${r.notClean ? t('Arriving, not cleaned yet') : t('Arriving, room ready')}</span></span><button class="btn sm" data-act="checkin" data-no="${r.no}">${t('Check in')}</button></li>`).join('') || `<li class="muted">${lang === 'hi' ? 'आज कोई आगमन नहीं' : 'No more arrivals today'}</li>`}</ul>
+      </div>
+      <div class="card"><h3>${ic('out')}${t("Today's departures")} <span class="tag t-dueout">${departures.length}</span></h3>
+        <ul class="list">${departures.map(r => `<li><span class="rn">${r.no}</span><span class="grow">${esc(r.guest)}</span><button class="btn sm" data-act="checkout" data-no="${r.no}">${t('Check out')}</button></li>`).join('') || `<li class="muted">${lang === 'hi' ? 'सब चेक-आउट हो गए' : 'Everyone has checked out'}</li>`}</ul>
+      </div>
+    </aside>
+  </div></main>`;
+  const q = $('#q'); if (q && document.activeElement?.id !== 'q' && S._focusQ) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); S._focusQ = false; }
+}
+function placeholder(){
+  return `<main><div class="placeholder card">${ic('clock')}<h2 style="margin:8px 0">${t('Coming in a later slice')}</h2><p class="muted">${lang === 'hi' ? 'यह स्क्रीन स्लाइस S1–S2 में डिज़ाइन होगी। Slice 0 में रूम रैक, चेक-इन और एडमिन सेटअप की समीक्षा करें।' : 'This screen is designed in slices S1–S2. Slice 0 reviews the room rack, check-in and admin setup.'}</p></div></main>`;
+}
+
+/* ---------- drawer ---------- */
+function openDrawer(no){
+  const r = rooms.find(x => x.no === no); if (!r) return;
+  const [label, icon] = STATUS[r.s];
+  let body = '', actions = '';
+  if (['occ','dueout'].includes(r.s)) {
+    const nights = r.of || 2, rate = RT[r.type].r.CP, tot = Math.round(rate * nights * (1 + roomGst(rate) / 100)), paid = Math.round(tot * .4 / 100) * 100;
+    body = `<dl class="kv"><dt>${t('Guest')}</dt><dd>${esc(r.guest)}</dd><dt>${t('Phone')}</dt><dd class="num">${esc(r.phone)}</dd><dt>${t('Stay')}</dt><dd>${nights} ${t('Nights')} · ${t('With breakfast')}</dd><dt>${t('Paid')}</dt><dd class="num">${inr.format(paid)}</dd><dt>${t('Balance')}</dt><dd class="num" style="color:var(--red)">${inr.format(tot - paid)}</dd></dl>`;
+    actions = r.s === 'dueout' ? `<button class="btn primary grow" data-act="checkout" data-no="${r.no}">${t('Check out')} · ${inr.format(tot - paid)}</button>` : `<button class="btn grow" data-act="soon">${ic('plus')}${lang === 'hi' ? 'चार्ज जोड़ें' : 'Add a charge'}</button><button class="btn grow" data-act="soon">${lang === 'hi' ? 'फ़ोलियो देखें' : 'View folio'}</button>`;
+  } else if (r.s === 'arr') {
+    body = `<dl class="kv"><dt>${t('Guest')}</dt><dd>${esc(r.guest)}</dd><dt>${t('Phone')}</dt><dd class="num">${esc(r.phone)}</dd><dt>${t('Stay')}</dt><dd>2 ${t('Nights')}</dd></dl>${r.notClean ? `<div class="note warn" style="margin-top:12px">${ic('alert')}<span>${lang === 'hi' ? 'कमरा अभी साफ़ नहीं हुआ। हाउसकीपिंग को बता दिया गया है।' : "The room hasn't been cleaned yet. Housekeeping has been told."}</span></div>` : ''}`;
+    actions = `<button class="btn primary grow" data-act="checkin" data-no="${r.no}">${t('Check in')}</button>`;
+  } else if (r.s === 'vac') {
+    body = `<p>${lang === 'hi' ? 'बेचने के लिए तैयार।' : 'Ready to sell.'} ${t('Room only')} ${inr.format(RT[r.type].r.EP)}, ${t('With breakfast').toLowerCase()} ${inr.format(RT[r.type].r.CP)}.</p>`;
+    actions = `<button class="btn primary grow" data-act="checkin" data-no="${r.no}">${t('Walk-in check in')}</button><button class="btn" data-act="newbooking">${t('New booking')}</button>`;
+  } else if (r.s === 'dirty') {
+    body = `<p>${t('Guest left at')} ${r.leftAt}. ${lang === 'hi' ? 'हाउसकीपिंग फ़ोन से साफ़ मार्क करेगी, या आप यहाँ कर सकते हैं।' : 'Housekeeping usually marks it clean from their phone, or you can do it here.'}</p>`;
+    actions = `<button class="btn primary grow" data-act="clean" data-no="${r.no}">${ic('check')}${t('Mark clean')}</button>`;
+  } else {
+    body = `<p><b>${esc(r.ooo)}</b></p><p class="muted small" style="margin-top:6px">${lang === 'hi' ? 'बंद कमरे बिक्री में नहीं गिने जाते।' : "Out-of-order rooms aren't counted as available to sell."}</p>`;
+    actions = `<button class="btn grow" data-act="soon">${lang === 'hi' ? 'फिर से चालू करें' : 'Back in service'}</button>`;
+  }
+  $('#drawer').innerHTML = `<div class="dh"><div class="grow"><h2 id="dt">${t('Room')} ${r.no}</h2><div class="muted small">${esc(rtName(r.type))} · ${t('Floor')} ${r.floor}</div><span class="tag t-${r.s}" style="margin-top:6px">${ic(icon)}${t(label)}</span></div><button class="btn ghost sm" data-act="close" aria-label="${t('Close')}">${ic('x')}</button></div><div class="db">${body}</div><div class="df">${actions}</div>`;
+  $('#drawer').classList.add('on'); $('#scrim').classList.add('on');
+  setTimeout(() => $('#drawer .df .btn')?.focus(), 160);
+}
+function closeAll(){ $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); if ($('#sheet').classList.contains('on')) closeSheet(); }
+
+/* ---------- check-in sheet ---------- */
+let CI = null, timerH = null;
+function startCheckin(no){
+  const r = rooms.find(x => x.no === no);
+  const arriving = r && r.s === 'arr';
+  CI = {no, walkin:!arriving, phone: arriving ? r.phone.replace(/\D/g, '').slice(-10) : '', name: arriving ? r.guest : '', city:'', found:null,
+        idType:'Aadhaar', aadhaar:'', aadhaarState:'empty', masked:'', qr:'idle', passport:'', nat:'', visa:'', idno:'',
+        nights:2, adults:2, children:0, plan:'CP', rate: RT[r.type].r.CP, adv:'half', mode:'UPI', consent:false, marketing:false, t0:Date.now(), done:null};
+  $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on');
+  $('#sheet').classList.add('on');
+  renderSheet();
+  clearInterval(timerH); timerH = setInterval(tick, 500);
+  setTimeout(() => $('#ci-phone')?.focus(), 50);
+}
+function closeSheet(){ $('#sheet').classList.remove('on'); clearInterval(timerH); CI = null; render(); }
+function elapsed(){ return Math.floor(((CI.done || Date.now()) - CI.t0) / 1000); }
+function tick(){ const el = $('#ci-timer'); if (!el || !CI) return; const s = elapsed(); el.className = 'timer ' + (s <= 60 ? 'g' : s <= 90 ? 'a' : 'r'); el.querySelector('span').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+function ciTotals(){
+  const g = roomGst(CI.rate), base = CI.rate * CI.nights, tax = Math.round(base * g) / 100, total = Math.round(base + tax);
+  const adv = CI.adv === 'full' ? total : CI.adv === 'half' ? Math.round(total / 2 / 100) * 100 : 0;
+  return {g, base, tax, total, adv, bal: total - adv};
+}
+function ciMissing(){
+  const m = [];
+  if (!CI.name.trim()) m.push(t('name'));
+  if (CI.phone.replace(/\D/g, '').length < 10) m.push(t('phone'));
+  const idOk = CI.idType === 'Aadhaar' ? CI.aadhaarState === 'valid' : CI.idType === 'Passport' ? CI.passport.trim().length >= 6 && CI.nat.trim() : CI.idno.trim().length >= 5;
+  if (!idOk) m.push(t('valid ID'));
+  if (!CI.consent) m.push(t('consent'));
+  return m;
+}
+function fakeQr(){
+  let s = 7, cells = '';
+  const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  for (let y = 0; y < 25; y++) for (let x = 0; x < 25; x++) {
+    const fin = (x < 7 && y < 7) || (x > 17 && y < 7) || (x < 7 && y > 17);
+    const on = fin ? ((x % 18 === 0 || x % 18 === 6 || y % 18 === 0 || y % 18 === 6) || (x % 18 >= 2 && x % 18 <= 4 && y % 18 >= 2 && y % 18 <= 4)) : rnd() > .5;
+    if (on) cells += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+  }
+  return `<svg viewBox="0 0 25 25" fill="#17201C" aria-label="UPI QR code">${cells}</svg>`;
+}
+function renderSheet(){
+  if (!CI) return;
+  const r = rooms.find(x => x.no === CI.no);
+  if (CI.done) {
+    const s = elapsed();
+    $('#sheet').innerHTML = `<div class="sh-body"><div class="success card"><div class="big">${ic('check', 'lg')}</div><h1 id="st">${t('Checked in')}: ${t('Room')} ${CI.no}</h1><p class="muted" style="margin-top:6px">${esc(CI.name)} · ${CI.nights} ${t('Nights')}</p>
+      <p style="margin:14px 0"><span class="timer ${s <= 60 ? 'g' : s <= 90 ? 'a' : 'r'}">${ic('clock')}<span>${t('Time taken')}: ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span></span></p>
+      <div class="row wrap" style="justify-content:center"><button class="btn" data-act="soon">${ic('print')}${t('Print registration card')}</button><button class="btn" data-act="soon">${ic('msg')}${t('Send welcome on WhatsApp')}</button></div>
+      <button class="btn primary lg" style="margin-top:16px" data-act="closesheet">${t('Back to rooms')}</button></div></div>`;
+    return;
+  }
+  const T = ciTotals(), missing = ciMissing();
+  const keepScroll = $('#sheet .sh-body')?.scrollTop || 0;
+  const idTypes = ['Aadhaar','Passport','Driving licence','Voter ID'];
+  const aField = () => {
+    const st = CI.aadhaarState;
+    const msg = st === 'valid' ? `<span class="ok">${ic('check')}${t('Number is valid. Only the last 4 digits will be saved.')}</span>`
+      : st === 'bad' ? `<span class="err">${ic('alert')}${t('This number has a typo. Please check the card again.')}</span>`
+      : st === 'short' ? `<span class="err">${ic('alert')}${t('Aadhaar numbers are 12 digits.')}</span>`
+      : `<span class="hint">${t('Type the 12 digits or scan the QR on the card.')}</span>`;
+    return `<div class="row wrap" style="align-items:flex-end">
+      <label class="field grow" style="min-width:240px">${t('Aadhaar number')}
+        <input class="inp big num ${st === 'valid' ? 'good' : st === 'bad' || st === 'short' ? 'bad' : ''}" id="ci-aadhaar" inputmode="numeric" autocomplete="off" maxlength="14" value="${esc(CI.masked || fmtA(CI.aadhaar))}" placeholder="0000 0000 0000" aria-describedby="a-msg">
+      </label>
+      <button class="btn lg" data-act="scanqr">${ic('qr')}${t('Scan Aadhaar QR')}</button>
+    </div>
+    <div id="a-msg" style="margin-top:6px" class="field">${msg}</div>
+    ${CI.qr === 'wait' ? `<div class="qrwait"><span class="spin"></span>${t('Waiting for scanner…')}</div>` : ''}
+    ${CI.qr === 'ok' ? `<div class="verified">${ic('shield')}<div><b>${t('QR signature verified (offline)')}</b><br><span class="small">${t('Details filled from the card.')} ${esc(CI.name)} · ${lang === 'hi' ? 'पुरुष' : 'Male'} · 1991 · ${esc(CI.city)}</span></div></div>` : ''}
+    <p class="xs muted" style="margin-top:8px">${ic('lock')} ${lang === 'hi' ? 'पूरा आधार नंबर कभी सेव नहीं होता।' : 'The full Aadhaar number is never stored.'} <a href="#" data-act="sample">${lang === 'hi' ? 'डेमो नंबर डालें' : 'Fill a demo number'}</a></p>`;
+  };
+  const idBody = CI.idType === 'Aadhaar' ? aField()
+    : CI.idType === 'Passport' ? `<div class="grid3"><label class="field">${t('Passport number')}<input class="inp" data-f="passport" value="${esc(CI.passport)}"></label><label class="field">${t('Nationality')}<input class="inp" data-f="nat" value="${esc(CI.nat)}" placeholder="GBR"></label><label class="field">${t('Visa number')}<input class="inp" data-f="visa" value="${esc(CI.visa)}"></label></div>
+       <div class="row wrap" style="margin-top:10px"><button class="btn" data-act="soon">${ic('idcard')}${lang === 'hi' ? 'पासपोर्ट MRZ स्कैन करें' : 'Scan passport MRZ'}</button></div>
+       <div class="note info" style="margin-top:10px">${ic('alert')}<span>${t('Foreign guest: we will prepare the Form C details for the FRRO portal.')}</span></div>`
+    : `<div class="row wrap" style="align-items:flex-end"><label class="field grow">${t('ID number')}<input class="inp" data-f="idno" value="${esc(CI.idno)}"></label><button class="btn lg" data-act="soon">${ic('idcard')}${t('Take photo of ID')}</button></div>`;
+  const plans = [['EP','Room only'],['CP','With breakfast'],['MAP','Breakfast + dinner']];
+  const freeRooms = rooms.filter(x => x.s === 'vac' || x.no === CI.no);
+  const stepper = (k, min) => `<div class="stepper"><button data-act="dec" data-k="${k}" data-min="${min}" aria-label="−">−</button><output class="num">${CI[k]}</output><button data-act="inc" data-k="${k}" aria-label="+">+</button></div>`;
+  const s1 = CI.name.trim() && CI.phone.replace(/\D/g, '').length >= 10;
+  const s2 = !missing.includes(t('valid ID'));
+  $('#sheet').innerHTML = `
+  <div class="sh-top">
+    <button class="btn ghost sm" data-act="closesheet" aria-label="${t('Cancel')}">${ic('back')}</button>
+    <h2 id="st" class="grow" style="font-size:18px">${CI.walkin ? t('Walk-in check in') : t('Check in')} · ${t('Room')} ${CI.no} <span class="muted small" style="font-weight:500">${esc(rtName(r.type))}</span></h2>
+    <span class="muted small">${t('Target 60 s')}</span><span class="timer g" id="ci-timer">${ic('clock')}<span>0:00</span></span>
+  </div>
+  <div class="sh-body"><div class="ci-wrap"><div>
+    <section class="sec ${s1 ? 'done' : ''}"><div class="sec-h"><span class="sec-n">${s1 ? ic('check') : 1}</span><h3>${t('Guest')}</h3></div>
+      <div class="grid2">
+        <label class="field">${t('Guest phone')}<input class="inp num" id="ci-phone" data-f="phone" inputmode="tel" value="${esc(CI.phone)}" placeholder="98370 12345" autocomplete="off"><span class="hint">${t('We look up returning guests by phone.')}</span></label>
+        <label class="field">${t('Full name')}<input class="inp" data-f="name" value="${esc(CI.name)}" autocomplete="off"></label>
+      </div>
+      ${CI.found ? `<div class="found">${ic('users')}<span class="grow"><b>${t('Returning guest')}:</b> ${esc(CI.found.name)}, ${esc(CI.found.city)}. ${lang === 'hi' ? 'पिछली बार मार्च 2026, कमरा 204' : 'Last stayed Mar 2026, room 204'}</span><button class="btn sm" data-act="usefound">${t('Use these details')}</button></div>` : ''}
+    </section>
+    <section class="sec ${s2 ? 'done' : ''}"><div class="sec-h"><span class="sec-n">${s2 ? ic('check') : 2}</span><h3>${t('ID proof')}</h3></div>
+      <div class="seg" role="group" aria-label="${t('ID proof')}" style="margin-bottom:12px">${idTypes.map(k => `<button data-act="idtype" data-v="${k}" aria-pressed="${CI.idType === k}">${t(k)}</button>`).join('')}</div>
+      ${idBody}
+    </section>
+    <section class="sec done"><div class="sec-h"><span class="sec-n">${ic('check')}</span><h3>${t('Stay')}</h3>
+      <label class="small muted row">${t('Change room')} <select class="inp" style="height:34px;width:auto" data-f="room">${freeRooms.map(x => `<option value="${x.no}" ${x.no === CI.no ? 'selected' : ''}>${x.no} · ${esc(rtName(x.type))}</option>`).join('')}</select></label></div>
+      <div class="row wrap" style="gap:18px">
+        <div class="field">${t('Nights')}${stepper('nights', 1)}</div>
+        <div class="field">${t('Adults')}${stepper('adults', 1)}</div>
+        <div class="field">${t('Children')}${stepper('children', 0)}</div>
+        <label class="field" style="width:150px">${t('Rate a night')}<input class="inp num" data-f="rate" inputmode="numeric" value="${CI.rate}"></label>
+      </div>
+      <div class="field" style="margin-top:12px">${t('Meal plan')}<div class="seg">${plans.map(([k, l]) => `<button data-act="plan" data-v="${k}" aria-pressed="${CI.plan === k}">${t(l)} <small class="num">${inr.format(RT[r.type].r[k])}</small></button>`).join('')}</div></div>
+    </section>
+    <section class="sec done"><div class="sec-h"><span class="sec-n">${ic('check')}</span><h3>${t('Advance')}</h3></div>
+      <div class="row wrap" style="gap:16px">
+        <div class="seg">${[['full','Full stay'],['half','50%'],['none','None']].map(([k, l]) => `<button data-act="adv" data-v="${k}" aria-pressed="${CI.adv === k}">${t(l)}</button>`).join('')}</div>
+        <div class="seg">${['Cash','UPI','Card'].map(k => `<button data-act="mode" data-v="${k}" aria-pressed="${CI.mode === k}">${t(k)}</button>`).join('')}</div>
+      </div>
+      ${CI.mode === 'UPI' && T.adv > 0 ? `<div class="upi">${fakeQr()}<div><b class="num" style="font-size:20px">${inr.format(T.adv)}</b><p class="small muted">${t('Guest scans with any UPI app. Payment shows here automatically.')}</p><p class="xs muted" style="margin-top:4px">pineridge@okaxis</p></div></div>` : ''}
+    </section>
+    <section class="sec ${CI.consent ? 'done' : ''}"><div class="sec-h"><span class="sec-n">${CI.consent ? ic('check') : 5}</span><h3>${t('Consent')}</h3></div>
+      <label class="consent"><input type="checkbox" data-f="consent" ${CI.consent ? 'checked' : ''}><span>${t('Guest agrees that their ID details are kept for police and government records as the law requires, and the ID photo is deleted 30 days after checkout.')}</span></label>
+      <label class="consent" style="padding-top:0"><input type="checkbox" data-f="marketing" ${CI.marketing ? 'checked' : ''}><span class="muted">${t('Send offers on WhatsApp (optional)')}</span></label>
+    </section>
+  </div>
+  <aside class="summary"><div class="card">
+    <h3 style="margin-bottom:8px">${t('Summary')}</h3>
+    <div class="sum-line"><span>${t('Room')} ${CI.no} · ${CI.nights} × ${inr.format(CI.rate)}</span><span class="num">${inr.format(T.base)}</span></div>
+    <div class="sum-line"><span>${t('GST')} ${T.g}% <span class="muted xs">(${T.g === 5 ? (lang === 'hi' ? '₹7,500 तक/रात' : 'up to ₹7,500/night') : (lang === 'hi' ? '₹7,500 से ऊपर/रात' : 'above ₹7,500/night')})</span></span><span class="num">${inr2.format(T.tax)}</span></div>
+    <div class="sum-line tot"><span>${t('Total')}</span><span class="num">${inr.format(T.total)}</span></div>
+    <div class="sum-line"><span>${t('Advance now')} · ${t(CI.mode)}</span><span class="num">${inr.format(T.adv)}</span></div>
+    <div class="sum-line"><span>${t('Still to collect')}</span><span class="num" style="color:${T.bal ? 'var(--red)' : 'var(--vac)'};font-weight:700">${inr.format(T.bal)}</span></div>
+    <button class="btn primary lg" style="width:100%;margin-top:12px" data-act="docheckin" aria-disabled="${missing.length > 0}">${ic('key')}${t('Check in')}${T.adv ? ' · ' + inr.format(T.adv) : ''}</button>
+    ${missing.length ? `<p class="missing">${t('Still needed')}: <b>${missing.join(', ')}</b></p>` : `<p class="missing">${lang === 'hi' ? 'सब तैयार है। Enter दबाएँ।' : 'All set. Press Enter.'}</p>`}
+  </div></aside>
+  </div></div>`;
+  $('#sheet .sh-body').scrollTop = keepScroll;
+  tick();
+}
+const fmtA = d => d.replace(/\D/g, '').slice(0, 12).replace(/(\d{4})(?=\d)/g, '$1 ');
+function onAadhaarInput(el){
+  const d = el.value.replace(/\D/g, '').slice(0, 12);
+  CI.masked = ''; CI.qr = CI.qr === 'ok' ? 'idle' : CI.qr; CI.aadhaar = d;
+  el.value = fmtA(d);
+  CI.aadhaarState = d.length < 12 ? 'empty' : aadhaarValid(d) ? 'valid' : 'bad';
+  if (CI.aadhaarState === 'valid') { maskAadhaar(); renderSheet(); return; } // done: leave the field so it stays masked
+  refreshSheetKeepFocus('ci-aadhaar');
+}
+function maskAadhaar(){ CI.masked = 'XXXX XXXX ' + CI.aadhaar.slice(-4); CI.aadhaar = ''; /* full number dropped from memory */ }
+function refreshSheetKeepFocus(id){
+  const el = document.getElementById(id); const pos = el?.selectionStart;
+  renderSheet();
+  const n = document.getElementById(id); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch(e) {} }
+}
+
+/* ---------- admin ---------- */
+const SETUP = {
+  done:[true,false,false,false,false,false,false],
+  prop:{name:'Hotel Pine Ridge', addr:'Camel’s Back Road, Mussoorie, Uttarakhand 248179', phone:'+91 135 263 0000', checkout:'11:00'},
+  regime:'regular', gstin:DEMO_GSTIN, prefix:'PR', series:'{prefix}/{fy}/{n}',
+  rooms:{range:'', type:'DLX', list:[]},
+  rates:JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(RT).map(([k, v]) => [k, {...v.r}])))),
+  staff:[{name:'Ramesh Thapa', phone:'98370 10001', role:'Front desk', pin:true},{name:'Sunil Rana', phone:'98370 10002', role:'Captain', pin:false},{name:'Kamla Devi', phone:'98370 10003', role:'Housekeeping', pin:false}],
+  newRole:'Front desk'
+};
+SETUP.rooms.list = rooms.map(r => ({no:r.no, type:r.type}));
+const HISTORY = [
+  {who:'Mr. Negi (Owner)', what:'Changed Deluxe “with breakfast” rate', from:'₹4,100', to:'₹4,300', when:'Today 09:12'},
+  {who:'Ramesh Thapa', what:'Added room 305 (Suite)', from:'', to:'', when:'Yesterday 18:40'},
+  {who:'Cynatech support', what:'Viewed settings (support access, reason: printer setup)', from:'', to:'', when:'28 Oct 16:05'}
+];
+const STEPS = ['Property','GST & invoices','Rooms','Rates','Staff','Printers & devices','Go live'];
+const fy = () => '26-27';
+function invNo(n = 1){ return SETUP.series.replace('{prefix}', SETUP.prefix || 'INV').replace('{fy}', fy()).replace('{n}', String(n).padStart(4, '0')); }
+
+function renderAdmin(){
+  const nav = [['home','Home','home'],['setup','Setup','check'],['rates','Rooms & rates','bed'],['staff','Staff','users'],['menu','Menu','food'],['gst','Billing & GST','receipt'],['devices','Devices','devices'],['controls','Controls','shield'],['privacy','Data & privacy','lock'],['history','Change history','history']];
+  const left = SETUP.done.filter(x => !x).length;
+  const side = `<nav class="anav" aria-label="Admin">${nav.map(([k, l, i], idx) => `${idx === 4 || idx === 9 ? '<hr>' : ''}<a href="#admin/${k}" ${S.adminTab === k ? 'aria-current="page"' : ''}>${ic(i)}${t(l)}${k === 'setup' && left ? `<span class="badge">${left}</span>` : ''}</a>`).join('')}</nav>`;
+  let body;
+  if (S.adminTab === 'home') body = adminHome(left);
+  else if (S.adminTab === 'setup') body = adminSetup();
+  else if (S.adminTab === 'history') body = adminHistory();
+  else body = placeholder();
+  $('#app').innerHTML = `<div class="layout-admin">${side}<div class="amain">${body}</div></div>`;
+}
+function adminHome(left){
+  const pct = Math.round((7 - left) / 7 * 100);
+  const tasks = [
+    ['alert','var(--due)', lang === 'hi' ? '2 स्टाफ़ का PIN नहीं बना' : '2 staff have no PIN yet', lang === 'hi' ? 'PIN के बिना वे साझा डेस्क पर लॉगिन नहीं कर सकते।' : "They can't sign in on the shared desk PC without one.", lang === 'hi' ? 'PIN सेट करें' : 'Set PINs', 'setup:4'],
+    ['rupee','var(--arr)', lang === 'hi' ? 'लॉन्ग वीकेंड के रेट नहीं बने (6–8 नवंबर)' : 'Long-weekend rates not set (6–8 Nov)', lang === 'hi' ? 'पिछले साल इन तारीख़ों पर 100% ऑक्यूपेंसी थी।' : 'You were 100% full on these dates last year.', lang === 'hi' ? 'रेट सेट करें' : 'Set rates', 'setup:3'],
+    ['print','var(--red)', lang === 'hi' ? 'तंदूर का KOT प्रिंटर ऑफ़लाइन' : 'Tandoor KOT printer is offline', lang === 'hi' ? '20 मिनट से जवाब नहीं। KOT किचन प्रिंटर पर जा रहे हैं।' : 'No response for 20 min. KOTs are going to the kitchen printer instead.', lang === 'hi' ? 'टेस्ट प्रिंट' : 'Test print', 'setup:5'],
+    ['server','var(--pine)', S.mode === 'local' ? (lang === 'hi' ? 'आख़िरी क्लाउड बैकअप 26 घंटे पहले' : 'Last cloud backup 26 h ago') : (lang === 'hi' ? 'बैकअप ठीक है' : 'Backups are healthy'), S.mode === 'local' ? (lang === 'hi' ? 'इंटरनेट मिलते ही अपने आप बैकअप होगा।' : 'It backs up automatically as soon as the internet is back.') : (lang === 'hi' ? 'आख़िरी बैकअप आज 03:00, जाँचा गया।' : 'Last backup today 03:00, verified.'), lang === 'hi' ? 'विवरण' : 'Details', 'soon']
+  ];
+  return `<div class="row wrap" style="margin-bottom:16px"><div class="grow"><h1>${lang === 'hi' ? 'नमस्ते, नेगी जी' : 'Good morning, Mr. Negi'}</h1><p class="muted">Hotel Pine Ridge · ${lang === 'hi' ? 'आज 14/17 कमरे बिके' : '14 of 17 rooms sold tonight'}</p></div></div>
+  ${left ? `<div class="card" style="margin-bottom:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div class="grow" style="min-width:240px"><h3>${t('Finish setup')}: ${left} ${t('steps left')}</h3><div class="progress" style="margin:8px 0"><i style="width:${pct}%"></i></div><p class="small muted">${lang === 'hi' ? 'ज़्यादातर होटल 30 मिनट में पूरा कर लेते हैं। सब बाद में बदला जा सकता है।' : 'Most hotels finish in under 30 minutes. Everything can be changed later.'}</p></div><a class="btn primary" href="#admin/setup">${t('Continue setup')} ${ic('arrow')}</a></div>` : ''}
+  <h2 style="margin-bottom:10px">${t('Things that need you')}</h2>
+  <div class="tasks">${tasks.map(([i, c, h, p, b, go]) => `<div class="card task" style="--c:${c}"><div class="row">${ic(i, 'lg')}<h3 class="grow" style="font-size:15.5px">${esc(h)}</h3></div><p class="small muted">${esc(p)}</p><div><button class="btn sm" data-act="go" data-v="${go}">${esc(b)}</button></div></div>`).join('')}</div>`;
+}
+function adminHistory(){
+  return `<h1 style="margin-bottom:4px">${t('Change history')}</h1><p class="muted" style="margin-bottom:14px">${lang === 'hi' ? 'हर सेटिंग बदलाव: किसने, कब, क्या बदला। कुछ भी वापस लिया जा सकता है।' : 'Every settings change: who, when, before and after. Anything can be undone.'}</p>
+  <div class="card"><ul class="list hist">${HISTORY.map((h, i) => `<li><span class="avatar" style="width:28px;height:28px;font-size:12px">${h.who[0]}</span><span class="grow"><b>${esc(h.who)}</b> · <span class="muted small">${h.when}</span><br>${esc(h.what)}${h.from ? ` <span class="muted">${esc(h.from)} → </span><b>${esc(h.to)}</b>` : ''}</span>${h.from ? `<button class="btn sm" data-act="undohist" data-i="${i}">${ic('undo')}${t('Undo')}</button>` : ''}</li>`).join('')}</ul></div>`;
+}
+function adminSetup(){
+  const st = S.step;
+  const stepsNav = `<ol class="steps">${STEPS.map((l, i) => `<li class="${SETUP.done[i] ? 'done' : ''}"><button data-act="step" data-i="${i}" ${st === i ? 'aria-current="step"' : ''}><span class="sn">${SETUP.done[i] ? ic('check') : i + 1}</span>${t(l)}</button></li>`).join('')}</ol>`;
+  let form = '', prev = '';
+  if (st === 0) {
+    form = `<h2>${t('Property')}</h2><p class="muted" style="margin:4px 0 16px">${lang === 'hi' ? 'यह जानकारी इनवॉइस और रजिस्ट्रेशन कार्ड पर छपेगी।' : 'This appears on invoices and registration cards.'}</p>
+    <div class="stack"><label class="field">${lang === 'hi' ? 'होटल का नाम' : 'Hotel name'}<input class="inp" data-s="prop.name" value="${esc(SETUP.prop.name)}"></label>
+    <label class="field">${lang === 'hi' ? 'पता' : 'Address'}<input class="inp" data-s="prop.addr" value="${esc(SETUP.prop.addr)}"></label>
+    <div class="grid2"><label class="field">${t('Phone')}<input class="inp" data-s="prop.phone" value="${esc(SETUP.prop.phone)}"></label><label class="field">${lang === 'hi' ? 'चेक-आउट समय' : 'Checkout time'}<input class="inp" type="time" data-s="prop.checkout" value="${SETUP.prop.checkout}"></label></div></div>`;
+    prev = invoicePreview();
+  } else if (st === 1) {
+    const g = SETUP.gstin.toUpperCase(), gOk = gstinValid(g), gLen = g.length === 15;
+    const regimes = [['regular', lang === 'hi' ? 'नियमित GST' : 'Regular GST', lang === 'hi' ? 'GST वसूलते हैं, टैक्स इनवॉइस देते हैं' : 'You charge GST and issue tax invoices'],
+                     ['composition', lang === 'hi' ? 'कंपोज़िशन' : 'Composition', lang === 'hi' ? 'GST नहीं वसूलते, बिल ऑफ़ सप्लाई' : 'No GST on bills; bill of supply'],
+                     ['unregistered', lang === 'hi' ? 'GST रजिस्टर्ड नहीं' : 'Not GST registered', lang === 'hi' ? 'छोटे होमस्टे के लिए' : 'Common for small homestays']];
+    form = `<h2>${t('GST & invoices')}</h2><p class="muted" style="margin:4px 0 16px">${lang === 'hi' ? 'GST रेट सिस्टम अपने आप लगाता है। अपने CA से पुष्टि करें।' : 'The system applies GST rates automatically. Confirm these settings with your CA.'}</p>
+    <div class="field">${lang === 'hi' ? 'आपका GST प्रकार' : 'How are you registered?'}<div class="radio-cards">${regimes.map(([k, l, d]) => `<button class="rc" data-act="regime" data-v="${k}" aria-pressed="${SETUP.regime === k}"><b>${l}</b><span>${d}</span></button>`).join('')}</div></div>
+    ${SETUP.regime !== 'unregistered' ? `<label class="field" style="margin-top:14px">GSTIN<input class="inp num ${gLen ? (gOk ? 'good' : 'bad') : ''}" id="gstin" data-s="gstin" maxlength="15" value="${esc(g)}" style="text-transform:uppercase;letter-spacing:.06em">
+      ${gLen ? (gOk ? `<span class="ok">${ic('check')}${lang === 'hi' ? 'GSTIN सही है' : 'GSTIN is valid'} · ${STATES[g.slice(0, 2)] || '?'} (${g.slice(0, 2)})</span>` : `<span class="err">${ic('alert')}${lang === 'hi' ? 'GSTIN का आख़िरी अक्षर मेल नहीं खाता। टाइपिंग जाँचें।' : "The GSTIN check character doesn't match. Check for a typo."}</span>`) : `<span class="hint">${lang === 'hi' ? '15 अक्षर, GST सर्टिफ़िकेट पर लिखा है' : '15 characters, printed on your GST certificate'}</span>`}</label>` : ''}
+    <div class="grid2" style="margin-top:14px"><label class="field">${lang === 'hi' ? 'इनवॉइस प्रीफ़िक्स' : 'Invoice prefix'}<input class="inp" id="prefix" data-s="prefix" maxlength="5" value="${esc(SETUP.prefix)}" style="text-transform:uppercase"><span class="hint">${lang === 'hi' ? 'पहला इनवॉइस' : 'First invoice'}: <b class="num">${esc(invNo(1))}</b> (${invNo(1).length}/16)</span></label>
+    <div class="field">${lang === 'hi' ? 'नंबरिंग' : 'Numbering'}<span class="hint" style="margin-top:6px">${lang === 'hi' ? 'हर वित्तीय वर्ष (1 अप्रैल) को 0001 से दोबारा शुरू। कोई नंबर नहीं छूटता।' : 'Restarts at 0001 every financial year (1 April). No gaps, ever.'}</span></div></div>
+    ${SETUP.regime === 'regular' ? `<div class="note info" style="margin-top:14px">${ic('alert')}<span>${lang === 'hi' ? 'दूसरे राज्य की कंपनी का GSTIN हो तब भी कमरे पर CGST+SGST लगता है, क्योंकि सप्लाई का स्थान होटल है। सिस्टम यह अपने आप करता है।' : "Even when a company from another state gives its GSTIN, rooms get CGST+SGST, because the place of supply is the hotel. The system handles this for you."}</span></div>` : ''}`;
+    prev = invoicePreview(true);
+  } else if (st === 2) {
+    const L = SETUP.rooms.list, by = Object.keys(RT).map(k => [k, L.filter(x => x.type === k)]);
+    form = `<h2>${t('Rooms')}</h2><p class="muted" style="margin:4px 0 16px">${lang === 'hi' ? 'एक साथ कई कमरे जोड़ें, जैसे “101-110”।' : 'Add many rooms at once, like “101-110”.'}</p>
+    <div class="row wrap" style="align-items:flex-end"><label class="field" style="width:180px">${lang === 'hi' ? 'कमरा नंबर' : 'Room numbers'}<input class="inp num" id="rrange" placeholder="401-406" value="${esc(SETUP.rooms.range)}"></label>
+    <label class="field" style="width:220px">${lang === 'hi' ? 'प्रकार' : 'Type'}<select class="inp" id="rtype">${Object.keys(RT).map(k => `<option value="${k}" ${SETUP.rooms.type === k ? 'selected' : ''}>${esc(rtName(k))}</option>`).join('')}</select></label>
+    <button class="btn primary" data-act="addrooms">${ic('plus')}${lang === 'hi' ? 'जोड़ें' : 'Add'}</button></div>
+    <div class="stack" style="margin-top:16px">${by.map(([k, list]) => `<div><div class="row" style="margin-bottom:6px"><b>${esc(rtName(k))}</b><span class="muted small">${list.length} ${lang === 'hi' ? 'कमरे' : 'rooms'}</span></div><div class="chips">${list.map(x => `<span class="chip">${x.no}<button data-act="delroom" data-no="${x.no}" aria-label="Remove ${x.no}">${ic('x')}</button></span>`).join('') || `<span class="muted small">—</span>`}</div></div>`).join('')}</div>`;
+    prev = `<div class="lbl">${ic('bed')}${t('Live preview')} · ${lang === 'hi' ? 'रूम रैक' : 'Room rack'}</div><div class="card" style="padding:12px"><div class="tiles" style="grid-template-columns:repeat(3,1fr);gap:6px">${L.slice(0, 12).map(x => `<div class="tile s-vac" style="min-height:62px;padding:6px 8px 6px 12px;box-shadow:none"><span class="no" style="font-size:16px">${x.no}</span><span class="ty">${esc(rtName(x.type))}</span></div>`).join('')}</div><p class="small muted" style="margin-top:8px">${L.length} ${lang === 'hi' ? 'कमरे कुल' : 'rooms in total'}</p></div>`;
+  } else if (st === 3) {
+    const high = Object.values(SETUP.rates).some(p => Object.values(p).some(v => +v > 7500));
+    form = `<h2>${t('Rates')}</h2><p class="muted" style="margin:4px 0 16px">${lang === 'hi' ? 'एक रात का किराया, GST से पहले। GST रेट अपने आप दिखता है।' : 'Price per night before GST. The GST rate is shown automatically.'}</p>
+    <div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>${lang === 'hi' ? 'कमरे का प्रकार' : 'Room type'}</th><th>${t('Room only')} (EP)</th><th>${t('With breakfast')} (CP)</th><th>${t('Breakfast + dinner')} (MAP)</th></tr></thead><tbody>
+    ${Object.keys(RT).map(k => `<tr><td><b>${esc(rtName(k))}</b></td>${['EP','CP','MAP'].map(p => { const v = +SETUP.rates[k][p]; return `<td><input class="inp num" data-rate="${k}.${p}" value="${v}" inputmode="numeric" style="width:110px"><div class="xs ${v > 7500 ? '' : 'muted'}" style="${v > 7500 ? 'color:var(--due);font-weight:700' : ''}">GST ${roomGst(v)}%</div></td>`; }).join('')}</tr>`).join('')}
+    </tbody></table></div>
+    ${high ? `<div class="note warn" style="margin-top:14px">${ic('alert')}<span>${lang === 'hi' ? '₹7,500 से ऊपर के कमरे पर 18% GST लगता है। साथ ही, अगर इस वित्तीय वर्ष में किसी कमरे का किराया ₹7,500 से ऊपर गया, तो अगले वर्ष से आपके रेस्टोरेंट पर भी 18% GST लग सकता है ("specified premises")। अपने CA से पुष्टि करें।' : 'Rooms above ₹7,500 a night get 18% GST. Also: if any room sells above ₹7,500 this financial year, your restaurant may be charged 18% GST from next year ("specified premises"). Confirm with your CA.'}</span></div>` : ''}`;
+    const k = 'STE', v = +SETUP.rates[k].CP;
+    prev = `<div class="lbl">${ic('receipt')}${t('Live preview')} · ${lang === 'hi' ? 'मेहमान को क्या दिखेगा' : 'What the guest pays'}</div><div class="card"><p class="small muted">${esc(rtName(k))} · ${t('With breakfast')} · 2 ${t('Nights')}</p>
+      <div class="sum-line"><span>2 × ${inr.format(v)}</span><span class="num">${inr.format(v * 2)}</span></div><div class="sum-line"><span>GST ${roomGst(v)}%</span><span class="num">${inr2.format(v * 2 * roomGst(v) / 100)}</span></div><div class="sum-line tot"><span>${t('Total')}</span><span class="num">${inr.format(Math.round(v * 2 * (1 + roomGst(v) / 100)))}</span></div></div>`;
+  } else if (st === 4) {
+    const ROLES = [['Front desk', lang === 'hi' ? 'चेक-इन, बुकिंग, बिल' : 'Check-in, bookings, bills'],['Manager', lang === 'hi' ? 'छूट और रिफ़ंड मंज़ूर करें' : 'Approves discounts & refunds'],['Captain', lang === 'hi' ? 'टेबल पर ऑर्डर' : 'Takes table orders'],['Kitchen', lang === 'hi' ? 'KOT देखें, तैयार मार्क करें' : 'Sees KOTs, marks ready'],['Housekeeping', lang === 'hi' ? 'कमरे साफ़ मार्क करें' : 'Marks rooms clean'],['Accountant', lang === 'hi' ? 'रिपोर्ट और Tally एक्सपोर्ट' : 'Reports & Tally export']];
+    form = `<h2>${t('Staff')}</h2><p class="muted" style="margin:4px 0 16px">${lang === 'hi' ? 'व्यक्ति को फ़ोन नंबर से जोड़ें और भूमिका चुनें। एक व्यक्ति की कई भूमिकाएँ हो सकती हैं।' : 'Add a person by phone number and pick what they do. One person can have several roles.'}</p>
+    <div class="card" style="padding:0 16px"><ul class="list">${SETUP.staff.map((p, i) => `<li><span class="avatar" style="width:30px;height:30px;font-size:12px">${p.name[0]}</span><span class="grow"><b>${esc(p.name)}</b><br><span class="muted small num">${esc(p.phone)}</span></span><span class="tag t-pine">${esc(p.role)}</span>${p.pin ? `<span class="tag t-vac">${ic('check')}PIN</span>` : `<button class="btn sm" data-act="setpin" data-i="${i}">${ic('key')}${lang === 'hi' ? 'PIN सेट करें' : 'Set PIN'}</button>`}</li>`).join('')}</ul></div>
+    <h3 style="margin:18px 0 8px">${lang === 'hi' ? 'नया व्यक्ति जोड़ें' : 'Add a person'}</h3>
+    <div class="grid2"><label class="field">${t('Full name')}<input class="inp" id="sname"></label><label class="field">${t('Phone')}<input class="inp num" id="sphone" inputmode="tel"></label></div>
+    <div class="roles" style="margin-top:10px">${ROLES.map(([r, d]) => `<button class="rc" data-act="role" data-v="${r}" aria-pressed="${SETUP.newRole === r}"><b>${r}</b><span>${d}</span></button>`).join('')}</div>
+    <button class="btn" style="margin-top:10px" data-act="addstaff">${ic('plus')}${lang === 'hi' ? 'जोड़ें' : 'Add person'}</button>`;
+    prev = `<div class="lbl">${ic('shield')}${lang === 'hi' ? '“' + SETUP.newRole + '” क्या कर सकते हैं' : 'What “' + SETUP.newRole + '” can do'}</div><div class="card small">${rolePreview(SETUP.newRole)}</div>`;
+  } else if (st === 5) {
+    form = `<h2>${t('Printers & devices')}</h2><p class="muted" style="margin:4px 0 16px">${lang === 'hi' ? 'फ़ोन और टैबलेट को QR स्कैन करके जोड़ें। पासवर्ड टाइप करने की ज़रूरत नहीं।' : 'Pair phones and tablets by scanning a QR. No passwords to type.'}</p>
+    <div class="grid2"><div class="card"><h3 style="margin-bottom:8px">${lang === 'hi' ? 'नया डिवाइस जोड़ें' : 'Pair a device'}</h3><div class="row" style="gap:14px"><div style="width:110px">${fakeQr()}</div><p class="small muted">${lang === 'hi' ? 'कैप्टन, किचन या हाउसकीपिंग फ़ोन पर Pahuna ऐप खोलें और यह QR स्कैन करें। कोड 10 मिनट में बदल जाता है।' : 'Open the Pahuna app on the captain, kitchen or housekeeping phone and scan this. The code changes every 10 minutes.'}</p></div></div>
+    <div class="card"><h3 style="margin-bottom:8px">${S.mode === 'local' ? t('Local server') : 'Pahuna Hub'}</h3><p class="small"><span class="tag t-vac">${ic('check')}${lang === 'hi' ? 'जुड़ा हुआ' : 'Connected'}</span> ${S.mode === 'local' ? 'Front-desk PC · i3, 8 GB' : 'Front-desk PC'}</p><p class="small muted" style="margin-top:6px">${S.mode === 'local' ? (lang === 'hi' ? 'क्लाउड बैकअप: इंटरनेट मिलते ही अपने आप।' : 'Cloud backup: automatic whenever online.') : (lang === 'hi' ? 'प्रिंटिंग इसी के ज़रिए होती है।' : 'Printing goes through this.')}</p></div></div>
+    <div class="card" style="margin-top:12px;padding:0 16px"><ul class="list">${[['Kitchen','KOT · 192.168.1.50',true],['Tandoor','KOT · 192.168.1.51',false],['Front desk','Bills · USB',true]].map(([n, a, ok]) => `<li>${ic('print')}<span class="grow"><b>${n}</b><br><span class="muted small num">${a}</span></span>${ok ? `<span class="tag t-vac">${ic('check')}${lang === 'hi' ? 'ठीक' : 'Ready'}</span>` : `<span class="tag t-red">${ic('alert')}${lang === 'hi' ? 'ऑफ़लाइन' : 'Offline'}</span>`}<button class="btn sm" data-act="testprint" data-v="${n}">${lang === 'hi' ? 'टेस्ट प्रिंट' : 'Test print'}</button></li>`).join('')}</ul></div>`;
+    prev = `<div class="lbl">${ic('print')}${t('Live preview')} · KOT</div><div class="paper" style="font-family:ui-monospace,Consolas,monospace;max-width:260px"><div style="text-align:center;font-weight:800">KOT #0142 · TANDOOR</div><div style="text-align:center">${lang === 'hi' ? 'टेबल 4 · सुनील · 20:41' : 'Table 4 · Sunil · 20:41'}</div><hr style="border:0;border-top:1px dashed #999"><div>2 × ${lang === 'hi' ? 'बटर नान' : 'Butter naan'}</div><div>1 × ${lang === 'hi' ? 'पनीर टिक्का' : 'Paneer tikka'}<br>&nbsp;&nbsp;» ${lang === 'hi' ? 'प्याज़ नहीं, कम तीखा' : 'no onion, less spicy'}</div><hr style="border:0;border-top:1px dashed #999"><div class="xs" style="text-align:center">${lang === 'hi' ? 'हिंदी KOT इमेज के रूप में प्रिंट होता है' : 'Hindi KOTs print as an image'}</div></div>`;
+  } else {
+    const items = STEPS.slice(0, 6).map((l, i) => [l, SETUP.done[i]]);
+    form = `<h2>${t('Go live')}</h2><p class="muted" style="margin:4px 0 16px">${lang === 'hi' ? 'शुरू करने से पहले आख़िरी जाँच।' : 'A last check before you start.'}</p>
+    <div class="card" style="padding:0 16px"><ul class="list">${items.map(([l, ok], i) => `<li>${ok ? `<span class="tag t-vac">${ic('check')}</span>` : `<span class="tag t-dueout">${ic('alert')}</span>`}<span class="grow">${t(l)}</span>${ok ? '' : `<button class="btn sm" data-act="step" data-i="${i}">${lang === 'hi' ? 'पूरा करें' : 'Finish'}</button>`}</li>`).join('')}</ul></div>
+    <div class="note info" style="margin-top:14px">${ic('alert')}<span>${lang === 'hi' ? 'सुझाव: पहले हफ़्ते पुराने रजिस्टर के साथ-साथ चलाएँ। डेमो डेटा एक क्लिक में हटता है।' : 'Tip: run alongside your old register for the first week. Demo data is removed in one click.'}</span></div>`;
+    prev = `<div class="lbl">${ic('check')}${lang === 'hi' ? 'तैयार?' : 'Ready?'}</div><div class="card"><p class="small">${SETUP.done.slice(0, 6).filter(Boolean).length} / 6 ${lang === 'hi' ? 'चरण पूरे' : 'steps done'}</p><button class="btn primary" style="margin-top:10px;width:100%" data-act="golive" aria-disabled="${SETUP.done.slice(0, 6).some(x => !x)}">${t('Go live')}</button></div>`;
+  }
+  const foot = `<div class="wiz-foot"><button class="btn" data-act="step" data-i="${Math.max(0, st - 1)}" ${st === 0 ? 'style="visibility:hidden"' : ''}>${ic('back')}${t('Back')}</button>${st < 6 ? `<button class="btn primary" data-act="savestep">${t('Save and continue')} ${ic('arrow')}</button>` : ''}</div>`;
+  return `<div class="row" style="margin-bottom:14px"><h1 class="grow">${t('Setup')}</h1><span class="muted small">${lang === 'hi' ? 'सब कुछ बाद में बदला जा सकता है' : 'Everything can be changed later'}</span></div>
+  <div class="wiz">${stepsNav}<div class="card">${form}${foot}</div><div class="preview">${prev}</div></div>`;
+}
+function rolePreview(r){
+  const can = {'Front desk':['Check guests in and out','Take bookings and advances','Print bills and invoices'],'Manager':['Everything front desk can do','Approve discounts, voids and refunds with PIN','Close the day and see cash'],'Captain':['Take table and room-service orders','Send KOTs and print bills','Post bills to a room (with confirmation)'],'Kitchen':['See KOTs for their station','Mark dishes ready or out of stock'],'Housekeeping':['See rooms to clean, in priority order','Mark rooms clean, report repairs'],'Accountant':['See reports and GST registers','Export to Tally']}[r] || [];
+  const cannot = {'Front desk':['Give discounts above 10% without a manager PIN','See the owner dashboard'],'Captain':['Cancel a KOT without a manager PIN','See room guests’ ID details'],'Housekeeping':['See bills or guest ID details'],'Kitchen':['See bills'],'Accountant':['Change bills or rates'],'Manager':['Change GST rules (owner only)']}[r] || [];
+  return `<p style="font-weight:700;margin-bottom:4px">${lang === 'hi' ? 'कर सकते हैं' : 'Can'}</p>${can.map(x => `<div class="row" style="align-items:flex-start;margin-bottom:4px"><span style="color:var(--vac)">${ic('check')}</span>${x}</div>`).join('')}<p style="font-weight:700;margin:10px 0 4px">${lang === 'hi' ? 'नहीं कर सकते' : 'Cannot'}</p>${cannot.map(x => `<div class="row" style="align-items:flex-start;margin-bottom:4px"><span style="color:var(--red)">${ic('x')}</span>${x}</div>`).join('')}`;
+}
+function invoicePreview(focusTax){
+  const reg = SETUP.regime, rate = 3900, n = 2, base = rate * n, g = roomGst(rate), tax = reg === 'regular' ? base * g / 100 : 0;
+  const title = reg === 'regular' ? (lang === 'hi' ? 'टैक्स इनवॉइस' : 'Tax invoice') : (lang === 'hi' ? 'बिल ऑफ़ सप्लाई' : 'Bill of supply');
+  return `<div class="lbl">${ic('receipt')}${t('Live preview')} · ${lang === 'hi' ? 'इनवॉइस' : 'Invoice'}</div>
+  <div class="paper"><div class="row" style="align-items:flex-start"><div class="grow"><h4>${esc(SETUP.prop.name)}</h4><div style="color:#56635D">${esc(SETUP.prop.addr)}${reg !== 'unregistered' ? `<br>GSTIN ${esc(SETUP.gstin.toUpperCase())}` : ''}</div></div><div style="text-align:right"><b>${title}</b><div class="num">${esc(invNo(1))}</div><div>30-10-2026</div></div></div>
+  <table><thead><tr><th>${lang === 'hi' ? 'विवरण' : 'Description'}</th><th>SAC</th><th class="r">${lang === 'hi' ? 'राशि' : 'Taxable'}</th>${reg === 'regular' ? '<th class="r">CGST</th><th class="r">SGST</th>' : ''}</tr></thead><tbody>
+  <tr><td>Deluxe, ${n} ${lang === 'hi' ? 'रातें' : 'nights'} × ₹3,900</td><td>996311</td><td class="r">${inr2.format(base)}</td>${reg === 'regular' ? `<td class="r">${inr2.format(tax / 2)}<br><span style="color:#56635D">${g / 2}%</span></td><td class="r">${inr2.format(tax / 2)}<br><span style="color:#56635D">${g / 2}%</span></td>` : ''}</tr>
+  <tr class="tot"><td colspan="2">${t('Total')}</td><td class="r" colspan="${reg === 'regular' ? 3 : 1}">${inr.format(Math.round(base + tax))}</td></tr></tbody></table>
+  ${reg === 'composition' ? `<p style="margin-top:8px;color:#56635D">${lang === 'hi' ? 'कंपोज़िशन करदाता, सप्लाई पर टैक्स वसूलने का पात्र नहीं।' : 'Composition taxable person, not eligible to collect tax on supplies.'}</p>` : ''}
+  ${focusTax && reg === 'regular' ? `<p style="margin-top:8px;color:#56635D">${lang === 'hi' ? 'सप्लाई का स्थान: उत्तराखंड (05)' : 'Place of supply: Uttarakhand (05)'}</p>` : ''}</div>`;
+}
+
+/* ---------- design system page ---------- */
+function renderUI(){
+  const sw = [['--pine','Pine (brand)'],['--vac','Ready'],['--occ','Occupied'],['--due','Leaving today'],['--arr','Arriving today'],['--dirty','Needs cleaning'],['--ooo','Out of order'],['--red','Error / owed']];
+  const demoRooms = [{no:'101',type:'STD',floor:'1',s:'vac'},{no:'102',type:'DLX',floor:'1',s:'occ',guest:'Anjali Rawat',night:2,of:3},{no:'103',type:'DLX',floor:'1',s:'dueout',guest:'Vikram Joshi'},{no:'104',type:'PRM',floor:'1',s:'arr',guest:'Arjun Kapoor'},{no:'105',type:'STD',floor:'1',s:'dirty',leftAt:'10:40'},{no:'106',type:'STE',floor:'1',s:'ooo',ooo:'Geyser leaking'}];
+  const saved = [filter, query]; filter = 'all'; query = '';
+  const tiles = demoRooms.map(tile).join('').replaceAll('data-act="room"', '');
+  [filter, query] = saved;
+  $('#app').innerHTML = `<main>
+  <h1>${t('Design system')}</h1><p class="muted" style="margin:4px 0 20px">${lang === 'hi' ? 'हर स्क्रीन इन्हीं हिस्सों से बनती है। भाषा बदलकर देखें।' : 'Every screen is built from these parts. Switch the language to see each one in Hindi.'}</p>
+  <section class="kit-sec"><h2>${lang === 'hi' ? 'रंग' : 'Colour'}</h2><div class="kit">${sw.map(([v, l]) => `<div class="swatch"><i style="background:var(${v})"></i><b>${t(l)}</b><span class="muted">${v}</span></div>`).join('')}</div></section>
+  <section class="kit-sec"><h2>${lang === 'hi' ? 'अक्षर' : 'Type'}</h2><div class="card stack"><h1>Room 204 is ready · कमरा 204 तैयार है</h1><h2>Check in Mehta family · मेहता परिवार का चेक-इन</h2><p>Body 15 px · ₹1,23,450 · <span class="num">0123456789</span> · मुख्य पाठ १५ px</p><p class="small muted">Small 13 px · छोटा पाठ</p></div></section>
+  <section class="kit-sec"><h2>${lang === 'hi' ? 'कमरे की टाइल' : 'Room tiles'}</h2><div class="tiles">${tiles}</div></section>
+  <section class="kit-sec"><h2>${lang === 'hi' ? 'बटन' : 'Buttons'}</h2><div class="row wrap"><button class="btn primary">${ic('key')}${t('Check in')} · ₹4,000</button><button class="btn">${t('New booking')}</button><button class="btn ghost">${t('Cancel')}</button><button class="btn danger">${lang === 'hi' ? 'KOT रद्द करें' : 'Cancel KOT'}</button><button class="btn primary" aria-disabled="true">${t('Check in')}</button></div></section>
+  <section class="kit-sec"><h2>${lang === 'hi' ? 'फ़ील्ड' : 'Fields'}</h2><div class="grid3">
+    <label class="field">${t('Full name')}<input class="inp" value="Anjali Rawat"><span class="hint">${lang === 'hi' ? 'जैसा आईडी पर है' : 'As on the ID'}</span></label>
+    <label class="field">${t('Aadhaar number')}<input class="inp num good" value="XXXX XXXX 4821"><span class="ok">${ic('check')}${t('Number is valid. Only the last 4 digits will be saved.')}</span></label>
+    <label class="field">GSTIN<input class="inp num bad" value="07AABCU9603R1ZX"><span class="err">${ic('alert')}${lang === 'hi' ? 'आख़िरी अक्षर मेल नहीं खाता' : "Check character doesn't match"}</span></label></div>
+    <div class="row wrap" style="margin-top:12px;gap:16px"><div class="seg"><button aria-pressed="true">${t('Cash')}</button><button aria-pressed="false">UPI</button><button aria-pressed="false">${t('Card')}</button></div><div class="stepper"><button>−</button><output>2</output><button>+</button></div></div></section>
+  <section class="kit-sec"><h2>${lang === 'hi' ? 'स्थिति टैग' : 'Status tags'}</h2><div class="row wrap">${Object.entries(STATUS).map(([k, [l, i]]) => `<span class="tag t-${k}">${ic(i)}${t(l)}</span>`).join('')}</div></section>
+  <section class="kit-sec"><h2>${lang === 'hi' ? 'मंज़ूरी शीट (मैनेजर PIN)' : 'Approval sheet (manager PIN)'}</h2><div class="card" style="max-width:420px">${approvalSheet()}</div></section>
+  <section class="kit-sec"><h2>${lang === 'hi' ? 'सूचनाएँ' : 'Feedback'}</h2><div class="stack" style="max-width:640px">
+    <div class="note warn">${ic('alert')}<span>${lang === 'hi' ? 'कमरा अभी साफ़ नहीं हुआ। हाउसकीपिंग को बता दिया गया है।' : "The room hasn't been cleaned yet. Housekeeping has been told."}</span></div>
+    <div class="note info">${ic('alert')}<span>${t('Foreign guest: we will prepare the Form C details for the FRRO portal.')}</span></div>
+    <div class="banner offline" style="border-radius:10px">${ic('wifioff')}${t('Offline: changes are saved and will sync')}</div>
+    <div><button class="btn" data-act="toastdemo">${lang === 'hi' ? 'टोस्ट दिखाएँ' : 'Show a toast'}</button></div></div></section>
+  </main>`;
+}
+let pin = '';
+function approvalSheet(){
+  const reasons = lang === 'hi' ? ['मेहमान की शिकायत','नियमित मेहमान','गलत ऑर्डर','मैनेजर का फ़ैसला'] : ['Guest complaint','Regular guest','Wrong order','Manager decision'];
+  return `<h3>${lang === 'hi' ? '10% छूट · ₹780' : 'Give 10% discount · ₹780'}</h3><p class="small muted" style="margin:4px 0 10px">${lang === 'hi' ? 'कारण चुनें और मैनेजर PIN डालें। यह ऑडिट लॉग में दर्ज होगा।' : 'Pick a reason and ask a manager for their PIN. This is recorded in the audit log.'}</p>
+  <div class="seg">${reasons.map((r, i) => `<button aria-pressed="${i === 0}">${r}</button>`).join('')}</div>
+  <div class="pindots" aria-label="PIN">${[0,1,2,3].map(i => `<i class="${i < pin.length ? 'f' : ''}"></i>`).join('')}</div>
+  <div class="pinpad">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k => k === '' ? '<span></span>' : `<button data-act="pin" data-v="${k}">${k}</button>`).join('')}</div>
+  <p class="xs muted" style="text-align:center;margin-top:8px">${lang === 'hi' ? 'डेमो PIN: 1234' : 'Demo PIN: 1234'}</p>`;
+}
+
+/* ---------- toasts ---------- */
+function toast(msg, undo){
+  const el = document.createElement('div'); el.className = 'toast';
+  el.innerHTML = `<span>${msg}</span>${undo ? `<button>${t('Undo')}</button>` : ''}`;
+  if (undo) el.querySelector('button').onclick = () => { undo(); el.remove(); };
+  $('#toasts').appendChild(el); setTimeout(() => el.remove(), 5000);
+}
+
+/* ---------- routing & render ---------- */
+function route(){
+  const [app, sub] = (location.hash.slice(1) || 'desk').split('/');
+  S.app = ['desk','admin','ui'].includes(app) ? app : 'desk';
+  if (S.app === 'desk') S.deskTab = sub || 'rooms';
+  if (S.app === 'admin') S.adminTab = sub || 'home';
+  render();
+}
+function render(){
+  document.documentElement.lang = lang;
+  renderTop(); renderBanner();
+  if (S.app === 'desk') renderDesk(); else if (S.app === 'admin') renderAdmin(); else renderUI();
+  if (CI) renderSheet();
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const act = a.dataset.act, v = a.dataset.v;
+  if (a.tagName === 'A' && a.getAttribute('href') === '#') e.preventDefault();
+  switch (act) {
+    case 'lang': lang = v; render(); break;
+    case 'close': closeAll(); break;
+    case 'room': openDrawer(a.dataset.no); break;
+    case 'filter': filter = filter === a.dataset.k ? 'all' : a.dataset.k; render(); break;
+    case 'walkin': { const r = rooms.find(x => x.s === 'vac'); if (r) startCheckin(r.no); else toast(lang === 'hi' ? 'कोई कमरा तैयार नहीं है' : 'No ready rooms right now'); break; }
+    case 'checkin': startCheckin(a.dataset.no); break;
+    case 'checkout': { const r = rooms.find(x => x.no === a.dataset.no); const prev = {...r}; r.s = 'dirty'; r.leftAt = new Date().toTimeString().slice(0, 5); r.guest = null; closeAll(); render();
+      toast(`${t('Room')} ${prev.no}: ${lang === 'hi' ? 'चेक-आउट हो गया (प्रोटोटाइप में भुगतान स्लाइस S1 में)' : 'checked out (payment flow comes in S1)'}`, () => { Object.assign(r, prev); render(); }); break; }
+    case 'clean': { const r = rooms.find(x => x.no === a.dataset.no); r.s = 'vac'; closeAll(); render(); $('#tile-' + r.no)?.classList.add('flash'); toast(`${t('Room')} ${r.no}: ${t('Ready')}`, () => { r.s = 'dirty'; render(); }); break; }
+    case 'newbooking': case 'soon': case 'pinswitch': toast(lang === 'hi' ? 'यह अगले स्लाइस में डिज़ाइन होगा' : 'Designed in a later slice'); break;
+    case 'closesheet': closeSheet(); break;
+    case 'usefound': CI.name = CI.found.name; CI.city = CI.found.city; CI.found = null; renderSheet(); break;
+    case 'idtype': CI.idType = v; renderSheet(); break;
+    case 'scanqr': CI.qr = 'wait'; renderSheet(); setTimeout(() => { if (!CI) return; const n = sampleAadhaar(); CI.aadhaar = n; CI.aadhaarState = 'valid'; maskAadhaar(); CI.qr = 'ok'; if (!CI.name) CI.name = 'Rohit Bisht'; CI.city = 'Vasant Vihar, Dehradun'; renderSheet(); }, 900); break;
+    case 'sample': { const n = sampleAadhaar(); CI.aadhaar = n; CI.aadhaarState = 'valid'; maskAadhaar(); CI.qr = 'idle'; renderSheet(); break; }
+    case 'inc': CI[a.dataset.k]++; renderSheet(); break;
+    case 'dec': CI[a.dataset.k] = Math.max(+a.dataset.min, CI[a.dataset.k] - 1); renderSheet(); break;
+    case 'plan': { CI.plan = v; const r = rooms.find(x => x.no === CI.no); CI.rate = RT[r.type].r[v]; renderSheet(); break; }
+    case 'adv': CI.adv = v; renderSheet(); break;
+    case 'mode': CI.mode = v; renderSheet(); break;
+    case 'docheckin': {
+      const m = ciMissing(); if (m.length) { toast(`${t('Still needed')}: ${m.join(', ')}`); break; }
+      const r = rooms.find(x => x.no === CI.no); r.s = 'occ'; r.guest = CI.name; r.phone = CI.phone; r.night = 1; r.of = CI.nights; r.notClean = false;
+      CI.done = Date.now(); clearInterval(timerH); renderSheet(); break; }
+    // admin
+    case 'go': { const [tab, step] = v.split(':'); if (tab === 'soon') { toast(lang === 'hi' ? 'यह अगले स्लाइस में डिज़ाइन होगा' : 'Designed in a later slice'); break; } S.step = +step || 0; if (location.hash === '#admin/setup') route(); else location.hash = 'admin/setup'; break; }
+    case 'step': S.step = +a.dataset.i; render(); break;
+    case 'savestep': { const i = S.step; const was = SETUP.done[i]; SETUP.done[i] = true; S.step = Math.min(6, i + 1); render(); toast(`${t('Saved')}: ${t(STEPS[i])}`, () => { SETUP.done[i] = was; S.step = i; render(); }); window.scrollTo(0, 0); break; }
+    case 'regime': SETUP.regime = v; render(); break;
+    case 'addrooms': {
+      const raw = $('#rrange').value.trim(), type = $('#rtype').value; const m = raw.match(/^(\d{2,4})\s*-\s*(\d{2,4})$/) || raw.match(/^(\d{2,4})$/);
+      if (!m) { toast(lang === 'hi' ? 'ऐसे लिखें: 401-406' : 'Write it like 401-406'); break; }
+      const from = +m[1], to = +(m[2] || m[1]); if (to < from || to - from > 60) { toast(lang === 'hi' ? 'रेंज सही नहीं है' : "That range doesn't look right"); break; }
+      const added = []; for (let n = from; n <= to; n++) { const no = String(n); if (!SETUP.rooms.list.some(x => x.no === no)) { SETUP.rooms.list.push({no, type}); added.push(no); } }
+      SETUP.rooms.type = type; SETUP.rooms.range = ''; render();
+      toast(`${added.length} ${lang === 'hi' ? 'कमरे जोड़े गए' : 'rooms added'}`, () => { SETUP.rooms.list = SETUP.rooms.list.filter(x => !added.includes(x.no)); render(); }); break; }
+    case 'delroom': { const no = a.dataset.no; const idx = SETUP.rooms.list.findIndex(x => x.no === no); const [rm] = SETUP.rooms.list.splice(idx, 1); render(); toast(`${t('Room')} ${no} ${lang === 'hi' ? 'हटाया' : 'removed'}`, () => { SETUP.rooms.list.splice(idx, 0, rm); render(); }); break; }
+    case 'role': SETUP.newRole = v; render(); break;
+    case 'addstaff': { const n = $('#sname').value.trim(), p = $('#sphone').value.trim(); if (!n || p.replace(/\D/g, '').length < 10) { toast(lang === 'hi' ? 'नाम और 10 अंकों का फ़ोन डालें' : 'Enter a name and a 10-digit phone'); break; } SETUP.staff.push({name:n, phone:p, role:SETUP.newRole, pin:false}); render(); toast(lang === 'hi' ? 'जोड़ा गया। उन्हें SMS से PIN सेट करने का लिंक जाएगा।' : 'Added. They get an SMS link to set their PIN.'); break; }
+    case 'setpin': SETUP.staff[+a.dataset.i].pin = true; render(); toast(lang === 'hi' ? 'PIN सेट करने का लिंक भेजा गया' : 'PIN setup link sent'); break;
+    case 'testprint': toast(`${a.dataset.v}: ${lang === 'hi' ? 'टेस्ट प्रिंट भेजा गया' : 'test page sent'}`); break;
+    case 'golive': if (a.getAttribute('aria-disabled') === 'true') toast(lang === 'hi' ? 'पहले बाकी चरण पूरे करें' : 'Finish the remaining steps first'); else toast(lang === 'hi' ? 'आप लाइव हैं!' : "You're live!"); break;
+    case 'undohist': { const h = HISTORY[+a.dataset.i]; toast(`${t('Undo')}: ${h.what} → ${h.from}`); HISTORY.splice(+a.dataset.i, 1); render(); break; }
+    // ui kit
+    case 'pin': if (v === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += v;
+      if (pin.length === 4) { toast(pin === '1234' ? (lang === 'hi' ? 'मंज़ूर: मैनेजर (Mr. Negi)' : 'Approved by manager (Mr. Negi)') : (lang === 'hi' ? 'गलत PIN' : 'Wrong PIN')); pin = ''; }
+      render(); break;
+    case 'toastdemo': toast(`${t('Room')} 105: ${t('Ready')}`, () => {}); break;
+    case 'reset': rooms = seed(); filter = 'all'; query = ''; render(); toast('Demo data reset'); break;
+  }
+});
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.id === 'q') { query = el.value; S._focusQ = true; renderDesk(); return; }
+  if (el.id === 'ci-aadhaar') { onAadhaarInput(el); return; }
+  if (CI && el.dataset.f) {
+    const k = el.dataset.f;
+    if (k === 'consent' || k === 'marketing') { CI[k] = el.checked; renderSheet(); return; }
+    if (k === 'room') { CI.no = el.value; const r = rooms.find(x => x.no === CI.no); CI.rate = RT[r.type].r[CI.plan]; renderSheet(); return; }
+    if (k === 'rate') { CI.rate = +el.value.replace(/\D/g, '') || 0; }
+    else CI[k] = el.value;
+    if (k === 'phone') { const d = el.value.replace(/\D/g, ''); CI.found = d.endsWith('9837012345') ? {name:'Anjali Rawat', city:'Dehradun'} : null; }
+    refreshSheetKeepFocus(el.id || null) ; if (!el.id) { const n = document.querySelector(`[data-f="${k}"]`); if (n) { n.focus(); const L = n.value.length; try { n.setSelectionRange(L, L); } catch(_) {} } }
+    return;
+  }
+  if (el.dataset.s) { const path = el.dataset.s.split('.'); let o = SETUP; while (path.length > 1) o = o[path.shift()]; o[path[0]] = el.id === 'gstin' || el.id === 'prefix' ? el.value.toUpperCase() : el.value;
+    const id = el.id, sel = el.dataset.s; render(); const n = id ? document.getElementById(id) : document.querySelector(`[data-s="${sel}"]`); if (n) { n.focus(); const L = n.value.length; try { n.setSelectionRange(L, L); } catch(_) {} } return; }
+  if (el.dataset.rate) { const [k, p] = el.dataset.rate.split('.'); SETUP.rates[k][p] = +el.value.replace(/\D/g, '') || 0; const sel = el.dataset.rate; render(); const n = document.querySelector(`[data-rate="${sel}"]`); if (n) { n.focus(); const L = n.value.length; n.setSelectionRange(L, L); } return; }
+  if (el.id === 'rrange') SETUP.rooms.range = el.value;
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.name === 'mode') { S.mode = el.value; render(); }
+  if (el.id === 'pc-off') { S.offline = el.checked; render(); }
+  if (el.id === 'pc-dark') { document.documentElement.dataset.theme = el.checked ? 'dark' : 'light'; }
+});
+document.addEventListener('keydown', e => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  if (e.key === 'Escape') { if ($('#sheet').classList.contains('on')) closeSheet(); else closeAll(); return; }
+  if (CI && e.key === 'Enter' && !CI.done && !ciMissing().length && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); $('[data-act="docheckin"]')?.click(); return; }
+  if (typing || CI || S.app !== 'desk' || S.deskTab !== 'rooms') return;
+  if (e.key === '/') { e.preventDefault(); $('#q')?.focus(); }
+  else if (e.key === 'w' || e.key === 'W') { e.preventDefault(); $('[data-act="walkin"]')?.click(); }
+  else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); $('[data-act="newbooking"]')?.click(); }
+  else if (/^\d$/.test(e.key)) { e.preventDefault(); const q = $('#q'); q.focus(); query = e.key; S._focusQ = true; renderDesk(); }
+});
+// Editing a masked Aadhaar starts fresh: the full number was never kept.
+document.addEventListener('focusin', e => { if (e.target.id === 'ci-aadhaar' && CI && CI.masked) { CI.masked = ''; CI.aadhaarState = 'empty'; CI.qr = 'idle'; e.target.value = ''; e.target.classList.remove('good'); } });
+document.addEventListener('keyup', e => { if (e.target.id === 'q' && e.key === 'Enter') { const r = rooms.find(x => x.no === query.trim()); if (r) openDrawer(r.no); } });
+window.addEventListener('hashchange', route);
+// Review shortcuts: ?lang=hi opens in Hindi, ?checkin=104 opens check-in for a room.
+const QS = new URLSearchParams(location.search);
+if (QS.get('lang') === 'hi') lang = 'hi';
+route();
+if (QS.get('checkin')) startCheckin(QS.get('checkin'));
+</script>
+</body>
+</html>

@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pahuna: hotel and restaurant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F4F3; --surface:#FFFFFF; --surface-2:#F6F8F7; --ink:#17201C; --muted:#56635D; --line:#DDE3E0; --line-2:#B9C4BF;
+  --pine:#1E5B45; --pine-soft:#E2EFE9; --on-pine:#FFFFFF; --top:#173E30; --top-ink:#E7F1EC; --top-muted:#A8C2B6; --top-active:#24543F;
+  --vac:#1D7548; --vac-soft:#E1F2E7; --occ:#2A5DB0; --on-occ:#FFFFFF; --occ-soft:#E5ECF9; --due:#C26A00; --due-soft:#FCEFDC;
+  --arr:#6A44B5; --arr-soft:#EEE8FA; --dirty:#8F5B00; --dirty-soft:#FBF0D9; --ooo:#6A7286; --ooo-soft:#ECEEF1;
+  --red:#B3261E; --red-soft:#FBE9E7; --veg:#1D7548; --nonveg:#A3311F;
+  --paper:#FFFFFF; --paper-ink:#17201C; --paper-line:#D7DDDA; --paper-muted:#56635D;
+  --scrim:rgba(10,20,16,.45);
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#101513; --surface:#18201C; --surface-2:#1E2823; --ink:#E6EEEA; --muted:#9FB0A8; --line:#2A3631; --line-2:#465650;
+    --pine:#7FC8A6; --pine-soft:#183229; --on-pine:#0B1F17; --top:#0F2219; --top-ink:#E7F1EC; --top-muted:#94B3A5; --top-active:#1C3B2E;
+    --vac:#74CDA0; --vac-soft:#15302A; --occ:#4D7DD1; --on-occ:#FFFFFF; --occ-soft:#1C2843; --due:#F0A64A; --due-soft:#3A2A14;
+    --arr:#B9A3F2; --arr-soft:#2A2343; --dirty:#E9BC62; --dirty-soft:#3A2E15; --ooo:#9AA2B5; --ooo-soft:#262C33;
+    --red:#F19A91; --red-soft:#3B1F1D; --veg:#74CDA0; --nonveg:#F19A91;
+    --paper:#FFFFFF; --paper-ink:#17201C; --paper-line:#D7DDDA; --paper-muted:#56635D;
+    --scrim:rgba(0,0,0,.6); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#101513; --surface:#18201C; --surface-2:#1E2823; --ink:#E6EEEA; --muted:#9FB0A8; --line:#2A3631; --line-2:#465650;
+  --pine:#7FC8A6; --pine-soft:#183229; --on-pine:#0B1F17; --top:#0F2219; --top-ink:#E7F1EC; --top-muted:#94B3A5; --top-active:#1C3B2E;
+  --vac:#74CDA0; --vac-soft:#15302A; --occ:#4D7DD1; --on-occ:#FFFFFF; --occ-soft:#1C2843; --due:#F0A64A; --due-soft:#3A2A14;
+  --arr:#B9A3F2; --arr-soft:#2A2343; --dirty:#E9BC62; --dirty-soft:#3A2E15; --ooo:#9AA2B5; --ooo-soft:#262C33;
+  --red:#F19A91; --red-soft:#3B1F1D; --veg:#74CDA0; --nonveg:#F19A91;
+  --paper:#FFFFFF; --paper-ink:#17201C; --paper-line:#D7DDDA; --paper-muted:#56635D;
+  --scrim:rgba(0,0,0,.6); color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{height:100%;scroll-padding-top:calc(64px + env(safe-area-inset-top,0px))}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 "Onest",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--top)}
+h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--pine)}
+:focus-visible{outline:2px solid var(--pine);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .small{font-size:13px}
+/* top bar */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--top);color:var(--top-ink);display:flex;align-items:center;gap:18px;padding:0 20px;min-height:60px}
+.brand{display:flex;align-items:center;gap:10px;flex:none}
+.brand b{font-size:21px;font-weight:800;letter-spacing:-.02em}
+.brand small{display:block;font-size:12px;color:var(--top-muted);line-height:1.1}
+.tabs{display:flex;gap:2px;overflow-x:auto;flex:1;scrollbar-width:none}
+.tabs a{color:var(--top-ink);text-decoration:none;padding:8px 12px;border-radius:7px;font-weight:600;font-size:14.5px;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.tabs a:hover{background:rgba(255,255,255,.07)}
+.tabs a[aria-current="page"]{background:var(--top-active)}
+.tabs .count{background:#F2B544;color:#2A1D00;border-radius:999px;font-size:11.5px;padding:0 7px;line-height:18px;font-weight:700}
+.clock{flex:none;text-align:right;line-height:1.2}
+.clock b{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.clock span{display:block;font-size:12px;color:var(--top-muted)}
+.main{padding:22px 24px 56px;max-width:1440px;margin:0 auto}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.head h1{font-size:26px;line-height:1.15}
+.head p{margin:4px 0 0;color:var(--muted)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.panel h2{font-size:16px;margin-bottom:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:8px;font-weight:600;cursor:pointer;min-height:40px;text-decoration:none;color:var(--ink);font-size:14.5px;white-space:nowrap}
+.btn:hover{background:var(--surface-2)}
+.btn.pri{background:var(--pine);border-color:var(--pine);color:var(--on-pine)}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.sm{padding:4px 10px;min-height:34px;font-size:13.5px}
+.btn.big{min-height:52px;font-size:16px;width:100%}
+.btn.warn{color:var(--red)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.tag{display:inline-block;padding:1px 8px;border-radius:4px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.t-vac{background:var(--vac-soft);color:var(--vac)} .t-occ{background:var(--occ-soft);color:var(--occ)} .t-due{background:var(--due-soft);color:var(--due)} .t-arr{background:var(--arr-soft);color:var(--arr)} .t-dirty{background:var(--dirty-soft);color:var(--dirty)} .t-ooo{background:var(--ooo-soft);color:var(--ooo)} .t-red{background:var(--red-soft);color:var(--red)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px;background:var(--surface-2);flex-wrap:wrap}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-weight:600;font-size:14px;color:var(--muted);min-height:36px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.inp{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;min-height:40px;width:100%}
+.field{display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:600}
+.field .inp{font-weight:400}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.fgrid .full{grid-column:1/-1}
+.tbl-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tbl{width:100%;border-collapse:collapse;font-size:14.5px}
+.tbl th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--surface-2)}
+.tbl td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .r{text-align:right}
+.rowbtn{background:none;border:0;padding:0;font-weight:600;color:var(--pine);cursor:pointer;text-align:left}
+
+/* front desk */
+.strip{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:baseline;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:16px}
+.strip div{display:flex;align-items:baseline;gap:8px;font-size:14px;color:var(--muted)}
+.strip b{font-size:24px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.desk{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+.floor{margin-bottom:16px}
+.floor h3{font-size:13.5px;font-weight:600;color:var(--muted);margin:0 0 8px}
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.room{position:relative;border-radius:10px;padding:10px 12px 10px;min-height:112px;border:1px solid var(--line);background:var(--surface);cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px;color:var(--ink)}
+.room .no{font-size:22px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.room .ty{font-size:12px;opacity:.85}
+.room .st{font-size:12.5px;font-weight:600;margin-top:auto}
+.room .g{font-size:13px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room .bal{font-size:12px;font-weight:700;align-self:flex-start;padding:0 6px;border-radius:4px;background:rgba(255,255,255,.2);margin-top:2px}
+.room.vac{background:var(--vac-soft);border-color:transparent}
+.room.vac .st{color:var(--vac)}
+.room.occ,.room.dueout{background:var(--occ);color:var(--on-occ);border-color:transparent}
+.room.dueout{box-shadow:inset 0 5px 0 var(--due)}
+.room.arr{background:var(--arr-soft);border:2px solid var(--arr)}
+.room.arr .st{color:var(--arr)}
+.room.dirty{background:var(--dirty-soft);border-color:transparent}
+.room.dirty .st{color:var(--dirty)}
+.room.ooo{background:repeating-linear-gradient(135deg,var(--ooo-soft) 0 8px,var(--surface) 8px 16px);color:var(--muted)}
+.room.dim{opacity:.25}
+.qa{align-self:flex-start;margin-top:6px;font-size:12px;padding:2px 8px;border-radius:6px;border:1px solid var(--line-2);background:var(--surface);cursor:pointer;font-weight:600;color:var(--ink);min-height:28px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin:2px 0 14px}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.side-list{list-style:none;margin:0;padding:0}
+.side-list li{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.side-list li:first-child{border-top:0}
+.side-list .grow{flex:1;min-width:0}
+.side-list b{display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rbadge{flex:none;font-weight:800;font-size:15px;width:46px;height:40px;border-radius:8px;display:grid;place-items:center;background:var(--surface-2);border:1px solid var(--line)}
+
+/* tape chart */
+.tape{overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;max-height:calc(100dvh - 230px)}
+.trow{display:grid;grid-template-columns:96px repeat(14,minmax(70px,1fr));min-width:1100px;border-bottom:1px solid var(--line)}
+.trow:last-child{border-bottom:0}
+.trow.headrow{position:sticky;top:0;z-index:4;background:var(--surface-2)}
+.trow .rl{position:sticky;left:0;z-index:2;background:var(--surface);padding:6px 10px;border-right:1px solid var(--line);font-size:13px;line-height:1.2;grid-row:1}
+.trow.headrow .rl{background:var(--surface-2);z-index:5}
+.trow .rl b{display:block;font-size:14.5px}
+.dh{grid-row:1;text-align:center;padding:6px 2px;font-size:12.5px;color:var(--muted);border-left:1px solid var(--line)}
+.dh b{display:block;font-size:15px;color:var(--ink)}
+.dh.today{background:var(--pine-soft)}
+.dh.today b{color:var(--pine)}
+.cell{grid-row:1;border:0;border-left:1px solid var(--line);background:transparent;min-height:44px;cursor:pointer;padding:0}
+.cell:hover{background:var(--surface-2)}
+.cell.today{background:var(--pine-soft)}
+.cell.past{cursor:default;background:repeating-linear-gradient(135deg,transparent 0 6px,var(--surface-2) 6px 12px)}
+.bar{grid-row:1;z-index:1;margin:5px 2px;border-radius:6px;padding:3px 8px;font-size:12.5px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:0;cursor:pointer;text-align:left;line-height:1.25}
+.bar small{display:block;font-weight:500;opacity:.85;font-size:11.5px}
+.bar.inhouse{background:var(--occ);color:var(--on-occ)}
+.bar.confirmed{background:var(--arr-soft);color:var(--arr);box-shadow:inset 0 0 0 1.5px var(--arr)}
+.bar.tentative{background:var(--surface);color:var(--arr);box-shadow:inset 0 0 0 1.5px var(--arr);border:1.5px dashed var(--arr)}
+.bar.out{background:var(--ooo-soft);color:var(--muted)}
+.bar.ooo{background:repeating-linear-gradient(135deg,var(--ooo-soft) 0 6px,var(--surface) 6px 12px);color:var(--muted);cursor:default}
+
+/* pos */
+.areas h2{font-size:15px;margin:18px 0 10px;color:var(--muted);font-weight:600}
+.tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:10px}
+.tbtn{border:1.5px solid var(--line-2);background:var(--surface);border-radius:12px;min-height:104px;padding:10px 12px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px;position:relative;color:var(--ink)}
+.tbtn b{font-size:20px;font-weight:800}
+.tbtn .s{font-size:12.5px;color:var(--muted)}
+.tbtn .amt{margin-top:auto;font-weight:700;font-variant-numeric:tabular-nums}
+.tbtn.running{background:var(--occ-soft);border-color:var(--occ)}
+.tbtn.billed{background:var(--due-soft);border-color:var(--due)}
+.tbtn .ready{position:absolute;top:9px;right:9px;background:var(--vac);color:var(--surface);font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px}
+.order{display:grid;grid-template-columns:170px minmax(0,1fr) 360px;gap:14px;align-items:start}
+.cats{display:flex;flex-direction:column;gap:4px;position:sticky;top:76px}
+.cats button{border:0;background:none;text-align:left;padding:9px 12px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--muted);min-height:40px}
+.cats button[aria-pressed="true"]{background:var(--pine);color:var(--on-pine)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.item{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;min-height:84px;display:flex;flex-direction:column;gap:4px;color:var(--ink)}
+.item:hover{border-color:var(--line-2)}
+.item:disabled{opacity:.45;cursor:not-allowed}
+.item .p{margin-top:auto;font-weight:700;font-variant-numeric:tabular-nums}
+.vg{display:inline-grid;place-items:center;width:13px;height:13px;border:1.5px solid var(--veg);border-radius:2px;margin-right:6px;vertical-align:-1px;flex:none}
+.vg::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--veg)}
+.vg.nv{border-color:var(--nonveg)}
+.vg.nv::after{background:var(--nonveg);border-radius:0;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:7px solid var(--nonveg);background:transparent}
+.ticket{position:sticky;top:76px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;max-height:calc(100dvh - 100px);overflow:auto}
+.tline{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.tline:first-child{border-top:0}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:7px}
+.qty button{border:0;background:none;width:32px;height:32px;cursor:pointer;font-size:17px;font-weight:700}
+.qty span{min-width:24px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.sent{font-size:11.5px;color:var(--muted)}
+.tot{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px;border-top:1px solid var(--line);padding-top:10px}
+.tot .g{font-size:18px;font-weight:800}
+.banner{background:var(--vac-soft);color:var(--vac);border-radius:8px;padding:10px 12px;font-weight:600;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+
+/* kds */
+.kds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 260px;gap:14px;align-items:start}
+.kcol h2{font-size:15px;margin:0 0 10px;display:flex;justify-content:space-between}
+.kot{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;border-top:5px solid var(--line-2)}
+.kot.warm{border-top-color:var(--due)}
+.kot.hot{border-top-color:var(--red)}
+.kot .kh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.kot .kh b{font-size:16px}
+.kot ul{list-style:none;margin:8px 0 10px;padding:0}
+.kot li label{display:flex;gap:10px;align-items:center;padding:5px 0;font-size:15px;cursor:pointer}
+.kot li input{width:18px;height:18px}
+.kot li.done span{text-decoration:line-through;color:var(--muted)}
+.kot .qtyb{font-weight:800;min-width:26px}
+.avail{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto}
+.avail li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.sw{appearance:none;width:40px;height:24px;border-radius:999px;background:var(--line-2);position:relative;cursor:pointer;flex:none;margin:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--surface);transition:left .15s}
+.sw:checked{background:var(--vac)}
+.sw:checked::after{left:19px}
+
+/* docs */
+.doc{background:var(--paper);color:var(--paper-ink);border:1px solid var(--line);border-radius:6px;padding:22px;font-size:12.5px;line-height:1.45}
+.doc .top2{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid var(--paper-ink);padding-bottom:10px;margin-bottom:10px}
+.doc h3{font-size:18px}
+.doc .m{color:var(--paper-muted)}
+.doc table{width:100%;border-collapse:collapse;margin-top:8px}
+.doc th{background:#EEF2F0;text-align:left;padding:5px 6px;border:1px solid var(--paper-line);font-size:11.5px;color:var(--paper-ink)}
+.doc td{padding:5px 6px;border:1px solid var(--paper-line);font-size:12px}
+.doc .r{text-align:right;font-variant-numeric:tabular-nums}
+.doc .tt{width:60%;margin-left:auto}
+.doc .tt td{border:0;padding:2px 6px}
+.doc .tt tr.g td{border-top:2px solid var(--paper-ink);font-weight:700;font-size:14px;padding-top:5px}
+.doc .w{margin-top:8px;padding:7px 9px;background:#F1F4F2;border-radius:4px}
+.receipt{max-width:340px;margin:0 auto;font-size:13px}
+
+/* drawer, toast */
+.scrim{position:fixed;inset:0;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.scrim.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(600px,100%);background:var(--surface);transform:translateX(100%);transition:transform .25s ease;z-index:30;overflow-y:auto;padding:calc(18px + env(safe-area-inset-top,0px)) 22px calc(24px + env(safe-area-inset-bottom,0px));border-left:1px solid var(--line)}
+.drawer.open{transform:none}
+.dhd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.dhd h2{font-size:21px}
+.close{background:none;border:1px solid var(--line);border-radius:8px;width:40px;height:40px;cursor:pointer;font-size:20px;flex:none}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:7px 12px;font-size:14.5px;margin:0}
+.kv dt{color:var(--muted)} .kv dd{margin:0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.toastbox{position:fixed;left:50%;bottom:0;transform:translateX(-50%);padding:0 16px calc(20px + env(safe-area-inset-bottom,0px));z-index:40;pointer-events:none;width:min(520px,100%)}
+.toast{background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:8px;font-size:14.5px;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s}
+.toast.show{opacity:1;transform:none}
+.note{font-size:13px;color:var(--muted);margin-top:10px}
+.warnbox{background:var(--due-soft);color:var(--due);border-radius:8px;padding:9px 12px;font-size:13.5px;font-weight:600;margin:10px 0}
+@media (max-width:1180px){.order{grid-template-columns:minmax(0,1fr) 340px}.cats{position:static;flex-direction:row;flex-wrap:wrap;grid-column:1/-1}.kds{grid-template-columns:repeat(3,minmax(0,1fr))}.kds .availp{grid-column:1/-1}}
+@media (max-width:980px){.desk{grid-template-columns:minmax(0,1fr)}.order{grid-template-columns:minmax(0,1fr)}.ticket{position:static;max-height:none}.kds{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){
+  .top{flex-wrap:wrap;padding:8px 12px;gap:8px 12px}
+  .tabs{order:3;flex-basis:100%}
+  .brand small{display:none}
+  .main{padding:16px 12px 48px}
+  .head h1{font-size:22px}
+  .fgrid{grid-template-columns:1fr}
+  .rooms{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+  .room{min-height:100px}
+  .tbl td{white-space:nowrap}
+  .kv{grid-template-columns:110px 1fr}
+}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#F2B544"/><path d="M7 21V12l8-5 8 5v9" fill="none" stroke="#173E30" stroke-width="2.6" stroke-linejoin="round"/><path d="M12.5 21v-5h5v5" fill="none" stroke="#173E30" stroke-width="2.6" stroke-linejoin="round"/></svg>
+    <div><b>Pahuna</b><small>Hotel Pine Ridge</small></div>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+  <div class="clock"><b id="clk"></b><span id="clkd"></span></div>
+</header>
+<main class="main" id="main"></main>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dt"></aside>
+<div class="toastbox" aria-live="polite"><div class="toast" id="toast"></div></div>
+
+<script>
+/* ===== helpers ===== */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const NOW = new Date(); const TODAY = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
+const day = n => { const d = new Date(TODAY); d.setDate(d.getDate() + n); return d; };
+const fmtD = d => d.toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric'});
+const fmtDs = d => d.toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short'});
+const fmtT = d => d.toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'});
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const dayOf = s => { const [y, m, dd] = s.split('-').map(Number); return Math.round((new Date(y, m - 1, dd) - TODAY) / 864e5); };
+const inr = new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR', maximumFractionDigits:0});
+const inr2 = new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR', minimumFractionDigits:2, maximumFractionDigits:2});
+const plural = (n, a, b) => n + ' ' + (n === 1 ? a : (b || a + 's'));
+const FY = TODAY.getMonth() >= 3 ? TODAY.getFullYear() : TODAY.getFullYear() - 1;
+const FYS = `${String(FY).slice(2)}-${String(FY + 1).slice(2)}`;
+function words(n){ const a = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'], b = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety']; const two = x => x < 20 ? a[x] : b[Math.floor(x / 10)] + (x % 10 ? ' ' + a[x % 10] : ''); const three = x => x >= 100 ? a[Math.floor(x / 100)] + ' Hundred' + (x % 100 ? ' ' + two(x % 100) : '') : two(x); if (!n) return 'Zero'; const o = []; const cr = Math.floor(n / 1e7); n %= 1e7; const lk = Math.floor(n / 1e5); n %= 1e5; const th = Math.floor(n / 1000); n %= 1000; if (cr) o.push(three(cr) + ' Crore'); if (lk) o.push(two(lk) + ' Lakh'); if (th) o.push(two(th) + ' Thousand'); if (n) o.push(three(n)); return o.join(' '); }
+
+/* ===== hotel setup ===== */
+const HOTEL = {n:'Hotel Pine Ridge', a:'Rajpur Road, Dehradun, Uttarakhand 248009', g:'05AAHFP2210L1Z8', ph:'+91 135 271 0000'};
+const RT = {
+  STD:{n:'Standard', max:2, rates:{EP:2800, CP:3200, MAP:3900}},
+  DLX:{n:'Deluxe', max:3, rates:{EP:3900, CP:4300, MAP:5000}},
+  PRM:{n:'Premium, valley view', max:3, rates:{EP:5200, CP:5600, MAP:6300}},
+  STE:{n:'Suite', max:4, rates:{EP:6200, CP:6600, MAP:7300}}
+};
+const PLANS = {EP:'Room only', CP:'With breakfast', MAP:'Breakfast and dinner'};
+const ROOMS = [];
+[['1','STD',8],['2','DLX',8]].forEach(([f, t, n]) => { for (let i = 1; i <= n; i++) ROOMS.push({no: f + '0' + i, type:t, floor:+f}); });
+for (let i = 1; i <= 8; i++) ROOMS.push({no:'30' + i, type: i <= 6 ? 'PRM' : 'STE', floor:3});
+for (let i = 1; i <= 8; i++) ROOMS.push({no:'40' + i, type: i <= 4 ? 'DLX' : 'PRM', floor:4});
+const roomGst = rate => rate <= 7500 ? 5 : 18;
+const GF = ['Rohit','Sneha','Amit','Priyanka','Vikram','Neha','Arjun','Kavya','Rahul','Ishita','Saurabh','Meera','Karan','Ananya','Manish','Pooja','Nikhil','Ritika','Varun','Tanvi','Aditya','Shalini','Gaurav','Divya','Harpreet','Sameer','Nandini','Abhishek','Swati','Yash','Rhea','Kunal','Aarti','Siddharth','Payal','Mohit','Ira','Rajeev','Simran','Tarun'];
+const GL = ['Malhotra','Kapoor','Agarwal','Sethi','Chaudhary','Bansal','Mehta','Iyer','Khanna','Verma','Jain','Nair','Gill','Das','Goyal','Arora','Saxena','Bhalla','Sood','Kulkarni','Rao','Mishra','Tandon','Menon','Kaur','Qureshi','Pillai','Dutta','Mathur','Bajaj','Fernandes','Bhatia','Joshi','Chopra','Reddy','Banerjee'];
+const FOREIGN = ['Emma Clarke','Kenji Sato','Lukas Becker','Sophie Martin','Daniel Brooks','Aiko Tanaka'];
+const GUESTS_OLD = ['Rohit Malhotra','Sneha Kapoor','Amit Agarwal','Priyanka Sethi','Vikram Chaudhary','Neha Bansal','Arjun Mehta','Kavya Iyer','Rahul Khanna','Ishita Verma','Saurabh Jain','Meera Nair','Karan Gill','Ananya Das','Manish Goyal','Pooja Arora','Nikhil Saxena','Ritika Bhalla','Varun Sood','Tanvi Kulkarni','Emma Clarke','Kenji Sato','Lukas Becker','Aditya Rao','Shalini Mishra','Gaurav Tandon','Divya Menon','Harpreet Kaur','Sameer Qureshi','Nandini Pillai','Abhishek Dutta','Swati Mathur','Yash Bajaj','Rhea Fernandes','Kunal Bhatia','Aarti Joshi'];
+const CITIES = ['Delhi','Noida','Gurugram','Lucknow','Chandigarh','Mumbai','Jaipur','Kolkata','Bengaluru','Ahmedabad','London','Osaka','Munich','Pune','Indore'];
+const SOURCES = ['Walk-in','Phone','Website','Booking.com','MakeMyTrip','Agoda','Corporate'];
+const STAFF = ['Kamla Devi','Rajesh Thapa','Sunita Negi','Bhupender Rawat'];
+
+/* ===== menu ===== */
+const MENU = [
+  ['b1','Breakfast','Aloo paratha with curd',180,1,'K'],['b2','Breakfast','Poha',140,1,'K'],['b3','Breakfast','Masala omelette',160,0,'K'],['b4','Breakfast','Chole bhature',220,1,'K'],
+  ['s1','Starters','Paneer tikka',340,1,'T'],['s2','Starters','Chicken tikka',390,0,'T'],['s3','Starters','Veg spring rolls',260,1,'K'],['s4','Starters','Chilli chicken',380,0,'K'],['s5','Starters','Hara bhara kebab',280,1,'T'],
+  ['g1','Garhwali','Kafuli with jhangora',320,1,'K'],['g2','Garhwali','Aloo ke gutke',220,1,'K'],['g3','Garhwali','Phaanu with rice',300,1,'K'],['g4','Garhwali','Mandua roti (2)',90,1,'T'],['g5','Garhwali','Jhangora kheer',160,1,'K'],
+  ['m1','Main course','Dal makhani',290,1,'K'],['m2','Main course','Paneer butter masala',340,1,'K'],['m3','Main course','Butter chicken',420,0,'K'],['m4','Main course','Mutton rogan josh',520,0,'K'],['m5','Main course','Mix veg',260,1,'K'],
+  ['r1','Breads and rice','Butter roti',40,1,'T'],['r2','Breads and rice','Garlic naan',80,1,'T'],['r3','Breads and rice','Laccha paratha',70,1,'T'],['r4','Breads and rice','Jeera rice',180,1,'K'],['r5','Breads and rice','Veg biryani',300,1,'K'],
+  ['d1','Desserts','Gulab jamun (2)',120,1,'K'],['d2','Desserts','Bal mithai',150,1,'K'],
+  ['v1','Beverages','Masala chai',60,1,'B'],['v2','Beverages','Cold coffee',160,1,'B'],['v3','Beverages','Fresh lime soda',110,1,'B'],['v4','Beverages','Buransh juice',140,1,'B'],['v5','Beverages','Mineral water 1 L',40,1,'B']
+].map(([id, cat, n, price, veg, st]) => ({id, cat, n, price, veg:!!veg, st}));
+const MID = Object.fromEntries(MENU.map(m => [m.id, m]));
+const CATS = [...new Set(MENU.map(m => m.cat))];
+const STN = {K:'Kitchen', T:'Tandoor', B:'Bar'};
+const TABLES = [...Array.from({length:8}, (_, i) => ({id:'T' + (i + 1), area:'Restaurant', seats:[4,2,4,6,4,2,4,8][i]})), ...Array.from({length:6}, (_, i) => ({id:'R' + (i + 1), area:'Terrace', seats:[2,4,4,2,6,4][i]}))];
+const CAPTAINS = ['Vinod','Sanjana','Deepak'];
+
+/* ===== state ===== */
+let S;
+function seed(){
+  const rng = mulberry32(TODAY.getFullYear() * 400 + TODAY.getMonth() * 32 + TODAY.getDate());
+  const pick = a => a[Math.floor(rng() * a.length)];
+  const BK = []; let ref = 24051; const usedN = new Set(); const gname = () => { if (rng() < .08) { const f = FOREIGN[Math.floor(rng() * FOREIGN.length)]; if (!usedN.has(f)) { usedN.add(f); return f; } } let n; do { n = GF[Math.floor(rng() * GF.length)] + ' ' + GL[Math.floor(rng() * GL.length)]; } while (usedN.has(n)); usedN.add(n); return n; };
+  const ooo = {'306':'AC compressor replaced, back tomorrow'};
+  ROOMS.forEach(r => {
+    let d = -7 + Math.floor(rng() * 4);
+    while (d < 16) {
+      const len = 1 + Math.floor(rng() * (rng() < .3 ? 5 : 3));
+      if (rng() < .8 && !(ooo[r.no] && d <= 1 && d + len >= -1)) {
+        const ci = d, co = d + len;
+        let status = co < 0 ? 'out' : (ci < 0 && co > 0) ? 'inhouse' : co === 0 ? (rng() < .3 ? 'out' : 'inhouse') : ci === 0 ? (rng() < .35 ? 'inhouse' : 'confirmed') : (rng() < .1 ? 'tentative' : 'confirmed');
+        if (ci < 0 && co === 0 && status !== 'out') status = 'inhouse';
+        const plan = pick(['EP','CP','CP','MAP']); const base = RT[r.type].rates[plan];
+        const source = pick(SOURCES); const ota = ['Booking.com','MakeMyTrip','Agoda'].includes(source);
+        const rate = ota ? Math.round(base * .92 / 10) * 10 : base;
+        const name = gname();
+        const b = {id:'B' + ref, ref:'PR-' + ref++, room:r.no, ci, co, plan, rate, source, status,
+          guest:{name, phone:'+91 9' + String(Math.floor(rng() * 1e9)).padStart(9, '0'), city: FOREIGN.includes(name) ? pick(['London','Osaka','Munich','Paris','Sydney']) : pick(CITIES.slice(0, 10)), idType:null, idNo:''},
+          adults: Math.min(RT[r.type].max, 1 + Math.floor(rng() * 3)), kids: rng() < .25 ? 1 : 0,
+          extras:[], payments:[], invoice:null, gstin:''};
+        if (ota) b.payments.push({amt: rate * len, mode:'Prepaid via ' + source, d: ci - 3});
+        else if (rng() < .5) b.payments.push({amt: Math.round(rate * .5 / 100) * 100, mode: pick(['UPI','Card']), d: ci - 2});
+        if (status === 'inhouse' || status === 'out') {
+          const nights = Math.max(1, Math.min(co, 0) - ci);
+          for (let n = 0; n < nights; n++) { if (rng() < .45) b.extras.push({d: ci + n, desc:'Restaurant bill R-0' + (180 + Math.floor(rng() * 50)), amt: 300 + Math.round(rng() * 1400 / 10) * 10, gst:5, sac:'996332'}); }
+          if (rng() < .3) b.extras.push({d: Math.min(co, 0) - 1, desc:'Laundry, ' + (2 + Math.floor(rng() * 6)) + ' pieces', amt: 150 + Math.round(rng() * 300 / 10) * 10, gst:18, sac:'999712'});
+          b.guest.idType = FOREIGN.includes(name) ? 'Passport' : pick(['Aadhaar','Driving licence','Aadhaar','Voter ID']);
+          b.guest.idNo = b.guest.idType === 'Aadhaar' ? 'XXXX XXXX ' + String(1000 + Math.floor(rng() * 9000)) : 'DL' + Math.floor(rng() * 1e8);
+          b.checkinAt = status === 'inhouse' && ci === 0 ? new Date(TODAY.getTime() + (11 + Math.floor(rng() * 3)) * 36e5 + Math.floor(rng() * 59) * 6e4) : null;
+        }
+        BK.push(b);
+      }
+      d += len + Math.floor(rng() * 3);
+    }
+  });
+  const hk = {}; ROOMS.forEach(r => { hk[r.no] = 'clean'; });
+  BK.filter(b => b.status === 'out' && b.co === 0).forEach(b => { hk[b.room] = 'dirty'; b.checkoutAt = new Date(TODAY.getTime() + (8 + Math.floor(rng() * 3)) * 36e5 + Math.floor(rng() * 59) * 6e4); });
+  ROOMS.forEach(r => { if (!BK.some(b => b.room === r.no && b.status === 'inhouse') && rng() < .12) hk[r.no] = 'dirty'; });
+  const inv = []; let invNo = 401;
+  BK.filter(b => b.status === 'out').sort((a, b) => a.co - b.co).forEach(b => { b.invoice = makeInvoice(b, invNo++, b.co, b.payments.length ? b.payments[0].mode : 'UPI'); inv.push(b.invoice); });
+  const now = Date.now(), min = 6e4;
+  const orders = {};
+  const mk = (key, type, items, mins, extra = {}) => { orders[key] = {key, type, items: items.map(([id, q, sent]) => ({id, q, sent: sent == null ? q : sent})), opened: now - mins * min, captain: CAPTAINS[Math.floor(rng() * 3)], status:'running', ...extra}; };
+  mk('T2', 'dine', [['s1',1],['m2',1],['r2',3],['v3',2]], 22);
+  mk('T5', 'dine', [['g1',2],['g4',2],['v1',2]], 9);
+  mk('T7', 'dine', [['s2',1],['m3',1],['r1',4],['r4',1]], 31);
+  mk('R3', 'dine', [['b1',2],['v1',2],['d1',1]], 48, {status:'billed'});
+  const ih = BK.find(b => b.status === 'inhouse' && b.room.startsWith('2'));
+  if (ih) mk('RS-' + ih.room, 'room', [['m1',1],['r1',3],['v5',1]], 6, {room: ih.room});
+  const kots = []; let kno = 57;
+  const kot = (key, ids, mins, status) => { const o = orders[key]; if (!o) return; const groups = {}; ids.forEach(id => { const m = MID[id]; const it = o.items.find(x => x.id === id); (groups[m.st] = groups[m.st] || []).push({id, q: it.q, done: status === 'ready'}); }); Object.entries(groups).forEach(([st, items]) => kots.push({no: kno++, key, st, items, at: now - mins * min, status})); };
+  kot('T7', ['s2','m3','r1','r4'], 26, 'ready');
+  kot('T2', ['s1','m2','r2','v3'], 18, 'cooking');
+  kot('T5', ['g1','g4','v1'], 8, 'new');
+  if (ih) kot('RS-' + ih.room, ['m1','r1','v5'], 5, 'new');
+  return {BK, hk, ooo, inv, invNo, refNo: ref, orders, kots, kno, bills: [], billNo: 231, out86: new Set(['m4']), assign:{}, taNo:1};
+}
+
+/* ===== folio and invoices ===== */
+function nightsCharged(b){ return b.status === 'out' ? b.co - b.ci : Math.max(1, Math.min(b.co, 0) - b.ci); }
+function folio(b, fullStay){
+  const lines = [];
+  const n = fullStay ? b.co - b.ci : nightsCharged(b);
+  for (let i = 0; i < n; i++) lines.push({d: b.ci + i, desc:`Room ${b.room}, ${RT[ROOMS.find(r => r.no === b.room).type].n}, ${b.plan}`, amt: b.rate, gst: roomGst(b.rate), sac:'996311'});
+  b.extras.forEach(x => lines.push(x));
+  const taxable = lines.reduce((s, l) => s + l.amt, 0);
+  const tax = lines.reduce((s, l) => s + l.amt * l.gst / 100, 0);
+  const total = Math.round(taxable + tax);
+  const paid = b.payments.reduce((s, p) => s + p.amt, 0);
+  return {lines, taxable, tax, total, paid, bal: total - paid, nights: n};
+}
+function makeInvoice(b, no, dayIdx, mode){
+  const f = folio(b);
+  return {no:`PR/${FYS}/${String(no).padStart(4,'0')}`, bid: b.id, d: dayIdx, guest: {...b.guest}, room: b.room, ci: b.ci, co: b.status === 'out' ? b.co : 0, lines: f.lines.map(l => ({...l})), taxable: f.taxable, tax: f.tax, total: f.total, payments: [...b.payments.map(p => ({...p})), ...(f.bal > 0 ? [{amt: f.bal, mode, d: dayIdx}] : [])], gstin: b.gstin, adults: b.adults, kids: b.kids};
+}
+function invoiceHTML(v){
+  const grouped = {}; v.lines.forEach(l => { const k = l.sac === '996311' ? 'room' : l.desc; if (!grouped[k]) grouped[k] = {...l, n: 0, amt: 0}; grouped[k].n++; grouped[k].amt += l.amt; });
+  const rows = Object.values(grouped).map(g => { const t = g.amt * g.gst / 100; return `<tr><td>${g.sac === '996311' ? `${esc(g.desc)}<br><span class="m">${g.n} night${g.n > 1 ? 's' : ''} × ${inr.format(g.amt / g.n)}</span>` : esc(g.desc)}</td><td>${g.sac}</td><td class="r">${inr2.format(g.amt)}</td><td class="r">${g.gst / 2}%<br>${inr2.format(t / 2)}</td><td class="r">${g.gst / 2}%<br>${inr2.format(t / 2)}</td><td class="r">${inr2.format(g.amt + t)}</td></tr>`; }).join('');
+  const paid = v.payments.reduce((s, p) => s + p.amt, 0);
+  return `<div class="doc"><div class="top2"><div><h3>${HOTEL.n}</h3><div class="m">${HOTEL.a}<br>GSTIN ${HOTEL.g}. ${HOTEL.ph}</div></div><div style="text-align:right"><b style="font-size:15px">Tax invoice</b><div class="m">${v.no}<br>${fmtD(day(v.d))}</div></div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><div class="m">Guest</div><b>${esc(v.guest.name)}</b><br>${esc(v.guest.city)}${v.gstin ? `<br>GSTIN ${esc(v.gstin)}` : ''}</div><div><div class="m">Stay</div>Room ${v.room}, ${v.adults} adult${v.adults > 1 ? 's' : ''}${v.kids ? ', ' + v.kids + ' child' : ''}<br>${fmtD(day(v.ci))} to ${fmtD(day(v.co))}</div></div>
+  <table><thead><tr><th>Description</th><th>SAC</th><th class="r">Taxable</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">Amount</th></tr></thead><tbody>${rows}</tbody></table>
+  <table class="tt"><tbody><tr><td>Taxable value</td><td class="r">${inr2.format(v.taxable)}</td></tr><tr><td>GST</td><td class="r">${inr2.format(v.tax)}</td></tr><tr class="g"><td>Total</td><td class="r">${inr2.format(v.total)}</td></tr>${v.payments.map(p => `<tr><td class="m">Paid, ${esc(p.mode)}</td><td class="r m">${inr2.format(p.amt)}</td></tr>`).join('')}<tr><td><b>Balance</b></td><td class="r"><b>${inr2.format(Math.max(0, v.total - paid))}</b></td></tr></tbody></table>
+  <div class="w">Rupees ${words(v.total)} only</div><p class="m" style="margin:10px 0 0">Room tariff up to ₹7,500 a night attracts 5% GST. Thank you for staying with us.</p></div>`;
+}
+
+/* ===== room status ===== */
+function inhouseOf(no){ return S.BK.find(b => b.room === no && b.status === 'inhouse'); }
+function arrivalOf(no){ return S.BK.find(b => b.room === no && (b.status === 'confirmed' || b.status === 'tentative') && b.ci === 0); }
+function roomState(r){
+  if (S.ooo[r.no]) return {s:'ooo', note:S.ooo[r.no]};
+  const ih = inhouseOf(r.no); if (ih) return {s: ih.co <= 0 ? 'dueout' : 'occ', b: ih};
+  const ar = arrivalOf(r.no); if (ar) return {s:'arr', b: ar, dirty: S.hk[r.no] === 'dirty'};
+  return {s: S.hk[r.no] === 'dirty' ? 'dirty' : 'vac'};
+}
+const SLABEL = {vac:'Ready', occ:'Occupied', dueout:'Leaving today', arr:'Arriving today', dirty:'Needs cleaning', ooo:'Out of order'};
+const STAG = {vac:'t-vac', occ:'t-occ', dueout:'t-due', arr:'t-arr', dirty:'t-dirty', ooo:'t-ooo'};
+
+/* ===== nav ===== */
+let view = 'desk';
+function renderTabs(){
+  const readyN = S.kots.filter(k => k.status === 'ready').length;
+  const newN = S.kots.filter(k => k.status === 'new').length;
+  const dirtyN = ROOMS.filter(r => roomState(r).s === 'dirty' || (roomState(r).s === 'arr' && S.hk[r.no] === 'dirty')).length;
+  const T = [['desk','Front desk'],['bookings','Bookings'],['pos','Restaurant', readyN ? readyN + ' ready' : ''],['kitchen','Kitchen', newN || ''],['housekeeping','Housekeeping', dirtyN || ''],['billing','Billing']];
+  $('#tabs').innerHTML = T.map(([id, l, c]) => `<a href="#${id}"${view === id ? ' aria-current="page"' : ''}>${l}${c ? `<span class="count">${c}</span>` : ''}</a>`).join('');
+}
+function tick(){ const n = new Date(); $('#clk').textContent = n.toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit', second:'2-digit'}); $('#clkd').textContent = n.toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long'}); }
+setInterval(tick, 1000); tick();
+
+/* ===== FRONT DESK ===== */
+let deskFilter = 'all';
+function viewDesk(){
+  const st = ROOMS.map(r => ({r, x: roomState(r)}));
+  const cnt = k => st.filter(o => o.x.s === k).length;
+  const sellable = ROOMS.length - cnt('ooo');
+  const occN = cnt('occ') + cnt('dueout');
+  const arrAll = S.BK.filter(b => b.ci === 0 && b.status !== 'out');
+  const arrPending = arrAll.filter(b => b.status !== 'inhouse');
+  const depAll = S.BK.filter(b => b.co === 0 && (b.status === 'inhouse' || b.status === 'out'));
+  const depPending = depAll.filter(b => b.status === 'inhouse');
+  const guests = S.BK.filter(b => b.status === 'inhouse').reduce((s, b) => s + b.adults + b.kids, 0);
+  const tonight = S.BK.filter(b => b.status === 'inhouse' && b.co > 0).reduce((s, b) => s + b.rate, 0) + arrPending.reduce((s, b) => s + b.rate, 0);
+  const fnb = S.bills.reduce((s, x) => s + x.total, 0);
+  const F = [['all','All',ROOMS.length],['vac','Ready',cnt('vac')],['occ','Occupied',cnt('occ')],['arr','Arriving',cnt('arr')],['dueout','Leaving',cnt('dueout')],['dirty','Needs cleaning',cnt('dirty')],['ooo','Out of order',cnt('ooo')]];
+  const floors = [1,2,3,4].map(f => `<div class="floor"><h3>Floor ${f}</h3><div class="rooms">${st.filter(o => o.r.floor === f).map(({r, x}) => {
+    const dim = deskFilter !== 'all' && x.s !== deskFilter ? ' dim' : '';
+    let inner = `<span class="no">${r.no}</span><span class="ty">${RT[r.type].n}</span>`;
+    if (x.b) { const f2 = folio(x.b); inner += `<span class="g">${esc(x.b.guest.name)}</span>`; if ((x.s === 'occ' || x.s === 'dueout') && f2.bal > 0) inner += `<span class="bal num">${inr.format(f2.bal)} to pay</span>`; }
+    const sub = x.s === 'occ' ? `Night ${-x.b.ci + 1} of ${x.b.co - x.b.ci}` : x.s === 'dueout' ? 'Leaving by 11:00 am' : x.s === 'arr' ? (x.dirty ? 'Arriving, room not cleaned' : 'Arriving, from 12:00 pm') : x.s === 'ooo' ? 'Out of order' : SLABEL[x.s];
+    inner += `<span class="st">${sub}</span>`;
+    const qa = x.s === 'dirty' ? `<span class="qa" role="button" tabindex="0" data-act="clean" data-room="${r.no}">Mark clean</span>` : '';
+    return `<div class="room ${x.s}${dim}" role="button" tabindex="0" data-act="room" data-room="${r.no}" aria-label="Room ${r.no}, ${SLABEL[x.s]}${x.b ? ', ' + esc(x.b.guest.name) : ''}">${inner}${qa}</div>`;
+  }).join('')}</div></div>`).join('');
+  const arrList = arrAll.sort((a, b) => (a.status === 'inhouse') - (b.status === 'inhouse')).map(b => `<li><span class="rbadge">${b.room}</span><span class="grow"><b>${esc(b.guest.name)}</b><span class="small muted">${plural(b.co - b.ci, 'night')}, ${b.source}${b.status === 'tentative' ? ', tentative' : ''}</span></span>${b.status === 'inhouse' ? `<span class="tag t-vac">In ${b.checkinAt ? fmtT(b.checkinAt) : ''}</span>` : `<button class="btn sm" data-act="checkin" data-id="${b.id}">Check in</button>`}</li>`).join('') || '<li class="muted">No arrivals today.</li>';
+  const depList = depAll.sort((a, b) => (a.status === 'out') - (b.status === 'out')).map(b => { const f = folio(b); return `<li><span class="rbadge">${b.room}</span><span class="grow"><b>${esc(b.guest.name)}</b><span class="small muted">${b.status === 'out' ? 'Checked out' + (b.checkoutAt ? ' ' + fmtT(b.checkoutAt) : '') : f.bal > 0 ? inr.format(f.bal) + ' to collect' : 'Fully paid'}</span></span>${b.status === 'out' ? `<button class="btn sm" data-act="inv" data-no="${b.invoice ? b.invoice.no : ''}">Invoice</button>` : `<button class="btn sm" data-act="checkout" data-id="${b.id}">Check out</button>`}</li>`; }).join('') || '<li class="muted">No departures today.</li>';
+  return `
+  <div class="head"><div><h1>Front desk</h1><p>${HOTEL.n}, ${ROOMS.length} rooms. Updates the moment anyone checks in, checks out or cleans a room.</p></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-act="walkin">Walk-in</button><button class="btn pri" data-act="newbk">New booking</button></div></div>
+  <div class="strip"><div><b>${Math.round(occN / sellable * 100)}%</b>occupied (${occN} of ${sellable})</div><div><b>${arrPending.length}</b>of ${arrAll.length} arrivals to come</div><div><b>${depPending.length}</b>of ${depAll.length} departures pending</div><div><b>${guests}</b>guests in house</div><div><b>${inr.format(tonight)}</b>room revenue tonight</div>${fnb ? `<div><b>${inr.format(fnb)}</b>restaurant today</div>` : ''}</div>
+  <div class="desk"><div>
+    <div class="seg" style="margin-bottom:10px">${F.map(([k, l, n]) => `<button data-act="dfilter" data-k="${k}" aria-pressed="${deskFilter === k}">${l} ${n}</button>`).join('')}</div>
+    <div class="legend"><span><i style="background:var(--vac-soft);border:1px solid var(--vac)"></i>Ready</span><span><i style="background:var(--occ)"></i>Occupied</span><span><i style="background:var(--occ);box-shadow:inset 0 4px 0 var(--due)"></i>Leaving today</span><span><i style="background:var(--arr-soft);border:2px solid var(--arr)"></i>Arriving</span><span><i style="background:var(--dirty-soft);border:1px solid var(--dirty)"></i>Needs cleaning</span><span><i style="background:repeating-linear-gradient(135deg,var(--ooo-soft) 0 3px,var(--surface) 3px 6px);border:1px solid var(--line-2)"></i>Out of order</span></div>
+    ${floors}
+  </div><div style="display:flex;flex-direction:column;gap:16px">
+    <section class="panel"><h2>Arrivals today</h2><ul class="side-list">${arrList}</ul></section>
+    <section class="panel"><h2>Departures today</h2><ul class="side-list">${depList}</ul></section>
+  </div></div>`;
+}
+function openRoom(no){
+  const r = ROOMS.find(x => x.no === no); const x = roomState(r);
+  const head = `<div class="dhd"><div><h2 id="dt">Room ${r.no}</h2><div class="muted">${RT[r.type].n}, floor ${r.floor}, up to ${RT[r.type].max} guests <span class="tag ${STAG[x.s]}">${SLABEL[x.s]}</span></div></div><button class="close" data-act="close" aria-label="Close">×</button></div>`;
+  let body = '';
+  if (x.s === 'occ' || x.s === 'dueout') { const b = x.b, f = folio(b);
+    body = `<dl class="kv"><dt>Guest</dt><dd><b>${esc(b.guest.name)}</b>, ${esc(b.guest.city)}</dd><dt>Phone</dt><dd class="num">${b.guest.phone}</dd><dt>Stay</dt><dd>${fmtDs(day(b.ci))} to ${fmtDs(day(b.co))}, ${plural(b.co - b.ci, 'night')}</dd><dt>Guests</dt><dd>${b.adults} adult${b.adults > 1 ? 's' : ''}${b.kids ? ', ' + b.kids + ' child' : ''}</dd><dt>Plan</dt><dd>${PLANS[b.plan]}, ${inr.format(b.rate)} a night</dd><dt>ID</dt><dd>${esc(b.guest.idType || '–')} ${esc(b.guest.idNo)}</dd><dt>Booked via</dt><dd>${b.source}, ${b.ref}</dd></dl>
+    <h3 style="font-size:15px;margin:18px 0 8px">Bill so far</h3>${folioTable(f)}
+    <div class="fgrid" style="margin-top:14px"><label class="field">Add a charge<select class="inp" id="chg-type"><option value="Laundry|18|999712">Laundry (18% GST)</option><option value="Extra bed|5|996311">Extra bed (5% GST)</option><option value="Airport transfer|18|996412">Airport transfer (18% GST)</option><option value="Spa|18|999722">Spa (18% GST)</option></select></label><label class="field">Amount (₹)<input class="inp num" id="chg-amt" type="number" min="0" placeholder="e.g. 450"></label></div>
+    <div class="actions"><button class="btn" data-act="addchg" data-id="${b.id}">Post charge</button><button class="btn pri" data-act="checkout" data-id="${b.id}">Check out</button></div>`; }
+  else if (x.s === 'arr') { const b = x.b;
+    body = `${x.dirty ? '<div class="warnbox">This room hasn’t been cleaned yet. Housekeeping has been told.</div>' : ''}<dl class="kv"><dt>Arriving</dt><dd><b>${esc(b.guest.name)}</b>, ${esc(b.guest.city)}</dd><dt>Phone</dt><dd class="num">${b.guest.phone}</dd><dt>Stay</dt><dd>${plural(b.co - b.ci, 'night')}, leaving ${fmtDs(day(b.co))}</dd><dt>Plan</dt><dd>${PLANS[b.plan]}, ${inr.format(b.rate)} a night</dd><dt>Advance</dt><dd>${b.payments.length ? inr.format(b.payments.reduce((s, p) => s + p.amt, 0)) + ', ' + esc(b.payments[0].mode) : 'None'}</dd></dl>
+    <div class="actions"><button class="btn pri" data-act="checkin" data-id="${b.id}">Check in</button>${x.dirty ? `<button class="btn" data-act="clean" data-room="${r.no}">Mark clean</button>` : ''}</div>`; }
+  else if (x.s === 'vac') body = `<p>Ready to sell. Tonight’s rate ${inr.format(RT[r.type].rates.EP)} room only, ${inr.format(RT[r.type].rates.CP)} with breakfast.</p>${nextBookingLine(r.no)}<div class="actions"><button class="btn pri" data-act="walkin" data-room="${r.no}">Walk-in check in</button><button class="btn" data-act="newbk" data-room="${r.no}">Book for later</button><button class="btn" data-act="block" data-room="${r.no}">Mark out of order</button></div>`;
+  else if (x.s === 'dirty') body = `<p>Guest has left. Room needs cleaning before it can be sold.</p>${nextBookingLine(r.no)}<div class="actions"><button class="btn pri" data-act="clean" data-room="${r.no}">Mark clean</button></div>`;
+  else body = `<p>${esc(x.note)}</p><div class="actions"><button class="btn pri" data-act="unblock" data-room="${r.no}">Back in service</button></div>`;
+  openDrawer(head + body);
+}
+function nextBookingLine(no){ const nb = S.BK.filter(b => b.room === no && b.ci > 0 && b.status !== 'out').sort((a, b) => a.ci - b.ci)[0]; return nb ? `<p class="muted small">Next booking: ${esc(nb.guest.name)} from ${fmtDs(day(nb.ci))}.</p>` : '<p class="muted small">No upcoming bookings in the next two weeks.</p>'; }
+function folioTable(f){
+  return `<div class="tbl-wrap"><table class="tbl" style="font-size:14px"><thead><tr><th>Date</th><th>Item</th><th class="r">Amount</th><th class="r">GST</th></tr></thead><tbody>${f.lines.map(l => `<tr><td class="num">${day(l.d).getDate()} ${day(l.d).toLocaleDateString('en-IN', {month:'short'})}</td><td>${esc(l.desc)}</td><td class="r num">${inr.format(l.amt)}</td><td class="r num">${l.gst}%</td></tr>`).join('')}</tbody></table></div>
+  <dl class="kv" style="grid-template-columns:1fr auto;margin-top:10px;font-size:14.5px"><dt>Charges</dt><dd class="num">${inr.format(f.taxable)}</dd><dt>GST</dt><dd class="num">${inr.format(f.tax)}</dd><dt>Total</dt><dd class="num"><b>${inr.format(f.total)}</b></dd><dt>Paid</dt><dd class="num">${inr.format(f.paid)}</dd><dt><b>Balance</b></dt><dd class="num"><b>${inr.format(Math.max(0, f.bal))}</b></dd></dl>`;
+}
+function openCheckin(id){
+  const b = S.BK.find(x => x.id === id);
+  openDrawer(`<div class="dhd"><div><h2 id="dt">Check in ${esc(b.guest.name)}</h2><div class="muted">Room ${b.room}, ${plural(b.co - b.ci, 'night')}, ${PLANS[b.plan].toLowerCase()}</div></div><button class="close" data-act="close" aria-label="Close">×</button></div>
+  ${S.hk[b.room] === 'dirty' ? `<div class="warnbox">Room ${b.room} is not cleaned yet. You can still check in and send housekeeping up.</div>` : ''}
+  <div class="fgrid"><label class="field">ID type<select class="inp" id="ci-idt"><option>Aadhaar</option><option>Passport</option><option>Driving licence</option><option>Voter ID</option></select></label>
+  <label class="field">ID number<input class="inp" id="ci-idn" placeholder="Last 4 digits are enough for Aadhaar"></label>
+  <label class="field">Phone<input class="inp num" id="ci-ph" value="${esc(b.guest.phone)}"></label>
+  <label class="field">Vehicle number<input class="inp" id="ci-veh" placeholder="Optional, for parking"></label></div>
+  <p class="note">Foreign guests need passport and visa details, and a Form C is filed online within 24 hours.</p>
+  <div class="actions"><button class="btn pri" data-act="do-checkin" data-id="${b.id}">Check in to room ${b.room}</button></div>`);
+}
+let payMode = 'UPI';
+function openCheckout(id){
+  const b = S.BK.find(x => x.id === id); const f = folio(b);
+  const early = b.co > 0;
+  openDrawer(`<div class="dhd"><div><h2 id="dt">Check out room ${b.room}</h2><div class="muted">${esc(b.guest.name)}, ${plural(f.nights, 'night')}${early ? ', leaving early' : ''}</div></div><button class="close" data-act="close" aria-label="Close">×</button></div>
+  ${early ? `<div class="warnbox">Booked till ${fmtDs(day(b.co))}. Checking out today charges ${plural(f.nights, 'night')} only.</div>` : ''}
+  ${folioTable(f)}
+  <label class="field" style="margin-top:14px">Company GSTIN on invoice<input class="inp" id="co-gst" placeholder="Optional, for business travellers" value="${esc(b.gstin)}"></label>
+  ${f.bal > 0 ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:6px">Collect ${inr.format(f.bal)} by</div><div class="seg">${['Cash','UPI','Card'].map(m => `<button data-act="pmode" data-m="${m}" aria-pressed="${payMode === m}">${m}</button>`).join('')}</div></div>` : ''}
+  <div class="actions"><button class="btn pri big" data-act="do-checkout" data-id="${b.id}">${f.bal > 0 ? `Collect ${inr.format(f.bal)} and check out` : 'Check out and make invoice'}</button></div>`);
+}
+
+/* ===== BOOKINGS (tape chart) ===== */
+let tapeStart = -2;
+function viewBookings(){
+  const days = Array.from({length:14}, (_, i) => tapeStart + i);
+  const head = `<div class="trow headrow"><div class="rl"><b>Room</b></div>${days.map((d, i) => `<div class="dh${d === 0 ? ' today' : ''}" style="grid-column:${i + 2}">${day(d).toLocaleDateString('en-IN', {weekday:'short'})}<b>${day(d).getDate()}</b></div>`).join('')}</div>`;
+  const rows = ROOMS.map(r => {
+    const cells = days.map((d, i) => `<button class="cell${d === 0 ? ' today' : ''}${d < 0 ? ' past' : ''}" style="grid-column:${i + 2}" ${d < 0 ? 'tabindex="-1" aria-hidden="true"' : `data-act="newbk" data-room="${r.no}" data-day="${d}" aria-label="Book room ${r.no} from ${fmtDs(day(d))}"`}></button>`).join('');
+    const bars = S.BK.filter(b => b.room === r.no && b.status !== 'cancelled' && b.co > tapeStart && b.ci < tapeStart + 14).map(b => {
+      const s = Math.max(b.ci, tapeStart) - tapeStart + 2, e = Math.min(b.co, tapeStart + 14) - tapeStart + 2;
+      return `<button class="bar ${b.status}" style="grid-column:${s} / ${Math.max(e, s + 1)}" data-act="bk" data-id="${b.id}" title="${esc(b.guest.name)}, ${fmtDs(day(b.ci))} to ${fmtDs(day(b.co))}">${esc(b.guest.name)}<small>${plural(b.co - b.ci, 'night')}, ${b.plan}</small></button>`;
+    }).join('');
+    const oo = S.ooo[r.no] ? `<div class="bar ooo" style="grid-column:${Math.max(2, -1 - tapeStart + 2)} / ${Math.min(16, 2 - tapeStart + 2)}">Out of order</div>` : '';
+    return `<div class="trow"><div class="rl"><b>${r.no}</b><span class="muted">${RT[r.type].n.split(',')[0]}</span></div>${cells}${bars}${oo}</div>`;
+  }).join('');
+  const upcoming = S.BK.filter(b => b.ci >= 0 && b.ci <= 7 && b.status !== 'out').length;
+  return `<div class="head"><div><h1>Bookings</h1><p>${upcoming} bookings arriving in the next 7 days. Select an empty day to book that room, or a booking to open it.</p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="tape" data-d="-7" aria-label="Previous week">‹ Week</button><button class="btn" data-act="tape" data-d="0">Today</button><button class="btn" data-act="tape" data-d="7" aria-label="Next week">Week ›</button><button class="btn pri" data-act="newbk">New booking</button></div></div>
+  <div class="legend"><span><i style="background:var(--occ)"></i>In house</span><span><i style="background:var(--arr-soft);box-shadow:inset 0 0 0 1.5px var(--arr)"></i>Confirmed</span><span><i style="border:1.5px dashed var(--arr)"></i>Tentative</span><span><i style="background:var(--ooo-soft)"></i>Checked out</span></div>
+  <div class="tape">${head}${rows}</div>`;
+}
+function openBooking(id){
+  const b = S.BK.find(x => x.id === id); const f = folio(b, b.status !== 'inhouse');
+  const tag = {inhouse:['In house','t-occ'], confirmed:['Confirmed','t-arr'], tentative:['Tentative','t-arr'], out:['Checked out','t-ooo'], cancelled:['Cancelled','t-red']}[b.status];
+  let acts = '';
+  if ((b.status === 'confirmed' || b.status === 'tentative') && b.ci === 0) acts += `<button class="btn pri" data-act="checkin" data-id="${b.id}">Check in</button>`;
+  if (b.status === 'tentative') acts += `<button class="btn" data-act="confirm" data-id="${b.id}">Confirm</button>`;
+  if (b.status === 'confirmed' || b.status === 'tentative') acts += `<button class="btn warn" data-act="cancel" data-id="${b.id}">Cancel booking</button>`;
+  if (b.status === 'inhouse') acts += `<button class="btn pri" data-act="checkout" data-id="${b.id}">Check out</button>`;
+  if (b.status === 'out' && b.invoice) acts += `<button class="btn" data-act="inv" data-no="${b.invoice.no}">View invoice</button>`;
+  openDrawer(`<div class="dhd"><div><h2 id="dt">${esc(b.guest.name)}</h2><div class="muted">${b.ref} <span class="tag ${tag[1]}">${tag[0]}</span></div></div><button class="close" data-act="close" aria-label="Close">×</button></div>
+  <dl class="kv"><dt>Room</dt><dd>${b.room}, ${RT[ROOMS.find(r => r.no === b.room).type].n}</dd><dt>Dates</dt><dd>${fmtDs(day(b.ci))} to ${fmtDs(day(b.co))}, ${plural(b.co - b.ci, 'night')}</dd><dt>Guests</dt><dd>${b.adults} adult${b.adults > 1 ? 's' : ''}${b.kids ? ', ' + b.kids + ' child' : ''}</dd><dt>Plan</dt><dd>${PLANS[b.plan]}, ${inr.format(b.rate)} a night (${roomGst(b.rate)}% GST)</dd><dt>Source</dt><dd>${b.source}</dd><dt>Phone</dt><dd class="num">${b.guest.phone}</dd><dt>${b.status === 'inhouse' ? 'Bill so far' : 'Stay value'}</dt><dd class="num">${inr.format(f.total)}</dd><dt>Paid</dt><dd class="num">${inr.format(f.paid)}${b.payments[0] ? ', ' + esc(b.payments[0].mode) : ''}</dd></dl>
+  <div class="actions">${acts}</div>`);
+}
+function freeRooms(type, ci, co, except){ return ROOMS.filter(r => (!type || r.type === type) && !S.ooo[r.no] && !S.BK.some(b => b.id !== except && b.room === r.no && !['out','cancelled'].includes(b.status) && b.ci < co && ci < b.co)); }
+let form = null;
+function openNewBooking(room, startDay, walkin){
+  const r = room ? ROOMS.find(x => x.no === room) : null;
+  form = {room: room || '', type: r ? r.type : 'DLX', ci: startDay != null ? startDay : 0, nights: 1, plan:'CP', walkin: !!walkin};
+  form.rate = RT[form.type].rates[form.plan];
+  renderBookingForm();
+}
+function renderBookingForm(){
+  const f = form; const free = freeRooms(f.type, f.ci, f.ci + (+f.nights || 1));
+  if (f.room && !free.some(r => r.no === f.room)) f.room = free[0] ? free[0].no : '';
+  if (!f.room && free[0]) f.room = free[0].no;
+  const total = (+f.rate || 0) * (+f.nights || 1); const g = roomGst(+f.rate || 0);
+  openDrawer(`<div class="dhd"><div><h2 id="dt">${f.walkin ? 'Walk-in guest' : 'New booking'}</h2><div class="muted">${f.walkin ? 'Checks in straight away' : 'Holds the room for these dates'}</div></div><button class="close" data-act="close" aria-label="Close">×</button></div>
+  <div class="fgrid">
+    <label class="field full">Guest name<input class="inp" id="nb-name" autocomplete="off" placeholder="Full name as on ID"></label>
+    <label class="field">Phone<input class="inp num" id="nb-ph" inputmode="tel" placeholder="+91"></label>
+    <label class="field">City<input class="inp" id="nb-city" placeholder="Where from"></label>
+    <label class="field">Check-in date<input class="inp" type="date" data-f="ci" value="${iso(day(f.ci))}" min="${iso(TODAY)}" ${f.walkin ? 'disabled' : ''}></label>
+    <label class="field">Nights<input class="inp num" type="number" min="1" max="30" data-f="nights" value="${f.nights}"></label>
+    <label class="field">Room type<select class="inp" data-f="type">${Object.entries(RT).map(([k, t]) => `<option value="${k}" ${k === f.type ? 'selected' : ''}>${t.n}</option>`).join('')}</select></label>
+    <label class="field">Room<select class="inp" data-f="room">${free.map(r => `<option ${r.no === f.room ? 'selected' : ''}>${r.no}</option>`).join('') || '<option value="">None free</option>'}</select></label>
+    <label class="field">Meal plan<select class="inp" data-f="plan">${Object.entries(PLANS).map(([k, l]) => `<option value="${k}" ${k === f.plan ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="field">Rate a night (₹)<input class="inp num" type="number" min="0" data-f="rate" value="${f.rate}"></label>
+    <label class="field">Adults<select class="inp" id="nb-ad">${[1,2,3,4].map(n => `<option ${n === 2 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="field">Booked via<select class="inp" id="nb-src">${SOURCES.map(s => `<option ${s === (f.walkin ? 'Walk-in' : 'Phone') ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+    <label class="field">Advance (₹)<input class="inp num" type="number" min="0" id="nb-adv" placeholder="0"></label>
+    <label class="field">Paid by<select class="inp" id="nb-mode"><option>UPI</option><option>Cash</option><option>Card</option></select></label>
+  </div>
+  <p class="muted small" style="margin:12px 0 0">${free.length ? `${free.length} ${RT[f.type].n} room${free.length > 1 ? 's' : ''} free for these dates.` : `No ${RT[f.type].n} rooms free for these dates. Try another type or date.`} Stay value ${inr.format(total)} plus ${g}% GST${g === 18 ? ' (rate above ₹7,500 a night)' : ''}.</p>
+  <div class="actions"><button class="btn pri big" data-act="save-bk" ${free.length ? '' : 'disabled'}>${f.walkin ? 'Check in now' : 'Save booking'}</button></div>`);
+}
+
+/* ===== RESTAURANT POS ===== */
+let posKey = null, posCat = CATS[0], posQ = '', setMode = 'UPI', postRoom = '';
+const orderTotal = o => { const sub = o.items.reduce((s, it) => s + MID[it.id].price * it.q, 0); const tax = Math.round(sub * .05 * 100) / 100; return {sub, cgst: tax / 2, sgst: tax / 2, total: Math.round(sub + tax)}; };
+const keyLabel = k => k.startsWith('RS-') ? 'Room ' + k.slice(3) : k.startsWith('TA-') ? 'Takeaway ' + k.slice(3) : 'Table ' + k;
+const mins = t => Math.max(0, Math.floor((Date.now() - t) / 6e4));
+function viewPos(){ return posKey ? viewOrder() : viewTables(); }
+function viewTables(){
+  const tile = (key, label, sub) => { const o = S.orders[key]; const ready = S.kots.some(k => k.key === key && k.status === 'ready'); const cls = o ? (o.status === 'billed' ? 'billed' : 'running') : ''; return `<button class="tbtn ${cls}" data-act="table" data-key="${key}">${ready ? '<span class="ready">Food ready</span>' : ''}<b>${label}</b><span class="s">${o ? (o.status === 'billed' ? 'Bill printed' : mins(o.opened) + ' min, ' + o.captain) : sub}</span>${o ? `<span class="amt">${inr.format(orderTotal(o).total)}</span>` : ''}</button>`; };
+  const areas = ['Restaurant','Terrace'].map(a => `<h2>${a}</h2><div class="tables">${TABLES.filter(t => t.area === a).map(t => tile(t.id, t.id, t.seats + ' seats')).join('')}</div>`).join('');
+  const others = Object.keys(S.orders).filter(k => k.startsWith('RS-') || k.startsWith('TA-'));
+  const running = Object.values(S.orders).length; const sales = S.bills.reduce((s, b) => s + b.total, 0);
+  return `<div class="head"><div><h1>Restaurant</h1><p>${running} open orders. ${S.bills.length ? `${S.bills.length} bills settled today, ${inr.format(sales)}.` : 'No bills settled yet today.'} Captains take orders on their phones and the kitchen sees them instantly.</p></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-act="takeaway">Takeaway</button><button class="btn pri" data-act="roomsvc">Room service</button></div></div>
+  <div class="legend"><span><i style="border:1.5px solid var(--line-2)"></i>Free</span><span><i style="background:var(--occ-soft);border:1.5px solid var(--occ)"></i>Ordering</span><span><i style="background:var(--due-soft);border:1.5px solid var(--due)"></i>Bill printed</span><span><i style="background:var(--vac)"></i>Food ready at the pass</span></div>
+  <div class="areas">${areas}${others.length ? `<h2>Room service and takeaway</h2><div class="tables">${others.map(k => tile(k, k.startsWith('RS-') ? 'Room ' + k.slice(3) : 'TA ' + k.slice(3), '')).join('')}</div>` : ''}</div>`;
+}
+function viewOrder(){
+  let o = S.orders[posKey];
+  const q = posQ.trim().toLowerCase();
+  const items = MENU.filter(m => q ? m.n.toLowerCase().includes(q) : m.cat === posCat);
+  const lines = o ? o.items.map((it, i) => { const m = MID[it.id]; return `<div class="tline"><div><span class="vg${m.veg ? '' : ' nv'}"></span>${esc(m.n)}<div class="sent">${it.sent ? `${it.sent} sent to ${STN[m.st].toLowerCase()}` : 'Not sent yet'}</div></div><span class="qty"><button data-act="qminus" data-i="${i}" aria-label="One less ${esc(m.n)}" ${it.q <= it.sent || o.status === 'billed' ? 'disabled' : ''}>−</button><span>${it.q}</span><button data-act="qplus" data-i="${i}" aria-label="One more ${esc(m.n)}" ${o.status === 'billed' ? 'disabled' : ''}>+</button></span><span class="num" style="min-width:64px;text-align:right">${inr.format(m.price * it.q)}</span></div>`; }).join('') : '';
+  const t = o ? orderTotal(o) : null;
+  const unsent = o ? o.items.some(it => it.q > it.sent) : false;
+  const readyK = S.kots.filter(k => k.key === posKey && k.status === 'ready');
+  const inhouse = S.BK.filter(b => b.status === 'inhouse').sort((a, b) => a.room.localeCompare(b.room));
+  if (o && o.type === 'room' && !postRoom) postRoom = o.room;
+  let foot = '';
+  if (o && o.status !== 'billed') foot = `<button class="btn pri big" data-act="sendkot" ${unsent ? '' : 'disabled'}>Send to kitchen</button><button class="btn big" data-act="printbill" ${o.items.length && !unsent ? '' : 'disabled'}>Print bill</button>${unsent ? '<p class="small muted" style="margin:0">Send new items to the kitchen before printing the bill.</p>' : ''}`;
+  if (o && o.status === 'billed') foot = `<div class="small muted">Settle by</div><div class="seg">${['Cash','UPI','Card','Room'].map(m => `<button data-act="smode" data-m="${m}" aria-pressed="${setMode === m}">${m === 'Room' ? 'Post to room' : m}</button>`).join('')}</div>
+    ${setMode === 'Room' ? `<label class="field">Room<select class="inp" id="post-room">${inhouse.map(b => `<option value="${b.room}" ${b.room === postRoom ? 'selected' : ''}>${b.room}, ${esc(b.guest.name)}</option>`).join('')}</select></label>` : ''}
+    <button class="btn pri big" data-act="settle">${setMode === 'Room' ? 'Post ' + inr.format(t.total) + ' to room' : 'Settle ' + inr.format(t.total)}</button><button class="btn" data-act="reopen">Add more items</button>`;
+  return `<div class="head"><div><button class="btn sm" data-act="back" style="margin-bottom:8px">‹ All tables</button><h1>${keyLabel(posKey)}</h1><p>${o ? `Opened ${mins(o.opened)} min ago by ${o.captain}.` : 'New order. Tap dishes to add them.'}${o && o.status === 'billed' ? ' Bill printed, waiting for payment.' : ''}</p></div></div>
+  <div class="order">
+    <div class="cats">${CATS.map(c => `<button data-act="cat" data-c="${esc(c)}" aria-pressed="${!q && posCat === c}">${esc(c)}</button>`).join('')}</div>
+    <div><input type="search" class="inp" id="posq" placeholder="Search the menu" value="${esc(posQ)}" style="margin-bottom:10px" aria-label="Search menu">
+      <div class="items">${items.map(m => `<button class="item" data-act="add" data-id="${m.id}" ${S.out86.has(m.id) || (o && o.status === 'billed') ? 'disabled' : ''}><span><span class="vg${m.veg ? '' : ' nv'}"></span>${esc(m.n)}</span><span class="small muted">${S.out86.has(m.id) ? 'Out of stock' : STN[m.st]}</span><span class="p">${inr.format(m.price)}</span></button>`).join('') || '<p class="muted">Nothing matches. Try “paneer” or “roti”.</p>'}</div></div>
+    <aside class="ticket" aria-label="Order">
+      ${readyK.length ? `<div class="banner">KOT ${readyK.map(k => k.no).join(', ')} ready at the pass<button class="btn sm" data-act="served">Served</button></div>` : ''}
+      <div>${lines || '<p class="muted" style="margin:0">No items yet.</p>'}</div>
+      ${t ? `<div class="tot"><span>Subtotal</span><span class="num">${inr2.format(t.sub)}</span><span class="muted">CGST 2.5%</span><span class="num muted">${inr2.format(t.cgst)}</span><span class="muted">SGST 2.5%</span><span class="num muted">${inr2.format(t.sgst)}</span><span class="g">Total</span><span class="g num">${inr.format(t.total)}</span></div>` : ''}
+      ${foot}
+    </aside>
+  </div>`;
+}
+function sendKot(key, silent){
+  const o = S.orders[key]; const groups = {};
+  o.items.forEach(it => { const d = it.q - it.sent; if (d > 0) { (groups[MID[it.id].st] = groups[MID[it.id].st] || []).push({id: it.id, q: d, done:false}); it.sent = it.q; } });
+  const made = Object.entries(groups).map(([st, items]) => { const k = {no: S.kno++, key, st, items, at: Date.now(), status:'new'}; S.kots.push(k); return k; });
+  if (!silent) toast(made.length ? `KOT ${made.map(k => `${k.no} to ${STN[k.st].toLowerCase()}`).join(', ')}.` : 'Nothing new to send.');
+  return made;
+}
+function receiptHTML(b){
+  return `<div class="doc receipt"><div style="text-align:center"><h3>${HOTEL.n}</h3><div class="m">Pine Ridge Kitchen<br>GSTIN ${HOTEL.g}</div></div>
+  <div class="m" style="display:flex;justify-content:space-between;margin-top:10px"><span>${b.no}</span><span>${fmtT(new Date(b.at))}, ${fmtD(new Date(b.at))}</span></div><div class="m">${esc(b.label)}${b.captain ? ', captain ' + esc(b.captain) : ''}</div>
+  <table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Amount</th></tr></thead><tbody>${b.items.map(it => `<tr><td>${esc(MID[it.id].n)}</td><td class="r">${it.q}</td><td class="r">${inr2.format(MID[it.id].price * it.q)}</td></tr>`).join('')}</tbody></table>
+  <table class="tt" style="width:100%"><tbody><tr><td>Subtotal</td><td class="r">${inr2.format(b.sub)}</td></tr><tr><td>CGST 2.5%</td><td class="r">${inr2.format(b.cgst)}</td></tr><tr><td>SGST 2.5%</td><td class="r">${inr2.format(b.sgst)}</td></tr><tr class="g"><td>Total</td><td class="r">${inr.format(b.total)}</td></tr></tbody></table>
+  <div class="w">${b.mode === 'Room' ? 'Posted to room ' + b.room + ', paid at checkout' : 'Paid by ' + b.mode}</div><p class="m" style="text-align:center;margin:10px 0 0">Thank you. Do come again.</p></div>`;
+}
+
+/* ===== KITCHEN DISPLAY ===== */
+let kStation = 'all';
+function viewKitchen(){
+  const ks = S.kots.filter(k => k.status !== 'served' && (kStation === 'all' || k.st === kStation));
+  const col = (st, title, btn) => { const list = ks.filter(k => k.status === st).sort((a, b) => a.at - b.at); return `<div class="kcol"><h2>${title}<span class="muted">${list.length}</span></h2>${list.map(k => { const m = mins(k.at); return `<div class="kot ${st !== 'ready' && m >= 20 ? 'hot' : st !== 'ready' && m >= 10 ? 'warm' : ''}"><div class="kh"><b>KOT ${k.no}</b><span class="num ${st !== 'ready' && m >= 20 ? '' : 'muted'}" style="${st !== 'ready' && m >= 20 ? 'color:var(--red);font-weight:700' : ''}">${m} min</span></div><div class="small muted">${keyLabel(k.key)}, ${STN[k.st]}</div><ul>${k.items.map((it, i) => `<li class="${it.done ? 'done' : ''}"><label><input type="checkbox" data-act="kitem" data-k="${k.no}" data-i="${i}" ${it.done ? 'checked' : ''}><span class="qtyb">${it.q}×</span><span>${esc(MID[it.id].n)}</span></label></li>`).join('')}</ul><button class="btn sm ${st === 'cooking' ? 'pri' : ''}" style="width:100%" data-act="kstep" data-k="${k.no}">${btn}</button></div>`; }).join('') || '<p class="small muted">Nothing here.</p>'}</div>`; };
+  const agg = {}; ks.filter(k => k.status !== 'ready').forEach(k => k.items.filter(it => !it.done).forEach(it => { agg[it.id] = (agg[it.id] || 0) + it.q; }));
+  return `<div class="head"><div><h1>Kitchen display</h1><p>New orders appear here the moment a captain sends them. Tickets turn amber after 10 minutes and red after 20.</p></div>
+  <div class="seg">${[['all','All stations'],['K','Kitchen'],['T','Tandoor'],['B','Bar']].map(([k, l]) => `<button data-act="kst" data-k="${k}" aria-pressed="${kStation === k}">${l}</button>`).join('')}</div></div>
+  <div class="kds">${col('new', 'New', 'Start cooking')}${col('cooking', 'Cooking', 'Ready at the pass')}${col('ready', 'Ready', 'Picked up')}
+  <div class="availp" style="display:flex;flex-direction:column;gap:14px"><section class="panel"><h2>To cook now</h2>${Object.keys(agg).length ? `<ul class="avail">${Object.entries(agg).sort((a, b) => b[1] - a[1]).map(([id, n]) => `<li><span>${esc(MID[id].n)}</span><b class="num">${n}</b></li>`).join('')}</ul>` : '<p class="small muted" style="margin:0">All caught up.</p>'}</section>
+  <section class="panel"><h2>Menu availability</h2><p class="small muted" style="margin:0 0 6px">Switch off a dish and captains can’t order it.</p><ul class="avail">${MENU.map(m => `<li><label for="sw-${m.id}">${esc(m.n)}</label><input class="sw" type="checkbox" id="sw-${m.id}" data-act="avail" data-id="${m.id}" ${S.out86.has(m.id) ? '' : 'checked'}></li>`).join('')}</ul></section></div></div>`;
+}
+
+/* ===== HOUSEKEEPING ===== */
+function viewHousekeeping(){
+  const rows = ROOMS.map(r => ({r, x: roomState(r)})).filter(({r, x}) => x.s === 'dirty' || (x.s === 'arr' && S.hk[r.no] === 'dirty'));
+  rows.sort((a, b) => (b.x.s === 'arr') - (a.x.s === 'arr'));
+  const stay = ROOMS.filter(r => roomState(r).s === 'occ');
+  return `<div class="head"><div><h1>Housekeeping</h1><p>${plural(rows.length, 'room')} to clean. Rooms with a guest arriving today are at the top.</p></div></div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Room</th><th>Type</th><th>Why</th><th>Assigned to</th><th></th></tr></thead><tbody>${rows.map(({r, x}) => { const out = S.BK.find(b => b.room === r.no && b.status === 'out' && b.co === 0); return `<tr><td><b style="font-size:17px">${r.no}</b></td><td>${RT[r.type].n}</td><td>${x.s === 'arr' ? `<span class="tag t-arr">Guest arriving</span> ${esc(x.b.guest.name)}` : out ? `Checked out${out.checkoutAt ? ' at ' + fmtT(out.checkoutAt) : ''}` : 'Left dirty after inspection'}</td><td><select class="inp" style="width:auto" data-act="assign" data-room="${r.no}" aria-label="Assign room ${r.no}"><option value="">Not assigned</option>${STAFF.map(s => `<option ${S.assign[r.no] === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td><button class="btn sm pri" data-act="clean" data-room="${r.no}">Mark clean</button></td></tr>`; }).join('') || '<tr><td colspan="5" class="muted" style="padding:22px 14px">Every room is clean. Rooms show up here as guests check out.</td></tr>'}</tbody></table></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:18px">
+  <section class="panel"><h2>Stayover rooms <span class="muted small">${stay.length}</span></h2><p class="small muted" style="margin:0 0 8px">Daily service for guests staying on.</p><div style="display:flex;flex-wrap:wrap;gap:6px">${stay.map(r => `<span class="tag t-occ" style="font-size:13.5px">${r.no}</span>`).join('')}</div></section>
+  <section class="panel"><h2>Out of order</h2>${Object.entries(S.ooo).map(([no, why]) => `<p style="margin:0 0 8px"><b>${no}</b> ${esc(why)} <button class="btn sm" data-act="unblock" data-room="${no}">Back in service</button></p>`).join('') || '<p class="small muted" style="margin:0">None.</p>'}</section></div>`;
+}
+
+/* ===== BILLING ===== */
+let billTab = 'rooms';
+function viewBilling(){
+  const today = S.inv.filter(v => v.d === 0);
+  const coll = {Cash:0, UPI:0, Card:0, Room:0};
+  today.forEach(v => v.payments.filter(p => p.d === 0).forEach(p => { const k = p.mode in coll ? p.mode : null; if (k) coll[k] += p.amt; }));
+  S.bills.forEach(b => { coll[b.mode] += b.total; });
+  const rows = billTab === 'rooms'
+    ? S.inv.slice().reverse().map(v => `<tr><td><button class="rowbtn" data-act="inv" data-no="${v.no}">${v.no}</button></td><td>${esc(v.guest.name)}</td><td>${v.room}</td><td class="num">${fmtD(day(v.d))}</td><td class="r num">${inr.format(v.total)}</td><td>${esc((v.payments[v.payments.length - 1] || {}).mode || '')}</td></tr>`).join('')
+    : S.bills.slice().reverse().map(b => `<tr><td><button class="rowbtn" data-act="rbill" data-no="${b.no}">${b.no}</button></td><td>${esc(b.label)}</td><td>${b.items.reduce((s, i) => s + i.q, 0)} items</td><td class="num">${fmtT(new Date(b.at))}</td><td class="r num">${inr.format(b.total)}</td><td>${b.mode === 'Room' ? 'Room ' + b.room : b.mode}</td></tr>`).join('');
+  return `<div class="head"><div><h1>Billing</h1><p>Every room invoice and restaurant bill, with GST worked out. Room tariffs here are all under ₹7,500, so rooms and food are both at 5%.</p></div></div>
+  <div class="strip">${Object.entries(coll).map(([k, v]) => `<div><b>${inr.format(v)}</b>${k === 'Room' ? 'posted to rooms' : k.toLowerCase() + ' today'}</div>`).join('')}</div>
+  <div class="seg" style="margin-bottom:12px"><button data-act="btab" data-k="rooms" aria-pressed="${billTab === 'rooms'}">Room invoices ${S.inv.length}</button><button data-act="btab" data-k="rest" aria-pressed="${billTab === 'rest'}">Restaurant bills ${S.bills.length}</button></div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Number</th><th>${billTab === 'rooms' ? 'Guest' : 'Order'}</th><th>${billTab === 'rooms' ? 'Room' : 'Items'}</th><th>${billTab === 'rooms' ? 'Date' : 'Time'}</th><th class="r">Total</th><th>Paid by</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="muted" style="padding:22px 14px">${billTab === 'rooms' ? 'No invoices yet.' : 'No restaurant bills settled yet today. Settle a table in Restaurant and it shows up here.'}</td></tr>`}</tbody></table></div>`;
+}
+
+/* ===== drawer, toast, router ===== */
+let lastFocus = null;
+function openDrawer(html){ if (!$('#drawer').classList.contains('open')) lastFocus = document.activeElement; const d = $('#drawer'); d.innerHTML = html; d.classList.add('open'); $('#scrim').classList.add('open'); const c = d.querySelector('.close'); if (c) c.focus({preventScroll:true}); }
+function closeDrawer(){ $('#drawer').classList.remove('open'); $('#scrim').classList.remove('open'); if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus({preventScroll:true}); }
+let tt; function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 3400); }
+const VIEWS = {desk:viewDesk, bookings:viewBookings, pos:viewPos, kitchen:viewKitchen, housekeeping:viewHousekeeping, billing:viewBilling};
+function go(v){ if (!VIEWS[v]) v = 'desk'; const ch = v !== view; view = v; if (ch) { $('#drawer').classList.remove('open'); $('#scrim').classList.remove('open'); } render(); if (ch) window.scrollTo(0, 0); }
+function render(){ renderTabs(); $('#main').innerHTML = VIEWS[view](); }
+window.addEventListener('hashchange', () => go(location.hash.slice(1)));
+const drawerOpen = () => $('#drawer').classList.contains('open');
+
+/* ===== actions ===== */
+document.addEventListener('click', ev => {
+  if (ev.target.id === 'scrim') { closeDrawer(); return; }
+  const t = ev.target.closest('[data-act]'); if (!t || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'checkbox')) return;
+  act(t, ev);
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && drawerOpen()) closeDrawer();
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('[role="button"][data-act]')) { ev.preventDefault(); act(ev.target, ev); }
+});
+function act(t, ev){
+  const a = t.dataset.act;
+  switch (a) {
+    case 'close': closeDrawer(); break;
+    case 'room': if (ev.target.closest('.qa')) return; openRoom(t.dataset.room); break;
+    case 'clean': ev.stopPropagation(); S.hk[t.dataset.room] = 'clean'; delete S.assign[t.dataset.room]; if (drawerOpen()) closeDrawer(); render(); toast(`Room ${t.dataset.room} is clean and ready.`); break;
+    case 'dfilter': deskFilter = t.dataset.k; render(); break;
+    case 'checkin': openCheckin(t.dataset.id); break;
+    case 'do-checkin': { const b = S.BK.find(x => x.id === t.dataset.id); b.status = 'inhouse'; b.checkinAt = new Date(); b.guest.idType = $('#ci-idt').value; b.guest.idNo = $('#ci-idn').value || 'Not recorded'; b.guest.phone = $('#ci-ph').value || b.guest.phone; closeDrawer(); render(); toast(`${b.guest.name} checked in to room ${b.room}.`); break; }
+    case 'checkout': openCheckout(t.dataset.id); break;
+    case 'pmode': payMode = t.dataset.m; t.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === t)); break;
+    case 'do-checkout': {
+      const b = S.BK.find(x => x.id === t.dataset.id); b.gstin = ($('#co-gst') || {}).value || '';
+      if (b.co > 0) b.co = Math.max(b.ci + 1, 0);
+      const f = folio(b); b.invoice = makeInvoice(b, S.invNo++, 0, payMode); b.payments = b.invoice.payments; b.status = 'out'; b.checkoutAt = new Date(); S.hk[b.room] = 'dirty'; S.inv.push(b.invoice);
+      render(); openDrawer(`<div class="dhd"><div><h2 id="dt">Checked out</h2><div class="muted">Room ${b.room} sent to housekeeping. ${f.bal > 0 ? inr.format(f.bal) + ' collected by ' + payMode + '.' : ''}</div></div><button class="close" data-act="close" aria-label="Close">×</button></div>${invoiceHTML(b.invoice)}<p class="note">In the full version this prints, and goes to the guest by email and WhatsApp.</p>`);
+      break; }
+    case 'addchg': { const b = S.BK.find(x => x.id === t.dataset.id); const amt = Math.round(+($('#chg-amt').value) || 0); if (amt <= 0) { toast('Enter an amount for the charge.'); return; } const [desc, gst, sac] = $('#chg-type').value.split('|'); b.extras.push({d:0, desc, amt, gst:+gst, sac}); openRoom(b.room); render(); toast(`${desc}, ${inr.format(amt)} posted to room ${b.room}.`); break; }
+    case 'block': S.ooo[t.dataset.room] = 'Blocked from the front desk for maintenance'; closeDrawer(); render(); toast(`Room ${t.dataset.room} is out of order.`); break;
+    case 'unblock': delete S.ooo[t.dataset.room]; S.hk[t.dataset.room] = 'dirty'; if (drawerOpen()) closeDrawer(); render(); toast(`Room ${t.dataset.room} is back. Housekeeping will check it first.`); break;
+    case 'walkin': openNewBooking(t.dataset.room || (ROOMS.find(r => roomState(r).s === 'vac') || {}).no, 0, true); break;
+    case 'newbk': openNewBooking(t.dataset.room, t.dataset.day != null ? +t.dataset.day : 0, false); break;
+    case 'save-bk': {
+      const name = $('#nb-name').value.trim(), ph = $('#nb-ph').value.trim();
+      if (!name) { toast('Add the guest’s name.'); $('#nb-name').focus(); return; }
+      if (!ph) { toast('Add a phone number so the desk can reach the guest.'); $('#nb-ph').focus(); return; }
+      const f = form; const n = Math.max(1, +f.nights || 1);
+      if (!freeRooms(f.type, f.ci, f.ci + n).some(r => r.no === f.room)) { toast(`Room ${f.room} is taken for those dates. Pick another room.`); return; }
+      const adv = Math.round(+$('#nb-adv').value || 0);
+      const b = {id:'B' + S.refNo, ref:'PR-' + S.refNo++, room:f.room, ci:f.ci, co:f.ci + n, plan:f.plan, rate:+f.rate || 0, source:$('#nb-src').value, status: f.walkin ? 'inhouse' : 'confirmed', guest:{name, phone:ph, city:$('#nb-city').value.trim() || '–', idType:null, idNo:''}, adults:+$('#nb-ad').value, kids:0, extras:[], payments: adv ? [{amt:adv, mode:$('#nb-mode').value, d:0}] : [], invoice:null, gstin:''};
+      if (f.walkin) b.checkinAt = new Date();
+      S.BK.push(b); closeDrawer(); render();
+      toast(f.walkin ? `${name} checked in to room ${f.room}.` : `Booked room ${f.room} for ${name}, ${fmtDs(day(b.ci))} to ${fmtDs(day(b.co))}.`);
+      break; }
+    case 'bk': openBooking(t.dataset.id); break;
+    case 'confirm': { const b = S.BK.find(x => x.id === t.dataset.id); b.status = 'confirmed'; closeDrawer(); render(); toast(`${b.ref} confirmed.`); break; }
+    case 'cancel': { const b = S.BK.find(x => x.id === t.dataset.id); b.status = 'cancelled'; closeDrawer(); render(); toast(`${b.ref} cancelled. Room ${b.room} is free for those dates.`); break; }
+    case 'tape': tapeStart = +t.dataset.d === 0 ? -2 : tapeStart + +t.dataset.d; render(); break;
+    case 'inv': { const v = S.inv.find(x => x.no === t.dataset.no); if (v) openDrawer(`<div class="dhd"><div><h2 id="dt">${v.no}</h2><div class="muted">${esc(v.guest.name)}, room ${v.room}</div></div><button class="close" data-act="close" aria-label="Close">×</button></div>${invoiceHTML(v)}`); break; }
+    case 'rbill': { const b = S.bills.find(x => x.no === t.dataset.no); if (b) openDrawer(`<div class="dhd"><div><h2 id="dt">${b.no}</h2><div class="muted">${esc(b.label)}</div></div><button class="close" data-act="close" aria-label="Close">×</button></div>${receiptHTML(b)}`); break; }
+    case 'btab': billTab = t.dataset.k; render(); break;
+    // POS
+    case 'table': posKey = t.dataset.key; posQ = ''; setMode = 'UPI'; postRoom = ''; render(); window.scrollTo(0, 0); break;
+    case 'back': posKey = null; render(); break;
+    case 'cat': posCat = t.dataset.c; posQ = ''; render(); break;
+    case 'add': { let o = S.orders[posKey]; if (!o) { o = S.orders[posKey] = {key:posKey, type: posKey.startsWith('RS-') ? 'room' : posKey.startsWith('TA-') ? 'takeaway' : 'dine', room: posKey.startsWith('RS-') ? posKey.slice(3) : null, items:[], opened:Date.now(), captain:'Front desk', status:'running'}; } const it = o.items.find(x => x.id === t.dataset.id); if (it) it.q++; else o.items.push({id:t.dataset.id, q:1, sent:0}); render(); break; }
+    case 'qplus': S.orders[posKey].items[+t.dataset.i].q++; render(); break;
+    case 'qminus': { const o = S.orders[posKey]; const it = o.items[+t.dataset.i]; it.q--; if (it.q <= 0) o.items.splice(+t.dataset.i, 1); if (!o.items.length) delete S.orders[posKey]; render(); break; }
+    case 'sendkot': sendKot(posKey); render(); break;
+    case 'printbill': S.orders[posKey].status = 'billed'; render(); toast(`Bill printed for ${keyLabel(posKey)}.`); break;
+    case 'reopen': S.orders[posKey].status = 'running'; render(); break;
+    case 'smode': setMode = t.dataset.m; render(); break;
+    case 'served': S.kots.filter(k => k.key === posKey && k.status === 'ready').forEach(k => { k.status = 'served'; }); render(); break;
+    case 'settle': {
+      const o = S.orders[posKey]; const tt2 = orderTotal(o);
+      const room = setMode === 'Room' ? (($('#post-room') || {}).value || postRoom) : null;
+      if (setMode === 'Room' && !room) { toast('No guest is in house to post this bill to.'); return; }
+      const bill = {no:'R-0' + S.billNo++, label: keyLabel(posKey), captain:o.captain, items:o.items.map(x => ({id:x.id, q:x.q})), ...tt2, mode:setMode, room, at:Date.now()};
+      S.bills.push(bill);
+      if (room) { const b = inhouseOf(room); if (b) b.extras.push({d:0, desc:`Restaurant bill ${bill.no}`, amt: tt2.sub, gst:5, sac:'996332'}); }
+      S.kots.filter(k => k.key === posKey).forEach(k => { k.status = 'served'; });
+      delete S.orders[posKey]; posKey = null; render();
+      openDrawer(`<div class="dhd"><div><h2 id="dt">${room ? 'Posted to room ' + room : 'Bill settled'}</h2><div class="muted">${bill.no}, ${inr.format(bill.total)}</div></div><button class="close" data-act="close" aria-label="Close">×</button></div>${receiptHTML(bill)}`);
+      break; }
+    case 'roomsvc': { const ih = S.BK.filter(b => b.status === 'inhouse').sort((a, b) => a.room.localeCompare(b.room)); openDrawer(`<div class="dhd"><div><h2 id="dt">Room service</h2><div class="muted">Pick the room. The bill posts to the guest’s folio.</div></div><button class="close" data-act="close" aria-label="Close">×</button></div><div class="tables">${ih.map(b => `<button class="tbtn" data-act="rs-pick" data-room="${b.room}"><b>${b.room}</b><span class="s">${esc(b.guest.name)}</span></button>`).join('')}</div>`); break; }
+    case 'rs-pick': closeDrawer(); posKey = 'RS-' + t.dataset.room; posQ = ''; setMode = 'Room'; postRoom = t.dataset.room; render(); break;
+    case 'takeaway': posKey = 'TA-' + S.taNo++; posQ = ''; setMode = 'UPI'; render(); break;
+    // KDS
+    case 'kst': kStation = t.dataset.k; render(); break;
+    case 'kitem': { const k = S.kots.find(x => x.no === +t.dataset.k); k.items[+t.dataset.i].done = t.checked; render(); break; }
+    case 'kstep': { const k = S.kots.find(x => x.no === +t.dataset.k); if (k.status === 'new') k.status = 'cooking'; else if (k.status === 'cooking') { k.status = 'ready'; k.items.forEach(i => { i.done = true; }); toast(`KOT ${k.no} for ${keyLabel(k.key)} is ready. Captain notified.`); } else k.status = 'served'; render(); break; }
+    case 'avail': { const id = t.dataset.id; if (t.checked) S.out86.delete(id); else S.out86.add(id); toast(`${MID[id].n} ${t.checked ? 'is back on the menu' : 'marked out of stock'}.`); break; }
+  }
+}
+document.addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.dataset.f && form) { const k = t.dataset.f; form[k] = k === 'ci' ? Math.max(0, dayOf(t.value)) : t.value; if (k === 'type' || k === 'plan') form.rate = RT[form.type].rates[form.plan]; const keep = {name: ($('#nb-name') || {}).value, ph: ($('#nb-ph') || {}).value, city: ($('#nb-city') || {}).value}; renderBookingForm(); $('#nb-name').value = keep.name || ''; $('#nb-ph').value = keep.ph || ''; $('#nb-city').value = keep.city || ''; }
+  else if (t.dataset.act === 'assign') { if (t.value) { S.assign[t.dataset.room] = t.value; toast(`Room ${t.dataset.room} assigned to ${t.value}.`); } else delete S.assign[t.dataset.room]; }
+  else if (t.id === 'post-room') postRoom = t.value;
+});
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'posq') { posQ = ev.target.value; const pos = ev.target.selectionStart; render(); const q = $('#posq'); q.focus(); try { q.setSelectionRange(pos, pos); } catch (_) {} }
+});
+
+/* ===== live: captain app and timers ===== */
+setInterval(() => {
+  if (document.hidden) return;
+  const dine = Object.values(S.orders).filter(o => o.type === 'dine' && o.status === 'running' && o.key !== posKey);
+  const free = TABLES.filter(tb => !S.orders[tb.id]);
+  let o;
+  if (free.length && (Math.random() < .4 || !dine.length)) { const tb = free[Math.floor(Math.random() * free.length)]; o = S.orders[tb.id] = {key:tb.id, type:'dine', items:[], opened:Date.now(), captain:CAPTAINS[Math.floor(Math.random() * 3)], status:'running'}; }
+  else if (dine.length) o = dine[Math.floor(Math.random() * dine.length)];
+  if (!o) return;
+  const avail = MENU.filter(m => !S.out86.has(m.id));
+  for (let i = 0; i < 1 + Math.floor(Math.random() * 2); i++) { const m = avail[Math.floor(Math.random() * avail.length)]; const it = o.items.find(x => x.id === m.id); if (it) it.q++; else o.items.push({id:m.id, q:1, sent:0}); }
+  const made = sendKot(o.key, true);
+  if (made.length) toast(`New KOT ${made.map(k => k.no).join(', ')} from ${o.captain}’s phone, ${keyLabel(o.key)}.`);
+  if (!drawerOpen() && (view === 'kitchen' || (view === 'pos' && !posKey))) render(); else renderTabs();
+}, 45000);
+setInterval(() => { if (!document.hidden && !drawerOpen() && (view === 'kitchen' || (view === 'pos' && !posKey))) render(); }, 20000);
+
+S = seed();
+go(location.hash.slice(1) || 'desk');
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pahuna</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=Mukta:wght@400;500;600;700;800&family=Manrope:wght@700;800&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
+<link rel="icon" href="../../brand/pahuna-app-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="auth" class="auth"></div>
+<div id="app" class="shell">
+  <aside id="side" class="side" aria-label="Main menu"></aside>
+  <div class="main">
+    <header id="topbar" class="topbar"></header>
+    <div id="banner"></div>
+    <main id="content" class="content"></main>
+  </div>
+</div>
+<div id="scrim" class="scrim" data-act="close"></div>
+<aside id="drawer" class="drawer" role="dialog" aria-modal="true"></aside>
+<section id="modal" class="modal" role="dialog" aria-modal="true"></section>
+<section id="sheet" class="sheet" role="dialog" aria-modal="true"></section>
+<div id="pop" class="pop" style="display:none"></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<div id="tip" class="tip" role="tooltip"></div>
+<div id="print-root"></div>
+<details class="proto">
+  <summary>Prototype controls</summary>
+  <div class="pb">
+    <b style="font-size:12px">View as</b>
+    <label><input type="radio" name="prole" value="owner" checked> Hotel owner / staff</label>
+    <label><input type="radio" name="prole" value="cynatech"> Cynatech admin</label>
+    <hr style="border:0;border-top:1px solid var(--line);width:100%;margin:2px 0">
+    <label><input type="radio" name="pmode" value="cloud" checked> Cloud mode</label>
+    <label><input type="radio" name="pmode" value="local"> Local mode (offline edition)</label>
+    <label><input type="checkbox" id="pc-off"> Simulate internet down</label>
+    <label><input type="checkbox" id="pc-dark"> Dark theme</label>
+    <hr style="border:0;border-top:1px solid var(--line);width:100%;margin:2px 0">
+    <label style="flex-direction:column;align-items:flex-start;gap:3px"><b style="font-size:12px">Client site (sign-in page)</b>
+      <select id="pc-site" class="inp sm" style="width:100%">
+        <option value="P1">pineridge.cynatech.in (cloud)</option>
+        <option value="P3">doondhaba.cynatech.in (cloud, restaurant)</option>
+        <option value="P2">Ganga View · Windows, not activated</option>
+        <option value="P4">Himalayan Nest · Windows, activated</option>
+      </select></label>
+    <span style="font-size:12px"><a href="#login">Client sign-in</a> · <a href="#login/admin">Cynatech sign-in</a></span>
+    <span class="muted" style="font-size:12px">Not part of the product. Only for review.</span>
+  </div>
+</details>
+<script src="js/core.js"></script>
+<script src="js/data.js"></script>
+<script src="js/docs.js"></script>
+<script src="js/desk.js"></script>
+<script src="js/bookings.js"></script>
+<script src="js/hk.js"></script>
+<script src="js/pos.js"></script>
+<script src="js/kds.js"></script>
+<script src="js/billing.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/console.js"></script>
+<script src="js/auth.js"></script>
+<script>
+// Review shortcuts: ?lang=hi opens in Hindi, ?checkin=104 opens check-in, ?bill=latest opens the newest bill.
+const QS = new URLSearchParams(location.search);
+// Opening the file with no link opens the sign-in page. #login/admin is Cynatech's sign-in (admin.pahuna.in in the product).
+if (!location.hash && !location.search) location.hash = 'login';
+if (QS.get('lang') === 'hi') S.lang = 'hi';
+if (QS.get('as') === 'cynatech') { S.role = 'cynatech'; document.querySelector('[name=prole][value=cynatech]').checked = true; if (!location.hash.startsWith('#console')) location.hash = 'console/overview'; }
+if (QS.get('client')) { HOTEL = DATA.props.find(p => p.id === QS.get('client')) || HOTEL; document.getElementById('pc-site').value = HOTEL.id; }
+route();
+if (QS.get('checkin')) startCheckin(QS.get('checkin'));
+if (QS.get('bill')) openDoc(DATA.bills.find(b => QS.get('bill') === 'room' ? b.kind === 'room' : b.kind === 'rest'));
+if (QS.get('table')) { location.hash = 'pos'; posAct('table', {dataset:{v:QS.get('table')}}); }
+</script>
+</body>
+</html>
