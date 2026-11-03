@@ -6,3 +6,8 @@
 .git
 design
 docs
+**/release
+**/build
+# The product site image (Caddy) serves the demo and the brand files.
+!design/prototypes/v2
+!design/brand

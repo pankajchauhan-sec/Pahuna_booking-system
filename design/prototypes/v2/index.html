@@ -75,6 +75,14 @@ const QS = new URLSearchParams(location.search);
 // Opening the file with no link opens the sign-in page. #login/admin is Cynatech's sign-in (admin.pahuna.in in the product).
 if (!location.hash && !location.search) location.hash = 'login';
 if (QS.get('lang') === 'hi') S.lang = 'hi';
+// ?tour: the public demo on pahuna.cynatech.in/demo. Starts on the desk as the owner; review controls and Cynatech's own screens are hidden.
+const TOUR = QS.has('tour');
+if (TOUR) {
+  document.body.classList.add('tour');
+  document.body.insertAdjacentHTML('beforeend', `<a class="tour-pill" href="/#enquire">${L('Demo hotel · nothing you do is saved', 'डेमो होटल · कुछ भी सेव नहीं होता')}<b>${L('Talk to Cynatech', 'Cynatech से बात करें')} →</b></a>`);
+  const keepOut = () => { if (!location.hash || /^#(console|login\/admin)/.test(location.hash)) location.hash = 'desk'; };
+  keepOut(); window.addEventListener('hashchange', keepOut);
+}
 if (QS.get('as') === 'cynatech') { S.role = 'cynatech'; document.querySelector('[name=prole][value=cynatech]').checked = true; if (!location.hash.startsWith('#console')) location.hash = 'console/overview'; }
 if (QS.get('client')) { HOTEL = DATA.props.find(p => p.id === QS.get('client')) || HOTEL; document.getElementById('pc-site').value = HOTEL.id; }
 if (QS.get('clock')) { S.pcClock = QS.get('clock'); document.getElementById('pc-clock').value = S.pcClock; }

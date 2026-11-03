@@ -1,0 +1,10 @@
+{
+  "name": "@pahuna/site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "pahuna.cynatech.in: the product site (details, the clickable demo, purchase enquiry). Static files; Caddy serves them.",
+  "type": "module",
+  "scripts": {
+    "dev": "node serve.mjs"
+  }
+}

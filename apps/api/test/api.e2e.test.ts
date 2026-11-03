@@ -192,3 +192,31 @@ describe('7-day trial over: view-only', () => {
     expect((await call('himalayannest', 'POST', '/staff', { cookie: c, body: { name: 'New Person', mobile: '9000011111', role: 'captain' } })).status).toBe(201);
   });
 });
+
+describe('purchase enquiries from pahuna.cynatech.in', () => {
+  const form = { name: 'Asha Rawat', phone: '+91 98370 12345', email: '', hotel: 'Rawat Homestay', city: 'Chopta', rooms: 6, wants: 'both', edition: 'offline', message: 'Weak internet here.', lang: 'hi', consent: true };
+  const post = (body: unknown, o: Omit<Opts, 'body'> = {}) => call('', 'POST', '/enquiry', { host: 'pahuna.cynatech.in', body, ...o });
+
+  it('stores the enquiry for Cynatech; the phone number is normalised', async () => {
+    expect((await post(form)).status).toBe(201);
+    const row = (await owner.db.execute(sql`select phone, hotel, wants, edition, lang, status, consent_at from enquiry order by id desc limit 1`)).rows[0];
+    expect(row).toMatchObject({ phone: '9837012345', hotel: 'Rawat Homestay', wants: 'both', edition: 'offline', lang: 'hi', status: 'new' });
+  });
+  it('needs consent, a valid mobile number and the site’s own header', async () => {
+    expect((await post({ ...form, consent: false })).status).toBe(422);
+    expect((await post({ ...form, phone: '12345' })).status).toBe(422);
+    expect((await post(form, { csrf: false })).status).toBe(403);
+  });
+  it('the hotel-facing database role can add enquiries but never read them', async () => {
+    const r = (await owner.db.execute(sql`select has_table_privilege('pahuna_app', 'enquiry', 'INSERT') as add, has_table_privilege('pahuna_app', 'enquiry', 'SELECT') as read`)).rows[0];
+    expect(r).toEqual({ add: true, read: false });
+  });
+  it('bots that fill the hidden field are ignored; floods are stopped', async () => {
+    const before = (await owner.db.execute(sql`select count(*)::int as n from enquiry`)).rows[0] as { n: number };
+    expect((await post({ ...form, website: 'http://spam' })).status).toBe(201);
+    expect(((await owner.db.execute(sql`select count(*)::int as n from enquiry`)).rows[0] as { n: number }).n).toBe(before.n);
+    let last = 0;
+    for (let i = 0; i < 6; i++) last = (await post(form)).status;
+    expect(last).toBe(429);
+  });
+});

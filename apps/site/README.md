@@ -1,0 +1,15 @@
+# pahuna.cynatech.in
+
+The product site: what Pahuna does, the two editions, the clickable demo and the purchase enquiry form. Plain HTML, CSS and JavaScript, with no build step.
+
+| File | What it is |
+|---|---|
+| `index.html` | The page. Each translatable element carries its Hindi text in `data-hi`. |
+| `site.js` | Hindi/English switch and the enquiry form (posts to `/api/enquiry`) |
+| `site.css` | Brand tokens from `design/design-system.md` (Midnight indigo), light and dark |
+| `img/` | Screenshots of the demo, taken at 1366×768 from `/demo/?tour` (`desk-hi.png` with `&lang=hi`) |
+| `serve.mjs` | Local preview with the same paths as production: `node apps/site/serve.mjs` |
+
+**In production:** Caddy serves this folder, `/demo/` (the v2 prototype) and `/brand/`, and forwards only `/api/enquiry` to the API (`infra/Caddyfile`).
+
+**Before it goes live:** add Cynatech's contact details (D-39), and check the copy against what is built (D-40).

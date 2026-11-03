@@ -26,8 +26,9 @@ packages/db       PostgreSQL 16: SQL migrations with row-level security, hash-ch
                   tenant-scoped transactions, demo seed, embedded Postgres for dev/tests/offline edition
 apps/api          SHARED SERVER (cloud + offline). NestJS on Fastify: property from the web address, sessions,
                   sign-in, invites, PIN switch, Staff & access, plan/role/trial guards, licence activation
-apps/offline      OFFLINE EDITION ONLY: activation, signed licence, local PostgreSQL + the same API, backups
-infra/            CLOUD ONLY: Dockerfile, docker-compose, Caddy wildcard HTTPS
+apps/offline      OFFLINE EDITION ONLY: activation, signed licence, local PostgreSQL + the same API, backups, pahuna.exe
+apps/site         pahuna.cynatech.in: product site, public demo (/demo/?tour), purchase enquiry form
+infra/            CLOUD ONLY: Dockerfile, docker-compose, Caddy (wildcard HTTPS + the product site)
 ```
 
 **Online vs offline:** both are the same product from the same code. The cloud runs `apps/api` for many hotels, one per web address. The offline edition (`apps/offline`) runs the same `apps/api` on one hotel's PC for that hotel only, after a one-time activation. See [apps/offline/README.md](apps/offline/README.md) for the full picture.
@@ -36,7 +37,7 @@ Quick start (Windows, macOS or Linux; Node 22; no Docker needed). Details are in
 
 ```bash
 npx pnpm@10.34.9 install && npx pnpm@10.34.9 -r build
-npx pnpm@10.34.9 -r test          # 179 tests: GST table, real-Postgres isolation, API and offline edition end to end
+npx pnpm@10.34.9 -r test          # 183 tests: GST table, real-Postgres isolation, API and offline edition end to end
 npx pnpm@10.34.9 db:up            # PostgreSQL 16 on :54329 (leave running)
 ```
 

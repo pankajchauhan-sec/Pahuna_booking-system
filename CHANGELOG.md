@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (product site: pahuna.cynatech.in)
+- 2026-11-03: **Product site** (`apps/site`, static, no build step). Hindi/English switch (follows the browser, remembered).
+  - **Sections:** what you get, offline vs online edition, the enquiry form, questions owners ask, privacy.
+  - **Real screenshots** of the demo; the Hindi page shows the Hindi screens.
+  - **Prices are not shown** until D-10 is decided; the form says Cynatech gives the price on the call.
+- 2026-11-03: **Public demo** at `/demo/?tour`: the v2 prototype opens straight on the front desk as the owner. The review controls and Cynatech's own screens are hidden, and a "Talk to Cynatech" pill links back to the form.
+- 2026-11-03: **Purchase enquiries** (migration 0005, table `enquiry`, `POST /enquiry`, served at `/api/enquiry` on the site).
+  - **What is collected:** name, mobile, optional email, property, town, rooms, modules, edition, a note, and consent.
+  - **Protections:** a mobile-number check, the site's own header (no posting from other sites), a hidden field for bots, and 5 enquiries per connection per 10 minutes.
+  - **Access:** the hotel-facing database role can add enquiries but never read them. Cynatech lists and marks them with `pnpm --filter @pahuna/db enquiries list | mark | purge`.
+  - **Retention (DPDP):** enquiries that don't become clients are deleted 12 months after the last contact.
+  - **Offline edition:** hotel PCs refuse the route.
+- 2026-11-03: **Caddy** serves the site, demo and brand files on `pahuna.cynatech.in`, with a content security policy. Only `/api/enquiry` reaches the API from there. The Caddy image now builds from the repo root and carries the site.
+- 2026-11-03: Local preview of the site: `node apps/site/serve.mjs` (forwards `/api` to a local API).
+- 2026-11-03: 4 more tests (183 in total, all passing).
+
 ### Security (offline edition, step 3: one program file that checks itself)
 - 2026-11-03: **`pahuna.exe`**: the whole offline app in one Windows program (a Node single executable application). `pnpm --filter @pahuna/offline package` builds `apps/offline/release/Pahuna/`: `pahuna.exe`, PostgreSQL 16, the password-hashing library, the migrations and a signed `manifest.json`.
 - 2026-11-03: **Self-check at every start.** `manifest.json` lists the SHA-256 of every shipped file, signed with Cynatech's *release* key, a separate pair from the licence key. A patched `pahuna.exe`, an edited or extra migration, a swapped DLL, a deleted file, or an edited list: the app refuses to run and tells the hotel to reinstall (data is kept). It also reports `app_modified` to Cynatech: immediately if online, otherwise with the next renewal. `pahuna-local verify` runs the check by hand.

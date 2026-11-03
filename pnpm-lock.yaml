@@ -94,6 +94,8 @@ importers:
         specifier: 3.2.4
         version: 3.2.4(@types/node@22.15.30)
 
+  apps/site: {}
+
   packages/db:
     dependencies:
       '@node-rs/argon2':

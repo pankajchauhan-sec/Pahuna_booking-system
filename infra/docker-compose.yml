@@ -36,9 +36,9 @@ services:
     tmpfs: [/tmp]
     security_opt: ["no-new-privileges:true"]
 
-  caddy:     # HTTPS for *.cynatech.in (wildcard certificate via DNS-01)
+  caddy:     # HTTPS for *.cynatech.in (wildcard certificate via DNS-01) and the product site pahuna.cynatech.in
     profiles: [cloud]
-    build: { context: ., dockerfile: Caddy.Dockerfile }
+    build: { context: .., dockerfile: infra/Caddy.Dockerfile }
     restart: unless-stopped
     depends_on: [api]
     ports: ["80:80", "443:443"]

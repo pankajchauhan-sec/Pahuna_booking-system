@@ -121,3 +121,16 @@ Until the Pahuna Admin dashboard has them, run these on the cloud server with `D
 | `pnpm --filter @pahuna/db licences new-key <slug> <your name>` | Move a hotel to a new PC: the old key is revoked and a new key is printed **once**. Send it to the owner only. |
 
 On the hotel PC, `pahuna-local renew` renews by hand. Renewal also runs by itself whenever the PC is online.
+
+## Product site and enquiries (pahuna.cynatech.in)
+
+- **What it is:** static files in `apps/site`. The Caddy image carries them, plus the demo (`design/prototypes/v2`, opened as `/demo/?tour`) and the brand files. Rebuild the `caddy` service to publish a change. DNS: an `A` record for `pahuna.cynatech.in`, or the wildcard covers it.
+- **Preview locally:** `node apps/site/serve.mjs` → http://localhost:8090. Start an API on :3000 (`pnpm dev:api`) to try the form.
+- **Not yet run:** the Caddyfile hasn't been checked with Caddy or Docker yet (neither is on the dev PC). Run `docker compose -f infra/docker-compose.yml --profile cloud config`, then `caddy validate`, on the server.
+- **New enquiries** (with `DATABASE_OWNER_URL` set):
+
+| Command | What it does |
+|---|---|
+| `pnpm --filter @pahuna/db enquiries list [--all]` | New enquiries (or all): property, town, rooms, what they want, name, mobile. |
+| `pnpm --filter @pahuna/db enquiries mark <id> called\|won\|lost <your name> [note]` | Record the call. |
+| `pnpm --filter @pahuna/db enquiries purge` | DPDP: delete enquiries older than 12 months that didn't become clients. Run monthly (cron) until the nightly job does it. |

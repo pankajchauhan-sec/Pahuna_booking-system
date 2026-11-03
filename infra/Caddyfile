@@ -2,6 +2,42 @@
 	email {$ACME_EMAIL}
 }
 
+# The product site: details, the clickable demo (/demo/?tour) and the purchase enquiry form.
+# An exact name wins over the wildcard below, so this never reaches a hotel's site.
+pahuna.cynatech.in {
+	tls {
+		dns cloudflare {$CLOUDFLARE_API_TOKEN}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	encode zstd gzip
+	# Only the enquiry endpoint is reachable from the product site.
+	handle /api/enquiry {
+		uri strip_prefix /api
+		reverse_proxy api:3000
+	}
+	handle /api/* {
+		respond 404
+	}
+	handle_path /demo/* {
+		root * /srv/demo
+		file_server
+	}
+	handle_path /brand/* {
+		root * /srv/brand
+		file_server
+	}
+	handle {
+		root * /srv/site
+		file_server
+	}
+}
+
 # Every client site: pineridge.cynatech.in, doondhaba.cynatech.in, ...
 # One wildcard certificate (DNS-01), so a new client works the moment Cynatech creates it.
 *.cynatech.in {
