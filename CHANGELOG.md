@@ -4,6 +4,28 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Security (offline edition, licence protection, step 2: renewal and Cynatech alerts)
+- 2026-11-03: **Licence renewal.** The PC renews whenever it is online (at start and every 6 hours; the licence lasts 60 days). Each PC gets its own device key at activation, and renewals are signed with it. A copied install, or one with a faked computer id, can't renew. Each request carries a random nonce, so an old signed reply can't be replayed. `pahuna-local renew` renews by hand.
+- 2026-11-03: **Alerts for Cynatech** (migration 0004, table `licence_alert`, Cynatech-only; the hotel app role can't read it):
+  - `reuse_attempt`: key tried on a second PC, with which PC it is active on.
+  - `revoked_key_used`, `renewal_rejected` (failed verification), `unknown_key` (someone guessing keys).
+  - `tamper_reported`: an edited licence, a licence from another PC, or a clock set back. The PC queues these while offline and sends them with the next renewal.
+  - `clock_wrong`: the PC clock was more than 10 minutes off at renewal.
+- 2026-11-03: **An edited licence heals itself** when online: the genuine licence comes back and Cynatech is told. Offline, the app refuses to start, as before.
+- 2026-11-03: **Revoking a key** (leaked or sold on): at the PC's next renewal it gets a "suspended" licence and turns view-only, with the data still readable. A **new key** moves a hotel to a new PC; the old key stays dead.
+- 2026-11-03: **The sign-in screen warns about a wrong PC clock before anyone signs in** (`/auth/site` now returns `clock`, `licence` and `access` in the offline edition):
+  - **behind:** shows the earliest correct date.
+  - **ahead:** shows the real date from Cynatech's server, once the PC has been online.
+  - **suspicious:** a date beyond any possible licence.
+  New bills wait until the clock is fixed.
+- 2026-11-03: **Fixes D-33.** A clock that was wrongly far ahead (BIOS) no longer leaves the hotel stuck: renewal brings the server's real time, and audit entries from before that renewal can't push the clock forward again.
+- 2026-11-03: Cynatech command line on the cloud server, until the admin dashboard has it: `pnpm --filter @pahuna/db licences alerts | ack | revoke | new-key`.
+- 2026-11-03: Rate limits are now separate per endpoint (activation / renewal), so hotels behind one shared internet connection don't block each other.
+- 2026-11-03: Prototype:
+  - Cynatech console → **Licence alerts** screen (serious / to check, mark handled, revoke key, issue new key).
+  - Offline sign-in shows the clock warnings. New prototype control: "PC clock".
+- 2026-11-03: 16 more tests (171 in total, all passing): renewal, copied install, edited licence healed and reported, clock behind/ahead on the sign-in screen, revoke, new key, alerts.
+
 ### Security (offline edition, licence protection, step 1)
 - 2026-11-03: **The signed licence alone decides the plan and the subscription.** The local database still holds a copy (its passwords are on the hotel PC), but the API now ignores it for the offline edition. Editing plan, trial or validity in the database changes nothing.
 - 2026-11-03: **The clock can't be wound back.** The app never uses a time earlier than the latest one already seen: the signed issue time, the newest audit entry and `clock.json`. A PC clock set back more than 10 minutes makes the app view-only with a clear message until it is corrected. Bills must carry the real date anyway. Deleting `clock.json` doesn't help, and nor does jumping the clock far forward and back.

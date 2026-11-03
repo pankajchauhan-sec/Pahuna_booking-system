@@ -74,7 +74,7 @@ const minsAgo = ts => Math.max(0, Math.floor((Date.now() - ts) / 60000));
 const clock = ts => new Date(ts).toTimeString().slice(0, 5);
 
 /* ---------- state ---------- */
-const S = {route:'desk', lang:'en', mode:'cloud', offline:false, collapsed:false, modal:null, drawer:null, pop:null, sheet:null, printable:null, role:'owner', support:null, user:null};
+const S = {route:'desk', lang:'en', mode:'cloud', offline:false, collapsed:false, modal:null, drawer:null, pop:null, sheet:null, printable:null, role:'owner', support:null, user:null, pcClock:'ok'};
 const MODS = {};
 const register = (name, mod) => { MODS[name] = mod; };
 
@@ -119,7 +119,7 @@ const keyBody = k => k.toUpperCase().replace(/^PHN-?/, '').replace(/[^A-Z0-9]/g,
 const keyValid = k => { const b = keyBody(k); return b.length === 16 && [...b].every(c => KEY_AB.includes(c)) && keyCheck(b.slice(0, 15)) === b[15]; };
 const fmtKey = b => b ? 'PHN-' + b.match(/.{1,4}/g).join('-') : '';
 // Client web addresses: <slug>.cynatech.in
-const RESERVED_SLUGS = ['admin', 'www', 'api', 'app', 'console', 'mail', 'help', 'status', 'cdn'];
+const RESERVED_SLUGS = ['admin', 'www', 'api', 'app', 'console', 'mail', 'help', 'status', 'cdn', 'pahuna', 'demo', 'docs', 'support', 'blog', 'shop', 'portal', 'login', 'billing', 'dev', 'staging', 'test', 'beta', 'ftp', 'smtp', 'imap', 'pop', 'webmail', 'vpn', 'ns1', 'ns2', 'tally', 'cloud', 'static', 'assets', 'media', 'files', 'download', 'downloads', 'update', 'updates'];
 const slugOk = s => /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(s) && !RESERVED_SLUGS.includes(s);
 const siteOf = (p = HOTEL) => `${p.slug || 'yourhotel'}.cynatech.in`;
 const mobileOk = m => /^[6-9]\d{9}$/.test(m);
@@ -192,10 +192,10 @@ function bannerHTML(){
   return b.join('');
 }
 /* Cynatech's own admin app: no hotel modules, only client management. */
-const CONSOLE_NAV = [['overview', 'Overview', 'अवलोकन', 'chart'], ['clients', 'Clients', 'क्लाइंट', 'users'], ['requests', 'Requests', 'अनुरोध', 'msg'], ['plans', 'Plans & pricing', 'प्लान और कीमत', 'rupee'], ['health', 'System health', 'सिस्टम स्वास्थ्य', 'server']];
+const CONSOLE_NAV = [['overview', 'Overview', 'अवलोकन', 'chart'], ['clients', 'Clients', 'क्लाइंट', 'users'], ['requests', 'Requests', 'अनुरोध', 'msg'], ['plans', 'Plans & pricing', 'प्लान और कीमत', 'rupee'], ['health', 'System health', 'सिस्टम स्वास्थ्य', 'server'], ['licences', 'Licence alerts', 'लाइसेंस अलर्ट', 'shield']];
 const consoleTab = () => location.hash.split('/')[1] || 'overview';
 function renderConsoleShell(){
-  const badge = k => { const n = k === 'requests' ? DATA.requests.filter(q => q.status === 'open').length : k === 'health' ? DATA.props.filter(p => /day/.test(p.lastSync)).length : k === 'clients' ? DATA.props.filter(p => p.status === 'trial' || p.status === 'expired').length : 0; return n ? `<span class="cnt ${k === 'health' ? 'hot' : ''}">${n}</span>` : ''; };
+  const badge = k => { const n = k === 'requests' ? DATA.requests.filter(q => q.status === 'open').length : k === 'health' ? DATA.props.filter(p => /day/.test(p.lastSync)).length : k === 'clients' ? DATA.props.filter(p => p.status === 'trial' || p.status === 'expired').length : k === 'licences' ? DATA.licenceAlerts.filter(a => a.status === 'open').length : 0; return n ? `<span class="cnt ${k === 'health' || k === 'licences' ? 'hot' : ''}">${n}</span>` : ''; };
   $('#side').innerHTML = `<div class="brand"><span class="pm-logo">${pahunaIcon(34, 'cs')}</span><div><b>Pahuna Admin</b><small>Cynatech · ${L('internal', 'आंतरिक')}</small></div></div>
     <div class="nav-h">${L('Manage', 'प्रबंधन')}</div><nav class="nav">${CONSOLE_NAV.map(([k, en, hi, i]) => `<a href="#console/${k}" ${consoleTab() === k ? 'aria-current="page"' : ''}>${ic(i)}<span>${L(en, hi)}</span>${badge(k)}</a>`).join('')}</nav>
     <div class="side-foot"><div class="lang" role="group" aria-label="Language"><button data-act="lang" data-v="en" aria-pressed="${S.lang === 'en'}">EN</button><button data-act="lang" data-v="hi" aria-pressed="${S.lang === 'hi'}">हिंदी</button></div>

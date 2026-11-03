@@ -130,8 +130,15 @@ function cardActivate(){
     <div class="au-conn">${ic('wifioff', 'sm')}<span>${L('After this, it works without internet. One key works on one computer; Cynatech can move it if you change PCs.', 'इसके बाद बिना इंटरनेट के चलेगा। एक key एक कंप्यूटर पर।')}</span></div>
     ${demoHint(`<span>${L('Key for Ganga View Homestay', 'Ganga View की key')}: <code>${DATA.props.find(p => p.id === 'P2').key}</code></span><span class="au-fill"><button data-act="login:fillkey">${L('Fill it in', 'भरें')}</button></span>`)}`;
 }
+// Offline edition: the server reports the PC clock on /auth/site, so a wrong date is fixed before anyone signs in.
+function clockWarn(){
+  if (S.pcClock === 'behind') return `<div class="au-warn" role="alert">${ic('clock', 'sm')}<span>${L(`<b>This computer’s date is in the past</b> (${fLong(-5)}). It should be ${fLong(0)} or later. Correct the date and time in Windows, then reload. Until then you can view and print, but not make new bills.`, `<b>इस कंप्यूटर की तारीख़ पीछे है</b> (${fLong(-5)})। सही तारीख़ ${fLong(0)} या बाद की होनी चाहिए। Windows में ठीक करें, फिर रीलोड करें।`)}</span></div>`;
+  if (S.pcClock === 'ahead') return `<div class="au-warn" role="alert">${ic('clock', 'sm')}<span>${L(`<b>This computer’s date is wrong</b> (1 Jan 2030). The real date, from Cynatech’s server, is ${fLong(0)}. Correct it in Windows (often a weak BIOS battery), then reload. Until then you can view and print, but not make new bills.`, `<b>इस कंप्यूटर की तारीख़ ग़लत है</b> (1 Jan 2030)। असली तारीख़ ${fLong(0)} है। Windows में ठीक करें।`)}</span></div>`;
+  return '';
+}
 function cardLocal(){
   return `<div class="au-h"><h2>${L('Sign in', 'साइन इन')}</h2><p>${L(`to ${esc(HOTEL.n)} on this computer`, `इस कंप्यूटर पर ${esc(HOTEL.n)} में`)}</p></div>
+    ${clockWarn()}
     ${errHTML()}
     <label class="au-f"><span class="au-lab">${L('Registered email', 'रजिस्टर्ड ईमेल')}</span><div class="au-inpw ${AU.fe.id ? 'bad' : ''}">${ic('mail', 'sm')}<input id="au-id" class="au-inp" type="email" autocomplete="username" maxlength="254" value="${esc(AU.id)}" data-in="login:id" placeholder="you@hotel.in" spellcheck="false" ${AU.fe.id ? 'aria-invalid="true" aria-describedby="fe-id"' : ''} data-autofocus></div>${fErr('id')}</label>
     ${pwField()}
@@ -299,6 +306,7 @@ document.addEventListener('keydown', e => { if (!S.modal?.sw || !SW.who) return;
 
 // Prototype control: which client's address/computer the sign-in page belongs to.
 document.addEventListener('change', e => {
+  if (e.target.id === 'pc-clock') { S.pcClock = e.target.value; if (location.hash.startsWith('#login')) renderLogin(); return; }
   if (e.target.id !== 'pc-site') return;
   HOTEL = DATA.props.find(p => p.id === e.target.value); S.mode = HOTEL.mode; S.user = null; S.role = 'owner'; S.support = null;
   Object.assign(AU, {step:'cred', id:'', pw:'', err:'', fe:{}, key:'', tries:5});

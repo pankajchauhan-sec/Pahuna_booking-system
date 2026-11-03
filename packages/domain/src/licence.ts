@@ -33,6 +33,19 @@ export interface LicencePayload {
   v: 1; propertyId: string; slug: string; name: string; plan: 'rooms' | 'rest' | 'both';
   status: 'trial' | 'active' | 'suspended'; trialEndsAt: string | null; validUntil: string | null;
   device: string; issuedAt: string; expiresAt: string;
+  /** Renewals only: the newest audit entry id on the PC when it renewed. Older entries can't push the clock past issuedAt. */
+  auditSeq?: number;
+  /** Renewals only: echoes the PC's random nonce, so an old signed reply can't be replayed to wind the clock back. */
+  nonce?: string;
+}
+
+/** What the PC noticed while offline; sent with the next renewal and shown on the Cynatech dashboard. */
+export type LicenceReportKind = 'licence_tampered' | 'licence_other_device' | 'clock_behind';
+export interface LicenceReport { kind: LicenceReportKind; at: string }
+
+/** Signed by the PC's own device key (created at activation), so only that computer can renew its licence. */
+export interface RenewalRequest {
+  v: 1; propertyId: string; fingerprint: string; deviceName: string; pcTime: string; auditSeq: number | null; reports: LicenceReport[]; nonce: string;
 }
 export const LICENCE_DAYS = 60, LICENCE_GRACE_DAYS = 30;
 
@@ -51,7 +64,8 @@ export function licenceState(p: Pick<LicencePayload, 'expiresAt'>, now: Date): L
 // ---- offline edition: what the licence allows, on a clock that can't be wound back -------------------
 /** Small backward jumps (time sync, BIOS battery drift) are forgiven; anything bigger is treated as the clock being set back. */
 export const CLOCK_TOLERANCE_MS = 10 * 60_000;
-export interface TrustedClock { now: Date; behindMs: number }
+/** `aheadMs` is only known after the cloud has told the PC the real time (at renewal). */
+export interface TrustedClock { now: Date; behindMs: number; aheadMs?: number }
 
 /**
  * The hotel PC's clock is under the owner's control, so setting it back could stretch a trial or a licence.
@@ -73,6 +87,7 @@ export interface OfflineAccess { plan: Plan; access: AccessMode; licence: Licenc
 export function offlineAccess(p: LicencePayload, clock: TrustedClock): OfflineAccess {
   const licence = licenceState(p, clock.now);
   const access: AccessMode = clock.behindMs > CLOCK_TOLERANCE_MS ? { mode: 'read_only', reason: 'clock_behind' }
+    : (clock.aheadMs ?? 0) > CLOCK_TOLERANCE_MS ? { mode: 'read_only', reason: 'clock_ahead' }
     : licence.state === 'expired' ? { mode: 'read_only', reason: 'licence_expired' }
     : accessMode({ status: p.status, trialEndsAt: p.trialEndsAt ? new Date(p.trialEndsAt) : null, validUntil: p.validUntil ? new Date(p.validUntil) : null }, clock.now);
   return { plan: p.plan, access, licence };

@@ -1,28 +1,38 @@
 import { Body, Controller, HttpCode, Inject, Post, Req as R } from '@nestjs/common';
 import type { Db } from '@pahuna/db';
-import { canonicalJson, formatKey, isValidKey, keyBody, LICENCE_DAYS, type LicencePayload } from '@pahuna/domain';
+import { canonicalJson, formatKey, isValidKey, keyBody, LICENCE_DAYS, type LicencePayload, type RenewalRequest } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
-import { createHash, createPrivateKey, sign, type KeyObject } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, sign, verify, type KeyObject } from 'node:crypto';
 import { z } from 'zod';
 import { CONFIG, DB, fail, NoTenant, parse, type Req } from './common.js';
 import type { Config } from './config.js';
 
 const ActivateInput = z.object({
   key: z.string().max(40),
-  device: z.object({ fingerprint: z.string().regex(/^[a-f0-9]{64}$/), name: z.string().trim().min(1).max(80) }),
+  device: z.object({ fingerprint: z.string().regex(/^[a-f0-9]{64}$/), name: z.string().trim().min(1).max(80), publicKey: z.string().max(200).startsWith('-----BEGIN PUBLIC KEY-----') }),
 });
 
-/** Very small per-IP limiter: activation is rare, so 10 tries a minute per address is plenty and stops key guessing. */
+const RenewInput = z.object({
+  request: z.object({
+    v: z.literal(1), propertyId: z.string().uuid(), fingerprint: z.string().regex(/^[a-f0-9]{64}$/), deviceName: z.string().max(80),
+    pcTime: z.string().datetime(), auditSeq: z.number().int().nonnegative().nullable(),
+    reports: z.array(z.object({ kind: z.enum(['licence_tampered', 'licence_other_device', 'clock_behind']), at: z.string().datetime() }).strict()).max(20),
+    nonce: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+  }).strict(),
+  signature: z.string().max(200),
+});
+
+/** Very small per-IP limiter, per endpoint: activation and renewal are rare, so 10 a minute per address is plenty and stops key guessing. */
 const tries = new Map<string, { n: number; t: number }>();
-function limit(ip: string) {
-  const now = Date.now(), e = tries.get(ip);
-  if (!e || now - e.t > 60_000) { tries.set(ip, { n: 1, t: now }); return; }
-  if (++e.n > 10) fail(429, 'too_many', 'Too many activation attempts. Wait a minute and try again.');
+function limit(what: 'activate' | 'renew', ip: string) {
+  const id = `${what}:${ip}`, now = Date.now(), e = tries.get(id);
+  if (!e || now - e.t > 60_000) { tries.set(id, { n: 1, t: now }); return; }
+  if (++e.n > 10) fail(429, 'too_many', 'Too many attempts from this connection. Wait a minute and try again.');
 }
 
 /**
  * Cloud endpoint used once by the offline Windows edition (apps/offline): activation key → a signed licence plus what the
- * PC needs to run alone. The licence is renewed on every later sync.
+ * PC needs to run alone. The licence is renewed whenever the PC is online (see renew).
  */
 @Controller('licence') @NoTenant()
 export class LicenceController {
@@ -33,23 +43,49 @@ export class LicenceController {
 
   @Post('activate') @HttpCode(200)
   async activate(@R() req: Req, @Body() body: unknown) {
-    limit(req.ip);
+    limit('activate', req.ip);
     if (!this.key) return fail(503, 'licensing_off', 'Activation is not available on this server.');
     const input = parse(ActivateInput, body);
     if (!isValidKey(input.key)) return fail(422, 'invalid_key', 'This key has a typo. Check each character again.');
     const keyHash = createHash('sha256').update(formatKey(keyBody(input.key))).digest();
-    const r = (await this.db.execute(sql`select activate_licence(${keyHash}, ${input.device.fingerprint}, ${input.device.name}) as r`)).rows[0] as { r: Record<string, any> };
+    const r = (await this.db.execute(sql`select activate_licence(${keyHash}, ${input.device.fingerprint}, ${input.device.name}, ${input.device.publicKey}, ${req.ip}) as r`)).rows[0] as { r: Record<string, any> };
     const out = r.r;
     if (out.error === 'unknown_key') return fail(404, 'unknown_key', 'This key was replaced or cancelled. Ask Cynatech for your current key.');
     if (out.error === 'already_active') return fail(409, 'already_active', `This key is already in use on ${out.device ?? 'another computer'}. Ask Cynatech to move it to this computer.`);
     if (out.error === 'not_offline_plan') return fail(422, 'not_offline_plan', 'This property uses the online version. Open its web address instead.');
-    const p = out.property, now = new Date();
+    return { licence: this.signLicence(out.property, input.device.fingerprint), property: out.property, owner: out.owner };
+  }
+
+  /**
+   * Called by the PC whenever it is online (at least every 60 days). The request is signed with the PC's device key,
+   * so a copied licence or a faked computer id can't renew; failures and anything the PC reports become alerts for
+   * Cynatech. A revoked key gets a 'suspended' licence: the PC turns view-only, the hotel's data stays readable.
+   */
+  @Post('renew') @HttpCode(200)
+  async renew(@R() req: Req, @Body() body: unknown) {
+    limit('renew', req.ip);
+    if (!this.key) return fail(503, 'licensing_off', 'Renewal is not available on this server.');
+    const { request, signature } = parse(RenewInput, body) as { request: RenewalRequest; signature: string };
+    const dev = (await this.db.execute(sql`select licence_device(${request.propertyId}, ${request.fingerprint}) as d`)).rows[0] as { d: { keyId: string; publicKey: string | null } | null };
+    if (!dev.d) return fail(404, 'unknown_property', 'This computer is not registered with Cynatech. Activate it with your key.');
+    let signedOk = false;
+    try { signedOk = !!dev.d.publicKey && verify(null, Buffer.from(canonicalJson(request)), createPublicKey(dev.d.publicKey), Buffer.from(signature, 'base64')); }
+    catch { signedOk = false; }
+    const out = ((await this.db.execute(sql`select renew_licence(${dev.d.keyId}, ${request.fingerprint}, ${signedOk}, ${req.ip}, ${request.pcTime}, ${JSON.stringify(request.reports)}::jsonb) as r`))
+      .rows[0] as { r: Record<string, any> }).r;
+    if (out.error) return fail(403, 'renewal_rejected', 'This computer could not be verified. Cynatech has been notified; please call us.');
+    return { licence: this.signLicence(out.property, request.fingerprint, { auditSeq: request.auditSeq, nonce: request.nonce }) };
+  }
+
+  /** issuedAt is the server's real time: the PC also uses it to check its own clock. */
+  private signLicence(p: Record<string, any>, device: string, renewal?: { auditSeq: number | null; nonce: string }) {
+    const now = new Date();
     const payload: LicencePayload = {
       v: 1, propertyId: p.id, slug: p.slug, name: p.name, plan: p.plan, status: p.status,
       trialEndsAt: p.trial_ends_at ? new Date(p.trial_ends_at).toISOString() : null, validUntil: p.valid_until ? new Date(p.valid_until).toISOString() : null,
-      device: input.device.fingerprint, issuedAt: now.toISOString(), expiresAt: new Date(now.getTime() + LICENCE_DAYS * 86_400_000).toISOString(),
+      device, issuedAt: now.toISOString(), expiresAt: new Date(now.getTime() + LICENCE_DAYS * 86_400_000).toISOString(),
+      ...(renewal ? { nonce: renewal.nonce, ...(renewal.auditSeq != null ? { auditSeq: renewal.auditSeq } : {}) } : {}),
     };
-    const signature = sign(null, Buffer.from(canonicalJson(payload)), this.key).toString('base64');
-    return { licence: { payload, signature }, property: p, owner: out.owner };
+    return { payload, signature: sign(null, Buffer.from(canonicalJson(payload)), this.key!).toString('base64') };
   }
 }

@@ -542,6 +542,9 @@ html[lang="hi"] .au-name{font-family:"Tiro Devanagari Hindi","Fraunces",serif;li
 .au-hint{font-size:12.5px;color:#8C92B6;line-height:1.5}
 .au-err{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:11px;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.35);color:#FECDD3;font-size:13.5px}
 .au-err .ic{color:#FB7185;margin-top:2px}
+.au-warn{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:11px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.38);color:#FDE6B8;font-size:13.5px;line-height:1.45}
+.au-warn .ic{color:#FBBF24;margin-top:2px}
+.au-warn b{color:#FFF4DC}
 .au-conn{display:flex;align-items:center;gap:9px;font-size:12.5px;color:#9BA1C4;padding:10px 12px;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);line-height:1.4}
 .au-conn span{flex:1}
 .au-conn i{width:8px;height:8px;border-radius:50%;background:#4ADE80;box-shadow:0 0 8px #4ADE80;flex:none}

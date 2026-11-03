@@ -17,6 +17,7 @@ const READ_ONLY_WHY: Record<ReadOnlyReason, string> = {
   expired: 'This account is view-only right now. Please contact Cynatech.',
   licence_expired: 'This computer has not renewed its licence for too long. Connect to the internet once to renew; your data is safe.',
   clock_behind: 'This computer’s date and time are set in the past. Correct the clock (bills must carry the real date), then reload.',
+  clock_ahead: 'This computer’s date and time are ahead of the real time. Correct the clock (bills must carry the real date), then reload.',
 };
 
 /**
@@ -41,7 +42,7 @@ export class AccessGuard implements CanActivate {
     if (this.gate) {
       const g = this.gate.check();
       req.tenant = { ...tenant, plan: g.plan };
-      req.access = g.access; req.licence = g.licence;
+      req.access = g.access; req.licence = g.licence; req.clock = g.clock;
     } else {
       req.tenant = tenant;
       req.access = accessMode({ status: tenant.status, trialEndsAt: tenant.trial_ends_at, validUntil: tenant.valid_until }, new Date());

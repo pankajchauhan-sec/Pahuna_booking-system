@@ -66,11 +66,11 @@ describe('activation (needs internet once)', () => {
 
 describe('running offline', () => {
   it('refuses to start on another computer', async () => {
-    expect((await err(startLocalServer({ home, publicKeyPem: PUB, fingerprint: OTHER_PC }))).code).toBe('licence_other_device');
+    expect((await err(startLocalServer({ home, publicKeyPem: PUB, fingerprint: OTHER_PC, cloudUrl: 'http://127.0.0.1:1' }))).code).toBe('licence_other_device');
   });
 
   it('starts the same API for this one property; owner signs in with the registered email only', async () => {
-    local = await startLocalServer({ home, publicKeyPem: PUB, fingerprint: PC, appPort: await freePort(), host: '127.0.0.1' });
+    local = await startLocalServer({ home, publicKeyPem: PUB, fingerprint: PC, appPort: await freePort(), host: '127.0.0.1', renewOnStart: false });
     expect(local.licenceState.state).toBe('valid');
     const site = await (await fetch(`${local.url}/auth/site`)).json();
     expect(site).toMatchObject({ name: 'Ganga View Homestay', mode: 'local', signIn: ['email'] });
@@ -106,7 +106,7 @@ describe('running offline', () => {
   const ownerUrl = () => { const s = JSON.parse(readFileSync(paths(home).settings, 'utf8')); return `postgres://postgres:${encodeURIComponent(s.ownerPassword)}@127.0.0.1:${s.dbPort}/${s.database}`; };
   const restart = async (now: Date) => {
     await local?.stop();
-    local = await startLocalServer({ home, publicKeyPem: PUB, fingerprint: PC, appPort: await freePort(), host: '127.0.0.1', now: () => now });
+    local = await startLocalServer({ home, publicKeyPem: PUB, fingerprint: PC, appPort: await freePort(), host: '127.0.0.1', now: () => now, renewOnStart: false });
     const ok = await fetch(`${local.url}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-pahuna': '1' }, body: JSON.stringify({ id: 'ritu.bhatt@gmail.com', password: PW }) });
     const cookie = ok.headers.get('set-cookie')!.split(';')[0]!;
     const me: any = await (await fetch(`${local.url}/auth/me`, { headers: { cookie } })).json();
@@ -141,11 +141,11 @@ describe('running offline', () => {
     expect(r.me.access.reason).toBe('clock_behind');
   });
 
-  it('a hand-edited licence (e.g. a longer trial) is rejected', async () => {
+  it('a hand-edited licence (e.g. a longer trial) is rejected while offline (online, it is replaced: see renewal tests)', async () => {
     await local?.stop(); local = undefined;
     const f = paths(home).licence, lic = JSON.parse(readFileSync(f, 'utf8'));
     lic.payload.expiresAt = '2099-01-01T00:00:00.000Z';
     writeFileSync(f, JSON.stringify(lic));
-    expect((await err(startLocalServer({ home, publicKeyPem: PUB, fingerprint: PC }))).code).toBe('licence_tampered');
+    expect((await err(startLocalServer({ home, publicKeyPem: PUB, fingerprint: PC, cloudUrl: 'http://127.0.0.1:1' }))).code).toBe('licence_tampered');
   });
 });

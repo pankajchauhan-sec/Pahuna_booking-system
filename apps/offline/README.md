@@ -20,6 +20,8 @@ Pahuna_booking-system/
 │     src/activate.ts      one-time activation with the key from Cynatech (needs internet once)
 │     src/licence.ts       checks the Cynatech-signed licence; ties it to this computer
 │     src/gate.ts          on every request: plan from the licence only, on a clock that can't go back
+│     src/renew.ts         renews the licence when online, signed with this PC's device key; sends tamper reports
+│     src/reports.ts       tampering noticed while offline, queued for Cynatech
 │     src/server.ts        starts local PostgreSQL + the shared API; nightly backup
 │     src/backup.ts        backup / restore (no extra tools needed)
 │     src/home.ts          where data lives on the PC (C:\ProgramData\Pahuna)
@@ -69,6 +71,8 @@ Licence rules:
 - Editing `licence.json` (for example, to extend a trial) or copying it to another PC stops it working.
 - **Plan, trial and validity come from the signed licence only.** The local database keeps a copy for display, but changing it (its password is in `settings.json`) changes nothing.
 - **The clock only moves forward.** The app remembers the latest time it has seen (signed issue time, newest audit entry, `clock.json`). If Windows' date is set back by more than 10 minutes, everything becomes view-only with a message to fix the clock.
+- **The sign-in screen warns first.** A clock that is behind (or, once the PC has been online, ahead of the real time) shows a warning before anyone signs in, with the correct date.
+- **Renewal** happens by itself whenever the PC is online (at start, then every 6 hours). It also corrects a wrong clock using the server's real time, and sends any tampering the PC noticed to Cynatech's dashboard.
 - After 60 days without sync there are 30 days of warnings, then view-only; viewing, printing and exports never lock.
 
 ## How the protection is layered
@@ -79,8 +83,10 @@ Licence rules:
 | Copy the install to another PC | Licence names this PC's fingerprint | Done |
 | Edit plan or trial in the local database | Ignored; the licence decides | Done |
 | Set the Windows clock back | Time never goes behind the latest time seen; view-only until corrected | Done |
-| Share one key across PCs (black market) | One key = one PC; Cynatech alerted on repeat attempts; keys can be revoked | Next step |
-| Keep using without renewing | 60-day licence, renewed online; revoked keys don't renew | Next step |
+| Share one key across PCs (black market) | One key = one PC; every attempt on another PC alerts Cynatech; keys can be revoked and replaced | Done |
+| Copy the whole install, fake the computer id | Renewal must be signed with the original PC's device key; failures alert Cynatech | Done |
+| Replay an old renewal reply to wind the clock back | Each renewal has a nonce the signed reply must echo | Done |
+| Keep using without renewing | 60-day licence + 30 days' grace, then view-only; revoked keys renew as "suspended" | Done |
 | Change the program's code | One signed `.exe`, compiled and scrambled, checks its own files at start | S4 |
 | Resell a cracked copy | Bills print the licensed hotel's name and GSTIN from the signed licence | With billing (S1) |
 | Delete or alter bills | Hash-chained audit log; chain head sent to the cloud at each sync | Chain done; anchoring with sync |
@@ -94,6 +100,8 @@ C:\ProgramData\Pahuna\
   settings.json    local database passwords (random, never leave the PC) and ports (DB 54320, app 8080)
   licence.json     signed by Cynatech
   clock.json       latest time seen (the clock may not be set back)
+  device.key       this PC's private key; signs renewals (never leaves the PC)
+  reports.json     tampering noticed while offline, sent with the next renewal
   db\              PostgreSQL 16 data
   backups\         pahuna-YYYYMMDD-HHMMSS.json.gz, newest 14 kept
   logs\
@@ -114,7 +122,7 @@ C:\ProgramData\Pahuna\
 | Done (S0) | Next (S4, offline edition slice) |
 |---|---|
 | Activation with signed licence, one key per PC, reinstall on same PC | Windows **installer** (one signed `.exe`) and **Windows services** that start on boot |
-| Local PostgreSQL 16 + the same API, fixed to one property, email-only sign-in | Background **sync to the cloud** (outbox → cloud, resumable, every 1–2 days) and licence renewal |
+| Local PostgreSQL 16 + the same API, fixed to one property, email-only sign-in | Background **sync to the cloud** (outbox → cloud, resumable, every 1–2 days) |
 | Nightly backups, restore with audit chain verified | Copy of backups to the cloud when online; USB backup option |
-| Tamper and wrong-PC protection; 17 tests (13 end to end on real PostgreSQL) | Setup screen in the app (instead of the command line), auto-update packs |
-| Plan from the signed licence only; clock can't be set back | Cloud rejects edits for offline-primary hotels (one source of truth) |
+| Tamper and wrong-PC protection; 33 tests (25 end to end on real PostgreSQL) | Setup screen in the app (instead of the command line), auto-update packs |
+| Plan from the signed licence only; clock can't be set back; renewal with device key; alerts for Cynatech | Cloud rejects edits for offline-primary hotels (one source of truth) |

@@ -4,6 +4,7 @@
  *   pahuna-local activate PHN-XXXX-XXXX-XXXX-XXXX     once, needs internet
  *   pahuna-local start                                 every day; no internet needed
  *   pahuna-local backup | status
+ *   pahuna-local renew                                 renew the licence now (also automatic whenever online)
  *   pahuna-local restore <file.json.gz>                into a fresh install only
  *   pahuna-local make-keys <private-key-path>          Cynatech only: create the licence signing key pair
  */
@@ -15,6 +16,7 @@ import { backup, newestBackup, restore } from './backup.js';
 import { OfflineError } from './errors.js';
 import { defaultHome, loadSettings, paths } from './home.js';
 import { checkLicence, deviceFingerprint, publicKey } from './licence.js';
+import { renew } from './renew.js';
 import { startLocalServer } from './server.js';
 
 const [cmd, arg] = process.argv.slice(2);
@@ -39,9 +41,15 @@ try {
       const s = await startLocalServer({ home, publicKeyPem: publicKey() });
       console.log(`${s.licence.name} is running at ${s.url} (licence: ${s.licenceState.state}). Phones on this Wi-Fi use this PC's IP address. Ctrl+C stops it.`);
       if (s.access.mode === 'read_only' && s.access.reason === 'clock_behind') console.warn("WARNING: this PC's date and time are set in the past. Pahuna is view-only until the clock is corrected.");
+      else if (s.access.mode === 'read_only' && s.access.reason === 'clock_ahead') console.warn("WARNING: this PC's date and time are ahead of the real time. Pahuna is view-only until the clock is corrected.");
       else if (s.access.mode === 'read_only') console.warn(`View-only: ${s.access.reason.replace('_', ' ')}.`);
       const stop = async () => { await s.stop(); process.exit(0); };
       process.on('SIGINT', stop); process.on('SIGTERM', stop);
+      break;
+    }
+    case 'renew': {
+      const l = await renew({ home, publicKeyPem: publicKey() });
+      console.log(`Licence renewed until ${l.payload.expiresAt.slice(0, 10)} (${l.payload.status}).`);
       break;
     }
     case 'backup': console.log('Saved', await withDb(url => backup(url, paths(home).backups))); break;
@@ -62,7 +70,7 @@ try {
       console.log(`Private key saved to ${arg}. Put it ONLY in the cloud server's LICENCE_PRIVATE_KEY.\nEmbed this public key in apps/offline/src/licence.ts:\n${pub.export({ type: 'spki', format: 'pem' })}`);
       break;
     }
-    default: console.log('Commands: activate <key> | start | backup | restore <file> | status | make-keys <path>');
+    default: console.log('Commands: activate <key> | start | renew | backup | restore <file> | status | make-keys <path>');
   }
 } catch (e) {
   console.error(e instanceof OfflineError ? e.message : e);

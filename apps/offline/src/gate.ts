@@ -3,10 +3,16 @@
  * database, whose passwords are on this PC), on a clock that only moves forward. The latest time seen is kept in
  * memory, saved to clock.json, and also recovered at start from the newest audit entry, so deleting clock.json or
  * setting the Windows clock back gains nothing.
+ *
+ * After a renewal the cloud's real time is known: from then on the gate measures the PC clock against it (in both
+ * directions), and a clock that was wrongly far ahead (BIOS reset) is put right instead of leaving the hotel stuck.
  */
-import type { LicenceGate } from '@pahuna/api';
-import { LICENCE_GRACE_DAYS, offlineAccess, trustedClock, type LicencePayload, type OfflineAccess } from '@pahuna/domain';
+import type { ClockStatus, LicenceGate } from '@pahuna/api';
+import {
+  CLOCK_TOLERANCE_MS, LICENCE_GRACE_DAYS, offlineAccess, trustedClock, type LicencePayload, type LicenceReportKind, type OfflineAccess, type TrustedClock,
+} from '@pahuna/domain';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { performance } from 'node:perf_hooks';
 
 const SAVE_EVERY_MS = 5 * 60_000;
 
@@ -17,30 +23,69 @@ const SAVE_EVERY_MS = 5 * 60_000;
  */
 export const plausibleUntil = (p: LicencePayload) => new Date(Date.parse(p.expiresAt) + (LICENCE_GRACE_DAYS + 1) * 86_400_000);
 
+export interface GateOptions {
+  /** Stands in for the Windows clock in tests. */
+  clock?: () => Date;
+  /** Monotonic milliseconds (unaffected by clock changes); for tests. */
+  mono?: () => number;
+  onReport?: (kind: LicenceReportKind) => void;
+}
+
 export class LocalLicenceGate implements LicenceGate {
-  readonly propertyId: string;
+  propertyId: string;
   private latest: number;
   private savedAt = 0;
-  private readonly ceiling: number;
+  private ceiling: number;
+  private anchor: { real: number; mono: number } | null = null;
+  private reportedBehind = false;
+  private readonly clock: () => Date;
+  private readonly mono: () => number;
 
-  constructor(private readonly payload: LicencePayload, private readonly file: string, seen: readonly (Date | string | null)[],
-    private readonly clock: () => Date = () => new Date()) {
+  constructor(private payload: LicencePayload, private readonly file: string, seen: readonly (Date | string | null)[], private readonly o: GateOptions = {}) {
+    this.clock = o.clock ?? (() => new Date());
+    this.mono = o.mono ?? (() => performance.now());
     this.propertyId = payload.propertyId;
     this.ceiling = plausibleUntil(payload).getTime();
     const plausible = [payload.issuedAt, readMark(file), ...seen].filter(d => d && new Date(d).getTime() <= this.ceiling);
     this.latest = trustedClock(new Date(0), plausible).now.getTime();
   }
 
-  check(): OfflineAccess {
-    const c = trustedClock(this.clock(), [new Date(this.latest)]);
-    if (c.now.getTime() <= this.ceiling) this.latest = c.now.getTime();
+  check(): OfflineAccess & { clock: ClockStatus } {
+    const pc = this.clock();
+    let c: TrustedClock;
+    if (this.anchor) {
+      const real = this.anchor.real + (this.mono() - this.anchor.mono);
+      c = { now: new Date(Math.max(real, this.latest)), behindMs: Math.max(0, real - pc.getTime()), aheadMs: Math.max(0, pc.getTime() - real) };
+    } else c = trustedClock(pc, [new Date(this.latest)]);
+    if (c.now.getTime() <= this.ceiling) this.latest = Math.max(this.latest, c.now.getTime());
     if (this.latest - this.savedAt > SAVE_EVERY_MS) this.save();
-    return offlineAccess(this.payload, c);
+
+    const r = offlineAccess(this.payload, c);
+    if (r.access.mode === 'read_only' && r.access.reason === 'clock_behind' && !this.reportedBehind) { this.reportedBehind = true; this.o.onReport?.('clock_behind'); }
+    return { ...r, clock: this.status(pc, c) };
+  }
+
+  /** A renewed licence arrived: its issue time is the cloud's real time. */
+  renewed(payload: LicencePayload): void {
+    this.payload = payload;
+    this.ceiling = plausibleUntil(payload).getTime();
+    const real = Date.parse(payload.issuedAt);
+    this.anchor = { real, mono: this.mono() };
+    this.latest = real;
+    this.save();
   }
 
   save(): void {
     try { writeFileSync(this.file, JSON.stringify({ latest: new Date(this.latest).toISOString() })); this.savedAt = this.latest; }
     catch { /* the audit log still carries the time */ }
+  }
+
+  private status(pc: Date, c: TrustedClock): ClockStatus {
+    const base = { pcTime: pc.toISOString(), ...(this.anchor ? { realTime: c.now.toISOString() } : {}) };
+    if (c.behindMs > CLOCK_TOLERANCE_MS) return { state: 'behind', ...base, notBefore: c.now.toISOString() };
+    if ((c.aheadMs ?? 0) > CLOCK_TOLERANCE_MS) return { state: 'ahead', ...base };
+    if (pc.getTime() > this.ceiling) return { state: 'suspicious', ...base };
+    return { state: 'ok', ...base };
   }
 }
 

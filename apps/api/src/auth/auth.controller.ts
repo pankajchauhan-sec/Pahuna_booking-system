@@ -26,7 +26,9 @@ export class AuthController {
   @Public() @Get('site')
   site(@R() req: Req) {
     const t = req.tenant!;
-    return { name: t.name, city: t.city, logoUrl: t.logo_url, mode: t.mode, signIn: t.mode === 'local' ? ['email'] : ['mobile', 'email'] };
+    return { name: t.name, city: t.city, logoUrl: t.logo_url, mode: t.mode, signIn: t.mode === 'local' ? ['email'] : ['mobile', 'email'],
+      // Offline edition: the sign-in screen warns about a wrong PC date or an expiring licence before anyone signs in.
+      ...(req.clock ? { clock: req.clock, licence: req.licence, access: req.access } : {}) };
   }
 
   @Public() @Post('login') @HttpCode(200)
@@ -121,7 +123,7 @@ export class AuthController {
     return {
       user: { id: u.id, name: u.name, role: u.role, roleName: { en: ROLES[u.role].en, hi: ROLES[u.role].hi } },
       property: { id: t.id, name: t.name, city: t.city, plan: t.plan, status: t.status, mode: t.mode },
-      access: req.access, areas: AREAS.filter(a => canOpen(t.plan, u.role, a)), ...(req.licence ? { licence: req.licence } : {}),
+      access: req.access, areas: AREAS.filter(a => canOpen(t.plan, u.role, a)), ...(req.licence ? { licence: req.licence, clock: req.clock } : {}),
     };
   }
 }

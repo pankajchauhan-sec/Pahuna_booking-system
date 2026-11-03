@@ -43,8 +43,8 @@ export const assignableRoles = (): Role[] => ROLE_LIST.filter(r => r !== 'owner'
 export const TRIAL_DAYS = 7;
 export type SubscriptionStatus = 'trial' | 'active' | 'suspended';
 export interface Subscription { status: SubscriptionStatus; trialEndsAt?: Date | null; validUntil?: Date | null }
-/** `licence_expired` and `clock_behind` only happen in the offline edition (see offlineAccess in licence.ts). */
-export type ReadOnlyReason = 'trial_ended' | 'suspended' | 'expired' | 'licence_expired' | 'clock_behind';
+/** `licence_expired` and `clock_*` only happen in the offline edition (see offlineAccess in licence.ts). */
+export type ReadOnlyReason = 'trial_ended' | 'suspended' | 'expired' | 'licence_expired' | 'clock_behind' | 'clock_ahead';
 export type AccessMode = { mode: 'full' } | { mode: 'read_only'; reason: ReadOnlyReason };
 
 /**

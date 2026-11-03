@@ -14,11 +14,17 @@ export const LICENCE_GATE = Symbol('LICENCE_GATE');
  */
 export interface LicenceGate {
   propertyId: string;
-  check(): { plan: Plan; access: AccessMode; licence: LicenceState };
+  check(): { plan: Plan; access: AccessMode; licence: LicenceState; clock: ClockStatus };
 }
+/**
+ * Shown on the sign-in screen, before anyone signs in, so a wrong PC date is fixed first.
+ * behind: earlier than a time already seen. ahead: later than the real time the cloud sent at the last renewal.
+ * suspicious: later than the licence could ever be valid (e.g. BIOS reset to a future year); a warning only.
+ */
+export interface ClockStatus { state: 'ok' | 'behind' | 'ahead' | 'suspicious'; pcTime: string; notBefore?: string; realTime?: string }
 
 export interface SessionUser { id: string; name: string; role: Role; sessionId: string }
-export type Req = FastifyRequest & { tenant?: ResolvedProperty; user?: SessionUser; access?: AccessMode; licence?: LicenceState };
+export type Req = FastifyRequest & { tenant?: ResolvedProperty; user?: SessionUser; access?: AccessMode; licence?: LicenceState; clock?: ClockStatus };
 
 /** Every error the API returns: { code, message }. `code` is stable for the UI; `message` is for people. */
 export const fail = (status: number, code: string, message: string, extra: Record<string, unknown> = {}): never => {

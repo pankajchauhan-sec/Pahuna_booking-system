@@ -47,6 +47,12 @@
         <option value="P2">Ganga View · Windows, not activated</option>
         <option value="P4">Himalayan Nest · Windows, activated</option>
       </select></label>
+    <label style="flex-direction:column;align-items:flex-start;gap:3px"><b style="font-size:12px">PC clock (Windows sign-in)</b>
+      <select id="pc-clock" class="inp sm" style="width:100%">
+        <option value="ok">Correct</option>
+        <option value="behind">Set back 5 days</option>
+        <option value="ahead">BIOS reset to 2030 (after renewal)</option>
+      </select></label>
     <span style="font-size:12px"><a href="#login">Client sign-in</a> · <a href="#login/admin">Cynatech sign-in</a></span>
     <span class="muted" style="font-size:12px">Not part of the product. Only for review.</span>
   </div>
@@ -71,6 +77,7 @@ if (!location.hash && !location.search) location.hash = 'login';
 if (QS.get('lang') === 'hi') S.lang = 'hi';
 if (QS.get('as') === 'cynatech') { S.role = 'cynatech'; document.querySelector('[name=prole][value=cynatech]').checked = true; if (!location.hash.startsWith('#console')) location.hash = 'console/overview'; }
 if (QS.get('client')) { HOTEL = DATA.props.find(p => p.id === QS.get('client')) || HOTEL; document.getElementById('pc-site').value = HOTEL.id; }
+if (QS.get('clock')) { S.pcClock = QS.get('clock'); document.getElementById('pc-clock').value = S.pcClock; }
 route();
 if (QS.get('checkin')) startCheckin(QS.get('checkin'));
 if (QS.get('bill')) openDoc(DATA.bills.find(b => QS.get('bill') === 'room' ? b.kind === 'room' : b.kind === 'rest'));

@@ -27,7 +27,7 @@ register('console', {
   render(el){
     const tab = consoleTab();
     if (tab !== 'clients') { CV.draft = null; CV.edit = null; }
-    el.innerHTML = tab === 'clients' ? (CV.draft ? editView() : clientsView()) : tab === 'requests' ? requestsView() : tab === 'plans' ? plansView() : tab === 'health' ? healthView() : overviewView();
+    el.innerHTML = tab === 'clients' ? (CV.draft ? editView() : clientsView()) : tab === 'requests' ? requestsView() : tab === 'plans' ? plansView() : tab === 'health' ? healthView() : tab === 'licences' ? licencesView() : overviewView();
   },
   act(n, el){
     const id = el.dataset.id;
@@ -59,6 +59,9 @@ register('console', {
     }
     else if (n === 'openas') { HOTEL = propById(id); S.support = id; S.drawer = null; S.modal = null; location.hash = has('rooms') ? 'desk' : 'pos'; route(); return; }
     else if (n === 'reqdone') { const q = DATA.requests.find(x => x.id === id); q.status = 'done'; toast(L('Marked done. The client is notified on WhatsApp.', 'पूरा। क्लाइंट को WhatsApp पर सूचना गई।')); }
+    else if (n === 'lcack') { DATA.licenceAlerts.find(a => a.id === id).status = 'done'; toast(L('Marked as handled. Recorded with your name.', 'संभाला गया। आपके नाम से दर्ज।')); }
+    else if (n === 'lcrevoke') { const p = propById(id); p.keyRevoked = true; toast(L(`Key of ${p.n} revoked. Their PC turns view-only at its next renewal; data stays readable.`, `${p.n} की key बंद। अगले रिन्यूअल पर PC सिर्फ़ देखने लायक़।`)); }
+    else if (n === 'lcnewkey') { const p = propById(id); p.key = makeKey(p.id + Date.now()); p.keyRevoked = false; p.activated = false; toast(L(`New key for ${p.n}: ${p.key}. The old key is dead. Send the new one to the owner only.`, `${p.n} की नई key: ${p.key}। पुरानी key बंद।`)); }
     else if (n === 'price') return;
     render();
   },
@@ -189,4 +192,33 @@ function healthView(){
     <td class="${bad ? 'status-due' : ''}">${esc(p.lastSync)}</td><td>${esc(p.backup)}</td><td class="num">${p.version}${p.version !== '0.1.0' ? ` <span class="tag t-amber">${L('update pending', 'अपडेट बाकी')}</span>` : ''}</td>
     <td>${bad ? `<span class="tag t-red">${ic('alert')}${L('Not synced for 3+ days: call the owner', '3+ दिन सिंक नहीं: मालिक को कॉल करें')}</span>` : `<span class="tag t-vac">${ic('check')}${L('Healthy', 'ठीक')}</span>`}</td></tr>`; }).join('')}</tbody></table></div>
   <p class="small muted" style="margin-top:10px">${L('Local (offline edition) servers back up to the cloud whenever they are online. An alert is raised if one has not synced for 3 days.', 'लोकल सर्वर ऑनलाइन होते ही बैकअप करते हैं। 3 दिन सिंक न हो तो अलर्ट।')}</p>`;
+}
+
+// Licence alerts: raised by the cloud at activation and renewal; offline PCs report tampering with their next renewal.
+const LC_KIND = {
+  reuse_attempt:   ['SERIOUS', 't-red',   a => L(`Key tried on a second computer <b>${esc(a.device)}</b> from ${esc(a.ip)}. It is active on ${esc(a.activeOn)}. Refused.`, `Key दूसरे कंप्यूटर <b>${esc(a.device)}</b> पर आज़माई गई। मना किया।`), L('Possible resale of the key. Call the owner.', 'Key बेची गई हो सकती है। मालिक को कॉल करें।')],
+  revoked_key_used:['SERIOUS', 't-red',   a => L(`A revoked key was used on <b>${esc(a.device)}</b>.`, `बंद key <b>${esc(a.device)}</b> पर इस्तेमाल हुई।`), L('The PC was made view-only.', 'PC सिर्फ़ देखने लायक़ किया गया।')],
+  renewal_rejected:['SERIOUS', 't-red',   a => L(`Renewal from <b>${esc(a.device)}</b> failed verification (copied install or faked computer id).`, `<b>${esc(a.device)}</b> से रिन्यूअल सत्यापित नहीं हुआ।`), L('Likely a cracked copy.', 'शायद क्रैक कॉपी।')],
+  tamper_reported: ['SERIOUS', 't-red',   a => L(`<b>${esc(a.device)}</b> reported: ${a.what === 'licence_tampered' ? 'the licence file was edited' : a.what === 'clock_behind' ? 'the clock was set back' : 'a licence from another PC'}. Genuine licence restored.`, `<b>${esc(a.device)}</b> ने छेड़छाड़ बताई। असली लाइसेंस वापस।`), L('Ask the owner who changed it.', 'मालिक से पूछें किसने बदला।')],
+  unknown_key:     ['Check',   't-amber', a => L(`${a.tries} unknown keys tried from <b>${esc(a.ip)}</b> (${esc(a.device)}).`, `<b>${esc(a.ip)}</b> से ${a.tries} अनजान keys आज़माई गईं।`), L('Someone guessing keys. Blocked after 10 a minute.', 'कोई key अंदाज़ा लगा रहा है।')],
+  clock_wrong:     ['Check',   't-amber', a => L(`PC clock was <b>${esc(a.pcTime)}</b> at renewal. Corrected from the server’s time.`, `रिन्यूअल पर PC की घड़ी <b>${esc(a.pcTime)}</b> थी। ठीक की गई।`), L('Usually a BIOS battery. New bills waited until it was fixed.', 'अक्सर BIOS बैटरी।')],
+};
+function licencesView(){
+  const open = DATA.licenceAlerts.filter(a => a.status === 'open'), done = DATA.licenceAlerts.filter(a => a.status !== 'open');
+  const serious = a => LC_KIND[a.kind][0] === 'SERIOUS';
+  const row = a => { const p = a.prop && propById(a.prop), [, cls, what, hint] = LC_KIND[a.kind];
+    return `<tr${a.status !== 'open' ? ' style="opacity:.55"' : ''}><td><span class="tag ${cls}">${ic(serious(a) ? 'alert' : 'clock')}${serious(a) ? L('Serious', 'गंभीर') : L('Check', 'देखें')}</span></td>
+      <td>${p ? `<div class="row">${logoHTML(p, 28)}<b>${esc(p.n)}</b></div>${p.keyRevoked ? `<span class="tag t-red xs">${L('key revoked', 'key बंद')}</span>` : ''}` : `<span class="muted">${L('Unknown key', 'अनजान key')}</span>`}</td>
+      <td>${what(a)}<span class="xs muted" style="display:block">${hint}</span></td><td class="small">${esc(a.when)}</td>
+      <td style="white-space:nowrap">${a.status === 'open' ? `<button class="btn sm" data-act="console:lcack" data-id="${a.id}">${ic('check', 'sm')}${L('Handled', 'संभाला')}</button>` : `<span class="xs muted">${L('Handled', 'संभाला')}</span>`}
+        ${p && serious(a) && !p.keyRevoked ? `<button class="btn sm" data-act="console:lcrevoke" data-id="${p.id}">${ic('lock', 'sm')}${L('Revoke key', 'Key बंद')}</button>` : ''}
+        ${p && p.keyRevoked ? `<button class="btn sm primary" data-act="console:lcnewkey" data-id="${p.id}">${L('Issue new key', 'नई key')}</button>` : ''}</td></tr>`; };
+  return `<div class="kpis">
+    <div class="kpi"><span class="l"><i style="background:var(--red)"></i>${L('Serious, open', 'गंभीर, खुले')}</span><span class="v">${open.filter(serious).length}</span><span class="d muted">${L('key reuse, tampering, failed renewal', 'key दोबारा, छेड़छाड़')}</span></div>
+    <div class="kpi"><span class="l"><i style="background:var(--amber)"></i>${L('To check', 'देखने को')}</span><span class="v">${open.filter(a => !serious(a)).length}</span><span class="d muted">${L('wrong clocks, key guessing', 'ग़लत घड़ी, key अंदाज़ा')}</span></div>
+    <div class="kpi"><span class="l">${L('Offline licences', 'ऑफ़लाइन लाइसेंस')}</span><span class="v">${DATA.props.filter(p => p.mode === 'local').length}</span><span class="d muted">${L('each renews online, at least every 60 days', 'हर 60 दिन में रिन्यू')}</span></div>
+  </div>
+  <div class="card pad0" style="margin-top:14px"><table class="tbl"><thead><tr><th>${L('Level', 'स्तर')}</th><th>${L('Client', 'क्लाइंट')}</th><th>${L('What happened', 'क्या हुआ')}</th><th>${L('When', 'कब')}</th><th></th></tr></thead>
+    <tbody>${[...open, ...done].map(row).join('') || `<tr><td colspan="5" class="muted">${L('No licence alerts', 'कोई अलर्ट नहीं')}</td></tr>`}</tbody></table></div>
+  <p class="small muted" style="margin-top:10px">${L('Alerts from activation arrive instantly. An offline PC reports tampering it noticed the next time it is online (at least every 60 days); a PC that never comes back online stops working when its licence runs out.', 'एक्टिवेशन के अलर्ट तुरंत आते हैं। ऑफ़लाइन PC अगली बार ऑनलाइन होने पर बताता है।')}</p>`;
 }

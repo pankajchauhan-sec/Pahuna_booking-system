@@ -73,6 +73,12 @@ function seedAll(){
   DATA.requests = [
     {id:'Q1', prop:'P3', kind:'identity', text:'Please change our legal name to Doon Foods & Hospitality Pvt Ltd from 1 Nov.', when:'Today 10:12', status:'open'},
     {id:'Q2', prop:'P2', kind:'upgrade', text:'Wants to add Restaurant (they serve breakfast and dinner to guests).', when:'Yesterday 18:30', status:'open'}];
+  // Raised by the cloud at activation/renewal (see packages/db/migrations/0004). Offline PCs send theirs with the next renewal.
+  DATA.licenceAlerts = [
+    {id:'A4', prop:'P2', kind:'reuse_attempt', when:'Today 11:42', device:'DESKTOP-7Q2K', ip:'49.36.x.x (Jio, Haridwar)', activeOn:'RECEPTION-PC', status:'open'},
+    {id:'A3', prop:'P4', kind:'tamper_reported', what:'licence_tampered', when:'Today 09:05', device:'NEST-LAPTOP', status:'open'},
+    {id:'A2', prop:null, kind:'unknown_key', when:'Yesterday 22:17', device:'USER-PC', ip:'103.21.x.x', tries:7, status:'open'},
+    {id:'A1', prop:'P2', kind:'clock_wrong', when:'Yesterday 08:30', device:'RECEPTION-PC', pcTime:'1 Jan 2030, 08:30', status:'open'}];
   DATA.props[2].g += gstCheckChar(DATA.props[2].g);
   DATA.bookings = buildBookings();
   // Out-of-order room: one with nothing booked today or tomorrow, so the demo never contradicts itself.

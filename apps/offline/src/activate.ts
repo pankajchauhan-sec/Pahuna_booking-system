@@ -4,11 +4,12 @@
  */
 import { startEmbedded } from '@pahuna/db/embedded';
 import { isValidKey, type LicencePayload } from '@pahuna/domain';
-import { writeFileSync } from 'node:fs';
+import { createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import pg from 'pg';
 import { OfflineError } from './errors.js';
-import { loadSettings, paths } from './home.js';
+import { loadSettings, paths, saveSettings } from './home.js';
 import { deviceFingerprint, verifyLicence, type LicenceFile } from './licence.js';
 
 export interface ActivateOptions {
@@ -22,11 +23,12 @@ type Owner = { id: string; name: string; email: string | null; mobile: string | 
 export async function activate(o: ActivateOptions): Promise<{ property: Pick<Prop, 'name' | 'slug'>; licence: LicencePayload }> {
   if (!isValidKey(o.key)) throw new OfflineError('invalid_key', 'This key has a typo. Check each character again (keys never use 0, O, 1 or I).');
   const fingerprint = o.fingerprint ?? deviceFingerprint();
+  const p = paths(o.home), s = loadSettings(o.home, o.dbPort ? { dbPort: o.dbPort } : {});
   let res: Response;
   try {
     res = await fetch(new URL('/licence/activate', o.cloudUrl), {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ key: o.key, device: { fingerprint, name: o.deviceName ?? hostname() } }), signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify({ key: o.key, device: { fingerprint, name: o.deviceName ?? hostname(), publicKey: devicePublicKey(p.deviceKey) } }), signal: AbortSignal.timeout(30_000),
     });
   } catch { throw new OfflineError('no_internet', 'Activation needs the internet once. Connect this computer (a phone hotspot is fine) and try again.'); }
   const body = await res.json().catch(() => ({})) as { code?: string; message?: string; licence?: LicenceFile; property?: Prop; owner?: Owner };
@@ -36,10 +38,10 @@ export async function activate(o: ActivateOptions): Promise<{ property: Pick<Pro
   if (!verifyLicence(licence, o.publicKeyPem) || licence.payload.device !== fingerprint)
     throw new OfflineError('bad_signature', 'The activation reply could not be verified. Check the computer’s date and time, then try again.');
 
-  const p = paths(o.home), s = loadSettings(o.home, o.dbPort ? { dbPort: o.dbPort } : {});
   const db = await startEmbedded({ dir: p.db, port: s.dbPort, ownerPassword: s.ownerPassword, appPassword: s.appPassword, database: s.database, persistent: true, quiet: true });
   try { await bootstrap(db.ownerUrl, property, owner); } finally { await db.stop(); }
   writeFileSync(p.licence, JSON.stringify(licence, null, 2));
+  saveSettings(o.home, { cloudUrl: o.cloudUrl, propertyId: property.id, ...(o.dbPort ? { dbPort: o.dbPort } : {}) });
   return { property: { name: property.name, slug: property.slug }, licence: licence.payload };
 }
 
@@ -60,4 +62,10 @@ async function bootstrap(ownerUrl: string, p: Prop, o: Owner) {
       [o.id, p.id, o.name, o.mobile, o.email, o.password_hash ? 'active' : 'invited', o.password_hash, o.pin_hash]);
     await c.query('COMMIT');
   } catch (e) { await c.query('ROLLBACK'); throw e; } finally { await c.end(); }
+}
+
+/** This PC's own key pair: the private half never leaves the PC and signs every licence renewal. Kept on reinstall. */
+function devicePublicKey(file: string): string {
+  if (!existsSync(file)) writeFileSync(file, generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
+  return createPublicKey(createPrivateKey(readFileSync(file, 'utf8'))).export({ type: 'spki', format: 'pem' }).toString();
 }

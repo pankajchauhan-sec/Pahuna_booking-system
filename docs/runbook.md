@@ -108,3 +108,16 @@ DNS needs a wildcard record `*.cynatech.in → server IP` (decision D-27).
 
 - Nightly `pg_dump -Fc` to object storage (Backblaze B2 / Cloudflare R2), 30 daily + 12 monthly copies. The weekly restore test goes into a scratch database, then `verify_audit_chain` is run for every property.
 - Offline edition: nightly dump to a second disk/USB drive (14 kept) + cloud copy whenever online.
+
+## Licence controls (Cynatech, cloud server)
+
+Until the Pahuna Admin dashboard has them, run these on the cloud server with `DATABASE_OWNER_URL` set:
+
+| Command | What it does |
+|---|---|
+| `pnpm --filter @pahuna/db licences alerts` | Open alerts: key reuse, revoked key used, failed renewal, tampering reported by a PC, wrong clock, key guessing. Add `--all` to include handled ones. |
+| `pnpm --filter @pahuna/db licences ack <id> <your name>` | Mark an alert as handled. |
+| `pnpm --filter @pahuna/db licences revoke <slug> <your name>` | Stop a key (leaked or sold on). The PC becomes view-only at its next renewal; its data stays readable. |
+| `pnpm --filter @pahuna/db licences new-key <slug> <your name>` | Move a hotel to a new PC: the old key is revoked and a new key is printed **once**. Send it to the owner only. |
+
+On the hotel PC, `pahuna-local renew` renews by hand. Renewal also runs by itself whenever the PC is online.
