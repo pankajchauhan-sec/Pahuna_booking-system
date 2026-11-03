@@ -16,7 +16,7 @@ const RenewInput = z.object({
   request: z.object({
     v: z.literal(1), propertyId: z.string().uuid(), fingerprint: z.string().regex(/^[a-f0-9]{64}$/), deviceName: z.string().max(80),
     pcTime: z.string().datetime(), auditSeq: z.number().int().nonnegative().nullable(),
-    reports: z.array(z.object({ kind: z.enum(['licence_tampered', 'licence_other_device', 'clock_behind']), at: z.string().datetime() }).strict()).max(20),
+    reports: z.array(z.object({ kind: z.enum(['licence_tampered', 'licence_other_device', 'clock_behind', 'app_modified']), at: z.string().datetime() }).strict()).max(20),
     nonce: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
   }).strict(),
   signature: z.string().max(200),

@@ -6,17 +6,21 @@
  *   pahuna-local backup | status
  *   pahuna-local renew                                 renew the licence now (also automatic whenever online)
  *   pahuna-local restore <file.json.gz>                into a fresh install only
- *   pahuna-local make-keys <private-key-path>          Cynatech only: create the licence signing key pair
+ *   pahuna-local verify                                check the installed program files against Cynatech's signed list
+ *   pahuna-local make-keys <private-key-path>          Cynatech only: create a signing key pair (licence or release)
  */
 import { startEmbedded } from '@pahuna/db/embedded';
 import { generateKeyPairSync } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { activate } from './activate.js';
 import { backup, newestBackup, restore } from './backup.js';
 import { OfflineError } from './errors.js';
-import { defaultHome, loadSettings, paths } from './home.js';
+import { defaultHome, loadSettings, paths, withUsableDbPort } from './home.js';
+import { checkInstall, isPackaged, RELEASE_PUBLIC_KEY, type InstallCheck } from './integrity.js';
 import { checkLicence, deviceFingerprint, publicKey } from './licence.js';
 import { renew } from './renew.js';
+import { addReport } from './reports.js';
 import { startLocalServer } from './server.js';
 
 const [cmd, arg] = process.argv.slice(2);
@@ -24,12 +28,29 @@ const home = defaultHome();
 const cloudUrl = process.env.PAHUNA_CLOUD_URL ?? 'https://api.cynatech.in';
 
 async function withDb<T>(fn: (ownerUrl: string) => Promise<T>): Promise<T> {
-  const s = loadSettings(home), p = paths(home);
+  const s = await withUsableDbPort(home, loadSettings(home)), p = paths(home);
   const db = await startEmbedded({ dir: p.db, port: s.dbPort, ownerPassword: s.ownerPassword, appPassword: s.appPassword, database: s.database, persistent: true, quiet: true });
   try { return await fn(db.ownerUrl); } finally { await db.stop(); }
 }
 
-try {
+/**
+ * pahuna.exe checks its own files before doing anything. A changed copy refuses to run, and Cynatech hears about it
+ * (straight away if the PC is online, otherwise with the next renewal).
+ */
+async function selfCheck(): Promise<InstallCheck | null> {
+  if (!(await isPackaged())) return null;
+  const r = await checkInstall(dirname(process.execPath), RELEASE_PUBLIC_KEY);
+  if (r.ok || cmd === 'verify') return r;
+  if (existsSync(paths(home).licence)) {
+    addReport(home, 'app_modified');
+    await renew({ home, publicKeyPem: publicKey() }).catch(() => {});
+  }
+  throw new OfflineError('app_modified', `Pahuna's program files were changed or damaged (${r.reason}${r.file ? `: ${r.file}` : ''}). `
+    + 'Reinstall Pahuna from the link Cynatech sent you; your data is kept. If this keeps happening, call Cynatech.');
+}
+
+async function main(): Promise<void> {
+  const install = await selfCheck();
   switch (cmd) {
     case 'activate': {
       if (!arg) throw new OfflineError('usage', 'Usage: pahuna-local activate PHN-XXXX-XXXX-XXXX-XXXX');
@@ -43,7 +64,8 @@ try {
       if (s.access.mode === 'read_only' && s.access.reason === 'clock_behind') console.warn("WARNING: this PC's date and time are set in the past. Pahuna is view-only until the clock is corrected.");
       else if (s.access.mode === 'read_only' && s.access.reason === 'clock_ahead') console.warn("WARNING: this PC's date and time are ahead of the real time. Pahuna is view-only until the clock is corrected.");
       else if (s.access.mode === 'read_only') console.warn(`View-only: ${s.access.reason.replace('_', ' ')}.`);
-      const stop = async () => { await s.stop(); process.exit(0); };
+      // Everything is closed after stop(), so the process ends by itself; the timer only covers a stuck connection.
+      const stop = async () => { await s.stop(); setTimeout(() => process.exit(0), 3000).unref(); };
       process.on('SIGINT', stop); process.on('SIGTERM', stop);
       break;
     }
@@ -63,16 +85,29 @@ try {
       console.log({ home, licence: chk.ok ? { property: chk.payload.name, ...chk.state, expiresAt: chk.payload.expiresAt } : chk.reason, lastBackup: last?.at.toISOString() ?? 'never' });
       break;
     }
+    case 'verify': {
+      if (!install) { console.log('Not a packaged build (running under node): nothing to verify.'); break; }
+      if (!install.ok) throw new OfflineError('app_modified', `Program files do NOT match Cynatech's signed list: ${install.reason}${install.file ? ` (${install.file})` : ''}.`);
+      console.log(`Program files OK: Pahuna ${install.version}, ${install.files} files match Cynatech's signed list.`);
+      break;
+    }
     case 'make-keys': {
       if (!arg) throw new OfflineError('usage', 'Usage: pahuna-local make-keys <where to save the PRIVATE key, outside the repo>');
       const { privateKey, publicKey: pub } = generateKeyPairSync('ed25519');
       writeFileSync(arg, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600, flag: 'wx' }); // never overwrites
-      console.log(`Private key saved to ${arg}. Put it ONLY in the cloud server's LICENCE_PRIVATE_KEY.\nEmbed this public key in apps/offline/src/licence.ts:\n${pub.export({ type: 'spki', format: 'pem' })}`);
+      writeFileSync(`${arg}.pub`, pub.export({ type: 'spki', format: 'pem' }), { flag: 'wx' });
+      console.log(`Private key saved to ${arg}, public key to ${arg}.pub. Cynatech needs two pairs, kept apart:\n`
+        + '  licence key: ONLY on the cloud server (LICENCE_PRIVATE_KEY). Packaging bakes in its .pub (PAHUNA_LICENCE_PUBLIC_KEY_FILE).\n'
+        + '  release key: ONLY on the build PC. Packaging signs the list of program files with it (PAHUNA_RELEASE_KEY_FILE).');
       break;
     }
-    default: console.log('Commands: activate <key> | start | renew | backup | restore <file> | status | make-keys <path>');
+    default: console.log('Commands: activate <key> | start | renew | backup | restore <file> | status | verify | make-keys <path>');
   }
-} catch (e) {
-  console.error(e instanceof OfflineError ? e.message : e);
-  process.exit(1);
 }
+
+// exitCode rather than process.exit(): embedded PostgreSQL's exit hooks complain about a forced exit.
+main().catch((e: unknown) => {
+  // embedded-postgres rejects without a reason when the database won't start (e.g. port or disk trouble).
+  console.error(e instanceof OfflineError ? e.message : e ?? 'The local database did not start. Restart the computer; if it happens again, call Cynatech.');
+  process.exitCode = 1;
+});

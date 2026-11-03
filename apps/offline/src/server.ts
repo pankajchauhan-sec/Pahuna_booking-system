@@ -11,7 +11,7 @@ import pg from 'pg';
 import { backup, newestBackup } from './backup.js';
 import { OfflineError } from './errors.js';
 import { LocalLicenceGate, plausibleUntil } from './gate.js';
-import { loadSettings, paths } from './home.js';
+import { loadSettings, paths, withUsableDbPort } from './home.js';
 import { checkLicence, deviceFingerprint } from './licence.js';
 import { renew } from './renew.js';
 import { addReport } from './reports.js';
@@ -51,7 +51,7 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
     if (healed) chk = checkLicence(p.licence, o.publicKeyPem, fingerprint);
   }
   if (!chk.ok) throw new OfflineError(`licence_${chk.reason}`, WHY[chk.reason]);
-  const s = loadSettings(o.home, { ...(o.appPort ? { appPort: o.appPort } : {}), ...(o.dbPort ? { dbPort: o.dbPort } : {}) });
+  const s = await withUsableDbPort(o.home, loadSettings(o.home, { ...(o.appPort ? { appPort: o.appPort } : {}), ...(o.dbPort ? { dbPort: o.dbPort } : {}) }));
 
   const db = await startEmbedded({ dir: p.db, port: s.dbPort, ownerPassword: s.ownerPassword, appPassword: s.appPassword, database: s.database, persistent: true, quiet: true });
   let api: Awaited<ReturnType<typeof createApp>> | undefined, gate: LocalLicenceGate | undefined;

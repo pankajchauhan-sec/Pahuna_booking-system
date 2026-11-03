@@ -6,12 +6,15 @@
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "bin": { "pahuna-local": "./dist/cli.js" },
+  "bin": {
+    "pahuna-local": "./dist/cli.js"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "cli": "node dist/cli.js"
+    "cli": "node dist/cli.js",
+    "package": "node scripts/package.mjs"
   },
   "dependencies": {
     "@pahuna/api": "workspace:*",
@@ -23,6 +26,8 @@
   "devDependencies": {
     "@types/node": "22.15.30",
     "@types/pg": "8.23.1",
+    "esbuild": "0.28.2",
+    "postject": "1.0.0-alpha.6",
     "typescript": "5.9.3",
     "vitest": "3.2.4"
   }

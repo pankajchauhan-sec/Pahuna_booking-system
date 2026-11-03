@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
-export const MIGRATIONS_DIR = fileURLToPath(new URL('../migrations/', import.meta.url));
+/** The packaged offline app (pahuna.exe) ships them beside the program and says where (apps/offline/scripts/package.mjs). */
+export const MIGRATIONS_DIR = (globalThis as { PAHUNA_MIGRATIONS_DIR?: string }).PAHUNA_MIGRATIONS_DIR ?? fileURLToPath(new URL('../migrations/', import.meta.url));
 
 export async function migrate(ownerUrl: string, log: (m: string) => void = () => {}): Promise<string[]> {
   const client = new pg.Client({ connectionString: ownerUrl });

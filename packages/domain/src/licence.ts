@@ -40,7 +40,7 @@ export interface LicencePayload {
 }
 
 /** What the PC noticed while offline; sent with the next renewal and shown on the Cynatech dashboard. */
-export type LicenceReportKind = 'licence_tampered' | 'licence_other_device' | 'clock_behind';
+export type LicenceReportKind = 'licence_tampered' | 'licence_other_device' | 'clock_behind' | 'app_modified';
 export interface LicenceReport { kind: LicenceReportKind; at: string }
 
 /** Signed by the PC's own device key (created at activation), so only that computer can renew its licence. */

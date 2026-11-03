@@ -9,7 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import pg from 'pg';
 import { OfflineError } from './errors.js';
-import { loadSettings, paths, saveSettings } from './home.js';
+import { loadSettings, paths, saveSettings, withUsableDbPort } from './home.js';
 import { deviceFingerprint, verifyLicence, type LicenceFile } from './licence.js';
 
 export interface ActivateOptions {
@@ -23,7 +23,7 @@ type Owner = { id: string; name: string; email: string | null; mobile: string | 
 export async function activate(o: ActivateOptions): Promise<{ property: Pick<Prop, 'name' | 'slug'>; licence: LicencePayload }> {
   if (!isValidKey(o.key)) throw new OfflineError('invalid_key', 'This key has a typo. Check each character again (keys never use 0, O, 1 or I).');
   const fingerprint = o.fingerprint ?? deviceFingerprint();
-  const p = paths(o.home), s = loadSettings(o.home, o.dbPort ? { dbPort: o.dbPort } : {});
+  const p = paths(o.home), s = await withUsableDbPort(o.home, loadSettings(o.home, o.dbPort ? { dbPort: o.dbPort } : {}));
   let res: Response;
   try {
     res = await fetch(new URL('/licence/activate', o.cloudUrl), {

@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Security (offline edition, step 3: one program file that checks itself)
+- 2026-11-03: **`pahuna.exe`**: the whole offline app in one Windows program (a Node single executable application). `pnpm --filter @pahuna/offline package` builds `apps/offline/release/Pahuna/`: `pahuna.exe`, PostgreSQL 16, the password-hashing library, the migrations and a signed `manifest.json`.
+- 2026-11-03: **Self-check at every start.** `manifest.json` lists the SHA-256 of every shipped file, signed with Cynatech's *release* key, a separate pair from the licence key. A patched `pahuna.exe`, an edited or extra migration, a swapped DLL, a deleted file, or an edited list: the app refuses to run and tells the hotel to reinstall (data is kept). It also reports `app_modified` to Cynatech: immediately if online, otherwise with the next renewal. `pahuna-local verify` runs the check by hand.
+- 2026-11-03: **Closed a hole.** The licence public key could be swapped through an environment variable (`PAHUNA_LICENCE_PUBLIC_KEY`), which would have let someone sign their own licences. A packaged build now trusts only the keys baked into it at build time.
+- 2026-11-03: **Fixed the database port on Windows.** Hyper-V, WSL and Docker reserve blocks of ports that can move at every reboot, and 54320 was inside one on the dev PC. At every start the app now checks the saved port and, if it's taken, picks a free one and saves it.
+- 2026-11-03: **Windows installer script** (`apps/offline/installer/pahuna.iss`, Inno Setup 6):
+  - asks for the activation key on first install;
+  - starts Pahuna with Windows (scheduled task as SYSTEM, so no one needs to sign in to Windows);
+  - opens port 8080 for phones on private Wi-Fi only;
+  - adds a desktop shortcut;
+  - an update stops the old copy first;
+  - uninstalling keeps `C:\ProgramData\Pahuna`.
+  The packaging script builds `Pahuna-Setup-<version>.exe` when Inno Setup is installed, and code-signs both files when a certificate is set (D-32).
+- 2026-11-03: Tried end to end with the real `pahuna.exe` against a local cloud: activate, start offline, background renewal, sign in. A dropped-in migration was refused and showed up in Cynatech's alerts as `app_modified`.
+- 2026-11-03: 8 more tests (179 in total, all passing).
+
 ### Security (offline edition, licence protection, step 2: renewal and Cynatech alerts)
 - 2026-11-03: **Licence renewal.** The PC renews whenever it is online (at start and every 6 hours; the licence lasts 60 days). Each PC gets its own device key at activation, and renewals are signed with it. A copied install, or one with a faked computer id, can't renew. Each request carries a random nonce, so an old signed reply can't be replayed. `pahuna-local renew` renews by hand.
 - 2026-11-03: **Alerts for Cynatech** (migration 0004, table `licence_alert`, Cynatech-only; the hotel app role can't read it):

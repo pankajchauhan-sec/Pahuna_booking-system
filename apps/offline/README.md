@@ -22,10 +22,13 @@ Pahuna_booking-system/
 │     src/gate.ts          on every request: plan from the licence only, on a clock that can't go back
 │     src/renew.ts         renews the licence when online, signed with this PC's device key; sends tamper reports
 │     src/reports.ts       tampering noticed while offline, queued for Cynatech
+│     src/integrity.ts     pahuna.exe checks its own files against Cynatech's signed list
+│     scripts/package.mjs  builds release/Pahuna (pahuna.exe + PostgreSQL + signed manifest) and the Setup.exe
+│     installer/pahuna.iss Windows installer: activation key, start with Windows, firewall, shortcut
 │     src/server.ts        starts local PostgreSQL + the shared API; nightly backup
 │     src/backup.ts        backup / restore (no extra tools needed)
 │     src/home.ts          where data lives on the PC (C:\ProgramData\Pahuna)
-│     src/cli.ts           pahuna-local activate | start | backup | restore | status
+│     src/cli.ts           pahuna-local activate | start | renew | backup | restore | status | verify
 │
 └── infra/               CLOUD ONLY. Docker, Caddy (HTTPS for every client's web address).
 ```
@@ -87,7 +90,9 @@ Licence rules:
 | Copy the whole install, fake the computer id | Renewal must be signed with the original PC's device key; failures alert Cynatech | Done |
 | Replay an old renewal reply to wind the clock back | Each renewal has a nonce the signed reply must echo | Done |
 | Keep using without renewing | 60-day licence + 30 days' grace, then view-only; revoked keys renew as "suspended" | Done |
-| Change the program's code | One signed `.exe`, compiled and scrambled, checks its own files at start | S4 |
+| Change the program's code, add a migration, swap a DLL | `pahuna.exe` checks every installed file against Cynatech's signed list at start; refuses to run and alerts Cynatech | Done |
+| Rewrite `pahuna.exe` *and* its self-check | Code-signing certificate in Cynatech's name (Windows shows who made it); the cloud still decides every renewal | Needs D-32 |
+| Point the app at a home-made licence key | Packaged builds trust only the keys baked in at build time | Done |
 | Resell a cracked copy | Bills print the licensed hotel's name and GSTIN from the signed licence | With billing (S1) |
 | Delete or alter bills | Hash-chained audit log; chain head sent to the cloud at each sync | Chain done; anchoring with sync |
 
@@ -96,8 +101,17 @@ No software installed on someone else's computer is uncrackable. The aim is that
 ## What's on the PC
 
 ```
+C:\Program Files\Pahuna\         the program (replaced by updates)
+  pahuna.exe       the whole app in one file, with Cynatech's public keys built in
+  pgsql\           PostgreSQL 16
+  native\          password hashing
+  migrations\      database schema
+  manifest.json    signed list of every file above; pahuna.exe checks it at every start
+```
+
+```
 C:\ProgramData\Pahuna\
-  settings.json    local database passwords (random, never leave the PC) and ports (DB 54320, app 8080)
+  settings.json    local database passwords (random, never leave the PC) and ports (DB 54320 or the next free one, app 8080)
   licence.json     signed by Cynatech
   clock.json       latest time seen (the clock may not be set back)
   device.key       this PC's private key; signs renewals (never leaves the PC)
@@ -114,15 +128,26 @@ C:\ProgramData\Pahuna\
    node apps/offline/dist/cli.js make-keys D:/secure/pahuna-licence-private.pem
    ```
 2. Put the private key into the cloud server's `.env` as `LICENCE_PRIVATE_KEY` (one line, `\n` for line breaks).
-3. Paste the printed public key into `EMBEDDED_PUBLIC_KEY` in `src/licence.ts` before building the installer.
-4. Set `PAHUNA_CLOUD_URL` in the installer to your server, e.g. `https://api.<your-domain>`.
+3. Create a second pair, the **release key**, which stays only on the build PC: `make-keys D:/secure/pahuna-release.pem`.
+4. Build the release (see below). It bakes in the public halves; no key is ever pasted into the code.
+
+## Building a release (Windows build PC)
+
+```bash
+npx pnpm@10.34.9 build
+PAHUNA_LICENCE_PUBLIC_KEY_FILE=D:/secure/pahuna-licence-private.pem.pub PAHUNA_RELEASE_KEY_FILE=D:/secure/pahuna-release.pem npx pnpm@10.34.9 --filter @pahuna/offline package
+```
+
+- **Output:** `apps/offline/release/Pahuna/` (about 185 MB). With Inno Setup 6 installed, also `release/Pahuna-Setup-<version>.exe`.
+- **Code-signing:** with `PAHUNA_SIGN_PFX` and `PAHUNA_SIGN_PASSWORD` set (D-32), `pahuna.exe` and the setup are code-signed before the file list is made.
+- **Before handing it out:** run `release/Pahuna/pahuna.exe verify`.
 
 ## Status
 
 | Done (S0) | Next (S4, offline edition slice) |
 |---|---|
-| Activation with signed licence, one key per PC, reinstall on same PC | Windows **installer** (one signed `.exe`) and **Windows services** that start on boot |
+| Activation with signed licence, one key per PC, reinstall on same PC | Compile and test the **Setup.exe** on a clean PC (D-37); code-signing certificate (D-32) |
 | Local PostgreSQL 16 + the same API, fixed to one property, email-only sign-in | Background **sync to the cloud** (outbox → cloud, resumable, every 1–2 days) |
 | Nightly backups, restore with audit chain verified | Copy of backups to the cloud when online; USB backup option |
-| Tamper and wrong-PC protection; 33 tests (25 end to end on real PostgreSQL) | Setup screen in the app (instead of the command line), auto-update packs |
-| Plan from the signed licence only; clock can't be set back; renewal with device key; alerts for Cynatech | Cloud rejects edits for offline-primary hotels (one source of truth) |
+| Tamper and wrong-PC protection; 41 tests (25 end to end on real PostgreSQL) | Setup screen in the app (instead of the command line), auto-update packs |
+| Plan from the signed licence only; clock can't be set back; renewal with device key; alerts for Cynatech; `pahuna.exe` that checks its own files; installer script | Cloud rejects edits for offline-primary hotels (one source of truth) |

@@ -1,5 +1,5 @@
 /**
- * Tampering noticed while offline (edited licence, licence from another PC, clock set back) is queued in reports.json
+ * Tampering noticed while offline (edited licence, licence from another PC, clock set back, changed program files) is queued in reports.json
  * and sent to Cynatech with the next renewal, where it shows on the dashboard. Best effort: someone who deletes the
  * file loses the report, but not the protection itself.
  */

@@ -11,15 +11,20 @@ import { arch, cpus, hostname, platform, totalmem } from 'node:os';
 
 export interface LicenceFile { payload: LicencePayload; signature: string }
 
+declare const __PAHUNA_LICENCE_PUBLIC_KEY__: string | undefined;
 /**
- * Cynatech's licence-signing public key, embedded at build time (PAHUNA_LICENCE_PUBLIC_KEY overrides for testing).
- * Generate the pair once with `node dist/cli.js make-keys` and keep the private key only on the cloud server.
+ * Cynatech's licence-signing public key, baked into pahuna.exe by the packaging script. Generate the pair once with
+ * `pahuna-local make-keys` and keep the private key only on the cloud server.
  */
-export const EMBEDDED_PUBLIC_KEY = '';
+export const EMBEDDED_PUBLIC_KEY = typeof __PAHUNA_LICENCE_PUBLIC_KEY__ === 'string' ? __PAHUNA_LICENCE_PUBLIC_KEY__ : '';
 
+/**
+ * A packaged build trusts only the key baked into it, so nobody can point it at their own key and sign their own
+ * licence. Unpackaged (development, tests) the key comes from PAHUNA_LICENCE_PUBLIC_KEY.
+ */
 export function publicKey(override?: string): string {
-  const k = override ?? process.env.PAHUNA_LICENCE_PUBLIC_KEY ?? EMBEDDED_PUBLIC_KEY;
-  if (!k) throw new Error('This build has no licence public key. Set PAHUNA_LICENCE_PUBLIC_KEY or embed it before packaging.');
+  const k = EMBEDDED_PUBLIC_KEY || (override ?? process.env.PAHUNA_LICENCE_PUBLIC_KEY ?? '');
+  if (!k) throw new Error('This build has no licence public key. Set PAHUNA_LICENCE_PUBLIC_KEY, or build with scripts/package.mjs.');
   return k.replace(/\\n/g, '\n');
 }
 

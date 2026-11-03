@@ -11,8 +11,10 @@
  *     backups\                        nightly backups, newest 14 kept
  *     logs\
  */
+import { freePort } from '@pahuna/db/embedded';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -47,4 +49,19 @@ export function loadSettings(home: string, defaults: Partial<Settings> = {}): Se
 
 export function saveSettings(home: string, patch: Partial<Settings>): void {
   writeFileSync(paths(home).settings, JSON.stringify({ ...loadSettings(home), ...patch }, null, 2), { mode: 0o600 });
+}
+
+const canListen = (port: number) => new Promise<boolean>(ok => {
+  const srv = createServer().once('error', () => ok(false)).listen(port, '127.0.0.1', () => srv.close(() => ok(true)));
+});
+
+/**
+ * Windows (Hyper-V, WSL, Docker) reserves blocks of ports, and the blocks can move at every reboot. If the database
+ * port saved in settings.json can't be used today, take a free one and remember it.
+ */
+export async function withUsableDbPort(home: string, s: Settings): Promise<Settings> {
+  if (await canListen(s.dbPort)) return s;
+  const dbPort = await freePort();
+  saveSettings(home, { dbPort });
+  return { ...s, dbPort };
 }
