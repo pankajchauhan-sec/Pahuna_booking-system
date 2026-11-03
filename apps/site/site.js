@@ -34,12 +34,10 @@
 
   /* ---------- rotating word in the headline ---------- */
   const WORDS = { en: ['homestay', 'hotel', 'restaurant', 'dhaba', 'café'], hi: ['होमस्टे', 'होटल', 'रेस्टोरेंट', 'ढाबा', 'कैफ़े'] };
-  const word = $('.rot-word'), rot = $('.rot');
+  const word = $('.rot-word');
   let wi = 0;
-  const fitRot = () => { // the box takes the width of the current word, so the line doesn't jump
-    rot.style.width = `${word.getBoundingClientRect().width}px`;
-  };
-  const setWord = () => { word.textContent = WORDS[lang][wi % WORDS[lang].length]; fitRot(); };
+  // The word ends line 1 (which never wraps), so changing its length moves nothing else.
+  const setWord = () => { word.textContent = WORDS[lang][wi % WORDS[lang].length]; };
   listeners.push(setWord);
   if (!calm) setInterval(() => {
     word.classList.add('out');
@@ -49,7 +47,6 @@
       word.classList.remove('in');
     }, 420);
   }, 2600);
-  addEventListener('resize', fitRot);
 
   /* ---------- a small slider used twice ---------- */
   function slider({ root, items, controls, onChange, every }) {
@@ -124,6 +121,73 @@
     if (!calm) $$('.count', e.target).forEach(countUp);
   }), { threshold: .15, rootMargin: '0px 0px -40px 0px' });
   $$('.reveal').forEach(el => io.observe(el));
+
+  /* ---------- scroll effects: progress line, parallax layers, the day line drawing itself ---------- */
+  const barFill = $('.scrollbar i'), layers = $$('[data-speed]'), dayLine = $('#day-line');
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
+    barFill.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
+    if (calm) return;
+    // `translate` (not `transform`) so parallax adds to the reveal animation instead of replacing it
+    for (const el of layers) if (y < innerHeight * 1.5) el.style.translate = `0 ${(y * Number(el.dataset.speed)).toFixed(1)}px`;
+    const r = dayLine.getBoundingClientRect();
+    dayLine.style.setProperty('--p', Math.min(1, Math.max(0, (innerHeight * .85 - r.top) / (innerHeight * .6))).toFixed(3));
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+
+  /* ---------- welcome at the door: first visit only (or ?welcome) ---------- */
+  const intro = $('#intro');
+  const seen = (() => { try { return localStorage.getItem('pahuna-welcomed') === '1'; } catch { return false; } })();
+  const wq = new URLSearchParams(location.search).get('welcome'); // ?welcome shows it again, ?welcome=0 skips it (reviews, screenshots)
+  if (intro && wq !== '0' && (!seen || wq !== null)) {
+    intro.hidden = false;
+    document.body.classList.add('welcoming');
+    // Marigold toran across the arch: three swags, each a row of flowers, plus mango leaves.
+    const toran = $('.toran', intro), NS = 'http://www.w3.org/2000/svg';
+    const dot = (x, y, r, fill) => { const c = document.createElementNS(NS, 'circle'); Object.entries({ cx: x, cy: y, r, fill }).forEach(([k, v]) => c.setAttribute(k, String(v))); toran.append(c); };
+    for (let s = 0; s < 3; s++) {
+      const x0 = 40 + s * 106.7, x1 = x0 + 106.7;
+      for (let k = 0; k <= 12; k++) {
+        const t = k / 12, x = x0 + (x1 - x0) * t, y = 100 + Math.sin(Math.PI * t) * 26;
+        dot(x, y, 6.5, k % 2 ? '#F59E0B' : '#FB923C');
+      }
+      const lf = document.createElementNS(NS, 'path');
+      lf.setAttribute('d', `M${x1} 100l-6 22l6 10l6-10z`); lf.setAttribute('fill', '#2F7D32'); toran.append(lf);
+    }
+    for (const x of [46, 354]) for (let k = 0; k < 9; k++) dot(x, 112 + k * 13, 6, k % 2 ? '#FACC15' : '#F59E0B');
+    // Falling petals: marigold, yellow and rose.
+    const petals = $('.petals', intro), COLORS = ['#F59E0B', '#FB923C', '#FACC15', '#E11D48', '#F97316'];
+    for (let k = 0; k < (calm ? 0 : 38); k++) {
+      const p = document.createElement('span');
+      p.style.cssText = `left:${Math.random() * 100}%;--s:${8 + Math.random() * 10}px;--c:${COLORS[k % COLORS.length]};--d:${7 + Math.random() * 7}s;--w:${-Math.random() * 12}s;--x:${-40 + Math.random() * 80}px`;
+      petals.append(p);
+    }
+    let opened = false;
+    const open = () => {
+      if (opened) return; opened = true;
+      try { localStorage.setItem('pahuna-welcomed', '1'); } catch { /* private window: shown again next time */ }
+      intro.classList.add('open');
+      setTimeout(() => {
+        intro.classList.add('gone');
+        document.body.classList.remove('welcoming'); document.body.classList.add('welcomed');
+        scrollTo(0, 0);
+      }, calm ? 0 : 1300);
+      setTimeout(() => { intro.remove(); removeEventListener('wheel', onWheel); removeEventListener('keydown', onKey); }, calm ? 300 : 2400);
+    };
+    const onWheel = e => { if (e.deltaY > 0) open(); };
+    const onKey = e => { if (['ArrowDown', 'PageDown', ' ', 'Enter', 'Escape'].includes(e.key)) { e.preventDefault(); open(); } };
+    let ty = null;
+    intro.addEventListener('touchstart', e => { ty = e.touches[0].clientY; }, { passive: true });
+    intro.addEventListener('touchmove', e => { if (ty !== null && ty - e.touches[0].clientY > 30) open(); }, { passive: true });
+    addEventListener('wheel', onWheel, { passive: true });
+    addEventListener('keydown', onKey);
+    $('#intro-enter').addEventListener('click', open);
+    $('.door', intro).addEventListener('click', open);
+    $('#intro-enter').focus({ preventScroll: true });
+  } else intro?.remove();
 
   apply();
 

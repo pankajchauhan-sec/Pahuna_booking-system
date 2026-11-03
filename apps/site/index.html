@@ -12,10 +12,89 @@
 <link rel="icon" href="/brand/pahuna-app-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=Mukta:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=Mukta:wght@400;500;600;700;800&family=Yatra+One&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">
 </head>
 <body>
+<div class="scrollbar" aria-hidden="true"><i></i></div>
+
+<!-- Welcome at the door: shown on the first visit only (site.js); opens on scroll, Enter or the button. -->
+<div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" hidden>
+  <div class="intro-sky" aria-hidden="true"><div class="stars"></div></div>
+  <div class="petals" aria-hidden="true"></div>
+  <div class="intro-stage">
+    <!-- Woman in Garhwali dress: ghagra, angra, pichhaura over the head, nath and gulbandh; hands in namaskar -->
+    <svg class="person woman" viewBox="0 0 220 480" aria-hidden="true">
+      <path d="M58 64Q110 0 162 64L178 300Q168 312 158 292L146 112Q110 96 74 112L62 292Q52 312 42 300Z" fill="#F2B705" stroke="#C81E3A" stroke-width="4"/>
+      <g fill="#C81E3A"><circle cx="60" cy="180" r="3"/><circle cx="56" cy="220" r="3"/><circle cx="54" cy="260" r="3"/><circle cx="160" cy="180" r="3"/><circle cx="164" cy="220" r="3"/><circle cx="166" cy="260" r="3"/></g>
+      <path d="M70 236h80l42 214q-82 22-164 0z" fill="#16604F"/>
+      <path d="M36 404q74 20 148 0l6 26q-80 22-160 0z" fill="#E9B949"/>
+      <path d="M44 372q66 16 132 0l3 12q-69 18-138 0z" fill="#C81E3A"/>
+      <path d="M72 120q38-14 76 0l8 120H64z" fill="#9B1B30"/>
+      <rect x="100" y="94" width="20" height="20" rx="6" fill="#C68A5B"/>
+      <rect x="96" y="106" width="28" height="9" rx="4" fill="#C81E3A"/><g fill="#E9B949"><circle cx="102" cy="110.5" r="2"/><circle cx="110" cy="110.5" r="2"/><circle cx="118" cy="110.5" r="2"/></g>
+      <ellipse cx="110" cy="76" rx="22" ry="26" fill="#C68A5B"/>
+      <path d="M88 70q22-24 44 0q-4-16-22-18q-18 2-22 18z" fill="#1B1410"/>
+      <path d="M82 70q28-40 56 0q-28-26-56 0z" fill="#F2B705" stroke="#C81E3A" stroke-width="3"/>
+      <circle cx="110" cy="66" r="2.4" fill="#C81E3A"/>
+      <path d="M98 80q5 4 10 0M113 80q5 4 10 0" stroke="#3B2416" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M104 92q6 5 12 0" stroke="#7A2E1F" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <circle cx="100" cy="89" r="8" fill="none" stroke="#E9B949" stroke-width="2"/><path d="M92 88q-6-10-2-18" stroke="#E9B949" fill="none"/>
+      <path d="M76 126q-18 46 22 54l8-10q-22-8-14-38z" fill="#9B1B30"/><path d="M144 126q18 46-22 54l-8-10q22-8 14-38z" fill="#9B1B30"/>
+      <path d="M110 136q-12 22-6 48h12q6-26-6-48z" fill="#C68A5B"/><path d="M110 140v42" stroke="#9C6640"/>
+      <rect x="98" y="172" width="24" height="5" rx="2" fill="#E9B949"/>
+      <ellipse cx="88" cy="458" rx="14" ry="6" fill="#7A2E1F"/><ellipse cx="132" cy="458" rx="14" ry="6" fill="#7A2E1F"/>
+    </svg>
+
+    <div class="door">
+      <svg class="door-frame" viewBox="0 0 400 620" aria-hidden="true">
+        <defs>
+          <linearGradient id="wood" x1="0" x2="1"><stop offset="0" stop-color="#4A2812"/><stop offset=".5" stop-color="#6B3A1E"/><stop offset="1" stop-color="#4A2812"/></linearGradient>
+          <pattern id="carve" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#5A3218"/><circle cx="8" cy="8" r="4" fill="none" stroke="#9A6233" stroke-width="2"/><path d="M8 0v4M8 12v4M0 8h4M12 8h4" stroke="#9A6233"/></pattern>
+        </defs>
+        <path d="M-6 74 200 6l206 68z" fill="#3B3F58"/><path d="M40 62h320M80 48h240M120 34h160" stroke="#555A7A" stroke-width="3"/>
+        <rect x="14" y="70" width="372" height="550" fill="url(#carve)"/>
+        <rect x="40" y="96" width="320" height="524" fill="url(#wood)"/>
+        <path d="M70 620V232q0-62 56-74q30-48 74-48t74 48q56 12 56 74v388" fill="#2A1408" stroke="#A86B35" stroke-width="6"/>
+        <path d="M84 620V236q0-50 48-60q26-40 68-40t68 40q48 10 48 60v384" fill="none" stroke="#7A4A22" stroke-width="3" stroke-dasharray="6 5"/>
+        <g fill="#A86B35"><circle cx="54" cy="130" r="6"/><circle cx="346" cy="130" r="6"/><circle cx="54" cy="600" r="6"/><circle cx="346" cy="600" r="6"/></g>
+        <g class="toran"></g>
+      </svg>
+      <div class="doorway">
+        <div class="inner-light"></div>
+        <div class="leaf l"><i class="ring"></i></div>
+        <div class="leaf r"><i class="ring"></i></div>
+        <div class="plaque"><span class="sanskrit">अतिथि देवो भव</span><small data-hi="मेहमान भगवान का रूप है">The guest is God</small></div>
+      </div>
+      <span class="diya dl" aria-hidden="true"><i></i></span><span class="diya dr" aria-hidden="true"><i></i></span>
+    </div>
+
+    <!-- Man in Garhwali dress: white kurta and churidar, black sadri, Pahadi topi; hands in namaskar -->
+    <svg class="person man" viewBox="0 0 220 480" aria-hidden="true">
+      <rect x="86" y="320" width="20" height="134" rx="8" fill="#F1ECE1"/><rect x="114" y="320" width="20" height="134" rx="8" fill="#F1ECE1"/>
+      <path d="M70 118q40-14 80 0l14 228H56z" fill="#F7F3EA" stroke="#DDD5C4" stroke-width="2"/>
+      <path d="M72 120q18-8 32-4l-4 190H64z" fill="#1F2233"/><path d="M148 120q-18-8-32-4l4 190h36z" fill="#1F2233"/>
+      <g fill="#E9B949"><circle cx="101" cy="160" r="2.5"/><circle cx="100" cy="200" r="2.5"/><circle cx="99" cy="240" r="2.5"/><circle cx="119" cy="160" r="2.5"/><circle cx="120" cy="200" r="2.5"/><circle cx="121" cy="240" r="2.5"/></g>
+      <rect x="100" y="94" width="20" height="22" rx="6" fill="#B97A4E"/>
+      <ellipse cx="110" cy="76" rx="22" ry="25" fill="#B97A4E"/>
+      <ellipse cx="88" cy="78" rx="4" ry="7" fill="#A86C43"/><ellipse cx="132" cy="78" rx="4" ry="7" fill="#A86C43"/>
+      <path d="M86 58h48l-4-20q-20-10-40 0z" fill="#1A1A22"/><rect x="86" y="54" width="48" height="5" fill="#7B2D3E"/>
+      <path d="M98 78q5 4 10 0M113 78q5 4 10 0" stroke="#2A170C" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M98 90q12-8 24 0q-12 5-24 0z" fill="#20140E"/>
+      <path d="M105 96q5 3 10 0" stroke="#5E2A17" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M74 124q-18 46 24 56l8-10q-22-8-16-40z" fill="#F7F3EA" stroke="#DDD5C4"/><path d="M146 124q18 46-24 56l-8-10q22-8 16-40z" fill="#F7F3EA" stroke="#DDD5C4"/>
+      <path d="M110 136q-12 22-6 48h12q6-26-6-48z" fill="#B97A4E"/><path d="M110 140v42" stroke="#8E5A35"/>
+      <ellipse cx="94" cy="458" rx="15" ry="6" fill="#5B341C"/><ellipse cx="126" cy="458" rx="15" ry="6" fill="#5B341C"/>
+    </svg>
+  </div>
+  <div class="intro-text">
+    <p class="welcome"><span class="hi-big">स्वागत है</span> <span data-hi="पहुना में आपका">Welcome to Pahuna</span></p>
+    <p class="meaning" data-hi="गढ़वाली में &quot;पहुना&quot; का मतलब है मेहमान, और मेहमान भगवान का रूप है।">In Garhwali, “pahuna” means guest, and every guest is God.</p>
+    <button class="btn glow" type="button" id="intro-enter"><span data-hi="अंदर आइए">Come in</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <p class="scroll-hint" aria-hidden="true"><span data-hi="दरवाज़ा खोलने के लिए स्क्रॉल करें">Scroll to open the door</span><i></i></p>
+  </div>
+  <h2 id="intro-title" class="sr-only">Atithi Devo Bhava: welcome to Pahuna</h2>
+</div>
 <a class="skip" href="#main" data-hi="सीधे पेज पर जाएँ">Skip to content</a>
 
 <header class="top" id="top">
@@ -37,12 +116,12 @@
 <main id="main">
 <!-- ============ HERO ============ -->
 <section class="hero">
-  <div class="sky" aria-hidden="true">
+  <div class="sky" aria-hidden="true" data-speed="0.35">
     <i class="b1"></i><i class="b2"></i><i class="b3"></i>
     <div class="stars"></div>
     <div class="grid-floor"></div>
   </div>
-  <svg class="ridge" viewBox="0 0 1440 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <svg class="ridge" data-speed="0.12" viewBox="0 0 1440 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <defs>
       <radialGradient id="win" r=".8"><stop offset="0" stop-color="#FFD58A"/><stop offset="1" stop-color="#FF9F3D"/></radialGradient>
       <filter id="glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="3"/></filter>
@@ -58,14 +137,12 @@
   </svg>
 
   <div class="wrap hero-in">
-    <div class="hero-copy reveal">
+    <div class="hero-copy reveal" data-reveal="right" data-delay="1">
       <p class="eyebrow"><span class="pulse-dot"></span><span data-hi="उत्तराखंड में बना · होमस्टे, होटल, रेस्टोरेंट और ढाबों के लिए">Made in Uttarakhand · for homestays, hotels, restaurants and dhabas</span></p>
       <h1>
-        <span class="h-pre" data-hi="अपना">Run your</span>
-        <span class="rot" aria-hidden="true"><span class="rot-word">homestay</span></span>
+        <span class="l1"><span class="h-pre" data-hi="अपना">Run your</span> <span class="rot" aria-hidden="true"><span class="rot-word">homestay</span></span></span>
         <span class="sr-only" data-hi="होमस्टे, होटल, रेस्टोरेंट या ढाबा">homestay, hotel, restaurant or dhaba</span>
-        <span class="h-post" data-hi="चलाइए,">smarter,</span>
-        <span class="h-line" data-hi="इंटरनेट हो या न हो।">with or without internet.</span>
+        <span class="l2" data-hi="चलाइए, <span class='grad'>इंटरनेट हो या न हो।</span>">smarter, <span class="grad">with or without internet.</span></span>
       </h1>
       <p class="lead" data-hi="बुकिंग, चेक-इन, सफ़ाई, KOT, किचन और GST बिल: सब एक जगह, हिंदी और अंग्रेज़ी में, आपके अपने कंप्यूटर पर।">Bookings, check-in, housekeeping, KOTs, the kitchen and GST bills: all in one place, in Hindi and English, on your own computer.</p>
       <div class="cta">
@@ -79,7 +156,7 @@
       </ul>
     </div>
 
-    <div class="stage reveal" data-delay="1">
+    <div class="stage reveal" data-reveal="left" data-speed="-0.05">
       <div class="device" id="hero-slider" aria-roledescription="carousel" aria-label="Pahuna screens">
         <div class="device-bar"><i></i><i></i><i></i><span class="addr">pineridge.cynatech.in</span><span class="slide-name" aria-live="polite"></span></div>
         <div class="slides">
@@ -118,7 +195,7 @@
     <h2 class="reveal" data-hi="ठहरने और खाने, दोनों के लिए बना">Built for stays and kitchens</h2>
     <p class="sub reveal" data-hi="एक कमरे का होमस्टे हो या 40 कमरों का होटल, एक ढाबा हो या पूरा रेस्टोरेंट। जो चाहिए वही लें।">A one-room homestay or a forty-room hotel, a roadside dhaba or a full restaurant. Take only what you need.</p>
     <div class="scenes">
-      <article class="scene reveal">
+      <article class="scene reveal" data-reveal="left">
         <svg class="art" viewBox="0 0 480 260" role="img" aria-label="A homestay in the hills at night, windows lit">
           <defs>
             <linearGradient id="hs-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151a4a"/><stop offset="1" stop-color="#2b1f5c"/></linearGradient>
@@ -157,7 +234,7 @@
         </div>
       </article>
 
-      <article class="scene reveal" data-delay="1">
+      <article class="scene reveal" data-reveal="right">
         <svg class="art" viewBox="0 0 480 260" role="img" aria-label="A restaurant kitchen: glowing tandoor and steaming chai">
           <defs>
             <linearGradient id="rs-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1630"/><stop offset="1" stop-color="#1a1030"/></linearGradient>
@@ -210,7 +287,7 @@
   <div class="wrap">
     <p class="kicker reveal" data-hi="असली स्क्रीन, नमूना होटल">Real screens, sample hotel</p>
     <h2 class="reveal" data-hi="हर काम की अपनी स्क्रीन">A screen for every job</h2>
-    <div class="tour reveal" id="tour-slider">
+    <div class="tour reveal" data-reveal="zoom" id="tour-slider">
       <div class="tabs" role="tablist" aria-label="Screens">
         <button role="tab" data-i="0" data-hi="फ्रंट डेस्क">Front desk</button>
         <button role="tab" data-i="1" data-hi="बुकिंग">Bookings</button>
@@ -247,7 +324,7 @@
   <div class="wrap">
     <p class="kicker reveal" data-hi="एक दिन, Pahuna के साथ">A day with Pahuna</p>
     <h2 class="reveal" data-hi="सुबह की चाय से रात के हिसाब तक">From morning chai to the night’s numbers</h2>
-    <ol class="day">
+    <ol class="day" id="day-line">
       <li class="reveal"><time>06:30</time><b data-hi="सफ़ाई की लिस्ट तैयार">Cleaning list ready</b><span data-hi="कल रात जो गए, उनके कमरे सबसे ऊपर">Rooms vacated last night on top</span></li>
       <li class="reveal" data-delay="1"><time>11:00</time><b data-hi="चेक-आउट, एक बिल">Checkout, one bill</b><span data-hi="कमरा + खाना + GST, एक साथ">Room + food + GST together</span></li>
       <li class="reveal" data-delay="2"><time>13:30</time><b data-hi="लंच की भीड़">Lunch rush</b><span data-hi="KOT सीधे तंदूर और किचन में">KOTs straight to tandoor and kitchen</span></li>

@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed (product site, second review)
+- 2026-11-03: **Welcome at the door** on the first visit (and with `?welcome`; `?welcome=0` skips it):
+  - **The door:** a carved Garhwali kholi with a slate roof, a marigold toran, diyas and falling marigold and rose petals.
+  - **The hosts:** a woman in Garhwali dress (ghagra, angra, pichhaura, nath, gulbandh) and a man (white kurta and churidar, black sadri, Pahadi topi), both doing namaskar.
+  - **The plaque:** "अतिथि देवो भव" glows on the door.
+  - **Opening:** scrolling, a swipe, the keyboard or "Come in" swings the doors open with warm light, the hosts step aside, and the site rises up.
+  - **The line under it:** "pahuna" means guest in Garhwali.
+- 2026-11-03: **Headline fix:** "Run your <word>" never breaks across lines, and the font size follows the column width. The rotating word no longer uses a clipping box, which had cut off Devanagari vowel signs (होमस्टे showed as हामस्ट) and shifted the baseline.
+- 2026-11-03: **Hero flipped:** the screens are on the left, the words on the right. Phones keep the words first.
+- 2026-11-03: **Scroll effects:**
+  - a progress line at the top;
+  - parallax on the sky, hills and device;
+  - the hero, the stays and kitchens cards slide in from the sides, and the screen tour zooms in;
+  - the day timeline draws itself as you scroll.
+  All of it is off under "reduce motion".
+
 ### Changed (product site redesign, after the first review)
 - 2026-11-03: **Hero:**
   - a rotating headline: "Run your homestay / hotel / restaurant / dhaba / café smarter, with or without internet", in Hindi as "अपना … चलाइए";
