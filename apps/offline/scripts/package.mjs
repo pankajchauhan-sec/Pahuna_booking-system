@@ -7,6 +7,7 @@
  *     pgsql/            PostgreSQL 16 programs
  *     native/argon2.node  password hashing
  *     migrations/       database schema
+ *     web/              the app's screens (apps/web build), served at http://localhost:8080
  *     manifest.json     SHA-256 of every file above, signed with Cynatech's release key; pahuna.exe checks it at start
  *   apps/offline/release/Pahuna-Setup-<version>.exe   when Inno Setup (ISCC.exe) is installed
  *
@@ -33,6 +34,8 @@ function fail(m) { console.error(m); process.exit(1); }
 
 if (process.platform !== 'win32') fail('The offline release is built on Windows (it bundles the Windows PostgreSQL and node.exe).');
 if (!existsSync(join(app, 'dist', 'cli.js'))) fail('Run `pnpm build` first.');
+const webDist = join(app, '..', 'web', 'dist');
+if (!existsSync(join(webDist, 'index.html'))) fail('Build the web app first (`pnpm build` builds it too).');
 const licencePub = createPublicKey(readFileSync(need('PAHUNA_LICENCE_PUBLIC_KEY_FILE'))).export({ type: 'spki', format: 'pem' }).toString();
 const releaseKey = readFileSync(need('PAHUNA_RELEASE_KEY_FILE'), 'utf8');
 const releasePub = createPublicKey(createPrivateKey(releaseKey)).export({ type: 'spki', format: 'pem' }).toString();
@@ -95,6 +98,7 @@ cpSync(join(pkgDir('@embedded-postgres+windows-x64@'), '@embedded-postgres', 'wi
 mkdirSync(join(dir, 'native'));
 copyFileSync(join(pkgDir('@node-rs+argon2-win32-x64-msvc@'), '@node-rs', 'argon2-win32-x64-msvc', 'argon2.win32-x64-msvc.node'), join(dir, 'native', 'argon2.node'));
 cpSync(join(app, '..', '..', 'packages', 'db', 'migrations'), join(dir, 'migrations'), { recursive: true, filter: f => !f.endsWith('.md') });
+cpSync(webDist, join(dir, 'web'), { recursive: true });
 
 // 4. The signed list of every file, made last so it covers the code-signed exe.
 const manifest = await signManifest(dir, version, releaseKey);

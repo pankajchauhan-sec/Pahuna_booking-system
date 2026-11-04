@@ -4,6 +4,44 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S0: the real app, first screens)
+- 2026-11-04: **`apps/web`**: the Pahuna app in the browser, on the decided stack (React 19 + Vite, TanStack Query, React Router, Tailwind, i18next).
+  - **Design tokens** from `design/design-system.md` (Midnight indigo), with light and dark themes.
+  - **Fonts** (Onest + Mukta for Devanagari) are bundled, so the offline edition needs no internet.
+- 2026-11-04: **Sign-in page**, always dark (aurora, stars, ridge).
+  - Mobile or email; email only on an offline PC.
+  - Errors appear under each field.
+  - **Warnings before sign-in:** the PC clock (behind, ahead or suspicious) and the licence (grace or expired).
+- 2026-11-04: **Invite page:** staff set their password from the WhatsApp link. The token stays after `#`, so it never reaches server logs.
+- 2026-11-04: **App shell:**
+  - a menu by group (Hotel, Restaurant, Money, Settings), built from plan × role;
+  - **modules not in the plan show a lock** and a "Call Cynatech to add it" page instead of a dead end;
+  - English/Hindi switch per person;
+  - light/dark theme;
+  - "Online" or "This computer" status;
+  - **a view-only banner** with the reason (trial ended, licence, clock);
+  - sign out, and a session that ends sends you back to sign-in.
+- 2026-11-04: **PIN switch** for shared counters: pick a colleague, then the 4-digit PIN, by keypad or keyboard.
+  - New endpoint `GET /auth/counter` lists who can take over (names and roles only).
+- 2026-11-04: **Staff & access**, wired to the API:
+  - list with role, status, PIN and last active;
+  - add a person, then share the invite on WhatsApp (click-to-chat) or copy it;
+  - remove access with a reason and an optional hand-over;
+  - restore;
+  - removed people are hidden until asked for;
+  - the table becomes cards on phones.
+- 2026-11-04: **One server for app and API.** With `webRoot` / `WEB_ROOT`, the API serves the app:
+  - `/api/...` is the API;
+  - every other path is the app (`index.html` for its own pages);
+  - built files are cached for good, and `index.html` gets a strict content security policy;
+  - paths can't climb out of the web folder.
+- 2026-11-04: **The offline edition serves the app.** `pahuna.exe start` opens the real screens at `http://localhost:8080`, and phones use the PC's IP. The release folder carries `web/`, which the signed file list covers. Tried with the real packaged exe: activate, start, Hindi sign-in, Staff & access.
+- 2026-11-04: **Security:** removing someone's access now works even when the property is view-only (trial over, licence expired). Locking out a person who left must never wait for a payment.
+- 2026-11-04: **Tests:** 197 in total, all passing.
+  - The web app checks that Hindi and English have the same keys and placeholders, and no markup except `<b>`; the build fails otherwise.
+  - The menu's plan × role rules are tested.
+  - The API covers serving the app, path tricks, the counter list, and removal while view-only.
+
 ### Changed (product site, second review)
 - 2026-11-03: **Welcome at the door** on the first visit (and with `?welcome`; `?welcome=0` skips it):
   - **The door:** a carved Garhwali kholi with a slate roof, a marigold toran, diyas and falling marigold and rose petals.

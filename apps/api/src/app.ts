@@ -13,6 +13,7 @@ import { EnquiryController } from './enquiry.controller.js';
 import { HealthController } from './health.controller.js';
 import { LicenceController } from './licence.controller.js';
 import { StaffController } from './staff/staff.controller.js';
+import { rewriteForWeb, serveWeb } from './web.js';
 
 @Module({})
 class AppModule {
@@ -28,17 +29,22 @@ class AppModule {
   }
 }
 
-/** `licenceGate` is passed only by the offline edition. */
-export async function createApp(cfg: Config, opts: { licenceGate?: LicenceGate } = {}): Promise<{ app: NestFastifyApplication; close: () => Promise<void> }> {
+/**
+ * `licenceGate` is passed only by the offline edition. `webRoot` (or WEB_ROOT) also serves the web app from this server,
+ * with the API under /api (see web.ts); without it the API answers at the root, as the tests and the old clients expect.
+ */
+export async function createApp(cfg: Config, opts: { licenceGate?: LicenceGate; webRoot?: string } = {}): Promise<{ app: NestFastifyApplication; close: () => Promise<void> }> {
   const { db, pool } = createDb(cfg.DATABASE_URL);
-  const adapter = new FastifyAdapter({ trustProxy: true, bodyLimit: 1_048_576 });
+  const webRoot = opts.webRoot ?? cfg.WEB_ROOT;
+  const adapter = new FastifyAdapter({ trustProxy: true, bodyLimit: 1_048_576, ...(webRoot ? { rewriteUrl: (req: { url?: string }) => rewriteForWeb(req.url ?? '/') } : {}) });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(cfg, db, opts.licenceGate ?? null), adapter, { logger: ['error', 'warn'] });
   await app.register(fastifyCookie as never);
+  if (webRoot) serveWeb(app.getHttpAdapter().getInstance() as never, webRoot);
   app.getHttpAdapter().getInstance().addHook('onSend', async (_req, reply) => {
     reply.header('x-content-type-options', 'nosniff');
     reply.header('x-frame-options', 'DENY');
     reply.header('referrer-policy', 'same-origin');
-    reply.header('cache-control', 'no-store');
+    if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store'); // web files set their own
   });
   await app.init();
   return { app, close: async () => { await app.close(); await pool.end(); } };

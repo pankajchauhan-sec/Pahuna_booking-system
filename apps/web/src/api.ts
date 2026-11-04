@@ -1,0 +1,48 @@
+/**
+ * Talking to the Pahuna API. Same origin, under /api (apps/api/src/web.ts). Every write carries the x-pahuna header,
+ * which other sites can't send, so together with the SameSite cookie it stops cross-site requests.
+ */
+import type { AccessMode, Area, LicenceState, Plan, Role } from '@pahuna/domain';
+
+export class ApiError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string, readonly extra: Record<string, unknown> = {}) { super(message); }
+}
+
+export async function api<T>(path: string, init: { method?: 'GET' | 'POST'; body?: unknown } = {}): Promise<T> {
+  const method = init.method ?? 'GET';
+  let r: Response;
+  try {
+    r = await fetch(`/api${path}`, {
+      method, credentials: 'same-origin',
+      headers: { ...(method !== 'GET' ? { 'x-pahuna': '1' } : {}), ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}) },
+      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+    });
+  } catch {
+    throw new ApiError(0, 'offline', 'Can’t reach Pahuna. Check the connection to the server.');
+  }
+  if (r.status === 204) return undefined as T;
+  const data = await r.json().catch(() => ({})) as Record<string, unknown>;
+  if (!r.ok) {
+    const { code, message, ...extra } = data as { code?: string; message?: string };
+    throw new ApiError(r.status, code ?? 'error', message ?? `Something went wrong (${r.status}).`, extra);
+  }
+  return data as T;
+}
+
+/* ---------- shapes the API returns ---------- */
+export interface Bilingual { en: string; hi: string }
+export interface ClockStatus { state: 'ok' | 'behind' | 'ahead' | 'suspicious'; pcTime: string; notBefore?: string; realTime?: string }
+export interface Site {
+  name: string; city: string | null; logoUrl: string | null; mode: 'cloud' | 'local'; signIn: ('mobile' | 'email')[];
+  clock?: ClockStatus; licence?: LicenceState; access?: AccessMode;
+}
+export interface Me {
+  user: { id: string; name: string; role: Role; roleName: Bilingual };
+  property: { id: string; name: string; city: string | null; plan: Plan; status: string; mode: 'cloud' | 'local' };
+  access: AccessMode; areas: Area[]; licence?: LicenceState; clock?: ClockStatus;
+}
+export interface CounterPerson { id: string; name: string; role: Role; current: boolean; roleName: Bilingual }
+export interface StaffMember {
+  id: string; name: string; mobile: string; email: string | null; role: Role; status: 'invited' | 'active' | 'removed';
+  last_active_at: string | null; removed_at: string | null; removed_reason: 'left' | 'role_change' | 'other' | null; created_at: string; has_pin: boolean;
+}

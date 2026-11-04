@@ -12,7 +12,8 @@
 import { startEmbedded } from '@pahuna/db/embedded';
 import { generateKeyPairSync } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { activate } from './activate.js';
 import { backup, newestBackup, restore } from './backup.js';
 import { OfflineError } from './errors.js';
@@ -26,6 +27,11 @@ import { startLocalServer } from './server.js';
 const [cmd, arg] = process.argv.slice(2);
 const home = defaultHome();
 const cloudUrl = process.env.PAHUNA_CLOUD_URL ?? 'https://api.cynatech.in';
+/** The app's screens: beside pahuna.exe when packaged, otherwise the apps/web build in this repo. */
+async function webRoot(): Promise<string | undefined> {
+  const dir = (await isPackaged()) ? join(dirname(process.execPath), 'web') : fileURLToPath(new URL('../../web/dist/', import.meta.url));
+  return existsSync(join(dir, 'index.html')) ? dir : undefined;
+}
 
 async function withDb<T>(fn: (ownerUrl: string) => Promise<T>): Promise<T> {
   const s = await withUsableDbPort(home, loadSettings(home)), p = paths(home);
@@ -59,7 +65,8 @@ async function main(): Promise<void> {
       break;
     }
     case 'start': {
-      const s = await startLocalServer({ home, publicKeyPem: publicKey() });
+      const web = await webRoot();
+      const s = await startLocalServer({ home, publicKeyPem: publicKey(), ...(web ? { webRoot: web } : {}) });
       console.log(`${s.licence.name} is running at ${s.url} (licence: ${s.licenceState.state}). Phones on this Wi-Fi use this PC's IP address. Ctrl+C stops it.`);
       if (s.access.mode === 'read_only' && s.access.reason === 'clock_behind') console.warn("WARNING: this PC's date and time are set in the past. Pahuna is view-only until the clock is corrected.");
       else if (s.access.mode === 'read_only' && s.access.reason === 'clock_ahead') console.warn("WARNING: this PC's date and time are ahead of the real time. Pahuna is view-only until the clock is corrected.");

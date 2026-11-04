@@ -92,6 +92,15 @@ export class AuthController {
     return this.describe(req, out.user);
   }
 
+  /** Who can take over this counter with their PIN (names and roles only). */
+  @Get('counter') @AllowWhenReadOnly()
+  async counter(@R() req: Req) {
+    if (!COUNTER_ROLES.includes(req.user!.role)) return [];
+    return withTenant(this.db, req.tenant!.id, async tx => ((await tx.execute(sql`select id, name, role from app_user
+      where status = 'active' and pin_hash is not null and role in (${sql.join(COUNTER_ROLES.map(r => sql`${r}`), sql`, `)}) order by (role <> 'owner'), name`)).rows as { id: string; name: string; role: Role }[])
+      .map(u => ({ ...u, current: u.id === req.user!.id, roleName: { en: ROLES[u.role].en, hi: ROLES[u.role].hi } })));
+  }
+
   /** Shared counter: whoever is signed in hands over to a colleague who types their 4-digit PIN. */
   @Post('switch') @HttpCode(200) @AllowWhenReadOnly()
   async switchUser(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {

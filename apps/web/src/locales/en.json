@@ -1,0 +1,118 @@
+{
+  "common": {
+    "cancel": "Cancel", "close": "Close", "back": "Back", "retry": "Try again", "loading": "Loading…", "copy": "Copy", "copied": "Copied",
+    "signOut": "Sign out", "language": "हिंदी", "languageLabel": "हिंदी में देखें", "poweredBy": "Powered by Pahuna · Cynatech",
+    "dark": "Dark theme", "light": "Light theme"
+  },
+  "auth": {
+    "title": "Sign in",
+    "to": "to {{name}}",
+    "toLocal": "to {{name}} on this computer",
+    "id": "Mobile number or email",
+    "idEmail": "Your registered email",
+    "idHintLocal": "On this computer, sign in with your email.",
+    "password": "Password",
+    "show": "Show", "hide": "Hide",
+    "submit": "Sign in",
+    "busy": "Signing in…",
+    "forgot": "Forgot your password? Ask the owner to send you a new invite.",
+    "badId": "Enter a 10-digit mobile number or an email address.",
+    "badIdLocal": "Enter your registered email address.",
+    "noPassword": "Enter your password.",
+    "noSite": "There is no property at this address. Check the link, or ask Cynatech.",
+    "unreachable": "Can’t reach Pahuna. Check the connection to the server, then try again."
+  },
+  "clock": {
+    "behind": "<b>This computer’s date is in the past</b> ({{pc}}). It should be {{good}} or later. Correct the date and time in Windows, then reload. Until then you can view and print, but not make new bills.",
+    "ahead": "<b>This computer’s date is wrong</b> ({{pc}}). The real date, from Cynatech’s server, is {{good}}. Correct it in Windows (often a weak BIOS battery), then reload. Until then you can view and print, but not make new bills.",
+    "suspicious": "<b>This computer’s date looks wrong</b> ({{pc}}). Check the date and time in Windows."
+  },
+  "licence": {
+    "grace": "Licence: connect this computer to the internet within {{count}} days to renew it.",
+    "expired": "Licence expired. Connect this computer to the internet to renew it. You can still view and print."
+  },
+  "invite": {
+    "title": "Set your password",
+    "sub": "You’ve been added to the team. Choose a password to sign in.",
+    "password": "New password",
+    "confirm": "Type it again",
+    "rules": "At least 8 characters, with letters, not only numbers.",
+    "mismatch": "The two passwords are different.",
+    "submit": "Set password and sign in",
+    "noToken": "This link is incomplete. Open the invite link from WhatsApp again."
+  },
+  "nav": {
+    "hotel": "Hotel", "restaurant": "Restaurant", "money": "Money", "settings": "Settings",
+    "desk": "Front desk", "bookings": "Bookings", "hk": "Housekeeping", "pos": "Restaurant", "kds": "Kitchen",
+    "billing": "Billing", "admin": "Admin panel", "staff": "Staff & access", "staffapp": "My work"
+  },
+  "shell": {
+    "menu": "Menu",
+    "cloud": "Online",
+    "local": "This computer",
+    "localHint": "Local server: works without internet",
+    "switch": "Switch user",
+    "switchHint": "{{role}} · switch with PIN"
+  },
+  "readOnly": {
+    "trial_ended": "Your 7-day trial has ended. Everything is safe and viewable; to keep adding bookings and bills, choose a plan with Cynatech.",
+    "suspended": "This account is paused by Cynatech. You can view and print, but not make changes.",
+    "expired": "Your plan has expired. You can view and print; renew with Cynatech to keep working.",
+    "licence_expired": "The licence of this computer has expired. Connect it to the internet to renew.",
+    "clock_behind": "This computer’s date is in the past. Correct it in Windows, then reload.",
+    "clock_ahead": "This computer’s date is ahead of the real date. Correct it in Windows, then reload."
+  },
+  "locked": {
+    "title_rooms": "Rooms, bookings and housekeeping are not in your plan",
+    "title_rest": "Restaurant and kitchen are not in your plan",
+    "body": "Your plan has the other part of Pahuna. Cynatech can add this, and it will share the same guests, bills and reports.",
+    "ask": "Call Cynatech to add it"
+  },
+  "soon": {
+    "title": "{{area}} is being built",
+    "body": "This part of Pahuna arrives in the next release. Everything you see in the demo will be here.",
+    "demo": "See it in the demo"
+  },
+  "staff": {
+    "title": "Staff & access",
+    "sub": "Add people, choose what they can open, and remove access the moment someone leaves.",
+    "add": "Add a person",
+    "ownerOnly": "Only the owner manages staff.",
+    "showRemoved": "Show removed ({{count}})",
+    "hideRemoved": "Hide removed",
+    "col": { "person": "Person", "role": "Role", "status": "Status", "pin": "Counter PIN", "lastActive": "Last active" },
+    "status": { "active": "Active", "invited": "Invite sent", "removed": "Removed" },
+    "pinYes": "Set", "pinNo": "—",
+    "never": "Never",
+    "you": "you",
+    "name": "Name",
+    "mobile": "Mobile number",
+    "mobileHint": "The invite goes to this number on WhatsApp.",
+    "role": "Role",
+    "addSubmit": "Add and send invite",
+    "added": "{{name}} added. Send them the invite link:",
+    "whatsapp": "Send on WhatsApp",
+    "inviteText": "Hello {{name}}, you’ve been added to {{hotel}} on Pahuna. Set your password here: {{url}}",
+    "remove": "Remove access",
+    "removeTitle": "Remove {{name}}’s access?",
+    "removeBody": "They are signed out of every device at once. Their past work stays in reports and the audit log.",
+    "reason": "Why?",
+    "reasons": { "left": "Left the job", "role_change": "Changing role", "other": "Other" },
+    "reassign": "Who takes over their open work? (optional)",
+    "nobody": "Nobody",
+    "removed": "{{name}}’s access was removed.",
+    "restore": "Restore",
+    "restored": "{{name}} can sign in again.",
+    "restoredInvite": "{{name}} is back. They still need to set a password:",
+    "badName": "Enter their name.",
+    "badMobile": "Enter a 10-digit mobile number starting with 6, 7, 8 or 9."
+  },
+  "pin": {
+    "title": "Switch user",
+    "who": "Who is taking over this counter?",
+    "enter": "{{name}}, enter your PIN",
+    "current": "signed in",
+    "none": "Nobody else on this counter has a PIN yet.",
+    "switched": "Switched to {{name}}"
+  }
+}

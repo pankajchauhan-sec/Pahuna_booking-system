@@ -1,0 +1,114 @@
+/**
+ * The small set of parts every screen is built from (design/design-system.md §5): Button, Field, Modal, Note, Rich, toasts.
+ * Rules kept here so screens can't drift: labels above fields, the hint is replaced by the error, never colour alone,
+ * one primary button per view, targets of at least 40px.
+ */
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Icon, type IconName } from './Icon';
+
+type Kind = 'primary' | 'secondary' | 'ghost' | 'danger';
+const KIND: Record<Kind, string> = {
+  primary: 'btn-primary',
+  secondary: 'bg-surface border border-line text-ink hover:bg-surface-2',
+  ghost: 'text-ink hover:bg-surface-2',
+  danger: 'bg-red text-white hover:brightness-110',
+};
+export function Button({ kind = 'secondary', icon, busy, children, className = '', ...rest }:
+  ButtonHTMLAttributes<HTMLButtonElement> & { kind?: Kind; icon?: IconName; busy?: boolean }) {
+  return (
+    <button type="button" {...rest} disabled={rest.disabled || busy} aria-busy={busy || undefined}
+      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${KIND[kind]} ${className}`}>
+      {busy ? <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : icon && <Icon name={icon} size={18} />}
+      {children}
+    </button>
+  );
+}
+
+export function Field({ label, hint, error, children }: { label: string; hint?: ReactNode; error?: string | null; children: (id: string, describedBy: string | undefined) => ReactNode }) {
+  const id = useId(), helpId = `${id}-help`;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-semibold">{label}</label>
+      {children(id, hint || error ? helpId : undefined)}
+      {error ? <p id={helpId} className="flex items-center gap-1.5 text-sm text-red" role="alert"><Icon name="alert" size={15} />{error}</p>
+        : hint ? <p id={helpId} className="text-sm text-muted">{hint}</p> : null}
+    </div>
+  );
+}
+
+export function Input({ invalid, className = '', ...rest }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
+  return <input {...rest} aria-invalid={invalid || undefined}
+    className={`min-h-11 w-full rounded-lg border bg-surface px-3 text-[15px] text-ink outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15 ${invalid ? 'border-red' : 'border-line'} ${className}`} />;
+}
+
+/** Strings from the catalogues may contain <b>…</b> and nothing else; render that without innerHTML. */
+export function Rich({ text }: { text: string }) {
+  return <>{text.split(/(<b>.*?<\/b>)/g).map((p, i) => (p.startsWith('<b>') ? <b key={i}>{p.slice(3, -4)}</b> : p))}</>;
+}
+
+export function Note({ tone = 'info', icon, children }: { tone?: 'info' | 'warn' | 'danger'; icon?: IconName; children: ReactNode }) {
+  const c = tone === 'danger' ? 'bg-red-soft text-red' : tone === 'warn' ? 'bg-due-soft text-due' : 'bg-brand-soft text-brand';
+  return (
+    <div className={`flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-sm ${c}`} role={tone === 'info' ? undefined : 'alert'}>
+      <Icon name={icon ?? (tone === 'info' ? 'check' : 'alert')} size={18} className="mt-0.5" />
+      <div className="text-ink">{children}</div>
+    </div>
+  );
+}
+
+/** Desk: a sheet from the right. Phone: from the bottom. Escape and the backdrop close it; focus stays inside. */
+export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    box.current?.querySelector<HTMLElement>('input, select, button:not([data-close])')?.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Tab' || !box.current) return;
+      const f = [...box.current.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href]')].filter(el => !el.hasAttribute('disabled'));
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('keydown', key); prev?.focus(); };
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/40 max-sm:items-end" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={box} role="dialog" aria-modal="true" aria-label={title}
+        className={`sheet-in flex max-h-full w-full flex-col bg-surface shadow-card sm:h-full ${wide ? 'sm:max-w-xl' : 'sm:max-w-md'} max-sm:max-h-[92%] max-sm:rounded-t-2xl`}>
+        <div className="flex items-center gap-3 border-b border-line px-5 py-4">
+          <h2 className="flex-1 text-lg font-bold">{title}</h2>
+          <button type="button" data-close onClick={onClose} className="grid size-10 place-items-center rounded-lg hover:bg-surface-2" aria-label="Close"><Icon name="x" /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-5">{children}</div>
+        {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-4">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- toasts: bottom-centre, 5 s, optional action (design-system §5) ---------- */
+type Toast = { id: number; text: string; tone: 'ok' | 'error' };
+const ToastCtx = createContext<(text: string, tone?: Toast['tone']) => void>(() => {});
+export const useToast = () => useContext(ToastCtx);
+export function Toasts({ children }: { children: ReactNode }) {
+  const [list, setList] = useState<Toast[]>([]);
+  const show = useCallback((text: string, tone: Toast['tone'] = 'ok') => {
+    const id = Date.now() + Math.random();
+    setList(l => [...l, { id, text, tone }]);
+    setTimeout(() => setList(l => l.filter(t => t.id !== id)), 5000);
+  }, []);
+  return (
+    <ToastCtx.Provider value={show}>
+      {children}
+      <div className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex flex-col items-center gap-2 px-4" aria-live="polite">
+        {list.map(t => (
+          <div key={t.id} className="toast-in pointer-events-auto flex max-w-lg items-center gap-2.5 rounded-xl bg-[#11142B] px-4 py-3 text-sm text-white shadow-card dark:bg-[#E8EAF7] dark:text-[#11142B]">
+            <Icon name={t.tone === 'ok' ? 'check' : 'alert'} size={18} className={t.tone === 'ok' ? 'text-vac' : 'text-red'} />{t.text}
+          </div>
+        ))}
+      </div>
+    </ToastCtx.Provider>
+  );
+}

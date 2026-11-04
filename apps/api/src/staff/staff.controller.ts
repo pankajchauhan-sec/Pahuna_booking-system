@@ -4,6 +4,7 @@ import { AddStaffInput, canManageStaff, RemoveStaffInput, type Role } from '@pah
 import { sql } from 'drizzle-orm';
 import { CONFIG, DB, fail, parse, RequiresArea, type Req } from '../common.js';
 import type { Config } from '../config.js';
+import { AllowWhenReadOnly } from '../auth/access.guard.js';
 import { newToken, Sessions, sha256 } from '../auth/sessions.js';
 
 const pgCode = (e: unknown) => ((e as { cause?: { code?: string } }).cause ?? (e as { code?: string })).code;
@@ -49,8 +50,11 @@ export class StaffController {
     }
   }
 
-  /** Removing access signs the person out of every device at once; their history stays in reports and the audit log. */
-  @Post(':id/remove') @HttpCode(200)
+  /**
+   * Removing access signs the person out of every device at once; their history stays in reports and the audit log.
+   * Allowed even when the property is view-only (trial over, licence expired): locking out someone who left is a safety step.
+   */
+  @Post(':id/remove') @HttpCode(200) @AllowWhenReadOnly()
   async remove(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
     this.owner(req);
     const input = parse(RemoveStaffInput, body);

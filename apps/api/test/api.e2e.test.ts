@@ -187,6 +187,12 @@ describe('7-day trial over: view-only', () => {
     expect((await call('himalayannest', 'POST', '/auth/logout', { cookie: c })).status).toBe(204);
   });
   it('paying (Cynatech activates) restores writes immediately', async () => {
+    // Safety first: even view-only, the owner can still lock out someone who left.
+    const leaver = ((await owner.db.execute(sql`insert into app_user (property_id, name, mobile, role, status)
+      values ((select id from property where slug = 'himalayannest'), 'Leaving Person', '9000033333', 'captain', 'invited') returning id`)).rows[0] as { id: string }).id;
+    const ro = await login('himalayannest', 'deepak@himalayannest.in');
+    expect((await call('himalayannest', 'POST', `/staff/${leaver}/remove`, { cookie: ro, body: { reason: 'left' } })).status).toBe(200);
+    expect((await call('himalayannest', 'POST', '/staff', { cookie: ro, body: { name: 'Another Person', mobile: '9000022222', role: 'captain' } })).status).toBe(402);
     await owner.db.execute(sql`update property set status = 'active', valid_until = now() + interval '30 days' where slug = 'himalayannest'`);
     const c = await login('himalayannest', 'deepak@himalayannest.in');
     expect((await call('himalayannest', 'POST', '/staff', { cookie: c, body: { name: 'New Person', mobile: '9000011111', role: 'captain' } })).status).toBe(201);

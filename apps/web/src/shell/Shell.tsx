@@ -1,0 +1,103 @@
+/**
+ * The frame around every module: left menu (deep navy, by group), top bar, the view-only banner, and the person
+ * block at the bottom (language, PIN switch, sign out). Designed for 1366×768 desk laptops; the menu folds away on phones.
+ */
+import { useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { NavLink, useLocation, useNavigate } from 'react-router';
+import { api, type Me } from '../api';
+import { areaOfPath, navFor, type NavItem } from '../areas';
+import { setLang } from '../i18n';
+import { applyTheme, currentTheme } from '../theme';
+import { Icon } from '../ui/Icon';
+import { useToast } from '../ui/kit';
+import { PinSwitch } from './PinSwitch';
+
+const GROUPS = ['hotel', 'restaurant', 'money', 'settings'] as const;
+const COUNTER = ['owner', 'manager', 'frontdesk', 'captain'];
+export const initials = (name: string) => name.split(/\s+/).filter(w => !/^(mr|mrs|ms|dr)\.?$/i.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+
+export function Shell({ me, children }: { me: Me; children: ReactNode }) {
+  const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(false), [switching, setSwitching] = useState(false), [theme, setTheme] = useState(currentTheme());
+  const qc = useQueryClient(), nav = useNavigate(), toast = useToast(), loc = useLocation();
+  const items = navFor(me), here = areaOfPath(loc.pathname);
+  const lang = i18n.language as 'en' | 'hi', local = me.property.mode === 'local';
+  const title = here ? t(here.area === 'admin' ? 'nav.staff' : `nav.${here.area}`) : '';
+
+  const signOut = async () => {
+    await api('/auth/logout', { method: 'POST' }).catch(() => {});
+    qc.setQueryData(['me'], null); qc.removeQueries({ predicate: q => q.queryKey[0] !== 'me' && q.queryKey[0] !== 'site' });
+    toast(t('common.signOut')); void nav('/login', { replace: true });
+  };
+
+  return (
+    <div className="flex h-full">
+      {open && <div className="fixed inset-0 z-20 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
+      <aside className={`fixed inset-y-0 left-0 z-30 flex w-[232px] flex-col bg-side text-[#C9CCE6] transition-transform lg:static lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
+        style={{ backgroundImage: 'radial-gradient(500px 300px at 0% 0%, rgba(80,70,228,.22), transparent 60%), radial-gradient(400px 300px at 100% 100%, rgba(8,145,178,.14), transparent 60%)' }} aria-label={t('shell.menu')}>
+        <div className="flex items-center gap-3 px-4 pb-4 pt-5">
+          <div className="grid size-10 place-items-center rounded-xl bg-[#E9E6FF] font-extrabold text-[#3B32B8]">{initials(me.property.name.replace(/^hotel\s+/i, ''))}</div>
+          <div className="min-w-0"><b className="block truncate text-[15px] text-white">{me.property.name}</b><small className="block truncate text-xs text-[#9DA2C4]">{me.property.city}</small></div>
+        </div>
+        <nav className="flex-1 overflow-y-auto px-2.5 pb-3">
+          {GROUPS.map(g => {
+            const list = items.filter(i => i.group === g);
+            return list.length > 0 && <div key={g} className="mt-3">
+              <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#7E84AA]">{t(`nav.${g}`)}</p>
+              {list.map(i => <MenuLink key={i.area} item={i} onGo={() => setOpen(false)} />)}
+            </div>;
+          })}
+        </nav>
+        <div className="border-t border-white/10 p-3">
+          <div className="mb-2.5 flex items-center gap-2 rounded-lg bg-white/5 px-2.5 py-2 text-xs" title={local ? t('shell.localHint') : undefined}>
+            <Icon name={local ? 'monitor' : 'cloud'} size={16} />{t(local ? 'shell.local' : 'shell.cloud')}<span className="ml-auto size-2 rounded-full bg-[#34D399]" aria-hidden="true" />
+          </div>
+          <div className="mb-2.5 flex rounded-lg bg-white/5 p-1" role="group" aria-label="Language">
+            {(['en', 'hi'] as const).map(l => <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l}
+              className={`min-h-8 flex-1 rounded-md text-sm font-semibold ${lang === l ? 'bg-white text-[#11142B]' : 'text-[#C9CCE6] hover:bg-white/10'}`}>{l === 'en' ? 'EN' : 'हिंदी'}</button>)}
+          </div>
+          <button type="button" disabled={!COUNTER.includes(me.user.role)} onClick={() => setSwitching(true)}
+            className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-white/5 disabled:cursor-default disabled:hover:bg-transparent">
+            <span className="grid size-9 place-items-center rounded-full bg-[#5046E4] text-sm font-bold text-white">{initials(me.user.name)}</span>
+            <span className="min-w-0"><b className="block truncate text-sm text-white">{me.user.name}</b>
+              <small className="block truncate text-xs text-[#9DA2C4]">{COUNTER.includes(me.user.role) ? t('shell.switchHint', { role: me.user.roleName[lang] }) : me.user.roleName[lang]}</small></span>
+          </button>
+          <button type="button" onClick={() => void signOut()} className="mt-1 flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm hover:bg-white/5"><Icon name="logout" size={18} />{t('common.signOut')}</button>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex min-h-15 items-center gap-3 border-b border-line bg-surface px-4">
+          <button type="button" className="grid size-10 place-items-center rounded-lg hover:bg-surface-2 lg:hidden" onClick={() => setOpen(true)} aria-label={t('shell.menu')}><Icon name="menu" /></button>
+          <h1 className="flex-1 truncate text-xl font-bold">{title}</h1>
+          <button type="button" onClick={() => { const n = theme === 'dark' ? 'light' : 'dark'; applyTheme(n); setTheme(n); }}
+            className="grid size-10 place-items-center rounded-lg text-muted hover:bg-surface-2" aria-label={t(theme === 'dark' ? 'common.light' : 'common.dark')}>
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+        </header>
+        {me.access.mode === 'read_only' && (
+          <div className="flex items-center gap-2.5 border-b border-due/30 bg-due-soft px-4 py-2.5 text-sm text-ink" role="status">
+            <Icon name="lock" size={18} className="text-due" />{t(`readOnly.${me.access.reason}`)}
+          </div>
+        )}
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6">{children}</main>
+      </div>
+      {switching && <PinSwitch me={me} onClose={() => setSwitching(false)} />}
+    </div>
+  );
+}
+
+function MenuLink({ item, onGo }: { item: NavItem; onGo: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <NavLink to={item.path} onClick={onGo}
+      className={({ isActive }) => `relative mb-0.5 flex min-h-10 items-center gap-3 rounded-lg px-2.5 text-[15px] font-medium transition ${isActive
+        ? 'bg-white/10 text-white before:absolute before:-left-2.5 before:h-5 before:w-1 before:rounded-r before:bg-[#8F86FF]'
+        : item.state === 'locked' ? 'text-[#7E84AA] hover:bg-white/5' : 'hover:bg-white/5 hover:text-white'}`}>
+      <Icon name={item.icon} size={19} />
+      <span className="flex-1">{t(`nav.${item.area}`)}</span>
+      {item.state === 'locked' && <Icon name="lock" size={15} />}
+    </NavLink>
+  );
+}

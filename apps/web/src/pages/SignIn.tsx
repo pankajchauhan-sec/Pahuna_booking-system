@@ -1,0 +1,105 @@
+/**
+ * Sign-in for this web address (or this computer, in the offline edition). Always dark: aurora, stars, the ridge.
+ * A wrong PC clock or an expiring licence is shown here, before anyone signs in, so it is fixed first.
+ */
+import { parseLoginId } from '@pahuna/domain';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocation, useNavigate } from 'react-router';
+import { api, ApiError, type Me, type Site } from '../api';
+import { homePath } from '../areas';
+import { setLang } from '../i18n';
+import { useSignedIn, useSite } from '../session';
+import { Icon } from '../ui/Icon';
+import { Button, Field, Input, Note, Rich } from '../ui/kit';
+
+export function AuthFrame({ children }: { children: ReactNode }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <div className="dark auth-bg relative isolate flex min-h-full items-center justify-center overflow-hidden px-4 py-16 text-[#E8EAF7]">
+      <div className="aurora pointer-events-none absolute inset-0 -z-10" aria-hidden="true"><i className="a1" /><i className="a2" /><i className="a3" /></div>
+      <div className="auth-grid auth-stars pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
+      <svg className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-40 w-full" viewBox="0 0 1440 160" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 160V96l90-28 70 18 110-52 90 38 80-22 120 46 100-60 130 58 90-24 110 32 120-66 110 50 90-20 130 40V160z" fill="#111435" />
+        <path d="M0 160v-30l120-22 100 16 140-34 120 30 150-26 130 22 160-38 130 32 140-20 150 30 100-8V160z" fill="#0A0C22" />
+      </svg>
+      <button type="button" onClick={() => setLang(i18n.language === 'hi' ? 'en' : 'hi')} aria-label={t('common.languageLabel')}
+        className="absolute right-4 top-4 min-h-10 rounded-lg border border-white/20 bg-white/5 px-3.5 text-sm font-semibold hover:bg-white/10">{t('common.language')}</button>
+      <div className="w-full max-w-[420px]">{children}</div>
+    </div>
+  );
+}
+
+export function PropertyMark({ site }: { site: Pick<Site, 'name' | 'logoUrl'> }) {
+  const initials = site.name.split(/\s+/).filter(w => !/^(hotel|the)$/i.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  return site.logoUrl
+    ? <img src={site.logoUrl} alt="" className="size-14 rounded-2xl object-cover" />
+    : <div className="grid size-14 place-items-center rounded-2xl bg-[#E9E6FF] text-lg font-extrabold text-[#3B32B8]" aria-hidden="true">{initials || 'P'}</div>;
+}
+
+const when = (iso: string | undefined, lang: string) => (iso ? new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso)) : '');
+
+export function SignIn() {
+  const { t, i18n } = useTranslation();
+  const site = useSite(), signedIn = useSignedIn(), nav = useNavigate(), loc = useLocation();
+  const [id, setId] = useState(''), [pw, setPw] = useState(''), [show, setShow] = useState(false);
+  const [err, setErr] = useState<{ id?: string; pw?: string; form?: string }>({}), [busy, setBusy] = useState(false), [shake, setShake] = useState(0);
+
+  if (site.isPending) return <AuthFrame><p className="text-center text-[#A6ABCB]">{t('common.loading')}</p></AuthFrame>;
+  if (site.isError) {
+    const noSite = site.error instanceof ApiError && site.error.status === 404;
+    return <AuthFrame><div className="glass rounded-2xl p-7 text-center"><Icon name="alert" size={28} className="mx-auto mb-3 text-[#F0A64A]" />
+      <p>{t(noSite ? 'auth.noSite' : 'auth.unreachable')}</p>{!noSite && <Button className="mt-4" onClick={() => void site.refetch()}>{t('common.retry')}</Button>}</div></AuthFrame>;
+  }
+  const s = site.data, local = s.mode === 'local', lang = i18n.language;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = parseLoginId(id);
+    const bad = { id: !parsed || (local && parsed.kind !== 'email') ? t(local ? 'auth.badIdLocal' : 'auth.badId') : undefined, pw: pw ? undefined : t('auth.noPassword') };
+    if (bad.id || bad.pw) { setErr(bad); setShake(n => n + 1); return; }
+    setBusy(true); setErr({});
+    try {
+      const me = await api<Me>('/auth/login', { method: 'POST', body: { id, password: pw } });
+      signedIn(me);
+      const from = (loc.state as { from?: string } | null)?.from;
+      void nav(from && from !== '/login' ? from : homePath(me), { replace: true });
+    } catch (e) {
+      setErr({ form: e instanceof ApiError ? e.message : String(e) }); setShake(n => n + 1); setPw('');
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <AuthFrame>
+      <form onSubmit={e => void submit(e)} noValidate key={shake} className={`glass rounded-2xl p-7 shadow-2xl ${shake ? 'shake' : ''}`}>
+        <div className="mb-6 flex items-center gap-4">
+          <PropertyMark site={s} />
+          <div><h1 className="text-2xl font-bold text-white">{t('auth.title')}</h1>
+            <p className="text-[#A6ABCB]">{t(local ? 'auth.toLocal' : 'auth.to', { name: s.name })}</p></div>
+        </div>
+        <div className="mb-5 flex flex-col gap-3">
+          {s.clock && s.clock.state !== 'ok' && <Note tone="warn" icon="clock"><span className="text-[#F3E3C8]"><Rich text={t(`clock.${s.clock.state}`, {
+            pc: when(s.clock.pcTime, lang), good: when(s.clock.state === 'ahead' ? s.clock.realTime : s.clock.notBefore, lang) })} /></span></Note>}
+          {s.licence?.state === 'grace' && <Note tone="warn"><span className="text-[#F3E3C8]">{t('licence.grace', { count: s.licence.daysLeft })}</span></Note>}
+          {s.licence?.state === 'expired' && <Note tone="danger"><span className="text-[#F8D4D0]">{t('licence.expired')}</span></Note>}
+          {err.form && <Note tone="danger"><span className="text-[#F8D4D0]">{err.form}</span></Note>}
+        </div>
+        <div className="flex flex-col gap-4 [&_label]:text-[#D6D8EE]">
+          <Field label={t(local ? 'auth.idEmail' : 'auth.id')} error={err.id} hint={local ? t('auth.idHintLocal') : undefined}>
+            {(fid, d) => <Input id={fid} aria-describedby={d} value={id} onChange={e => setId(e.target.value)} invalid={!!err.id}
+              autoComplete="username" inputMode={local ? 'email' : 'text'} autoFocus placeholder={local ? 'name@example.com' : '98XXX XXXXX'} />}
+          </Field>
+          <Field label={t('auth.password')} error={err.pw}>
+            {(fid, d) => <div className="relative">
+              <Input id={fid} aria-describedby={d} type={show ? 'text' : 'password'} value={pw} onChange={e => setPw(e.target.value)} invalid={!!err.pw} autoComplete="current-password" className="pr-20" />
+              <button type="button" onClick={() => setShow(v => !v)} className="absolute right-1 top-1 min-h-9 rounded-md px-3 text-sm font-semibold text-[#C9C6F5] hover:bg-white/10">{t(show ? 'auth.hide' : 'auth.show')}</button>
+            </div>}
+          </Field>
+          <Button kind="primary" type="submit" busy={busy} className="mt-1 min-h-12 w-full text-base">{t(busy ? 'auth.busy' : 'auth.submit')}</Button>
+          <p className="text-center text-sm text-[#A6ABCB]">{t('auth.forgot')}</p>
+        </div>
+      </form>
+      <p className="mt-6 flex items-center justify-center gap-2 text-sm text-[#8C91B5]"><img src="/mark.svg" alt="" className="size-5" />{t('common.poweredBy')}</p>
+    </AuthFrame>
+  );
+}

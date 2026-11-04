@@ -13,6 +13,8 @@ const Env = z.object({
   FIXED_SITE: z.string().regex(/^[a-z0-9-]+$/).optional(),
   /** Cloud only: Ed25519 private key (PEM) that signs offline licences. Without it, activation answers 503. */
   LICENCE_PRIVATE_KEY: z.string().optional(),
+  /** Serve the web app (apps/web build) from this folder too; the API then lives under /api. */
+  WEB_ROOT: z.string().optional(),
 });
 export type Config = z.infer<typeof Env>;
 

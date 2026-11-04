@@ -106,6 +106,7 @@ C:\Program Files\Pahuna\         the program (replaced by updates)
   pgsql\           PostgreSQL 16
   native\          password hashing
   migrations\      database schema
+  web\             the app's screens, served at http://localhost:8080 (phones: http://<PC IP>:8080)
   manifest.json    signed list of every file above; pahuna.exe checks it at every start
 ```
 

@@ -38,6 +38,8 @@ export interface StartOptions {
   now?: () => Date;
   /** Renew in the background at start (default true). */
   renewOnStart?: boolean;
+  /** The web app (apps/web build) to serve at / with the API under /api. Without it, only the API runs (tests). */
+  webRoot?: string;
 }
 
 export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
@@ -62,7 +64,7 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
     api = await createApp(loadConfig({
       DATABASE_URL: db.appUrl, FIXED_SITE: chk.payload.slug, BASE_DOMAINS: 'localhost',
       COOKIE_SECURE: 'false', APP_ORIGIN_TEMPLATE: `http://localhost:${s.appPort}`,
-    }), { licenceGate: gate });
+    }), { licenceGate: gate, ...(o.webRoot ? { webRoot: o.webRoot } : {}) });
     await api.app.listen({ port: s.appPort, host: o.host ?? '0.0.0.0' });
   } catch (e) { await api?.close().catch(() => {}); await db.stop(); throw e; }
 

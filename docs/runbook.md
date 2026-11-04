@@ -30,6 +30,11 @@ DATABASE_URL=postgres://pahuna_app:dev-app-only@127.0.0.1:54329/pahuna COOKIE_SE
 APP_ORIGIN_TEMPLATE='http://{slug}.localhost:3000' npx pnpm@10.34.9 dev
 ```
 
+```bash
+# 4. The app (screens) on http://pineridge.localhost:5173. It sends /api to the API above, with the same site name.
+npx pnpm@10.34.9 --filter @pahuna/web dev
+```
+
 **Client sites on your laptop:** browsers treat `*.localhost` as your own machine, so `http://pineridge.localhost:3000` is Hotel Pine Ridge and `http://doondhaba.localhost:3000` is Doon Dhaba. With curl, send the `Host` header:
 
 ```bash
