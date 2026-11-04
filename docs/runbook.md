@@ -15,7 +15,26 @@ If `corepack` complains about a missing `pnpm.cjs`, its cache is broken. Use `np
 
 ## 2. Run it locally
 
-Use three terminals (commands are bash / Git Bash syntax; in PowerShell set variables with `$env:NAME="value"` first).
+**One command (recommended):**
+
+```bash
+npx pnpm@10.34.9 dev
+```
+
+It does all of this in one terminal:
+- builds what the API needs;
+- starts PostgreSQL 16 in `./.pgdata` (kept between runs; it reuses a running `pnpm db:up`);
+- applies migrations and loads the demo hotels;
+- starts the API on :3000 and the app on :5173;
+- prints the addresses and logins.
+
+Then open **http://pineridge.localhost:5173**. Ctrl+C stops everything.
+
+**If the app shows "Can’t reach the Pahuna server",** the API isn't running: start the app with `pnpm dev` (above), not with `--filter @pahuna/web dev` alone.
+
+**Windows can reserve the database port** (Hyper-V, WSL and Docker reserve port blocks, which can move at every reboot). When 54329 is unavailable, `pnpm dev` uses a free port and prints it.
+
+**Doing it by hand** takes three terminals (commands are bash / Git Bash syntax; in PowerShell set variables with `$env:NAME="value"` first).
 
 ```bash
 # 1. Database: PostgreSQL 16 in ./.pgdata on port 54329, migrated. Leave it running; Ctrl+C stops it cleanly.

@@ -13,6 +13,7 @@
     "db:up": "pnpm --filter @pahuna/db dev-db",
     "db:migrate": "pnpm --filter @pahuna/db migrate",
     "db:seed": "pnpm --filter @pahuna/db seed",
-    "dev:api": "pnpm --filter @pahuna/api dev"
+    "dev:api": "pnpm --filter @pahuna/api dev",
+    "dev": "pnpm --filter @pahuna/domain --filter @pahuna/db --filter @pahuna/api build && node apps/api/scripts/dev-all.mjs"
   }
 }

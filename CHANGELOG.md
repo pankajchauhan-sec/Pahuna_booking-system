@@ -4,6 +4,15 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (developer experience)
+- 2026-11-04: **`npx pnpm@10.34.9 dev` runs everything in one terminal:**
+  - the database (falls back to a free port when Windows reserves 54329);
+  - migrations and demo hotels;
+  - the API on :3000 and the app on :5173;
+  - the demo logins, printed at the end.
+  Before this, running only the app gave "ECONNREFUSED 127.0.0.1:3000".
+- 2026-11-04: **When the server can't be reached**, the app says so clearly ("Can’t reach the Pahuna server") instead of showing a generic error.
+
 ### Added (S0: the real app, first screens)
 - 2026-11-04: **`apps/web`**: the Pahuna app in the browser, on the decided stack (React 19 + Vite, TanStack Query, React Router, Tailwind, i18next).
   - **Design tokens** from `design/design-system.md` (Midnight indigo), with light and dark themes.

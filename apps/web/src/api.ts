@@ -21,9 +21,11 @@ export async function api<T>(path: string, init: { method?: 'GET' | 'POST'; body
     throw new ApiError(0, 'offline', 'Can’t reach Pahuna. Check the connection to the server.');
   }
   if (r.status === 204) return undefined as T;
-  const data = await r.json().catch(() => ({})) as Record<string, unknown>;
+  const data = await r.json().catch(() => null) as Record<string, unknown> | null;
+  // No JSON from a gateway (the dev proxy or Caddy when the API is down): the server isn't there, not a real answer.
+  if (!data && (r.status === 500 || r.status >= 502)) throw new ApiError(0, 'offline', 'Can’t reach the Pahuna server.');
   if (!r.ok) {
-    const { code, message, ...extra } = data as { code?: string; message?: string };
+    const { code, message, ...extra } = (data ?? {}) as { code?: string; message?: string };
     throw new ApiError(r.status, code ?? 'error', message ?? `Something went wrong (${r.status}).`, extra);
   }
   return data as T;

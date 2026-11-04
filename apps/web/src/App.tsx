@@ -1,7 +1,7 @@
 /** Routes. Signed-out people go to /login (and come back to where they were); everything else sits in the Shell. */
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import type { Me } from './api';
+import { ApiError, type Me } from './api';
 import { AREAS, homePath, navFor } from './areas';
 import { Locked, Soon } from './pages/AreaPage';
 import { Invite } from './pages/Invite';
@@ -36,7 +36,10 @@ function SignedOutOnly({ children }: { children: React.ReactNode }) {
 function SignedIn() {
   const me = useMe(), loc = useLocation(), { t } = useTranslation();
   if (me.isPending) return <Splash />;
-  if (me.isError) return <Splash><p className="mb-4">{me.error.message}</p><Button onClick={() => void me.refetch()}>{t('common.retry')}</Button></Splash>;
+  if (me.isError) {
+    const off = me.error instanceof ApiError && me.error.code === 'offline';
+    return <Splash><p className="mx-auto mb-4 max-w-sm">{off ? t('auth.unreachable') : me.error.message}</p><Button onClick={() => void me.refetch()}>{t('common.retry')}</Button></Splash>;
+  }
   if (!me.data) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
   return <Shell me={me.data}><AreaRoutes me={me.data} /></Shell>;
 }

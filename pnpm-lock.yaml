@@ -50,6 +50,9 @@ importers:
       '@types/node':
         specifier: 22.15.30
         version: 22.15.30
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
       typescript:
         specifier: 5.9.3
         version: 5.9.3

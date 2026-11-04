@@ -47,7 +47,7 @@ export function SignIn() {
 
   if (site.isPending) return <AuthFrame><p className="text-center text-[#A6ABCB]">{t('common.loading')}</p></AuthFrame>;
   if (site.isError) {
-    const noSite = site.error instanceof ApiError && site.error.status === 404;
+    const noSite = site.error instanceof ApiError && site.error.code === 'no_property';
     return <AuthFrame><div className="glass rounded-2xl p-7 text-center"><Icon name="alert" size={28} className="mx-auto mb-3 text-[#F0A64A]" />
       <p>{t(noSite ? 'auth.noSite' : 'auth.unreachable')}</p>{!noSite && <Button className="mt-4" onClick={() => void site.refetch()}>{t('common.retry')}</Button>}</div></AuthFrame>;
   }
