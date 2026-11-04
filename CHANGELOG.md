@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added (S1: front desk, folio, GST invoice)
+- 2026-11-04: **The room price can't be changed at check-in.** The desk shows the owner's price from Rooms & rates for the room type and meal plan; the server always uses that price and ignores any price sent to it. Only the owner changes prices (Admin → Rooms & rates), and every change is in the audit log. Discounts come later with manager approval (D-51).
 - 2026-11-04: **Room rack (Front desk home):**
   - every room by floor in plain words with colour and icon: Ready, Occupied, Leaving today, Needs cleaning, Out of order;
   - counts at the top that filter the rack, and tonight's occupancy;

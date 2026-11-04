@@ -123,7 +123,7 @@ describe('privacy and paperwork', () => {
     expect(maskIdNumber('aadhaar', '2345 6789 0124')).toBe('XXXX XXXX 0124');
     expect(maskIdNumber('passport', 'z1234567')).toBe('XXXX4567');
     const base = { roomId: crypto.randomUUID(), guest: { name: 'Rohit Bisht', phone: '98370 12345' }, nights: 2, adults: 2, children: 0,
-      plan: 'EP', ratePaise: 390_000, consent: { registration: true } };
+      plan: 'EP', consent: { registration: true } };
     expect(WalkInInput.safeParse({ ...base, idProof: { type: 'aadhaar', masked: 'XXXX XXXX 0124' } }).success).toBe(true);
     expect(WalkInInput.safeParse({ ...base, idProof: { type: 'aadhaar', masked: '234567890124' } }).success).toBe(false);
     expect(WalkInInput.safeParse({ ...base, idProof: { type: 'passport', masked: 'Z1234567' } }).success).toBe(false);

@@ -31,7 +31,7 @@ const rack = async (site = 'pineridge', c = desk) => (await call(site, 'GET', '/
 const room = async (no: string, site = 'pineridge', c = desk) => (await rack(site, c)).rooms.find((r: { number: string }) => r.number === no);
 const walkIn = (roomId: string, extra: Record<string, unknown> = {}) => ({
   roomId, guest: { name: 'Rohit Bisht', phone: '98370 55501', city: 'Dehradun' }, idProof: { type: 'aadhaar', masked: 'XXXX XXXX 0124' },
-  nights: 2, adults: 2, children: 0, plan: 'EP', ratePaise: 390_000, advance: { mode: 'upi', amountPaise: 409_500 }, consent: { registration: true, marketing: false }, ...extra,
+  nights: 2, adults: 2, children: 0, plan: 'EP', advance: { mode: 'upi', amountPaise: 409_500 }, consent: { registration: true, marketing: false }, ...extra,
 });
 
 beforeAll(async () => {
@@ -71,6 +71,12 @@ describe('walk-in check-in', () => {
     expect((await call('pineridge', 'POST', '/desk/walk-in', desk, walkIn(r106.id, { consent: { registration: false } }))).status).toBe(422);
     expect((await call('pineridge', 'POST', '/desk/walk-in', desk, walkIn((await room('102')).id))).body.code).toBe('room_taken');
     expect((await call('pineridge', 'POST', '/desk/walk-in', desk, walkIn((await room('306')).id))).body.code).toBe('room_out_of_order');
+  });
+
+  it('the price is always the owner’s list price; a price sent by the desk is ignored', async () => {
+    const r = await call('pineridge', 'POST', '/desk/walk-in', desk, walkIn((await room('108')).id, { ratePaise: 100, plan: 'CP', advance: null, guest: { name: 'Price Test', phone: '9837055502' }, idProof: { type: 'passport', masked: 'XXXX4567' } }));
+    expect(r.status).toBe(201);
+    expect((await room('108')).stay).toMatchObject({ plan: 'CP', ratePaise: 430_000 }); // Deluxe with breakfast
   });
 
   let stayId: string;

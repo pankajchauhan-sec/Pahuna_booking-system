@@ -62,7 +62,7 @@ export const WalkInInput = z.object({
   adults: Count(1, 12),
   children: Count(0, 12),
   plan: z.enum(MEAL_PLANS),
-  ratePaise: Amount,
+  // No price here: the room is always sold at the owner's price from Rooms & rates (the server looks it up).
   advance: PaymentInput.nullable().default(null),
   consent: z.object({
     registration: z.literal(true, { errorMap: () => ({ message: 'The guest must agree to the registration record' }) }),

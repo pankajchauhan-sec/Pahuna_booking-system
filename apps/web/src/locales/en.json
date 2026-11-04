@@ -221,8 +221,8 @@
     "checkout": "Checkout",
     "overCapacity": "This room is for {{max}} guests. Add an extra bed from the folio if needed.",
     "plan": "Meal plan",
-    "rate": "Price a night (₹, before GST)",
-    "rateChanged": "Changed from the list price {{amount}}. This is recorded.",
+    "price": "Price a night (before GST)",
+    "priceFixed": "set by the owner in Rooms & rates",
     "advance": "Advance",
     "advFull": "Full stay",
     "advNone": "None",
@@ -241,7 +241,6 @@
       "name": "name",
       "phone": "phone",
       "id": "valid ID",
-      "rate": "price",
       "consent": "consent"
     },
     "done": "Checked in: room {{room}}",

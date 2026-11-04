@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api';
-import { fmtDayW, inr, inr2, rupeesText, toPaise } from '../format';
+import { fmtDayW, inr, inr2 } from '../format';
 import { Icon } from '../ui/Icon';
 import { Button, Chip, errText, Field, Input, Note, Seg, Stepper } from '../ui/kit';
 import { Qr } from '../ui/Qr';
@@ -32,7 +32,7 @@ export function CheckIn({ rack, roomId, onClose, onFolio }: { rack: Rack; roomId
   const [idType, setIdType] = useState<IdType>('aadhaar'), [idRaw, setIdRaw] = useState(''), [masked, setMasked] = useState(''), [idBad, setIdBad] = useState(false);
   const [nights, setNights] = useState(1), [adults, setAdults] = useState(2), [children, setChildren] = useState(0);
   const [plan, setPlan] = useState<MealPlan>(plans.includes('CP') ? 'CP' : 'EP');
-  const [rate, setRate] = useState(''), [advance, setAdvance] = useState<Advance>('half'), [mode, setMode] = useState<PayMode>('upi');
+  const [advance, setAdvance] = useState<Advance>('half'), [mode, setMode] = useState<PayMode>('upi');
   const [consent, setConsent] = useState(false), [marketing, setMarketing] = useState(false);
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState<{ stayId: string; secs: number } | null>(null);
   const t0 = useRef(Date.now()), [now, setNow] = useState(Date.now());
@@ -41,7 +41,6 @@ export function CheckIn({ rack, roomId, onClose, onFolio }: { rack: Rack; roomId
   // A new room or plan brings its own price; the person can still change it.
   const listRate = type?.rates[plan] ?? null;
   useEffect(() => { if (type && type.rates[plan] == null) setPlan('EP'); }, [type, plan]);
-  useEffect(() => { setRate(listRate != null ? rupeesText(listRate) : ''); }, [listRate]);
 
   const mobile = normaliseMobile(phone);
   const returning = useQuery({ queryKey: ['guest', mobile], enabled: !!mobile, staleTime: 60_000,
@@ -61,7 +60,7 @@ export function CheckIn({ rack, roomId, onClose, onFolio }: { rack: Rack; roomId
   const otherIdOk = idType !== 'aadhaar' && /^[A-Z0-9]{5,20}$/.test(idRaw.replace(/[\s-]/g, ''));
   const idMasked = idType === 'aadhaar' ? masked : otherIdOk ? maskIdNumber(idType, idRaw) : '';
 
-  const ratePaise = toPaise(rate);
+  const ratePaise = listRate;
   const today = rack.today, departure = addDays(today, nights);
   const bill = useMemo(() => {
     if (!x || !type || !ratePaise) return null;
@@ -77,7 +76,6 @@ export function CheckIn({ rack, roomId, onClose, onFolio }: { rack: Rack; roomId
     !name.trim() || !/\p{L}.*\p{L}/u.test(name) ? t('checkin.missing.name') : null,
     !mobile ? t('checkin.missing.phone') : null,
     !idMasked ? t('checkin.missing.id') : null,
-    !ratePaise ? t('checkin.missing.rate') : null,
     !consent ? t('checkin.missing.consent') : null,
   ].filter(Boolean) as string[];
 
@@ -87,7 +85,7 @@ export function CheckIn({ rack, roomId, onClose, onFolio }: { rack: Rack; roomId
     try {
       const r = await api<{ stayId: string }>('/desk/walk-in', { method: 'POST', body: {
         roomId: x.id, guest: { name: name.trim(), phone: mobile, city: city.trim() }, idProof: { type: idType, masked: idMasked },
-        nights, adults, children, plan, ratePaise, advance: advancePaise > 0 ? { mode, amountPaise: advancePaise } : null, consent: { registration: true, marketing } } });
+        nights, adults, children, plan, advance: advancePaise > 0 ? { mode, amountPaise: advancePaise } : null, consent: { registration: true, marketing } } });
       setDone({ stayId: r.stayId, secs: Math.round((Date.now() - t0.current) / 1000) });
     } catch (e) { setErr(e instanceof ApiError ? e.message : errText(e)); } finally { setBusy(false); }
   };
@@ -160,10 +158,8 @@ export function CheckIn({ rack, roomId, onClose, onFolio }: { rack: Rack; roomId
                 {type && adults + children > type.maxGuests && <div className="mt-3"><Note tone="warn">{t('checkin.overCapacity', { max: type.maxGuests })}</Note></div>}
                 <div className="mt-4 flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('checkin.plan')}</span>
                   <div className="flex flex-wrap gap-2">{plans.map(p => <Chip key={p} on={plan === p} onClick={() => setPlan(p)}>{PLAN_NAMES[p][lang]} <small className="font-medium text-muted">{inr(type!.rates[p]!)}</small></Chip>)}</div></div>
-                <div className="mt-4 max-w-[220px]">
-                  <Field label={t('checkin.rate')} hint={listRate != null && ratePaise != null && ratePaise !== listRate ? t('checkin.rateChanged', { amount: inr(listRate) }) : undefined}>
-                    {id => <Input id={id} value={rate} onChange={e => setRate(e.target.value)} inputMode="decimal" className="num" invalid={!ratePaise} />}</Field>
-                </div>
+                {listRate != null && <p className="mt-4 flex items-center gap-2 text-sm text-muted"><Icon name="lock" size={15} />
+                  <span>{t('checkin.price')}: <b className="num text-ink">{inr(listRate)}</b> · {t('checkin.priceFixed')}</span></p>}
               </Section>
 
               <Section n={4} done title={t('checkin.advance')}>

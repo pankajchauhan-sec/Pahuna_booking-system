@@ -70,7 +70,8 @@ export class DeskController {
   }
 
   /**
-   * Walk-in: guest, masked ID, consent, stay and the advance in one transaction. The database refuses a room that is
+   * Walk-in: guest, masked ID, consent, stay and the advance in one transaction. The price is the owner's list price
+   * for the room type and meal plan; the desk can't change it (a price sent by a client is ignored). The database refuses a room that is
    * taken (exclusion constraint), so two desks can't sell the same room at the same moment.
    */
   @Post('walk-in') @HttpCode(201)
@@ -85,7 +86,7 @@ export class DeskController {
         if (input.adults + input.children > Number(room.max_guests) + 2) return fail(422, 'too_many_guests', `Room ${room.number} takes ${room.max_guests} guests (plus extra beds).`);
         const listRate = { EP: room.ep, CP: room.cp, MAP: room.map }[input.plan];
         if (listRate == null) return fail(422, 'plan_not_offered', 'This room type has no price for that meal plan. Set it in Admin → Rooms & rates.');
-        const today = istDate(), u = req.user!;
+        const ratePaise = Number(listRate), today = istDate(), u = req.user!;
 
         const existing = (await tx.execute(sql`select id from guest where phone = ${input.guest.phone} and lower(name) = lower(${input.guest.name}) order by created_at desc limit 1`)).rows[0] as { id: string } | undefined;
         const guestId = existing?.id ?? ((await tx.execute(sql`insert into guest (property_id, name, phone, city) values (current_property_id(), ${input.guest.name}, ${input.guest.phone}, ${input.guest.city}) returning id`)).rows[0] as { id: string }).id;
@@ -97,14 +98,13 @@ export class DeskController {
           (current_property_id(), ${guestId}, 'marketing', ${input.consent.marketing}, ${CONSENT_TEXT_VERSION}, 'staff_attested', ${u.id})`);
         const bookingId = ((await tx.execute(sql`insert into booking (property_id, guest_id, source, status, created_by) values (current_property_id(), ${guestId}, 'walk_in', 'in_house', ${u.id}) returning id`)).rows[0] as { id: string }).id;
         const stayId = ((await tx.execute(sql`insert into stay (property_id, booking_id, room_id, room_type_id, arrival, departure, status, plan, rate_paise, adults, children, checked_in_at, checked_in_by)
-          values (current_property_id(), ${bookingId}, ${input.roomId}, ${room.room_type_id}, ${today}, ${addDays(today, input.nights)}, 'in_house', ${input.plan}, ${input.ratePaise},
+          values (current_property_id(), ${bookingId}, ${input.roomId}, ${room.room_type_id}, ${today}, ${addDays(today, input.nights)}, 'in_house', ${input.plan}, ${ratePaise},
             ${input.adults}, ${input.children}, now(), ${u.id}) returning id`)).rows[0] as { id: string }).id;
         const folioId = ((await tx.execute(sql`insert into folio (property_id, booking_id) values (current_property_id(), ${bookingId}) returning id`)).rows[0] as { id: string }).id;
         if (input.advance) await addLine(tx, { folioId, stayId, kind: 'payment', chargeCode: null, description: 'Advance at check-in', businessDate: today, quantity: 1,
           unitPaise: input.advance.amountPaise, amountPaise: input.advance.amountPaise, payMode: input.advance.mode, reversesId: null, source: 'check_in', userId: u.id });
         await audit(tx, { ...this.who(req), action: 'stay.check_in', entity: 'stay', entityId: stayId, data: {
-          room: room.number, nights: input.nights, plan: input.plan, ratePaise: input.ratePaise, listRatePaise: Number(listRate),
-          rateChanged: input.ratePaise !== Number(listRate), idType: input.idProof.type, advancePaise: input.advance?.amountPaise ?? 0 } });
+          room: room.number, nights: input.nights, plan: input.plan, ratePaise, idType: input.idProof.type, advancePaise: input.advance?.amountPaise ?? 0 } });
         // A dirty room may be sold (the guest is waiting); housekeeping hears it is now urgent.
         await emit(tx, 'room.changed', { roomId: input.roomId, state: 'occ', urgentClean: room.hk_status === 'dirty' });
         return { stayId };
