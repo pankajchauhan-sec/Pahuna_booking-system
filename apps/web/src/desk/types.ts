@@ -1,0 +1,37 @@
+/** What the front-desk API returns (apps/api/src/desk/desk.controller.ts). */
+import type { ChargeCode, InvoiceLine, LocalDate, MealPlan, PayMode, Regime, RoomState, TaxResult } from '@pahuna/domain';
+
+export interface Bilingual { en: string; hi: string }
+export interface RoomType { id: string; nameEn: string; nameHi: string; maxGuests: number; rates: Record<MealPlan, number | null> }
+
+export interface StayFacts {
+  id: string; status: 'in_house' | 'checked_out'; roomId: string; roomNumber: string; roomType: Bilingual;
+  guest: { name: string; phone: string | null; city: string; idType: string | null; idMasked: string | null };
+  arrival: LocalDate; departure: LocalDate; plan: MealPlan; ratePaise: number; adults: number; children: number;
+  totalPaise: number; paidPaise: number; balancePaise: number; documentId: string | null; checkedInAt: string | null;
+}
+
+export interface RackRoom { id: string; number: string; floor: string; typeId: string; hk: 'clean' | 'dirty'; oooReason: string | null; state: RoomState; stay: StayFacts | null }
+export interface Rack { today: LocalDate; checkoutTime: string; upiVpa: string | null; payee: string; regime: Regime; types: RoomType[]; rooms: RackRoom[] }
+
+export interface Line {
+  id: string; kind: 'charge' | 'payment' | 'refund' | 'reversal'; chargeCode: ChargeCode | null; description: string; businessDate: LocalDate;
+  quantity: number; unitPaise: number; amountPaise: number; payMode: PayMode | null; reversesId: string | null; reason: string | null;
+  source: string; createdAt: string; by: string; reversed: boolean;
+}
+export interface Folio {
+  today: LocalDate; upiVpa: string | null; payee: string; regime: Regime; canReverse: boolean;
+  stay: StayFacts;
+  lines: Line[];
+  pending: Omit<Line, 'id' | 'reason' | 'source' | 'createdAt' | 'by' | 'reversed'>[];
+  bill: { lines: InvoiceLine[]; totals: TaxResult['totals']; notes: string[]; document: 'tax_invoice' | 'bill_of_supply' };
+  checkout: { nights: number; lines: InvoiceLine[]; totals: TaxResult['totals']; paidPaise: number; balancePaise: number };
+}
+
+export interface DocListItem { id: string; docType: 'tax_invoice' | 'bill_of_supply'; number: string; date: LocalDate; recipient: string; gstin: string | null; room: string | null; totalPaise: number; taxPaise: number; issuedBy: string; createdAt: string }
+
+/** Room type name in the person's language (Hindi falls back to English when the owner left it blank). */
+export const typeName = (t: Bilingual | { nameEn: string; nameHi: string }, lang: string) => {
+  const en = 'en' in t ? t.en : t.nameEn, hi = 'hi' in t ? t.hi : t.nameHi;
+  return lang === 'hi' && hi ? hi : en;
+};

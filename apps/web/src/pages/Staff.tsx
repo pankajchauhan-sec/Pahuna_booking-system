@@ -10,6 +10,7 @@ import { api, ApiError, type Me, type StaffMember } from '../api';
 import { initials } from '../shell/Shell';
 import { Icon } from '../ui/Icon';
 import { Button, Field, Input, Modal, Note, useToast } from '../ui/kit';
+import { AdminTabs } from '../admin/AdminTabs';
 
 type Lang = 'en' | 'hi';
 const STATUS_STYLE = { active: 'bg-vac-soft text-vac', invited: 'bg-due-soft text-due', removed: 'bg-surface-2 text-muted' } as const;
@@ -47,6 +48,7 @@ export function Staff({ me }: { me: Me }) {
 
   return (
     <div className="mx-auto max-w-5xl">
+      <AdminTabs me={me} />
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <p className="max-w-xl flex-1 text-muted">{t('staff.sub')}</p>
         <Button kind="primary" icon="plus" onClick={() => setAdding(true)} disabled={readOnly}>{t('staff.add')}</Button>

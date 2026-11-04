@@ -57,11 +57,13 @@ export function Note({ tone = 'info', icon, children }: { tone?: 'info' | 'warn'
 }
 
 /** Desk: a sheet from the right. Phone: from the bottom. Escape and the backdrop close it; focus stays inside. */
-export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Modal({ title, sub, onClose, children, footer, wide }: { title: string; sub?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean | 'xl' }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    box.current?.querySelector<HTMLElement>('input, select, button:not([data-close])')?.focus();
+    const b = box.current;
+    (b?.querySelector<HTMLElement>('[autofocus], [data-autofocus]') ?? b?.querySelector<HTMLElement>('input:not([type=checkbox]), select, textarea')
+      ?? [...(b?.querySelectorAll<HTMLElement>('[data-footer] button:not(:disabled)') ?? [])].at(-1) ?? b?.querySelector<HTMLElement>('button:not([data-close])'))?.focus();
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
       if (e.key !== 'Tab' || !box.current) return;
@@ -76,13 +78,13 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/40 max-sm:items-end" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} role="dialog" aria-modal="true" aria-label={title}
-        className={`sheet-in flex max-h-full w-full flex-col bg-surface shadow-card sm:h-full ${wide ? 'sm:max-w-xl' : 'sm:max-w-md'} max-sm:max-h-[92%] max-sm:rounded-t-2xl`}>
+        className={`sheet-in flex max-h-full w-full flex-col bg-surface shadow-card sm:h-full ${wide === 'xl' ? 'sm:max-w-3xl' : wide ? 'sm:max-w-xl' : 'sm:max-w-md'} max-sm:max-h-[92%] max-sm:rounded-t-2xl`}>
         <div className="flex items-center gap-3 border-b border-line px-5 py-4">
-          <h2 className="flex-1 text-lg font-bold">{title}</h2>
+          <div className="min-w-0 flex-1"><h2 className="truncate text-lg font-bold">{title}</h2>{sub && <div className="truncate text-sm text-muted">{sub}</div>}</div>
           <button type="button" data-close onClick={onClose} className="grid size-10 place-items-center rounded-lg hover:bg-surface-2" aria-label="Close"><Icon name="x" /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-5">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-4">{footer}</div>}
+        {footer && <div data-footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-4">{footer}</div>}
       </div>
     </div>
   );
@@ -112,3 +114,35 @@ export function Toasts({ children }: { children: ReactNode }) {
     </ToastCtx.Provider>
   );
 }
+
+/* ---------- choices: segmented switch, chips, number stepper (design-system §5) ---------- */
+export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { v: T; label: ReactNode }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex flex-wrap gap-0.5 rounded-[10px] bg-surface-3 p-[3px]">
+      {options.map(o => (
+        <button key={o.v} type="button" aria-pressed={value === o.v} onClick={() => onChange(o.v)}
+          className={`inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold ${value === o.v ? 'bg-surface text-ink shadow-card' : 'text-muted hover:text-ink'}`}>{o.label}</button>
+      ))}
+    </div>
+  );
+}
+
+export function Chip({ on, onClick, children, disabled }: { on: boolean; onClick: () => void; children: ReactNode; disabled?: boolean }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} disabled={disabled}
+      className={`inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border px-3.5 text-sm font-semibold transition disabled:opacity-50 ${on ? 'border-brand bg-brand-soft text-ink ring-1 ring-brand' : 'border-line bg-surface hover:bg-surface-2'}`}>{children}</button>
+  );
+}
+
+export function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (v: number) => void; label: string }) {
+  return (
+    <div className="inline-flex items-center overflow-hidden rounded-[10px] border border-line bg-surface" role="group" aria-label={label}>
+      <button type="button" className="grid size-10 place-items-center hover:bg-surface-2 disabled:opacity-40" disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={`${label} −1`}><Icon name="minus" size={16} /></button>
+      <output className="num min-w-8 text-center font-bold" aria-live="polite">{value}</output>
+      <button type="button" className="grid size-10 place-items-center hover:bg-surface-2 disabled:opacity-40" disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={`${label} +1`}><Icon name="plus" size={16} /></button>
+    </div>
+  );
+}
+
+/** "Something went wrong" from any API error, in the words the API chose. */
+export const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));

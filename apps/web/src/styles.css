@@ -33,6 +33,11 @@
   --color-red-soft: var(--red-soft);
   --color-due-soft: var(--due-soft);
   --color-vac-soft: var(--vac-soft);
+  --color-occ-soft: var(--occ-soft);
+  --color-arr-soft: var(--arr-soft);
+  --color-dirty-soft: var(--dirty-soft);
+  --color-ooo-soft: var(--ooo-soft);
+  --color-surface-3: var(--surface-3);
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -44,6 +49,7 @@
   --side: #0B0D1F;
   --vac: #127A52; --occ: #2A5DB0; --due: #B86200; --arr: #B4307D; --dirty: #8A5800; --ooo: #5F677A; --red: #B3261E;
   --red-soft: #FDECEA; --due-soft: #FFF3E0; --vac-soft: #E6F5EE;
+  --occ-soft: #E7EEFA; --arr-soft: #FCEAF4; --dirty-soft: #FBF1DC; --ooo-soft: #ECEEF2; --surface-3: #E6E9F4;
   --shadow: 0 1px 2px rgba(17, 20, 43, .06), 0 8px 24px rgba(17, 20, 43, .08);
   color-scheme: light;
 }
@@ -53,6 +59,7 @@
   --side: #060815;
   --vac: #6FD3A6; --occ: #86A9EA; --due: #F0A64A; --arr: #F29BCB; --dirty: #E9BC62; --ooo: #A3AABB; --red: #F19A91;
   --red-soft: #3A1715; --due-soft: #3A2A12; --vac-soft: #12332A;
+  --occ-soft: #1B2742; --arr-soft: #3A1A30; --dirty-soft: #372C14; --ooo-soft: #252B32; --surface-3: #1D223F;
   --shadow: 0 8px 24px rgba(0, 0, 0, .35);
   color-scheme: dark;
 }
@@ -88,4 +95,38 @@ button { font: inherit; }
 .sheet-in { animation: sheet-in .15s ease-out; }
 @keyframes toast-in { from { transform: translateY(12px); opacity: 0; } }
 .toast-in { animation: toast-in .15s ease-out; }
+/* Rack tiles: colour + icon + words (never colour alone). --c is the state colour, --cs its tint. */
+.s-vac { --c: var(--vac); --cs: var(--vac-soft); } .s-occ { --c: var(--occ); --cs: var(--occ-soft); } .s-dueout { --c: var(--due); --cs: var(--due-soft); }
+.s-arr { --c: var(--arr); --cs: var(--arr-soft); } .s-dirty { --c: var(--dirty); --cs: var(--dirty-soft); } .s-ooo { --c: var(--ooo); --cs: var(--ooo-soft); }
+.tile { border: 1px solid color-mix(in srgb, var(--c) 24%, var(--line)); background: linear-gradient(180deg, var(--cs) 0, var(--surface) 72%); }
+.tile:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+.state-text { color: var(--c); }
+.state-dot { background: var(--c); }
+.state-tag { background: var(--cs); color: var(--c); }
+@keyframes flash { from { box-shadow: 0 0 0 4px var(--brand); } }
+.flash { animation: flash 1.4s ease-out; }
+
+/* Printed documents: white paper in both themes. A4 invoice, 80 mm thermal bill. */
+.paper { background: #fff; color: #141A17; font: 12px/1.45 "Onest", "Mukta", system-ui, Arial, sans-serif; }
+.paper.a4 { width: 794px; min-height: 1060px; padding: 44px 48px; }
+.paper.r80 { width: 302px; padding: 14px 12px; font: 12px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.paper .muted { color: #5d6863; }
+.paper table { width: 100%; border-collapse: collapse; }
+.paper th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: #5d6863; text-align: left; padding: 6px; border-bottom: 1.5px solid #141A17; }
+.paper td { padding: 6px; border-bottom: 1px solid #e1e5e2; vertical-align: top; font-variant-numeric: tabular-nums; }
+.paper .r { text-align: right; }
+.paper .tot td { border-bottom: 0; font-weight: 800; font-size: 14px; border-top: 1.5px solid #141A17; }
+.paper .hr { border: 0; border-top: 1px dashed #777; margin: 8px 0; }
+.paper.r80 td, .paper.r80 th { padding: 2px 0; border: 0; font-size: 11.5px; text-transform: none; letter-spacing: 0; }
+.paper .c { text-align: center; }
+#print-root { display: none; }
+/* Printing (button or Ctrl+P) outputs only the document, never the app around it. */
+@media print {
+  html, body { background: #fff !important; }
+  body > #root { display: none !important; }
+  #print-root { display: block !important; }
+  #print-root .paper { box-shadow: none; margin: 0 auto; }
+  #print-root .paper.a4 { width: auto; min-height: 0; padding: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

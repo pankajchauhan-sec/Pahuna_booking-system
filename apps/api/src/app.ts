@@ -4,10 +4,13 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_GUARD, NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createDb } from '@pahuna/db';
+import { RoomsSetupController } from './admin/rooms.controller.js';
 import { AccessGuard } from './auth/access.guard.js';
 import { AuthController } from './auth/auth.controller.js';
 import { Sessions } from './auth/sessions.js';
+import { DocumentsController } from './billing/documents.controller.js';
 import { CONFIG, DB, LICENCE_GATE, type LicenceGate } from './common.js';
+import { DeskController } from './desk/desk.controller.js';
 import type { Config } from './config.js';
 import { EnquiryController } from './enquiry.controller.js';
 import { HealthController } from './health.controller.js';
@@ -20,7 +23,7 @@ class AppModule {
   static forRoot(cfg: Config, db: ReturnType<typeof createDb>['db'], gate: LicenceGate | null): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController],
+      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController],
       providers: [
         { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions,
         { provide: APP_GUARD, useClass: AccessGuard }, // deny by default: every route goes through it

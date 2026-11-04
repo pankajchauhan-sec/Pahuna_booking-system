@@ -5,4 +5,6 @@ export * from './ids.js';
 export * from './contact.js';
 export * from './licence.js';
 export * from './access.js';
+export * from './stay.js';
+export * from './rooms.js';
 export * from './schemas.js';

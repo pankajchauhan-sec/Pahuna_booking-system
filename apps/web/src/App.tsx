@@ -1,6 +1,8 @@
 /** Routes. Signed-out people go to /login (and come back to where they were); everything else sits in the Shell. */
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { hasModule } from '@pahuna/domain';
 import { ApiError, type Me } from './api';
 import { AREAS, homePath, navFor } from './areas';
 import { Locked, Soon } from './pages/AreaPage';
@@ -10,6 +12,11 @@ import { Staff } from './pages/Staff';
 import { useMe } from './session';
 import { Shell } from './shell/Shell';
 import { Button, Toasts } from './ui/kit';
+
+// Module screens load when first opened, so sign-in stays small on a slow hill-station connection.
+const Desk = lazy(() => import('./desk/Desk').then(m => ({ default: m.Desk })));
+const Billing = lazy(() => import('./billing/Billing').then(m => ({ default: m.Billing })));
+const Rooms = lazy(() => import('./admin/Rooms').then(m => ({ default: m.Rooms })));
 
 export function App() {
   return (
@@ -41,7 +48,7 @@ function SignedIn() {
     return <Splash><p className="mx-auto mb-4 max-w-sm">{off ? t('auth.unreachable') : me.error.message}</p><Button onClick={() => void me.refetch()}>{t('common.retry')}</Button></Splash>;
   }
   if (!me.data) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
-  return <Shell me={me.data}><AreaRoutes me={me.data} /></Shell>;
+  return <Shell me={me.data}><Suspense fallback={<p className="text-muted">{t('common.loading')}</p>}><AreaRoutes me={me.data} /></Suspense></Shell>;
 }
 
 function AreaRoutes({ me }: { me: Me }) {
@@ -51,9 +58,11 @@ function AreaRoutes({ me }: { me: Me }) {
       <Route path="/" element={<Navigate to={home} replace />} />
       <Route path="/admin" element={<Navigate to="/admin/staff" replace />} />
       {me.areas.includes('admin') && <Route path="/admin/staff" element={<Staff me={me} />} />}
+      {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/rooms" element={<Rooms me={me} />} />}
       {AREAS.filter(a => a.area !== 'admin').map(a => {
         const item = items.find(i => i.area === a.area);
-        return item && <Route key={a.area} path={a.path} element={item.state === 'locked' ? <Locked item={item} /> : <Soon item={item} />} />;
+        const built = a.area === 'desk' ? <Desk me={me} /> : a.area === 'billing' ? <Billing me={me} /> : <Soon item={item!} />;
+        return item && <Route key={a.area} path={a.path} element={item.state === 'locked' ? <Locked item={item} /> : built} />;
       })}
       <Route path="*" element={<Navigate to={home} replace />} />
     </Routes>

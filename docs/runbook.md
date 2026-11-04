@@ -84,7 +84,7 @@ npx pnpm@10.34.9 -r test
 - `packages/db`: row-level security, people rules and the audit chain, on a throwaway PostgreSQL 16 (it starts in a temp folder and is deleted afterwards).
 - `apps/api`: end-to-end HTTP tests (sign-in, roles, plans, staff, PIN switch, trial view-only) against a throwaway PostgreSQL.
 
-## 4. API at a glance (S0)
+## 4. API at a glance (S0, S1)
 
 All errors are `{ code, message }`. `code` is stable for the UI, and `message` is meant to be shown to people. Every write must send the header `x-pahuna: 1` (CSRF protection).
 
@@ -98,6 +98,15 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `POST /auth/switch` | counter roles | `{ userId, pin }`; the old session ends |
 | `POST /auth/logout` | signed in | works even when view-only |
 | `GET /staff`, `POST /staff`, `POST /staff/:id/remove`, `POST /staff/:id/restore` | owner | Staff & access |
+| `GET /desk/rack` | desk roles | every room, its state tonight, the guest and the balance |
+| `POST /desk/walk-in` | desk roles | guest, **masked** ID, consent, stay, advance; 409 `room_taken` if someone was quicker |
+| `GET /desk/stays/:id` | desk roles | the folio: lines, nights still to post, the bill as planned and if leaving today |
+| `POST /desk/stays/:id/charges`, `…/payments`, `…/extend` | desk roles | extras (GST picked by the system), payments, one more night |
+| `POST /desk/lines/:id/reverse` | owner, manager | `{ reason }`; a mirror line, never an edit |
+| `POST /desk/stays/:id/checkout` | desk roles | `{ payments, billTo?, refundMode? }` → `{ documentId, number }`; 422 `balance_due` / `refund_due` |
+| `POST /desk/rooms/:id/clean`, `…/out-of-order` | desk roles | housekeeping status until the housekeeping app (S2) |
+| `GET /documents`, `GET /documents/:id`, `POST /documents/:id/printed` | billing roles | invoice list, one invoice as issued, print log (allowed when view-only) |
+| `GET /setup/rooms`, `POST /setup/room-types[/:id[/remove]]`, `POST /setup/rooms[/:id]`, `POST /setup/desk` | owner | Admin → Rooms & rates |
 
 Status codes: 401 signed out · 402 view-only (trial ended or account paused) · 403 plan/role/CSRF · 404 unknown address · 409 number already used · 410 invite expired · 422 invalid input · 429 locked.
 
@@ -109,6 +118,12 @@ Status codes: 401 signed out · 402 view-only (trial ended or account paused) ·
   - The API uses `pahuna_app`. It has no `DELETE` anywhere, can't change property identity, and can't bypass row-level security.
 - Every query for hotel data goes through `withTenant(db, propertyId, …)`. Without it, the app role sees no rows at all.
 - The audit log is append-only and hash-chained. Check it with `select verify_audit_chain('<property id>')`: `NULL` means intact, otherwise it returns the id of the first tampered row.
+- Money rules held by the database (migration 0006):
+  - `stay_no_double_booking`: one stay per room per night;
+  - `folio_line_one_room_night`: one charge per stay per night;
+  - folio lines, invoices and invoice lines are append-only;
+  - `doc_series`: gap-free invoice numbers per financial year (`nextDocSeq`).
+- Read `date` columns as `::text` and `bigint` money as text, then convert (`apps/api/src/desk/data.ts`). A JS `Date` at local midnight is the classic off-by-one-day bug.
 - Timestamps from raw `db.execute` come back as **text**. Compare times in SQL (`locked_until > now()`), or convert with `toDate()`. A test caught this bug once already.
 
 ## 6. Deploy (cloud, India VPS)

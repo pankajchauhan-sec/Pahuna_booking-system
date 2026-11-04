@@ -1,0 +1,79 @@
+/** The tapped room (design D3): who is in it, what they owe, and the one obvious next action for its state. */
+import { PLAN_NAMES } from '@pahuna/domain';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api } from '../api';
+import { fmtDay, inr } from '../format';
+import { Icon } from '../ui/Icon';
+import { Button, errText, Field, Input, Modal, Note } from '../ui/kit';
+import { STATE_ICON, type DeskView } from './Desk';
+import { typeName, type Rack } from './types';
+
+export function RoomDrawer({ rack, roomId, readOnly, onClose, onGo, onDone }: {
+  rack: Rack; roomId: string; readOnly: boolean; onClose: () => void; onGo: (v: DeskView) => void; onDone: (msg?: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language as 'en' | 'hi';
+  const x = rack.rooms.find(r => r.id === roomId), type = rack.types.find(ty => ty.id === x?.typeId);
+  const [ooo, setOoo] = useState(false), [reason, setReason] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  if (!x) return null;
+  const s = x.stay;
+
+  const post = async (url: string, body: unknown, msg: string) => {
+    setBusy(true); setErr('');
+    try { await api(url, { method: 'POST', body }); onDone(msg); onClose(); } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+  };
+  const nights = s ? Math.round((Date.parse(s.departure) - Date.parse(s.arrival)) / 86_400_000) : 0;
+
+  let actions: React.ReactNode;
+  if (readOnly) actions = s ? <Button kind="primary" icon="receipt" onClick={() => onGo({ kind: 'folio', stayId: s.id })}>{t('folio.open')}</Button> : null;
+  else if (x.state === 'dueout') actions = <>
+    <Button icon="receipt" onClick={() => onGo({ kind: 'folio', stayId: s!.id })}>{t('folio.open')}</Button>
+    <Button kind="primary" icon="out" onClick={() => onGo({ kind: 'checkout', stayId: s!.id })}>{t('desk.checkOut')}{s!.balancePaise > 0 ? ` · ${inr(s!.balancePaise)}` : ''}</Button></>;
+  else if (x.state === 'occ') actions = <>
+    <Button icon="plus" onClick={() => onGo({ kind: 'folio', stayId: s!.id, addCharge: true })}>{t('folio.addCharge')}</Button>
+    <Button icon="out" onClick={() => onGo({ kind: 'checkout', stayId: s!.id })}>{t('desk.checkOutEarly')}</Button>
+    <Button kind="primary" icon="receipt" onClick={() => onGo({ kind: 'folio', stayId: s!.id })}>{t('folio.open')}</Button></>;
+  else if (x.state === 'vac' || x.state === 'dirty') actions = <>
+    {x.state === 'dirty' && <Button icon="check" busy={busy} onClick={() => void post(`/desk/rooms/${x.id}/clean`, undefined, t('desk.cleaned', { room: x.number }))}>{t('desk.markClean')}</Button>}
+    <Button icon="wrench" onClick={() => setOoo(true)}>{t('desk.outOfOrder')}</Button>
+    <Button kind="primary" icon="user" onClick={() => onGo({ kind: 'checkin', roomId: x.id })}>{t('desk.walkIn')}</Button></>;
+  else if (x.state === 'ooo') actions = <Button kind="primary" icon="check" busy={busy} onClick={() => void post(`/desk/rooms/${x.id}/out-of-order`, { reason: null }, t('desk.backInService', { room: x.number }))}>{t('desk.backInServiceBtn')}</Button>;
+
+  return (
+    <Modal title={t('desk.room', { room: x.number })} sub={`${type ? typeName(type, lang) : ''}${x.floor ? ` · ${/^\d+$/.test(x.floor) ? t('desk.floor', { floor: x.floor }) : x.floor}` : ''}`} onClose={onClose} footer={actions}>
+      <div className="flex flex-col gap-5">
+        <span className={`s-${x.state} state-tag inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1 text-sm font-bold`}><Icon name={STATE_ICON[x.state]} size={15} />{t(`state.${x.state}`)}</span>
+        {err && <Note tone="danger">{err}</Note>}
+        {x.state === 'ooo' && <Note tone="warn" icon="wrench">{x.oooReason}</Note>}
+        {x.state === 'dirty' && <p className="text-muted">{t('desk.dirtyBody')}</p>}
+        {x.state === 'vac' && type && <p className="text-muted">{t('desk.readyBody')} {(['EP', 'CP', 'MAP'] as const).filter(p => type.rates[p] != null).map(p => `${PLAN_NAMES[p][lang]} ${inr(type.rates[p]!)}`).join(' · ')}</p>}
+
+        {s && <>
+          <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-[15px]">
+            <dt className="text-muted">{t('desk.guest')}</dt><dd><b>{s.guest.name}</b>{s.guest.city && <span className="text-muted"> · {s.guest.city}</span>}</dd>
+            {s.guest.phone && <><dt className="text-muted">{t('desk.phone')}</dt><dd className="num">{s.guest.phone.replace(/^(\d{5})/, '$1 ')}</dd></>}
+            <dt className="text-muted">{t('desk.stay')}</dt><dd>{fmtDay(s.arrival, lang)} → {fmtDay(s.departure, lang)} · {t('desk.nights', { count: nights })}</dd>
+            <dt className="text-muted">{t('desk.plan')}</dt><dd>{PLAN_NAMES[s.plan][lang]} · {t('desk.perNight', { amount: inr(s.ratePaise) })}</dd>
+            <dt className="text-muted">{t('desk.guests')}</dt><dd>{t('desk.adults', { count: s.adults })}{s.children ? `, ${t('desk.children', { count: s.children })}` : ''}</dd>
+            {s.guest.idMasked && <><dt className="text-muted">{t('desk.id')}</dt><dd className="num">{t(`id.${s.guest.idType}`)} {s.guest.idMasked}</dd></>}
+          </dl>
+          <div className="rounded-xl bg-surface-2 p-3.5">
+            <div className="flex justify-between py-0.5"><span>{t('folio.total')}</span><b className="num">{inr(s.totalPaise)}</b></div>
+            <div className="flex justify-between py-0.5"><span>{t('folio.paid')}</span><span className="num">{inr(s.paidPaise)}</span></div>
+            <div className="flex justify-between border-t border-line pt-1.5"><span>{t('folio.balance')}</span><b className={`num ${s.balancePaise > 0 ? 'text-red' : 'text-vac'}`}>{inr(s.balancePaise)}</b></div>
+          </div>
+          {!readOnly && <Button icon="plus" className="self-start" busy={busy} onClick={() => void post(`/desk/stays/${s.id}/extend`, { nights: 1 }, t('desk.extended', { room: x.number }))}>{t('desk.extend')}</Button>}
+        </>}
+
+        {ooo && (
+          <div className="flex flex-col gap-3 rounded-xl border border-line p-3.5">
+            <Field label={t('desk.oooReason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={120} placeholder={t('desk.oooPlaceholder')} />}</Field>
+            <div className="flex justify-end gap-2"><Button onClick={() => setOoo(false)}>{t('common.cancel')}</Button>
+              <Button kind="danger" busy={busy} disabled={reason.trim().length < 3} onClick={() => void post(`/desk/rooms/${x.id}/out-of-order`, { reason: reason.trim() }, t('desk.oooDone', { room: x.number }))}>{t('desk.outOfOrder')}</Button></div>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}

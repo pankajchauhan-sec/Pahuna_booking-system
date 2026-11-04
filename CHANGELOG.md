@@ -4,6 +4,61 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S1: front desk, folio, GST invoice)
+- 2026-11-04: **Room rack (Front desk home):**
+  - every room by floor in plain words with colour and icon: Ready, Occupied, Leaving today, Needs cleaning, Out of order;
+  - counts at the top that filter the rack, and tonight's occupancy;
+  - search by room, guest or phone;
+  - today's departures with what each guest still owes, and the rooms waiting for cleaning;
+  - keyboard: `/` search, `W` walk-in, a digit jumps to a room number;
+  - refreshes every 20 seconds (live updates come in S2).
+- 2026-11-04: **Room drawer:** guest, stay, plan and price, masked ID, the money so far, and the one obvious action for the room's state. Out of order with a reason, back in service, mark clean, one more night.
+- 2026-11-04: **Walk-in check-in on one screen, with a 60-second timer:**
+  - phone first: a returning guest is found and filled in;
+  - **Aadhaar is checked (Verhoeff) on the screen and masked at once.** Only `XXXX XXXX 1234` is kept in memory, sent and stored, and the database refuses anything else;
+  - passport, driving licence and voter ID keep their last 4 characters;
+  - nights, guests, meal plan with its price (a changed price is recorded), advance (full, 50% or none) by cash, card or UPI;
+  - **UPI QR with the amount filled in**, drawn on the PC, so it works offline;
+  - consent for the registration record, plus an optional, unticked marketing consent;
+  - the summary uses the same bill arithmetic as the server, so the total shown is the total charged.
+- 2026-11-04: **Folio:**
+  - every charge and payment in order, plus the nights still to post;
+  - add laundry, food to the room or an extra bed (GST is picked by the system, never by staff);
+  - take a payment;
+  - **lines are never edited.** A manager or the owner undoes a line with a reason, and both lines stay visible. Undoing a room night waives it.
+- 2026-11-04: **Checkout → GST invoice:**
+  - the bill if the guest leaves today: nights stayed, extras, GST;
+  - collect the balance, or give back an advance larger than the bill (recorded as a refund);
+  - optional company GSTIN, checked as you type. **A company from another state still gets CGST + SGST, and the screen and the invoice say why** (place of supply is the hotel);
+  - the invoice number comes from the financial-year series (`PR/26-27/0001`), with no gaps;
+  - the room goes to Needs cleaning.
+- 2026-11-04: **Invoice:**
+  - A4 tax invoice (or bill of supply for hotels without GST) and an 80 mm version;
+  - SAC, CGST/SGST per line, round off, the amount in words, and the payments;
+  - it opens centred. **Printing (button or Ctrl+P) outputs only the bill**, in its paper size;
+  - every print and reprint is recorded in the audit log;
+  - drawn only from a frozen copy stored at checkout, so a reprint years later is identical.
+- 2026-11-04: **Billing → Invoices:** today, 7 days, 30 days or any dates; the total billed and GST collected; open any invoice to reprint it.
+- 2026-11-04: **Admin → Rooms & rates** (the wizard's rooms and rates steps):
+  - room types in English and Hindi, guests per room, and a price per meal plan. The GST slab is shown under each price, with a warning above ₹7,500;
+  - **rooms added many at once ("101-108")**, and never deleted: a room taken out of use keeps its history;
+  - the desk's UPI ID and checkout time;
+  - a live preview of what a guest pays.
+- 2026-11-04: **Database rules (migration 0006), so no app bug can break them:**
+  - **a room can't be sold twice for the same night** (exclusion constraint), and a guest past their date still holds the room;
+  - **each night is charged once**, even if checkout and the night audit both try;
+  - folio lines, invoices and invoice lines can't be changed or deleted, even by the database owner;
+  - a reversal must mirror its line exactly, once;
+  - nothing can be added to a closed folio;
+  - **invoice numbers are gap-free under concurrent checkouts**, and a failed checkout gives its number back;
+  - a full Aadhaar number can't be stored;
+  - keys between hotel tables carry the property, so one hotel can't point at another hotel's rows.
+- 2026-11-04: **Demo data:** Hotel Pine Ridge has the prototype's 22 rooms in 4 types, 8 guests in house (3 leaving today), 3 rooms to clean and room 306 out of order. Ganga View and Himalayan Nest have rooms too. An existing development database gets them on the next `pnpm dev`.
+- 2026-11-04: **Tests: 244 in total, all passing.**
+  - The S1 demo story end to end over HTTP: walk-in at ₹3,900 → laundry → checkout with a Delhi GSTIN → `PR/26-27/0001` with CGST + SGST and the reason.
+  - Also: 18% above ₹7,500, the bill of supply, refunds, nights already posted, view-only after the trial, other hotels, plans and roles, and rooms setup.
+- 2026-11-04: Module screens load when first opened, so sign-in stays small on slow connections.
+
 ### Added (developer experience)
 - 2026-11-04: **`npx pnpm@10.34.9 dev` runs everything in one terminal:**
   - the database (falls back to a free port when Windows reserves 54329);

@@ -24,7 +24,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const qc = useQueryClient(), nav = useNavigate(), toast = useToast(), loc = useLocation();
   const items = navFor(me), here = areaOfPath(loc.pathname);
   const lang = i18n.language as 'en' | 'hi', local = me.property.mode === 'local';
-  const title = here ? t(here.area === 'admin' ? 'nav.staff' : `nav.${here.area}`) : '';
+  const title = here ? t(`nav.${here.area}`) : '';
 
   const signOut = async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => {});
