@@ -17,7 +17,7 @@ export function RoomDrawer({ rack, roomId, readOnly, onClose, onGo, onDone }: {
   const x = rack.rooms.find(r => r.id === roomId), type = rack.types.find(ty => ty.id === x?.typeId);
   const [ooo, setOoo] = useState(false), [reason, setReason] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   if (!x) return null;
-  const s = x.stay;
+  const s = x.stay, a = x.arriving;
 
   const post = async (url: string, body: unknown, msg: string) => {
     setBusy(true); setErr('');
@@ -34,6 +34,7 @@ export function RoomDrawer({ rack, roomId, readOnly, onClose, onGo, onDone }: {
     <Button icon="plus" onClick={() => onGo({ kind: 'folio', stayId: s!.id, addCharge: true })}>{t('folio.addCharge')}</Button>
     <Button icon="out" onClick={() => onGo({ kind: 'checkout', stayId: s!.id })}>{t('desk.checkOutEarly')}</Button>
     <Button kind="primary" icon="receipt" onClick={() => onGo({ kind: 'folio', stayId: s!.id })}>{t('folio.open')}</Button></>;
+  else if (x.state === 'arr' && a) actions = <Button kind="primary" icon="key" onClick={() => onGo({ kind: 'checkin', roomId: x.id, arrival: a })}>{t('desk.checkIn')}</Button>;
   else if (x.state === 'vac' || x.state === 'dirty') actions = <>
     {x.state === 'dirty' && <Button icon="check" busy={busy} onClick={() => void post(`/desk/rooms/${x.id}/clean`, undefined, t('desk.cleaned', { room: x.number }))}>{t('desk.markClean')}</Button>}
     <Button icon="wrench" onClick={() => setOoo(true)}>{t('desk.outOfOrder')}</Button>
@@ -47,6 +48,14 @@ export function RoomDrawer({ rack, roomId, readOnly, onClose, onGo, onDone }: {
         {err && <Note tone="danger">{err}</Note>}
         {x.state === 'ooo' && <Note tone="warn" icon="wrench">{x.oooReason}</Note>}
         {x.state === 'dirty' && <p className="text-muted">{t('desk.dirtyBody')}</p>}
+        {a && <div className="rounded-xl border border-line p-3.5">
+          <p className="text-sm font-semibold text-muted">{t('desk.bookedFor', { ref: a.ref })}</p>
+          <p className="text-lg font-bold">{a.guest.name}</p>
+          <p className="text-sm">{fmtDay(a.arrival, lang)} → {fmtDay(a.departure, lang)} · {PLAN_NAMES[a.plan][lang]} · {t('desk.perNight', { amount: inr(a.ratePaise) })}</p>
+          {a.paidPaise > 0 && <p className="text-sm text-vac">{t('desk.paidAmount', { amount: inr(a.paidPaise) })}</p>}
+          {a.note && <p className="mt-1 text-sm text-muted">“{a.note}”</p>}
+          {x.hk === 'dirty' && <div className="mt-2"><Note tone="warn">{t('checkin.dirty')}</Note></div>}
+        </div>}
         {x.state === 'vac' && type && <p className="text-muted">{t('desk.readyBody')} {(['EP', 'CP', 'MAP'] as const).filter(p => type.rates[p] != null).map(p => `${PLAN_NAMES[p][lang]} ${inr(type.rates[p]!)}`).join(' · ')}</p>}
 
         {s && <>

@@ -51,7 +51,7 @@ describe('the rack', () => {
     expect(r.today).toBe(today);
     expect(r.rooms).toHaveLength(22);
     const count = (s: string) => r.rooms.filter((x: { state: string }) => x.state === s).length;
-    expect([count('occ'), count('dueout'), count('dirty'), count('ooo'), count('vac')]).toEqual([5, 3, 3, 1, 10]);
+    expect([count('occ'), count('dueout'), count('dirty'), count('ooo'), count('arr'), count('vac')]).toEqual([5, 3, 3, 1, 1, 9]); // 203: Kavya's booking arrives today
     const r102 = r.rooms.find((x: { number: string }) => x.number === '102');
     // Anjali: 2 nights with breakfast at ₹3,200 + 5% = ₹6,720; ₹3,000 paid.
     expect(r102.stay).toMatchObject({ guest: { name: 'Anjali Rawat', idMasked: 'XXXX XXXX 2345' }, plan: 'CP', totalPaise: 672_000, paidPaise: 300_000, balancePaise: 372_000 });
@@ -91,7 +91,8 @@ describe('walk-in check-in', () => {
     const ids = (await owner.db.execute(sql`select masked_number, verified from id_document where masked_number like '%0124'`)).rows;
     expect(ids).toEqual([{ masked_number: 'XXXX XXXX 0124', verified: true }]);
     const all = JSON.stringify((await owner.db.execute(sql`select * from audit_event`)).rows) + JSON.stringify((await owner.db.execute(sql`select * from id_document`)).rows);
-    expect(all).not.toMatch(/\d{12}/);
+    // Record ids (UUIDs) can contain 12 digits in a row by chance; take them out, then no 12-digit number may remain.
+    expect(all.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '')).not.toMatch(/\d{12}/);
   });
 
   it('adds laundry; only a manager can undo it', async () => {

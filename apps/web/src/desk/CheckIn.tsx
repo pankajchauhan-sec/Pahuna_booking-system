@@ -4,7 +4,7 @@
  * memory and sent. The summary uses the same bill arithmetic as the server, so the total shown is the total charged.
  */
 import {
-  addDays, billFor, isValidAadhaar, maskIdNumber, MEAL_PLANS, nightsOf, normaliseMobile, PAY_MODES, PLAN_CHARGE, PLAN_NAMES, roomLineText, upiLink,
+  addDays, billFor, daysBetween, isValidAadhaar, maskIdNumber, MEAL_PLANS, nightsOf, normaliseMobile, PAY_MODES, PLAN_CHARGE, PLAN_NAMES, roomLineText, upiLink,
   type IdType, type MealPlan, type PayMode,
 } from '@pahuna/domain';
 import { useQuery } from '@tanstack/react-query';
@@ -15,32 +15,39 @@ import { fmtDayW, inr, inr2 } from '../format';
 import { Icon } from '../ui/Icon';
 import { Button, Chip, errText, Field, Input, Note, Seg, Stepper } from '../ui/kit';
 import { Qr } from '../ui/Qr';
-import { typeName, type Rack } from './types';
+import { typeName, type Rack, type StayFacts } from './types';
 
 type Advance = 'full' | 'half' | 'none';
 const ID_TYPES: IdType[] = ['aadhaar', 'passport', 'driving_licence', 'voter_id'];
 
-export function CheckIn({ rack, roomId, onClose, onFolio }: { rack: Rack; roomId: string | null; onClose: () => void; onFolio: (stayId: string) => void }) {
+/**
+ * `arrival`: a guest who booked. Name, phone, nights, meal plan and price come from the booking and can't change here;
+ * the room can be any free room of the booked type; what they paid with the booking counts towards the bill.
+ */
+export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rack; roomId: string | null; arrival?: StayFacts | null; onClose: () => void; onFolio: (stayId: string) => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'en' | 'hi';
-  const free = rack.rooms.filter(r => r.state === 'vac' || r.state === 'dirty');
-  const [room, setRoom] = useState(roomId ?? free[0]?.id ?? '');
+  const free = rack.rooms.filter(r => arrival
+    ? r.typeId === arrival.typeId && (r.state === 'vac' || r.state === 'dirty' || r.arriving?.id === arrival.id)
+    : r.state === 'vac' || r.state === 'dirty');
+  const [room, setRoom] = useState(arrival?.roomId ?? roomId ?? free[0]?.id ?? '');
   const x = rack.rooms.find(r => r.id === room), type = rack.types.find(ty => ty.id === x?.typeId);
   const plans = MEAL_PLANS.filter(p => type?.rates[p] != null);
 
-  const [phone, setPhone] = useState(''), [name, setName] = useState(''), [city, setCity] = useState('');
+  const [phone, setPhone] = useState(arrival?.guest.phone ?? ''), [name, setName] = useState(arrival?.guest.name ?? ''), [city, setCity] = useState(arrival?.guest.city ?? '');
   const [idType, setIdType] = useState<IdType>('aadhaar'), [idRaw, setIdRaw] = useState(''), [masked, setMasked] = useState(''), [idBad, setIdBad] = useState(false);
-  const [nights, setNights] = useState(1), [adults, setAdults] = useState(2), [children, setChildren] = useState(0);
-  const [plan, setPlan] = useState<MealPlan>(plans.includes('CP') ? 'CP' : 'EP');
-  const [advance, setAdvance] = useState<Advance>('half'), [mode, setMode] = useState<PayMode>('upi');
+  const [nights, setNights] = useState(arrival ? Math.max(1, daysBetween(rack.today, arrival.departure)) : 1);
+  const [adults, setAdults] = useState(arrival?.adults ?? 2), [children, setChildren] = useState(arrival?.children ?? 0);
+  const [plan, setPlan] = useState<MealPlan>(arrival?.plan ?? (plans.includes('CP') ? 'CP' : 'EP'));
+  const [advance, setAdvance] = useState<Advance>(arrival ? 'none' : 'half'), [mode, setMode] = useState<PayMode>('upi');
   const [consent, setConsent] = useState(false), [marketing, setMarketing] = useState(false);
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState<{ stayId: string; secs: number } | null>(null);
   const t0 = useRef(Date.now()), [now, setNow] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(i); }, []);
 
   // A new room or plan brings its own price; the person can still change it.
-  const listRate = type?.rates[plan] ?? null;
-  useEffect(() => { if (type && type.rates[plan] == null) setPlan('EP'); }, [type, plan]);
+  const listRate = arrival ? arrival.ratePaise : type?.rates[plan] ?? null;
+  useEffect(() => { if (!arrival && type && type.rates[plan] == null) setPlan('EP'); }, [arrival, type, plan]);
 
   const mobile = normaliseMobile(phone);
   const returning = useQuery({ queryKey: ['guest', mobile], enabled: !!mobile, staleTime: 60_000,
@@ -68,8 +75,9 @@ export function CheckIn({ rack, roomId, onClose, onFolio }: { rack: Rack; roomId
     return billFor(nightsOf(today, departure).map(d => ({ kind: 'charge' as const, chargeCode: PLAN_CHARGE[plan], description: roomLineText(stay), businessDate: d,
       quantity: 1, unitPaise: ratePaise, amountPaise: ratePaise, payMode: null, reversesId: null })), { stateCode: '05', regime: rack.regime, specifiedPremises: false });
   }, [x, type, ratePaise, plan, today, departure, rack.regime]);
-  const total = bill?.tax.totals.grandTotalPaise ?? 0;
-  const advancePaise = advance === 'full' ? total : advance === 'half' ? Math.round(total / 2 / 100) * 100 : 0;
+  const paidBefore = arrival?.paidPaise ?? 0;
+  const total = bill?.tax.totals.grandTotalPaise ?? 0, due = Math.max(0, total - paidBefore);
+  const advancePaise = advance === 'full' ? due : advance === 'half' ? Math.round(due / 2 / 100) * 100 : 0;
   const gstRate = bill?.lines[0]?.rateBp;
 
   const missing = [
@@ -83,9 +91,13 @@ export function CheckIn({ rack, roomId, onClose, onFolio }: { rack: Rack; roomId
     if (missing.length || !x || busy) return;
     setBusy(true); setErr('');
     try {
-      const r = await api<{ stayId: string }>('/desk/walk-in', { method: 'POST', body: {
-        roomId: x.id, guest: { name: name.trim(), phone: mobile, city: city.trim() }, idProof: { type: idType, masked: idMasked },
-        nights, adults, children, plan, advance: advancePaise > 0 ? { mode, amountPaise: advancePaise } : null, consent: { registration: true, marketing } } });
+      const pay = advancePaise > 0 ? { mode, amountPaise: advancePaise } : null, consentBody = { registration: true, marketing };
+      const r = arrival
+        ? await api<{ stayId: string }>(`/desk/stays/${arrival.id}/check-in`, { method: 'POST', body: {
+          roomId: x.id, guest: { name: name.trim(), city: city.trim() }, idProof: { type: idType, masked: idMasked }, adults, children, advance: pay, consent: consentBody } })
+        : await api<{ stayId: string }>('/desk/walk-in', { method: 'POST', body: {
+          roomId: x.id, guest: { name: name.trim(), phone: mobile, city: city.trim() }, idProof: { type: idType, masked: idMasked },
+          nights, adults, children, plan, advance: pay, consent: consentBody } });
       setDone({ stayId: r.stayId, secs: Math.round((Date.now() - t0.current) / 1000) });
     } catch (e) { setErr(e instanceof ApiError ? e.message : errText(e)); } finally { setBusy(false); }
   };
@@ -99,7 +111,7 @@ export function CheckIn({ rack, roomId, onClose, onFolio }: { rack: Rack; roomId
       onKeyDown={e => { if (e.key === 'Escape') onClose(); if (e.key === 'Enter' && !done && (e.target as HTMLElement).tagName !== 'BUTTON') { e.preventDefault(); void submit(); } }}>
       <div className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3">
         <button type="button" onClick={onClose} className="grid size-10 place-items-center rounded-lg hover:bg-surface-2" aria-label={t('common.cancel')}><Icon name="x" /></button>
-        <h2 className="flex-1 truncate text-lg font-bold">{t('checkin.title')}{x && <> · {t('desk.room', { room: x.number })} <span className="text-sm font-medium text-muted">{type && typeName(type, lang)}</span></>}</h2>
+        <h2 className="flex-1 truncate text-lg font-bold">{arrival ? t('checkin.titleArrival', { ref: arrival.ref }) : t('checkin.title')}{x && <> · {t('desk.room', { room: x.number })} <span className="text-sm font-medium text-muted">{type && typeName(type, lang)}</span></>}</h2>
         <span className="text-sm text-muted max-sm:hidden">{t('checkin.target')}</span>{timer}
       </div>
 
@@ -122,7 +134,7 @@ export function CheckIn({ rack, roomId, onClose, onFolio }: { rack: Rack; roomId
 
               <Section n={1} done={!!mobile && name.trim().length > 1} title={t('desk.guest')}>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label={t('checkin.phone')} hint={t('checkin.phoneHint')}>{(id, d) => <Input id={id} autoFocus aria-describedby={d} value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" autoComplete="off" placeholder="98370 12345" className="num" />}</Field>
+                  <Field label={t('checkin.phone')} hint={t('checkin.phoneHint')}>{(id, d) => <Input id={id} autoFocus={!arrival} disabled={!!arrival} aria-describedby={d} value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" autoComplete="off" placeholder="98370 12345" className="num" />}</Field>
                   <Field label={t('checkin.name')}>{id => <Input id={id} value={name} onChange={e => setName(e.target.value)} autoComplete="off" maxLength={80} />}</Field>
                   <Field label={t('checkin.city')}>{id => <Input id={id} value={city} onChange={e => setCity(e.target.value)} autoComplete="off" maxLength={60} />}</Field>
                 </div>
@@ -150,16 +162,17 @@ export function CheckIn({ rack, roomId, onClose, onFolio }: { rack: Rack; roomId
                     <select id={id} value={room} onChange={e => setRoom(e.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-3">
                       {free.map(r => { const ty = rack.types.find(z => z.id === r.typeId); return <option key={r.id} value={r.id}>{r.number} · {ty ? typeName(ty, lang) : ''}{r.state === 'dirty' ? ` (${t('state.dirty')})` : ''}</option>; })}
                     </select>)}</Field>}
-                  <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('checkin.nights')}</span><Stepper label={t('checkin.nights')} value={nights} min={1} max={30} onChange={setNights} /></div>
+                  {arrival ? <p className="pb-2.5 text-sm"><span className="text-muted">{t('checkin.nights')}:</span> <b>{nights}</b></p>
+                    : <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('checkin.nights')}</span><Stepper label={t('checkin.nights')} value={nights} min={1} max={30} onChange={setNights} /></div>}
                   <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('checkin.adults')}</span><Stepper label={t('checkin.adults')} value={adults} min={1} max={12} onChange={setAdults} /></div>
                   <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('checkin.children')}</span><Stepper label={t('checkin.children')} value={children} min={0} max={12} onChange={setChildren} /></div>
                   <p className="pb-2.5 text-sm text-muted">{t('checkin.checkout')}: <b className="text-ink">{fmtDayW(departure, lang)}</b></p>
                 </div>
                 {type && adults + children > type.maxGuests && <div className="mt-3"><Note tone="warn">{t('checkin.overCapacity', { max: type.maxGuests })}</Note></div>}
-                <div className="mt-4 flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('checkin.plan')}</span>
-                  <div className="flex flex-wrap gap-2">{plans.map(p => <Chip key={p} on={plan === p} onClick={() => setPlan(p)}>{PLAN_NAMES[p][lang]} <small className="font-medium text-muted">{inr(type!.rates[p]!)}</small></Chip>)}</div></div>
+                {!arrival && <div className="mt-4 flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('checkin.plan')}</span>
+                  <div className="flex flex-wrap gap-2">{plans.map(p => <Chip key={p} on={plan === p} onClick={() => setPlan(p)}>{PLAN_NAMES[p][lang]} <small className="font-medium text-muted">{inr(type!.rates[p]!)}</small></Chip>)}</div></div>}
                 {listRate != null && <p className="mt-4 flex items-center gap-2 text-sm text-muted"><Icon name="lock" size={15} />
-                  <span>{t('checkin.price')}: <b className="num text-ink">{inr(listRate)}</b> · {t('checkin.priceFixed')}</span></p>}
+                  <span>{arrival && <>{PLAN_NAMES[plan][lang]} · </>}{t('checkin.price')}: <b className="num text-ink">{inr(listRate)}</b> · {t(arrival ? 'checkin.asBooked' : 'checkin.priceFixed')}</span></p>}
               </Section>
 
               <Section n={4} done title={t('checkin.advance')}>
@@ -184,8 +197,9 @@ export function CheckIn({ rack, roomId, onClose, onFolio }: { rack: Rack; roomId
                 {bill.tax.totals.roundOffPaise !== 0 && <Line l={t('folio.roundOff')} v={inr2(bill.tax.totals.roundOffPaise)} />}
                 <div className="my-1.5 border-t border-line" />
                 <Line l={<b>{t('folio.total')}</b>} v={<b>{inr(total)}</b>} />
+                {paidBefore > 0 && <Line l={t('checkin.paidBefore')} v={`− ${inr(paidBefore)}`} />}
                 <Line l={`${t('checkin.advanceNow')} · ${t(`pay.${mode}`)}`} v={inr(advancePaise)} />
-                <Line l={t('checkin.stillToCollect')} v={<b className={total - advancePaise ? 'text-due' : 'text-vac'}>{inr(total - advancePaise)}</b>} />
+                <Line l={t('checkin.stillToCollect')} v={<b className={due - advancePaise > 0 ? 'text-due' : 'text-vac'}>{inr(Math.max(0, due - advancePaise))}</b>} />
               </>}
               {err && <div className="mt-3"><Note tone="danger">{err}</Note></div>}
               <Button kind="primary" icon="key" className="mt-4 w-full !min-h-12 text-base" busy={busy} disabled={missing.length > 0} onClick={() => void submit()}>

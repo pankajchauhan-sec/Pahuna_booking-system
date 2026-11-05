@@ -3,6 +3,7 @@ import { hash } from '@node-rs/argon2';
 import { formatKey, generateKey, keyBody, trialEnd } from '@pahuna/domain';
 import { createHash, randomBytes } from 'node:crypto';
 import pg from 'pg';
+import { seedBookings } from './seed-bookings.js';
 import { seedFrontDesk } from './seed-desk.js';
 
 export const DEMO_PASSWORD = 'Pahuna@2026';
@@ -17,6 +18,7 @@ export async function seedDemo(ownerUrl: string, now = new Date()): Promise<Seed
     const already = await c.query(`SELECT slug, id FROM property WHERE slug IN ('pineridge', 'gangaview', 'doondhaba', 'himalayannest')`);
     if (already.rowCount) { // already seeded: only add what newer releases brought (each step skips itself when done)
       await seedFrontDesk(c, now);
+      await seedBookings(c, now);
       return { properties: Object.fromEntries(already.rows.map(r => [r.slug, r.id])), activationKeys: {} };
     }
     await c.query('BEGIN');
@@ -60,6 +62,7 @@ export async function seedDemo(ownerUrl: string, now = new Date()): Promise<Seed
     await c.query(`INSERT INTO app_user (property_id, name, mobile, role, status, removed_at, removed_reason) VALUES ($1,'Gopal Singh','9837010099','captain','removed', now() - interval '18 days', 'left')`, [ids.pineridge]);
     await c.query('COMMIT');
     await seedFrontDesk(c, now);
+    await seedBookings(c, now);
     return { properties: ids, activationKeys: keys };
   } catch (e) { await c.query('ROLLBACK'); throw e; } finally { await c.end(); }
 }

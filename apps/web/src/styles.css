@@ -103,6 +103,8 @@ button { font: inherit; }
 .state-text { color: var(--c); }
 .state-dot { background: var(--c); }
 .state-tag { background: var(--cs); color: var(--c); }
+/* A hold on the tape chart: striped, dashed, so it never reads as a sold room. */
+.tape-hold { background: repeating-linear-gradient(135deg, var(--arr-soft) 0 6px, var(--surface) 6px 12px); border: 1px dashed var(--arr); }
 @keyframes flash { from { box-shadow: 0 0 0 4px var(--brand); } }
 .flash { animation: flash 1.4s ease-out; }
 

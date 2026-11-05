@@ -27,7 +27,7 @@ packages/db       PostgreSQL 16: SQL migrations with row-level security, hash-ch
 apps/api          SHARED SERVER (cloud + offline). NestJS on Fastify: property from the web address, sessions,
                   sign-in, invites, PIN switch, Staff & access, plan/role/trial guards, licence activation
 apps/offline      OFFLINE EDITION ONLY: activation, signed licence, local PostgreSQL + the same API, backups, pahuna.exe
-apps/web          THE APP (cloud + offline): sign-in, shell, room rack, walk-in check-in, folio, checkout → GST invoice, billing, Rooms & rates, Staff & access
+apps/web          THE APP (cloud + offline): sign-in, shell, room rack, bookings calendar, walk-in and booked check-in, folio, checkout → GST invoice, billing, Rooms & rates, Staff & access
 apps/site         pahuna.cynatech.in: product site, public demo (/demo/?tour), purchase enquiry form
 infra/            CLOUD ONLY: Dockerfile, docker-compose, Caddy (wildcard HTTPS + the product site)
 ```
@@ -38,7 +38,7 @@ Quick start (Windows, macOS or Linux; Node 22; no Docker needed). Details are in
 
 ```bash
 npx pnpm@10.34.9 install && npx pnpm@10.34.9 -r build
-npx pnpm@10.34.9 -r test          # 245 tests: GST table, real-Postgres isolation, API and offline edition end to end
+npx pnpm@10.34.9 -r test          # 265 tests: GST table, real-Postgres isolation, API and offline edition end to end
 npx pnpm@10.34.9 db:up            # PostgreSQL 16 on :54329 (leave running)
 ```
 

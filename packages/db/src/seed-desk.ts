@@ -56,6 +56,10 @@ const DESKS: Record<string, DemoDesk> = {
   },
 };
 
+/** Booking numbers, the same counter the API uses (property_counter). */
+export const nextRef = async (c: pg.Client, propertyId: string) => (await c.query<{ n: number }>(`INSERT INTO property_counter (property_id, name, next_value)
+  VALUES ($1, 'booking', 1002) ON CONFLICT (property_id, name) DO UPDATE SET next_value = property_counter.next_value + 1 RETURNING next_value - 1 AS n`, [propertyId])).rows[0]!.n;
+
 export async function seedFrontDesk(c: pg.Client, now = new Date()): Promise<void> {
   const today = istDate(now);
   for (const [slug, d] of Object.entries(DESKS)) {
@@ -88,11 +92,11 @@ export async function seedFrontDesk(c: pg.Client, now = new Date()): Promise<voi
         await c.query(`INSERT INTO id_document (property_id, guest_id, doc_type, masked_number, verified, created_by) VALUES ($1,$2,'aadhaar',$3,true,$4)`,
           [p.id, guest, `XXXX XXXX ${g.phone.slice(-4)}`, staff]);
         await c.query(`INSERT INTO consent (property_id, guest_id, purpose, granted, text_version, method, recorded_by) VALUES ($1,$2,'registration',true,'2026-11-v1','staff_attested',$3)`, [p.id, guest, staff]);
-        const booking = (await c.query<{ id: string }>(`INSERT INTO booking (property_id, guest_id, source, status, created_by) VALUES ($1,$2,'walk_in','in_house',$3) RETURNING id`, [p.id, guest, staff])).rows[0]!.id;
+        const booking = (await c.query<{ id: string }>(`INSERT INTO booking (property_id, guest_id, source, status, created_by, ref) VALUES ($1,$2,'walk_in','in_house',$3,$4) RETURNING id`, [p.id, guest, staff, await nextRef(c, p.id)])).rows[0]!.id;
         const checkedIn = new Date(Date.parse(`${arrival}T13:30:00+05:30`));
         const stay = (await c.query<{ id: string }>(`INSERT INTO stay (property_id, booking_id, room_id, room_type_id, arrival, departure, status, plan, rate_paise, adults, checked_in_at, checked_in_by)
           VALUES ($1,$2,$3,$4,$5,$6,'in_house',$7,$8,$9,$10,$11) RETURNING id`, [p.id, booking, roomId[g.room], typeId[type], arrival, departure, g.plan, rate, g.adults, checkedIn, staff])).rows[0]!.id;
-        const folio = (await c.query<{ id: string }>(`INSERT INTO folio (property_id, booking_id) VALUES ($1,$2) RETURNING id`, [p.id, booking])).rows[0]!.id;
+        const folio = (await c.query<{ id: string }>(`INSERT INTO folio (property_id, booking_id, stay_id) VALUES ($1,$2,$3) RETURNING id`, [p.id, booking, stay])).rows[0]!.id;
         const line = (kind: string, code: string | null, text: string, date: string, qty: number, unit: number, mode: string | null, source: string) =>
           c.query(`INSERT INTO folio_line (property_id, folio_id, stay_id, kind, charge_code, description, business_date, quantity, unit_paise, amount_paise, pay_mode, source, created_by)
             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, [p.id, folio, stay, kind, code, text, date, qty, unit, qty * unit, mode, source, staff]);

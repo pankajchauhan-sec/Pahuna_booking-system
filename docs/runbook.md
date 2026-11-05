@@ -105,6 +105,10 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `POST /desk/lines/:id/reverse` | owner, manager | `{ reason }`; a mirror line, never an edit |
 | `POST /desk/stays/:id/checkout` | desk roles | `{ payments, billTo?, refundMode? }` → `{ documentId, number }`; 422 `balance_due` / `refund_due` |
 | `POST /desk/rooms/:id/clean`, `…/out-of-order` | desk roles | housekeeping status until the housekeeping app (S2) |
+| `GET /bookings/tape?from&days`, `GET /bookings/availability?arrival&nights` | booking roles | the tape chart; rooms free per type |
+| `POST /bookings`, `GET /bookings/:id` | booking roles | new booking or hold (`holdHours`); 409 `sold_out` with how many are free |
+| `POST /bookings/stays/:id/room`, `…/dates`, `POST /bookings/:id/confirm`, `…/cancel` | booking roles | choose the room, new dates, confirm a hold, cancel or no-show (`refundMode` when an advance was paid) |
+| `POST /desk/stays/:id/check-in` | desk roles | a booked guest arrives: room, masked ID, consent, more advance |
 | `GET /documents`, `GET /documents/:id`, `POST /documents/:id/printed` | billing roles | invoice list, one invoice as issued, print log (allowed when view-only) |
 | `GET /setup/rooms`, `POST /setup/room-types[/:id[/remove]]`, `POST /setup/rooms[/:id]`, `POST /setup/desk` | owner | Admin → Rooms & rates |
 
@@ -123,6 +127,7 @@ Status codes: 401 signed out · 402 view-only (trial ended or account paused) ·
   - `folio_line_one_room_night`: one charge per stay per night;
   - folio lines, invoices and invoice lines are append-only;
   - `doc_series`: gap-free invoice numbers per financial year (`nextDocSeq`).
+- **Selling a room type:** lock the type first (`lockTypes`), then count (`freeNights`), then write, all in one transaction (`apps/api/src/bookings/inventory.ts`). Skipping the lock lets two desks sell the last room.
 - Read `date` columns as `::text` and `bigint` money as text, then convert (`apps/api/src/desk/data.ts`). A JS `Date` at local midnight is the classic off-by-one-day bug.
 - Timestamps from raw `db.execute` come back as **text**. Compare times in SQL (`locked_until > now()`), or convert with `toDate()`. A test caught this bug once already.
 

@@ -7,7 +7,7 @@ import type { RoomState } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { api, type Me } from '../api';
 import { InvoiceView } from '../docs/InvoiceView';
 import { fmtDay, inr } from '../format';
@@ -17,11 +17,11 @@ import { CheckIn } from './CheckIn';
 import { Checkout } from './Checkout';
 import { FolioView } from './FolioView';
 import { RoomDrawer } from './RoomDrawer';
-import { typeName, type Rack, type RackRoom } from './types';
+import { typeName, type Rack, type RackRoom, type StayFacts } from './types';
 
 export const STATE_ICON: Record<RoomState, IconName> = { vac: 'check', occ: 'user', dueout: 'out', arr: 'in', dirty: 'sparkle', ooo: 'wrench' };
 type Filter = RoomState | 'all' | 'free';
-export type DeskView = { kind: 'room'; roomId: string } | { kind: 'checkin'; roomId: string | null } | { kind: 'folio'; stayId: string; addCharge?: boolean }
+export type DeskView = { kind: 'room'; roomId: string } | { kind: 'checkin'; roomId: string | null; arrival?: StayFacts } | { kind: 'folio'; stayId: string; addCharge?: boolean }
   | { kind: 'checkout'; stayId: string } | { kind: 'invoice'; documentId: string } | null;
 
 export const useRack = () => useQuery({ queryKey: ['rack'], queryFn: () => api<Rack>('/desk/rack'), refetchInterval: 20_000 });
@@ -31,7 +31,7 @@ export function Desk({ me }: { me: Me }) {
   const lang = i18n.language;
   const rack = useRack(), qc = useQueryClient(), toast = useToast();
   const [filter, setFilter] = useState<Filter>('all'), [q, setQ] = useState(''), [view, setView] = useState<DeskView>(null);
-  const search = useRef<HTMLInputElement>(null);
+  const search = useRef<HTMLInputElement>(null), nav = useNavigate();
   const readOnly = me.access.mode === 'read_only';
   const refresh = () => qc.invalidateQueries({ queryKey: ['rack'] });
 
@@ -42,16 +42,17 @@ export function Desk({ me }: { me: Me }) {
       if (view || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
       if (e.key === '/') { e.preventDefault(); search.current?.focus(); }
       else if (e.key.toLowerCase() === 'w' && !readOnly) { e.preventDefault(); setView({ kind: 'checkin', roomId: firstFree?.id ?? null }); }
+      else if (e.key.toLowerCase() === 'n' && !readOnly) { e.preventDefault(); void nav('/bookings?new=1'); }
       else if (/^\d$/.test(e.key)) { e.preventDefault(); setQ(e.key); search.current?.focus(); }
     };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
-  }, [view, readOnly, firstFree]);
+  }, [view, readOnly, firstFree, nav]);
 
   const count = useMemo(() => {
     const c = (s: RoomState) => rooms.filter(r => r.state === s).length;
-    return { occ: c('occ'), dueout: c('dueout'), dirty: c('dirty'), ooo: c('ooo'), vac: c('vac'), free: c('vac') + c('dirty') };
-  }, [rooms]);
+    return { arr: rack.data?.arrivals.length ?? 0, occ: c('occ'), dueout: c('dueout'), dirty: c('dirty'), ooo: c('ooo'), vac: c('vac'), free: c('vac') + c('dirty') };
+  }, [rooms, rack.data]);
   const floors = useMemo(() => [...new Set(rooms.map(r => r.floor))], [rooms]);
 
   if (rack.isPending) return <p className="text-muted">{t('common.loading')}</p>;
@@ -64,7 +65,7 @@ export function Desk({ me }: { me: Me }) {
   const matches = (x: RackRoom) => !needle || x.number.toLowerCase().includes(needle) || !!x.stay && (x.stay.guest.name.toLowerCase().includes(needle) || (x.stay.guest.phone ?? '').includes(needle.replace(/\s/g, '')));
   const inFilter = (x: RackRoom) => filter === 'all' || x.state === filter || (filter === 'free' && (x.state === 'vac' || x.state === 'dirty'));
   const leaving = rooms.filter(x => x.state === 'dueout'), dirty = rooms.filter(x => x.state === 'dirty');
-  const chips: [Exclude<Filter, 'all'>, string, number][] = [['dueout', t('state.dueout'), count.dueout], ['occ', t('state.occ'), count.occ], ['dirty', t('state.dirty'), count.dirty], ['ooo', t('state.ooo'), count.ooo], ['free', t('desk.freeTonight'), count.free]];
+  const chips: [Exclude<Filter, 'all'>, string, number][] = [['arr', t('state.arr'), count.arr], ['dueout', t('state.dueout'), count.dueout], ['occ', t('state.occ'), count.occ], ['dirty', t('state.dirty'), count.dirty], ['ooo', t('state.ooo'), count.ooo], ['free', t('desk.freeTonight'), count.free]];
   const exact = rooms.find(x => x.number.toLowerCase() === needle);
 
   const markClean = async (x: RackRoom) => {
@@ -75,11 +76,13 @@ export function Desk({ me }: { me: Me }) {
 
   return (
     <div className="mx-auto max-w-[1500px]">
-      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7">
         <Kpi on={filter === 'all'} onClick={() => setFilter('all')} label={t('desk.allRooms')} value={rooms.length} sub={t('desk.soldTonight', { sold, total: sellable })} />
         {chips.map(([k, label, n]) => <Kpi key={k} on={filter === k} state={k === 'free' ? 'vac' : k} onClick={() => setFilter(filter === k ? 'all' : k)} label={label} value={n} />)}
       </div>
 
+      <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><span className="font-semibold text-muted">{t('desk.freeByType')}:</span>
+        {r.types.map(ty => <span key={ty.id} className="num">{typeName(ty, lang)} <b className={(r.freeTonight[ty.id] ?? 0) > 0 ? 'text-vac' : 'text-red'}>{r.freeTonight[ty.id] ?? 0}</b></span>)}</p>
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <label className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[10px] border border-line bg-surface px-3 focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15 sm:w-auto sm:max-w-md sm:flex-1">
           <Icon name="search" size={18} className="text-muted" />
@@ -118,6 +121,17 @@ export function Desk({ me }: { me: Me }) {
           </div>
 
           <div className="rounded-2xl border border-line bg-surface p-4 shadow-card">
+            <h3 className="mb-2 flex items-center gap-2 font-bold"><Icon name="in" size={18} />{t('desk.arrivingToday')}<span className="s-arr state-tag ml-auto rounded-full px-2 text-xs font-bold">{r.arrivals.length}</span></h3>
+            {r.arrivals.length ? <ul className="divide-y divide-line">{r.arrivals.map(a => (
+              <li key={a.id} className="flex items-center gap-2.5 py-2">
+                <span className={`num w-10 font-bold ${a.roomNumber ? '' : 'text-muted'}`}>{a.roomNumber ?? '—'}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm">{a.guest.name}</span>
+                  <span className="block truncate text-xs text-muted">{typeName(a.roomType, lang)} · #{a.ref}{a.paidPaise > 0 ? ` · ${t('desk.paidAmount', { amount: inr(a.paidPaise) })}` : ''}</span></span>
+                <Button className="!min-h-9 !px-3 text-sm" disabled={readOnly} onClick={() => setView({ kind: 'checkin', roomId: a.roomId, arrival: a })}>{t('desk.checkIn')}</Button>
+              </li>))}</ul> : <p className="text-sm text-muted">{t('desk.noArrivals')}</p>}
+          </div>
+
+          <div className="rounded-2xl border border-line bg-surface p-4 shadow-card">
             <h3 className="mb-2 flex items-center gap-2 font-bold"><Icon name="out" size={18} />{t('desk.leavingToday')}<span className="s-dueout state-tag ml-auto rounded-full px-2 text-xs font-bold">{leaving.length}</span></h3>
             {leaving.length ? <ul className="divide-y divide-line">{leaving.map(x => (
               <li key={x.id} className="flex items-center gap-2.5 py-2">
@@ -142,7 +156,7 @@ export function Desk({ me }: { me: Me }) {
       </div>
 
       {view?.kind === 'room' && <RoomDrawer rack={r} roomId={view.roomId} readOnly={readOnly} onClose={() => setView(null)} onGo={setView} onDone={after} />}
-      {view?.kind === 'checkin' && <CheckIn rack={r} roomId={view.roomId} onClose={() => { setView(null); void refresh(); }} onFolio={stayId => setView({ kind: 'folio', stayId })} />}
+      {view?.kind === 'checkin' && <CheckIn rack={r} roomId={view.roomId} arrival={view.arrival} onClose={() => { setView(null); void refresh(); }} onFolio={stayId => setView({ kind: 'folio', stayId })} />}
       {view?.kind === 'folio' && <FolioView stayId={view.stayId} addCharge={view.addCharge} readOnly={readOnly} onClose={() => { setView(null); void refresh(); }} onCheckout={() => setView({ kind: 'checkout', stayId: view.stayId })} />}
       {view?.kind === 'checkout' && <Checkout stayId={view.stayId} onClose={() => setView(null)}
         onDone={(documentId, room) => { toast(t('checkout.done', { room })); void refresh(); setView({ kind: 'invoice', documentId }); }} />}
@@ -167,7 +181,9 @@ function Tile({ room: x, type, today, checkoutTime, epRate, dim, hit, onOpen }: 
   const s = x.stay, lang = i18n.language;
   const nights = s ? Math.max(1, Math.round((Date.parse(s.departure) - Date.parse(s.arrival)) / 86_400_000)) : 0;
   const night = s ? Math.min(nights, Math.round((Date.parse(today) - Date.parse(s.arrival)) / 86_400_000) + 1) : 0;
-  const sub = x.state === 'occ' ? t('desk.nightOf', { n: night, total: nights, date: fmtDay(s!.departure, lang) })
+  const a = x.arriving;
+  const sub = x.state === 'arr' && a ? `${t('desk.nights', { count: Math.round((Date.parse(a.departure) - Date.parse(a.arrival)) / 86_400_000) })} · #${a.ref}`
+    : x.state === 'occ' ? t('desk.nightOf', { n: night, total: nights, date: fmtDay(s!.departure, lang) })
     : x.state === 'dueout' ? (s!.departure < today ? t('desk.overdue', { date: fmtDay(s!.departure, lang) }) : t('desk.leavingBy', { time: checkoutTime }))
     : x.state === 'dirty' ? t('desk.dirtySub')
     : x.state === 'ooo' ? x.oooReason ?? ''
@@ -177,7 +193,7 @@ function Tile({ room: x, type, today, checkoutTime, epRate, dim, hit, onOpen }: 
       className={`tile s-${x.state} flex min-h-[118px] min-w-0 flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left transition ${dim ? 'opacity-30' : ''} ${hit ? 'outline-3 outline-offset-1 outline-brand' : ''}`}>
       <span className="flex items-baseline gap-1.5"><span className="num text-[23px] font-extrabold leading-tight tracking-tight">{x.number}</span><span className="ml-auto truncate text-right text-xs font-semibold text-muted">{type}</span></span>
       <span className="state-text inline-flex items-center gap-1.5 text-[13px] font-bold"><Icon name={STATE_ICON[x.state]} size={14} />{t(`state.${x.state}`)}</span>
-      {s && <span className="truncate text-sm font-semibold">{s.guest.name}</span>}
+      {(s ?? a) && <span className="truncate text-sm font-semibold">{(s ?? a)!.guest.name}</span>}
       <span className="truncate text-xs text-muted">{sub}</span>
       {s && s.balancePaise > 0 && <span className="mt-auto self-start rounded-full bg-red-soft px-2 py-0.5 text-xs font-bold text-red">{t('desk.due', { amount: inr(s.balancePaise) })}</span>}
     </button>

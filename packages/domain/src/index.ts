@@ -8,3 +8,4 @@ export * from './access.js';
 export * from './stay.js';
 export * from './rooms.js';
 export * from './schemas.js';
+export * from './bookings.js';

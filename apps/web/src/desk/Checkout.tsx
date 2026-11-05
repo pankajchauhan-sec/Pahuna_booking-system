@@ -34,7 +34,7 @@ export function Checkout({ stayId, onClose, onDone }: { stayId: string; onClose:
       const r = await api<{ documentId: string }>(`/desk/stays/${stayId}/checkout`, { method: 'POST', body: {
         payments: due > 0 ? [{ mode, amountPaise: due }] : [], refundMode: due < 0 ? mode : null,
         billTo: company ? { name: cname.trim(), gstin: g, address: addr.trim() } : null } });
-      onDone(r.documentId, s.roomNumber);
+      onDone(r.documentId, s.roomNumber ?? '');
     } catch (e) {
       // The bill changed under us (someone added a charge): show the new numbers and let them try again.
       if (e instanceof ApiError && (e.code === 'balance_due' || e.code === 'refund_due')) void folio.refetch();

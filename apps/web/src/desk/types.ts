@@ -5,14 +5,21 @@ export interface Bilingual { en: string; hi: string }
 export interface RoomType { id: string; nameEn: string; nameHi: string; maxGuests: number; rates: Record<MealPlan, number | null> }
 
 export interface StayFacts {
-  id: string; status: 'in_house' | 'checked_out'; roomId: string; roomNumber: string; roomType: Bilingual;
+  id: string; bookingId: string; ref: number; source: string; otaRef: string | null; note: string; holdExpiresAt: string | null;
+  status: 'hold' | 'confirmed' | 'in_house' | 'checked_out' | 'cancelled' | 'no_show'; roomId: string | null; roomNumber: string | null; typeId: string; roomType: Bilingual;
   guest: { name: string; phone: string | null; city: string; idType: string | null; idMasked: string | null };
   arrival: LocalDate; departure: LocalDate; plan: MealPlan; ratePaise: number; adults: number; children: number;
   totalPaise: number; paidPaise: number; balancePaise: number; documentId: string | null; checkedInAt: string | null;
 }
 
-export interface RackRoom { id: string; number: string; floor: string; typeId: string; hk: 'clean' | 'dirty'; oooReason: string | null; state: RoomState; stay: StayFacts | null }
-export interface Rack { today: LocalDate; checkoutTime: string; upiVpa: string | null; payee: string; regime: Regime; types: RoomType[]; rooms: RackRoom[] }
+export interface RackRoom { id: string; number: string; floor: string; typeId: string; hk: 'clean' | 'dirty'; oooReason: string | null; state: RoomState; stay: StayFacts | null; arriving: StayFacts | null }
+export interface Rack {
+  today: LocalDate; checkoutTime: string; upiVpa: string | null; payee: string; regime: Regime; types: RoomType[]; rooms: RackRoom[];
+  /** Booked guests due today, with or without a room chosen. */
+  arrivals: StayFacts[];
+  /** Rooms still free tonight per type, after today's bookings (by type) are counted. */
+  freeTonight: Record<string, number>;
+}
 
 export interface Line {
   id: string; kind: 'charge' | 'payment' | 'refund' | 'reversal'; chargeCode: ChargeCode | null; description: string; businessDate: LocalDate;

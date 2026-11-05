@@ -25,22 +25,25 @@ export async function propertyOf(tx: Tx): Promise<Property> {
 export const supplierOf = (p: Property): Supplier => ({ stateCode: p.stateCode, regime: p.regime, specifiedPremises: p.specifiedPremises });
 
 export interface StayRow {
-  id: string; bookingId: string; folioId: string; folioStatus: 'open' | 'closed'; status: 'confirmed' | 'in_house' | 'checked_out' | 'cancelled';
-  roomId: string; roomNumber: string; roomTypeEn: string; roomTypeHi: string; arrival: LocalDate; departure: LocalDate; plan: MealPlan; ratePaise: number;
+  id: string; bookingId: string; folioId: string; folioStatus: 'open' | 'closed'; status: 'hold' | 'confirmed' | 'in_house' | 'checked_out' | 'cancelled' | 'no_show';
+  /** Null until a room is chosen for an advance booking. Always set once the guest is in house. */
+  roomId: string | null; roomNumber: string | null; typeId: string; ref: number; source: string; otaRef: string | null; note: string; holdExpiresAt: string | null; roomTypeEn: string; roomTypeHi: string; arrival: LocalDate; departure: LocalDate; plan: MealPlan; ratePaise: number;
   adults: number; children: number; guestId: string; guestName: string; phone: string | null; city: string; idType: string | null; idMasked: string | null;
   documentId: string | null; checkedInAt: string | null; checkedOutAt: string | null;
 }
 const STAY_COLS = sql`s.id, s.booking_id, f.id as folio_id, f.status as folio_status, s.status, s.room_id, r.number as room_number, rt.name_en, rt.name_hi,
+  s.room_type_id, b.ref, b.source, b.ota_ref, b.note, s.hold_expires_at,
   s.arrival::text as arrival, s.departure::text as departure, s.plan, s.rate_paise::text as rate, s.adults, s.children, g.id as guest_id, g.name as guest_name, g.phone, g.city,
   (select d.doc_type from id_document d where d.guest_id = g.id order by d.created_at desc limit 1) as id_type,
   (select d.masked_number from id_document d where d.guest_id = g.id order by d.created_at desc limit 1) as id_masked,
   (select doc.id from document doc where doc.folio_id = f.id) as document_id, s.checked_in_at, s.checked_out_at`;
-const STAY_FROM = sql`stay s join room r on r.id = s.room_id join room_type rt on rt.id = s.room_type_id join booking b on b.id = s.booking_id
-  join guest g on g.id = b.guest_id join folio f on f.booking_id = b.id`;
+const STAY_FROM = sql`stay s left join room r on r.id = s.room_id join room_type rt on rt.id = s.room_type_id join booking b on b.id = s.booking_id
+  join guest g on g.id = b.guest_id join folio f on f.stay_id = s.id`;
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const toStay = (r: Record<string, unknown>): StayRow => ({
   id: r.id as string, bookingId: r.booking_id as string, folioId: r.folio_id as string, folioStatus: r.folio_status as StayRow['folioStatus'], status: r.status as StayRow['status'],
-  roomId: r.room_id as string, roomNumber: r.room_number as string, roomTypeEn: r.name_en as string, roomTypeHi: r.name_hi as string,
+  roomId: r.room_id as string | null, roomNumber: r.room_number as string | null, typeId: r.room_type_id as string, ref: Number(r.ref), source: r.source as string,
+  otaRef: r.ota_ref as string | null, note: r.note as string, holdExpiresAt: iso(r.hold_expires_at), roomTypeEn: r.name_en as string, roomTypeHi: r.name_hi as string,
   arrival: r.arrival as string, departure: r.departure as string, plan: r.plan as MealPlan, ratePaise: Number(r.rate), adults: r.adults as number, children: r.children as number,
   guestId: r.guest_id as string, guestName: r.guest_name as string, phone: r.phone as string | null, city: r.city as string, idType: r.id_type as string | null,
   idMasked: r.id_masked as string | null, documentId: r.document_id as string | null, checkedInAt: iso(r.checked_in_at), checkedOutAt: iso(r.checked_out_at),
@@ -53,6 +56,14 @@ export async function stayById(tx: Tx, id: string, lock = false): Promise<StayRo
 }
 export async function inHouseStays(tx: Tx): Promise<StayRow[]> {
   return ((await tx.execute(sql`select ${STAY_COLS} from ${STAY_FROM} where s.status = 'in_house'`)).rows as Record<string, unknown>[]).map(toStay);
+}
+/** Booked guests due today (confirmed, arriving today), with or without a room chosen. */
+export async function arrivingStays(tx: Tx, today: string): Promise<StayRow[]> {
+  return ((await tx.execute(sql`select ${STAY_COLS} from ${STAY_FROM} where s.status = 'confirmed' and s.arrival = ${today} order by b.ref, s.id`)).rows as Record<string, unknown>[]).map(toStay);
+}
+/** Stays of one booking. */
+export async function staysOfBooking(tx: Tx, bookingId: string): Promise<StayRow[]> {
+  return ((await tx.execute(sql`select ${STAY_COLS} from ${STAY_FROM} where s.booking_id = ${bookingId} order by s.arrival, r.number nulls last, s.id`)).rows as Record<string, unknown>[]).map(toStay);
 }
 
 export type LineRow = FolioLine & { reason: string | null; source: string; createdAt: string; by: string };

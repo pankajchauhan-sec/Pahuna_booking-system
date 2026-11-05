@@ -4,6 +4,39 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S2, part 1: bookings)
+- 2026-11-05: **Bookings calendar (tape chart):**
+  - 14 days, rooms grouped by type;
+  - **the rooms still free each night shown for every type**;
+  - a "No room yet" lane for bookings made by type;
+  - holds striped, guests in house and guests who left in their own colours;
+  - **drag a booking to another room or day**, click an empty day to book it, click a booking to manage it;
+  - week arrows, a calendar to jump to any date, `N` for a new booking (also from the front desk).
+- 2026-11-05: **New booking:**
+  - dates, then one or more lines of room type × how many × meal plan, with **rooms free shown live** and the owner's prices;
+  - guest (returning guests found by phone);
+  - booked by phone, website, OTA (with its booking number) or company;
+  - a note for the desk;
+  - **confirm with an optional advance (UPI QR), or hold for 2, 6 or 24 hours** without one. A hold frees its rooms when the time runs out;
+  - every booking gets a number people can say on the phone (#1009).
+- 2026-11-05: **Managing a booking:** choose or change the room (same type), change dates, confirm a hold, cancel one room or all of them, or mark a no-show from the arrival day. Any advance is given back and recorded (D-52).
+- 2026-11-05: **Front desk:**
+  - today's arrivals on the rack (room tile "Arriving today") and in the side panel;
+  - rooms free tonight per type, after today's bookings;
+  - **check-in of a booked guest:** name, phone, nights, meal plan and price come from the booking; any free room of the booked type can be chosen; the advance already paid counts.
+- 2026-11-05: **Never oversold:**
+  - every sale of a room type (booking, walk-in, new dates, confirming a hold) locks that type, then counts what is free;
+  - **two desks racing for the last Deluxe: exactly one gets it** (tested);
+  - a walk-in can't take a room that booked guests without a room still need;
+  - the database still refuses one room for two bookings.
+- 2026-11-05: **Database (migration 0007):**
+  - stays can wait for a room; holds expire;
+  - cancelled and no-show stays keep their reason;
+  - booking numbers come from a per-property counter;
+  - **one folio per room**, so a 3-room booking checks out room by room. Upgrading an S1 database numbers the old bookings and links their folios (tested on an S1-shaped database).
+- 2026-11-05: **Demo data:** Pine Ridge has 3 arrivals today (one with a room already chosen), phone, website, OTA and company bookings over the next 10 days, a hold, and a 4-room company group.
+- 2026-11-05: **Tests: 265 in total, all passing.** A test that checked for any 12-digit number in the audit log sometimes failed by chance, because a record id can contain 12 digits. Ids are now removed before the check, which is still strict about Aadhaar numbers.
+
 ### Added (S1: front desk, folio, GST invoice)
 - 2026-11-04: **The room price can't be changed at check-in.** The desk shows the owner's price from Rooms & rates for the room type and meal plan; the server always uses that price and ignores any price sent to it. Only the owner changes prices (Admin → Rooms & rates), and every change is in the audit log. Discounts come later with manager approval (D-51).
 - 2026-11-04: **Room rack (Front desk home):**
