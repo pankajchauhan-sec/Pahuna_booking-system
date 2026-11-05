@@ -7,6 +7,7 @@ import {
 } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { freeNights, lockTypes } from '../bookings/inventory.js';
+import { finishRoom, logDirty } from '../hk/housekeeping.js';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
 import { addLine, arrivingStays, inHouseStays, linesOf, pgConstraint, propertyOf, stayById, supplierOf, type LineRow, type Property, type StayRow } from './data.js';
 
@@ -41,8 +42,9 @@ export class DeskController {
       const today = istDate(), prop = await propertyOf(tx), sup = supplierOf(prop);
       const types = (await tx.execute(sql`select id, name_en, name_hi, max_guests, rate_ep::text as ep, rate_cp::text as cp, rate_map::text as map
         from room_type where active order by sort, name_en`)).rows as Record<string, string | number>[];
-      const rooms = (await tx.execute(sql`select id, number, floor, room_type_id, hk_status, ooo_reason from room where active
-        order by floor, length(number), number`)).rows as { id: string; number: string; floor: string; room_type_id: string; hk_status: 'clean' | 'dirty'; ooo_reason: string | null }[];
+      const rooms = (await tx.execute(sql`select r.id, r.number, r.floor, r.room_type_id, r.hk_status, r.ooo_reason, r.hk_issue, r.hk_started_at, u.name as hk_name
+        from room r left join app_user u on u.id = r.hk_assignee where r.active order by r.floor, length(r.number), r.number`)).rows as
+        { id: string; number: string; floor: string; room_type_id: string; hk_status: 'clean' | 'dirty'; ooo_reason: string | null; hk_issue: string | null; hk_started_at: string | null; hk_name: string | null }[];
       const stays = await inHouseStays(tx), arriving = await arrivingStays(tx, today);
       const lines = await linesOf(tx, [...stays, ...arriving].map(s => s.folioId));
       const facts = (s: StayRow) => { const posted = lines.get(s.folioId)!; return stayFacts(s, billFor([...posted, ...pendingRoomNights(billing(s), posted, plannedNights(s, today))], sup)); };
@@ -56,7 +58,8 @@ export class DeskController {
           rates: { EP: Number(t.ep), CP: t.cp == null ? null : Number(t.cp), MAP: t.map == null ? null : Number(t.map) } })),
         rooms: rooms.map(r => {
           const stay = byRoom.get(r.id) ?? null, arriving = arrivingRoom.get(r.id) ?? null;
-          return { id: r.id, number: r.number, floor: r.floor, typeId: r.room_type_id, hk: r.hk_status, oooReason: r.ooo_reason,
+          return { id: r.id, number: r.number, floor: r.floor, typeId: r.room_type_id, hk: r.hk_status, oooReason: r.ooo_reason, issue: r.hk_issue,
+            housekeeper: r.hk_name ? { name: r.hk_name, since: r.hk_started_at ? new Date(r.hk_started_at).toISOString() : null } : null,
             state: roomState({ oooReason: r.ooo_reason, hk: r.hk_status, inHouseDeparture: stay?.departure ?? null, arrivingToday: !!arriving }, today), stay, arriving };
         }),
         arrivals,
@@ -300,7 +303,8 @@ export class DeskController {
       await tx.execute(sql`update booking set status = 'checked_out' where id = ${s.bookingId}
         and not exists (select 1 from stay o where o.booking_id = ${s.bookingId} and o.id <> ${s.id} and o.status in ('hold', 'confirmed', 'in_house'))`);
       await tx.execute(sql`update folio set status = 'closed', closed_at = now() where id = ${s.folioId}`);
-      await tx.execute(sql`update room set hk_status = 'dirty' where id = ${s.roomId!}`);
+      await tx.execute(sql`update room set hk_status = 'dirty', hk_started_at = null where id = ${s.roomId!}`);
+      await logDirty(tx, s.roomId!, u.id);
       await audit(tx, { ...this.who(req), action: 'stay.checkout', entity: 'document', entityId: doc.id, data: { room: s.roomNumber, number, totalPaise: t.grandTotalPaise, gstin: recipient.gstin ?? null } });
       await emit(tx, 'room.changed', { roomId: s.roomId, state: 'dirty', reason: 'checkout' });
       return { documentId: doc.id, number };
@@ -322,15 +326,11 @@ export class DeskController {
     };
   }
 
-  /** Housekeeping finished (until the housekeeping app arrives in S2, the desk marks it). */
+  /** The desk marks a room clean (same logged step as the housekeeper's "Done"). */
   @Post('rooms/:id/clean') @HttpCode(200)
   clean(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.tx(req, async tx => {
-      const r = (await tx.execute(sql`update room set hk_status = 'clean' where id = ${id} and active returning number`)).rows[0] as { number: string } | undefined;
-      if (!r) return fail(404, 'not_found', 'There is no such room.');
-      await audit(tx, { ...this.who(req), action: 'room.clean', entity: 'room', entityId: id, data: { room: r.number } });
-      await emit(tx, 'room.changed', { roomId: id, hk: 'clean' });
-      return { ok: true };
+      return finishRoom(tx, id, req.user!.id, istDate());
     });
   }
 

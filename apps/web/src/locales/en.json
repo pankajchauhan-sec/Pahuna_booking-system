@@ -195,7 +195,6 @@
     "needsCleaning": "Needs cleaning",
     "markClean": "Mark clean",
     "allClean": "Every room is clean.",
-    "hkSoon": "Housekeeping will mark rooms clean from their phones (coming with the housekeeping app).",
     "cleaned": "Room {{room}} is ready.",
     "nightOf": "Night {{n}} of {{total}} · till {{date}}",
     "leavingBy": "Leaving by {{time}}",
@@ -234,7 +233,8 @@
     "noArrivals": "No more bookings arriving today.",
     "paidAmount": "{{amount}} paid",
     "bookedFor": "Booked · #{{ref}}",
-    "freeByType": "Free tonight"
+    "freeByType": "Free tonight",
+    "openHk": "Open the housekeeping board"
   },
   "checkin": {
     "title": "Walk-in check-in",
@@ -513,5 +513,63 @@
     "feeLater": "Keeping an advance as a cancellation fee needs its own GST invoice; it comes after the CA’s review (D-52).",
     "cancelled": "Booking #{{ref}} cancelled.",
     "noShowDone": "Booking #{{ref}} marked as no-show."
+  },
+  "hk": {
+    "cleaningNow": "Cleaning {{room}} now",
+    "roomsOpen_one": "{{count}} room to do",
+    "roomsOpen_other": "{{count}} rooms to do",
+    "doneToday_one": "{{count}} done today",
+    "doneToday_other": "{{count}} done today",
+    "avg": "about {{mins}} min a room",
+    "show": "Show",
+    "needsWork": "Needs work",
+    "allRooms": "All rooms",
+    "unassigned_one": "{{count}} room not given to anyone",
+    "unassigned_other": "{{count}} rooms not given to anyone",
+    "allDone": "Every room is done. Nothing waiting.",
+    "need": {
+      "arrival": "Guest arriving today",
+      "departure": "Guest has left",
+      "after_checkout": "After checkout",
+      "stayover": "Daily service",
+      "none": "Nothing to do"
+    },
+    "arriving": "Arriving: {{name}}",
+    "giveTo": "Give room {{room}} to",
+    "nobody": "Nobody yet",
+    "given": "Room {{room}} given to {{name}}.",
+    "taken": "Room {{room}} taken back.",
+    "minutes": "{{mins}} min",
+    "start": "Start",
+    "done": "Done",
+    "started": "Room {{room}}: cleaning started.",
+    "doneToast": "Room {{room}} is done.",
+    "issue": "Problem",
+    "fixed": "Fixed",
+    "issueCleared": "Room {{room}}: problem marked fixed.",
+    "next": "next",
+    "cleaningBy": "{{name}} is cleaning it ({{mins}} min)"
+  },
+  "mywork": {
+    "hello": "Hello, {{name}}",
+    "summary_one": "{{count}} room for you",
+    "summary_other": "{{count}} rooms for you",
+    "nothing": "Nothing to clean right now.",
+    "nothingSub": "New rooms appear here as soon as they are given to you.",
+    "why": {
+      "arrival": "A guest ({{name}}) arrives today. Clean this first.",
+      "departure": "The guest has left. Clean and make it ready.",
+      "after_checkout": "{{name}} leaves today. Clean after they check out.",
+      "stayover": "{{name}} is staying. Daily cleaning and towels.",
+      "none": "Nothing more to do here."
+    },
+    "start": "Start cleaning",
+    "done": "Done",
+    "waitCheckout": "Wait: the guest hasn’t checked out yet",
+    "report": "Report a problem",
+    "whatsWrong": "What is wrong?",
+    "issueHint": "Tap leaking, bulb not working, AC noisy…",
+    "send": "Send to the desk",
+    "reported": "Sent. The desk can see it."
   }
 }

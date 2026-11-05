@@ -49,3 +49,18 @@ export async function seedBookings(c: pg.Client, now = new Date()): Promise<void
     await c.query('COMMIT');
   } catch (e) { await c.query('ROLLBACK'); throw e; }
 }
+
+/** Demo housekeeping (as the prototype): Kamla cleaning 103 now, Raju next on 202, Sita and Kamla after today's checkouts. */
+export async function seedHousekeeping(c: pg.Client, now = new Date()): Promise<void> {
+  const p = (await c.query<{ id: string }>(`SELECT id FROM property WHERE slug = 'pineridge'`)).rows[0];
+  if (!p || (await c.query(`SELECT 1 FROM room WHERE property_id = $1 AND hk_assignee IS NOT NULL LIMIT 1`, [p.id])).rowCount
+    || (await c.query(`SELECT 1 FROM room_status_event WHERE property_id = $1 LIMIT 1`, [p.id])).rowCount) return;
+  const who = async (name: string) => (await c.query<{ id: string }>(`SELECT id FROM app_user WHERE property_id = $1 AND name = $2 AND status = 'active'`, [p.id, name])).rows[0]?.id;
+  const plan: [string, string, boolean][] = [['103', 'Kamla Devi', true], ['202', 'Raju Thapa', false], ['107', 'Sita Rawat', false], ['102', 'Kamla Devi', false]];
+  for (const [room, name, cleaning] of plan) {
+    const u = await who(name);
+    if (!u) continue;
+    await c.query(`UPDATE room SET hk_assignee = $3, hk_started_at = $4 WHERE property_id = $1 AND number = $2 AND active`,
+      [p.id, room, u, cleaning ? new Date(now.getTime() - 18 * 60_000) : null]);
+  }
+}

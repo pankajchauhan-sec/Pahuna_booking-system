@@ -4,6 +4,34 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S2, part 2: housekeeping)
+- 2026-11-05: **What every room needs today, most urgent first:**
+  1. a booked guest arriving into a dirty room;
+  2. rooms the guest has left;
+  3. rooms to clean after today's checkouts;
+  4. daily service for staying guests (from their second day, once a day).
+  Rooms out of order need nothing.
+- 2026-11-05: **Housekeeping board** (supervisor, front desk, manager, owner):
+  - the team at a glance: who is cleaning which room now, rooms each still has, done today, average minutes a room;
+  - every room that needs work, given to someone with one tap;
+  - how many rooms nobody has yet;
+  - start, done, and "fixed" for a reported problem;
+  - "Needs work" or "All rooms".
+- 2026-11-05: **My work (the housekeeper's phone):**
+  - only my rooms, most urgent first, as big cards with one button: **Start cleaning → Done** (with the minutes taken);
+  - "Wait: the guest hasn't checked out yet" for rooms to clean after checkout;
+  - **Report a problem** (tap leaking, bulb gone), which shows on the front desk at once;
+  - a housekeeper can only act on rooms given to them;
+  - Hindi and English, touch-first.
+- 2026-11-05: **Front desk:**
+  - each tile shows who has the room ("Kamla · 18 min" while cleaning, "Kamla · next") and any reported problem;
+  - the room drawer gives the room to someone and marks a problem fixed;
+  - checkout sends the room to the person already given it;
+  - "Mark clean" from the desk is the same logged step.
+- 2026-11-05: **Every step is logged (migration 0008)** in an append-only room log: given to, started, cleaned, serviced, problem reported or fixed, needs cleaning, with how long each room took. It's the base for a housekeeping report.
+- 2026-11-05: **Demo data:** Kamla cleaning 103 since 18 minutes ago, Raju next on 202, Sita and Kamla to clean 107 and 102 after checkout.
+- 2026-11-05: **Tests: 279 in total, all passing**, including the board, the phone, "only my rooms", "not before checkout", daily service once a day, checkout handing the room on, and the log that can't be changed.
+
 ### Added (S2, part 1: bookings)
 - 2026-11-05: **Bookings calendar (tape chart):**
   - 14 days, rooms grouped by type;

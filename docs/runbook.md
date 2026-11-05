@@ -108,6 +108,8 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `GET /bookings/tape?from&days`, `GET /bookings/availability?arrival&nights` | booking roles | the tape chart; rooms free per type |
 | `POST /bookings`, `GET /bookings/:id` | booking roles | new booking or hold (`holdHours`); 409 `sold_out` with how many are free |
 | `POST /bookings/stays/:id/room`, `…/dates`, `POST /bookings/:id/confirm`, `…/cancel` | booking roles | choose the room, new dates, confirm a hold, cancel or no-show (`refundMode` when an advance was paid) |
+| `GET /hk/board`, `POST /hk/rooms/:id/assign`, `…/start`, `…/done`, `…/issue` | housekeeping roles | the board; `issue: null` marks a problem fixed |
+| `GET /my-work`, `POST /my-work/rooms/:id/start`, `…/done`, `…/issue` | housekeeper | only rooms given to them (403 `not_yours`) |
 | `POST /desk/stays/:id/check-in` | desk roles | a booked guest arrives: room, masked ID, consent, more advance |
 | `GET /documents`, `GET /documents/:id`, `POST /documents/:id/printed` | billing roles | invoice list, one invoice as issued, print log (allowed when view-only) |
 | `GET /setup/rooms`, `POST /setup/room-types[/:id[/remove]]`, `POST /setup/rooms[/:id]`, `POST /setup/desk` | owner | Admin → Rooms & rates |

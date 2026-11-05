@@ -10,6 +10,7 @@ import { AuthController } from './auth/auth.controller.js';
 import { Sessions } from './auth/sessions.js';
 import { DocumentsController } from './billing/documents.controller.js';
 import { BookingsController } from './bookings/bookings.controller.js';
+import { HkController, MyWorkController } from './hk/hk.controller.js';
 import { CONFIG, DB, LICENCE_GATE, type LicenceGate } from './common.js';
 import { DeskController } from './desk/desk.controller.js';
 import type { Config } from './config.js';
@@ -24,7 +25,7 @@ class AppModule {
   static forRoot(cfg: Config, db: ReturnType<typeof createDb>['db'], gate: LicenceGate | null): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController],
+      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController, HkController, MyWorkController],
       providers: [
         { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions,
         { provide: APP_GUARD, useClass: AccessGuard }, // deny by default: every route goes through it

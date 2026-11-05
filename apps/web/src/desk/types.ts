@@ -12,7 +12,9 @@ export interface StayFacts {
   totalPaise: number; paidPaise: number; balancePaise: number; documentId: string | null; checkedInAt: string | null;
 }
 
-export interface RackRoom { id: string; number: string; floor: string; typeId: string; hk: 'clean' | 'dirty'; oooReason: string | null; state: RoomState; stay: StayFacts | null; arriving: StayFacts | null }
+export interface RackRoom { id: string; number: string; floor: string; typeId: string; hk: 'clean' | 'dirty'; oooReason: string | null; state: RoomState; stay: StayFacts | null; arriving: StayFacts | null;
+  /** Problem reported from the room; who has the room for cleaning, and since when they are cleaning it. */
+  issue: string | null; housekeeper: { name: string; since: string | null } | null }
 export interface Rack {
   today: LocalDate; checkoutTime: string; upiVpa: string | null; payee: string; regime: Regime; types: RoomType[]; rooms: RackRoom[];
   /** Booked guests due today, with or without a room chosen. */

@@ -7,7 +7,9 @@ import { fmtDay, inr } from '../format';
 import { Icon } from '../ui/Icon';
 import { Button, errText, Field, Input, Modal, Note } from '../ui/kit';
 import { STATE_ICON, type DeskView } from './Desk';
-import { typeName, type Rack } from './types';
+import { useQuery } from '@tanstack/react-query';
+import type { HkBoard } from '../hk/types';
+import { typeName, type Rack, type RackRoom } from './types';
 
 export function RoomDrawer({ rack, roomId, readOnly, onClose, onGo, onDone }: {
   rack: Rack; roomId: string; readOnly: boolean; onClose: () => void; onGo: (v: DeskView) => void; onDone: (msg?: string) => void;
@@ -75,6 +77,8 @@ export function RoomDrawer({ rack, roomId, readOnly, onClose, onGo, onDone }: {
           {!readOnly && <Button icon="plus" className="self-start" busy={busy} onClick={() => void post(`/desk/stays/${s.id}/extend`, { nights: 1 }, t('desk.extended', { room: x.number }))}>{t('desk.extend')}</Button>}
         </>}
 
+        <HkSection room={x} readOnly={readOnly} onDone={onDone} />
+
         {ooo && (
           <div className="flex flex-col gap-3 rounded-xl border border-line p-3.5">
             <Field label={t('desk.oooReason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={120} placeholder={t('desk.oooPlaceholder')} />}</Field>
@@ -84,5 +88,33 @@ export function RoomDrawer({ rack, roomId, readOnly, onClose, onGo, onDone }: {
         )}
       </div>
     </Modal>
+  );
+}
+
+/** Housekeeping for this room: who has it, give it to someone, and any problem reported from the room. */
+function HkSection({ room, readOnly, onDone }: { room: RackRoom; readOnly: boolean; onDone: (msg?: string) => void }) {
+  const { t } = useTranslation();
+  const board = useQuery({ queryKey: ['hk-board'], queryFn: () => api<HkBoard>('/hk/board'), staleTime: 15_000 });
+  const [err, setErr] = useState('');
+  const hk = board.data?.rooms.find(r => r.id === room.id);
+  if (!hk || (hk.need === 'none' && !hk.assignee && !hk.issue)) return null;
+  const post = async (path: string, body: unknown, msg: string) => {
+    setErr('');
+    try { await api(`/hk/rooms/${room.id}/${path}`, { method: 'POST', body }); void board.refetch(); onDone(msg); } catch (e) { setErr(errText(e)); }
+  };
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-line p-3.5">
+      <p className="flex items-center gap-2 text-sm font-bold"><Icon name="sparkle" size={16} />{t('nav.hk')} · <span className="font-semibold text-muted">{t(`hk.need.${hk.need}`)}</span></p>
+      {hk.startedAt && <p className="text-sm font-semibold text-vac">{t('hk.cleaningBy', { name: hk.assignee?.name, mins: Math.round((Date.now() - Date.parse(hk.startedAt)) / 60_000) })}</p>}
+      {hk.need !== 'none' && <select aria-label={t('hk.giveTo', { room: room.number })} value={hk.assignee?.id ?? ''} disabled={readOnly}
+        onChange={e => void post('assign', { userId: e.target.value || null }, e.target.value ? t('hk.given', { room: room.number, name: board.data!.staff.find(s => s.id === e.target.value)?.name }) : t('hk.taken', { room: room.number }))}
+        className="min-h-10 rounded-lg border border-line bg-surface px-2 text-sm">
+        <option value="">{t('hk.nobody')}</option>
+        {board.data!.staff.map(s => <option key={s.id} value={s.id}>{s.name} ({s.open})</option>)}
+      </select>}
+      {hk.issue && <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-red"><Icon name="wrench" size={15} />{hk.issue}
+        {!readOnly && <button type="button" className="text-xs font-semibold text-brand underline" onClick={() => void post('issue', { note: null }, t('hk.issueCleared', { room: room.number }))}>{t('hk.fixed')}</button>}</p>}
+      {err && <Note tone="danger">{err}</Note>}
+    </div>
   );
 }

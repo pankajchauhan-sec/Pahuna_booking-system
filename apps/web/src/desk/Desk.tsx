@@ -150,7 +150,7 @@ export function Desk({ me }: { me: Me }) {
                 <span className="flex-1 truncate text-sm text-muted">{typeName(types.get(x.typeId) ?? { nameEn: '', nameHi: '' }, lang)}</span>
                 <Button className="!min-h-9 !px-3 text-sm" icon="check" disabled={readOnly} onClick={() => void markClean(x)}>{t('desk.markClean')}</Button>
               </li>))}</ul> : <p className="text-sm text-muted">{t('desk.allClean')}</p>}
-            <p className="mt-2 text-xs text-muted">{t('desk.hkSoon')}</p>
+            <Link to="/hk" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-brand">{t('desk.openHk')}<Icon name="arrow" size={15} /></Link>
           </div>
         </aside>
       </div>
@@ -195,7 +195,12 @@ function Tile({ room: x, type, today, checkoutTime, epRate, dim, hit, onOpen }: 
       <span className="state-text inline-flex items-center gap-1.5 text-[13px] font-bold"><Icon name={STATE_ICON[x.state]} size={14} />{t(`state.${x.state}`)}</span>
       {(s ?? a) && <span className="truncate text-sm font-semibold">{(s ?? a)!.guest.name}</span>}
       <span className="truncate text-xs text-muted">{sub}</span>
-      {s && s.balancePaise > 0 && <span className="mt-auto self-start rounded-full bg-red-soft px-2 py-0.5 text-xs font-bold text-red">{t('desk.due', { amount: inr(s.balancePaise) })}</span>}
+      <span className="mt-auto flex flex-wrap gap-1 pt-1">
+        {x.housekeeper && <span className={`inline-flex max-w-full items-center gap-1 truncate rounded-full border bg-surface px-1.5 py-0.5 text-[11px] font-semibold ${x.housekeeper.since ? 'border-vac/50 text-vac' : 'border-line text-muted'}`}>
+          <Icon name="sparkle" size={11} />{x.housekeeper.name.split(' ')[0]} · {x.housekeeper.since ? t('hk.minutes', { mins: Math.max(0, Math.round((Date.now() - Date.parse(x.housekeeper.since)) / 60_000)) }) : t('hk.next')}</span>}
+        {x.issue && <span className="inline-flex items-center gap-1 rounded-full bg-red-soft px-1.5 py-0.5 text-[11px] font-bold text-red" title={x.issue}><Icon name="wrench" size={11} />{t('hk.issue')}</span>}
+        {s && s.balancePaise > 0 && <span className="rounded-full bg-red-soft px-2 py-0.5 text-xs font-bold text-red">{t('desk.due', { amount: inr(s.balancePaise) })}</span>}
+      </span>
     </button>
   );
 }

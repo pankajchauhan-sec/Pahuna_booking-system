@@ -3,7 +3,7 @@ import { hash } from '@node-rs/argon2';
 import { formatKey, generateKey, keyBody, trialEnd } from '@pahuna/domain';
 import { createHash, randomBytes } from 'node:crypto';
 import pg from 'pg';
-import { seedBookings } from './seed-bookings.js';
+import { seedBookings, seedHousekeeping } from './seed-bookings.js';
 import { seedFrontDesk } from './seed-desk.js';
 
 export const DEMO_PASSWORD = 'Pahuna@2026';
@@ -19,6 +19,7 @@ export async function seedDemo(ownerUrl: string, now = new Date()): Promise<Seed
     if (already.rowCount) { // already seeded: only add what newer releases brought (each step skips itself when done)
       await seedFrontDesk(c, now);
       await seedBookings(c, now);
+      await seedHousekeeping(c, now);
       return { properties: Object.fromEntries(already.rows.map(r => [r.slug, r.id])), activationKeys: {} };
     }
     await c.query('BEGIN');
@@ -63,6 +64,7 @@ export async function seedDemo(ownerUrl: string, now = new Date()): Promise<Seed
     await c.query('COMMIT');
     await seedFrontDesk(c, now);
     await seedBookings(c, now);
+    await seedHousekeeping(c, now);
     return { properties: ids, activationKeys: keys };
   } catch (e) { await c.query('ROLLBACK'); throw e; } finally { await c.end(); }
 }
