@@ -122,4 +122,6 @@ export const AddRoomsInput = z.object({
 export const DeskSettingsInput = z.object({
   upiVpa: z.string().trim().refine(v => UPI_VPA_RE.test(v), 'A UPI ID looks like hotelname@okaxis').nullable(),
   checkoutTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 11:00'),
+  /** Supervisor inspects every cleaned room before it is Ready (D-55). */
+  hkInspect: z.boolean().default(false),
 });

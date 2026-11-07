@@ -44,7 +44,7 @@ export class DeskController {
         from room_type where active order by sort, name_en`)).rows as Record<string, string | number>[];
       const rooms = (await tx.execute(sql`select r.id, r.number, r.floor, r.room_type_id, r.hk_status, r.ooo_reason, r.hk_issue, r.hk_started_at, u.name as hk_name
         from room r left join app_user u on u.id = r.hk_assignee where r.active order by r.floor, length(r.number), r.number`)).rows as
-        { id: string; number: string; floor: string; room_type_id: string; hk_status: 'clean' | 'dirty'; ooo_reason: string | null; hk_issue: string | null; hk_started_at: string | null; hk_name: string | null }[];
+        { id: string; number: string; floor: string; room_type_id: string; hk_status: 'clean' | 'dirty' | 'inspect'; ooo_reason: string | null; hk_issue: string | null; hk_started_at: string | null; hk_name: string | null }[];
       const stays = await inHouseStays(tx), arriving = await arrivingStays(tx, today);
       const lines = await linesOf(tx, [...stays, ...arriving].map(s => s.folioId));
       const facts = (s: StayRow) => { const posted = lines.get(s.folioId)!; return stayFacts(s, billFor([...posted, ...pendingRoomNights(billing(s), posted, plannedNights(s, today))], sup)); };

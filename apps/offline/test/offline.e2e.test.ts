@@ -69,13 +69,13 @@ describe('running offline', () => {
     expect((await err(startLocalServer({ home, publicKeyPem: PUB, fingerprint: OTHER_PC, cloudUrl: 'http://127.0.0.1:1' }))).code).toBe('licence_other_device');
   });
 
-  it('starts the same API for this one property; owner signs in with the registered email only', async () => {
+  it('starts the same API for this one property; owner signs in with mobile or email', async () => {
     local = await startLocalServer({ home, publicKeyPem: PUB, fingerprint: PC, appPort: await freePort(), host: '127.0.0.1', renewOnStart: false });
     expect(local.licenceState.state).toBe('valid');
     const site = await (await fetch(`${local.url}/auth/site`)).json();
-    expect(site).toMatchObject({ name: 'Ganga View Homestay', mode: 'local', signIn: ['email'] });
+    expect(site).toMatchObject({ name: 'Ganga View Homestay', mode: 'local', signIn: ['mobile', 'email'] });
     const post = (body: object, cookie?: string) => fetch(`${local!.url}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-pahuna': '1', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
-    expect((await post({ id: '94120 55550', password: PW })).status).toBe(422);
+    expect((await post({ id: '94120 55550', password: PW })).status).toBe(200);
     const ok = await post({ id: 'ritu.bhatt@gmail.com', password: PW });
     expect(ok.status).toBe(200);
     const cookie = ok.headers.get('set-cookie')!.split(';')[0]!;

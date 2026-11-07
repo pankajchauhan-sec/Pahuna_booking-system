@@ -51,12 +51,12 @@ export function SignIn() {
     return <AuthFrame><div className="glass rounded-2xl p-7 text-center"><Icon name="alert" size={28} className="mx-auto mb-3 text-[#F0A64A]" />
       <p>{t(noSite ? 'auth.noSite' : 'auth.unreachable')}</p>{!noSite && <Button className="mt-4" onClick={() => void site.refetch()}>{t('common.retry')}</Button>}</div></AuthFrame>;
   }
-  const s = site.data, local = s.mode === 'local', lang = i18n.language;
+  const s = site.data, local = s.mode === 'local', emailOnly = !s.signIn.includes('mobile'), lang = i18n.language;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const parsed = parseLoginId(id);
-    const bad = { id: !parsed || (local && parsed.kind !== 'email') ? t(local ? 'auth.badIdLocal' : 'auth.badId') : undefined, pw: pw ? undefined : t('auth.noPassword') };
+    const bad = { id: !parsed || (emailOnly && parsed.kind !== 'email') ? t(emailOnly ? 'auth.badIdLocal' : 'auth.badId') : undefined, pw: pw ? undefined : t('auth.noPassword') };
     if (bad.id || bad.pw) { setErr(bad); setShake(n => n + 1); return; }
     setBusy(true); setErr({});
     try {
@@ -85,9 +85,9 @@ export function SignIn() {
           {err.form && <Note tone="danger"><span className="text-[#F8D4D0]">{err.form}</span></Note>}
         </div>
         <div className="flex flex-col gap-4 [&_label]:text-[#D6D8EE]">
-          <Field label={t(local ? 'auth.idEmail' : 'auth.id')} error={err.id} hint={local ? t('auth.idHintLocal') : undefined}>
+          <Field label={t(emailOnly ? 'auth.idEmail' : 'auth.id')} error={err.id} hint={emailOnly ? t('auth.idHintLocal') : undefined}>
             {(fid, d) => <Input id={fid} aria-describedby={d} value={id} onChange={e => setId(e.target.value)} invalid={!!err.id}
-              autoComplete="username" inputMode={local ? 'email' : 'text'} autoFocus placeholder={local ? 'name@example.com' : '98XXX XXXXX'} />}
+              autoComplete="username" inputMode={emailOnly ? 'email' : 'text'} autoFocus placeholder={emailOnly ? 'name@example.com' : '98XXX XXXXX'} />}
           </Field>
           <Field label={t('auth.password')} error={err.pw}>
             {(fid, d) => <div className="relative">

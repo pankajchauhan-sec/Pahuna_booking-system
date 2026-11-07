@@ -4,6 +4,23 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S2: phone pairing, mobile sign-in offline, room inspection; decisions D-54, D-55)
+- 2026-11-08: **Pair a staff phone with a QR code** (Staff & access → Pair phone):
+  - the owner shows a one-time code (10 minutes); the staff member points their phone camera at it, and the phone is signed in as them, with nothing to type;
+  - **a housekeeper added by the owner needs no password**: pairing their phone makes them active;
+  - **on record:** who paired whose phone, when, and on what device (audit log); Staff & access shows who has a paired phone;
+  - a lost phone is signed out with one tap ("Sign out phones"); removing the person signs it out too;
+  - a paired phone stays signed in for 30 days;
+  - on the offline PC the code carries the PC's address on the hotel Wi-Fi, so the phone can reach it even when the owner's browser is on "localhost".
+- 2026-11-08: **The offline PC accepts mobile numbers at sign-in** as well as email (it was email only).
+- 2026-11-08: **Room inspection, an option per hotel** (Admin → Rooms & rates → "Supervisor inspects every cleaned room"):
+  - "Done" sends the room to the supervisor ("To inspect", second in the order of work); the rack keeps it out of Ready;
+  - **Passed** makes it Ready;
+  - **Clean again** sends it back to the same person with what to fix;
+  - nobody passes their own work: the housekeeper's phone can't pass an inspection.
+- 2026-11-08: Migration 0009: pairing codes (hash only, one use), phone sessions that remember who paired them, the inspection setting and status.
+- 2026-11-08: **Tests:** pairing (owner only, works once, expires, unpair signs out, the record), housekeepers without a password, inspection (sent back with a note, passed, not by the cleaner), and mobile sign-in on the offline PC.
+
 ### Added (S2, part 2: housekeeping)
 - 2026-11-05: **What every room needs today, most urgent first:**
   1. a booked guest arriving into a dirty room;

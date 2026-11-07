@@ -26,7 +26,7 @@ export class AuthController {
   @Public() @Get('site')
   site(@R() req: Req) {
     const t = req.tenant!;
-    return { name: t.name, city: t.city, logoUrl: t.logo_url, mode: t.mode, signIn: t.mode === 'local' ? ['email'] : ['mobile', 'email'],
+    return { name: t.name, city: t.city, logoUrl: t.logo_url, mode: t.mode, signIn: ['mobile', 'email'], // D-54: the offline PC accepts mobile numbers too
       // Offline edition: the sign-in screen warns about a wrong PC date or an expiring licence before anyone signs in.
       ...(req.clock ? { clock: req.clock, licence: req.licence, access: req.access } : {}) };
   }
@@ -34,7 +34,6 @@ export class AuthController {
   @Public() @Post('login') @HttpCode(200)
   async login(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
     const input = parse(LoginInput, body);
-    if (req.tenant!.mode === 'local' && input.id.kind !== 'email') fail(422, 'invalid_input', 'On this computer, sign in with your registered email.');
     // Failure counters must be saved even though the request fails, so the transaction returns an outcome instead of throwing.
     const out = await withTenant(this.db, req.tenant!.id, async (tx): Promise<Outcome> => {
       const where = input.id.kind === 'email' ? sql`email = ${input.id.value}` : sql`mobile = ${input.id.value}`;
@@ -89,6 +88,36 @@ export class AuthController {
     });
     if (!out) return fail(410, 'invite_invalid', 'This invite link has expired or was already used. Ask the owner to send a new one.');
     this.sessions.setCookie(reply, out.session);
+    return this.describe(req, out.user);
+  }
+
+  /**
+   * A phone scans the owner's pairing QR: the one-time code (10 minutes) signs this phone in as that person.
+   * A housekeeper invited without a password becomes active this way. Recorded: who paired whom, when, on what device.
+   */
+  @Public() @Post('pair') @HttpCode(200)
+  async pair(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
+    const { token } = parse(z.object({ token: z.string().min(20).max(100) }), body);
+    const out = await withTenant(this.db, req.tenant!.id, async tx => {
+      const p = (await tx.execute(sql`select d.id, d.user_id, d.created_by, u.name, u.role, u.status, u.password_hash is not null as has_pw, o.name as by_name
+        from device_pairing d join app_user u on u.id = d.user_id join app_user o on o.id = d.created_by
+        where d.token_hash = ${sha256(token)} and d.used_at is null and d.expires_at > now() for update of d`)).rows[0] as
+        { id: string; user_id: string; created_by: string; name: string; role: Role; status: string; has_pw: boolean; by_name: string } | undefined;
+      if (!p || p.status === 'removed') return null;
+      if (p.status === 'invited') {
+        if (p.role !== 'housekeeper' && !p.has_pw) return null; // others still set a password from their invite first
+        await tx.execute(sql`update app_user set status = 'active', invite_token_hash = null, invite_expires_at = null where id = ${p.user_id}`);
+      }
+      await tx.execute(sql`update app_user set last_active_at = now() where id = ${p.user_id}`);
+      const session = await this.sessions.create(tx, p.user_id, req.headers['user-agent'], { by: p.created_by });
+      const sid = ((await tx.execute(sql`select id from session where user_id = ${p.user_id} order by created_at desc limit 1`)).rows[0] as { id: string }).id;
+      await tx.execute(sql`update device_pairing set used_at = now(), device = ${req.headers['user-agent']?.slice(0, 200) ?? null}, session_id = ${sid} where id = ${p.id}`);
+      await audit(tx, { actorId: p.created_by, actorLabel: p.by_name, action: 'device.paired', entity: 'app_user', entityId: p.user_id,
+        data: { name: p.name, device: req.headers['user-agent']?.slice(0, 120) ?? null } });
+      return { user: { id: p.user_id, name: p.name, role: p.role }, session };
+    });
+    if (!out) return fail(410, 'pairing_invalid', 'This code has expired or was already used. Ask the owner to show a new one.');
+    this.sessions.setCookie(reply, out.session, true);
     return this.describe(req, out.user);
   }
 

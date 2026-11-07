@@ -11,6 +11,7 @@ import { initials } from '../shell/Shell';
 import { Icon } from '../ui/Icon';
 import { Button, Field, Input, Modal, Note, useToast } from '../ui/kit';
 import { AdminTabs } from '../admin/AdminTabs';
+import { PairPhone } from './PairPhone';
 
 type Lang = 'en' | 'hi';
 const STATUS_STYLE = { active: 'bg-vac-soft text-vac', invited: 'bg-due-soft text-due', removed: 'bg-surface-2 text-muted' } as const;
@@ -29,6 +30,7 @@ export function Staff({ me }: { me: Me }) {
   const lang = i18n.language as Lang;
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => api<StaffMember[]>('/staff'), enabled: canManageStaff(me.user.role) });
   const [adding, setAdding] = useState(false), [removing, setRemoving] = useState<StaffMember | null>(null);
+  const [pairing, setPairing] = useState<StaffMember | null>(null);
   const [invite, setInvite] = useState<{ name: string; mobile: string; url: string; text: string } | null>(null), [showRemoved, setShowRemoved] = useState(false);
   const qc = useQueryClient(), toast = useToast();
   const refresh = () => qc.invalidateQueries({ queryKey: ['staff'] });
@@ -80,12 +82,15 @@ export function Staff({ me }: { me: Me }) {
                     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_STYLE[s.status]}`}>
                       <Icon name={STATUS_ICON[s.status]} size={13} />{t(`staff.status.${s.status}`)}</span>
                   </td>
-                  <td className="px-4 py-3 text-sm max-md:hidden">{s.has_pin ? t('staff.pinYes') : t('staff.pinNo')}</td>
+                  <td className="px-4 py-3 text-sm max-md:hidden">{s.has_pin ? t('staff.pinYes') : t('staff.pinNo')}
+                    {s.phones > 0 && <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-vac-soft px-2 py-0.5 text-xs font-semibold text-vac"><Icon name="phone" size={12} />{t('staff.phonePaired')}</span>}</td>
                   <td className="px-4 py-3 text-sm text-muted max-md:p-0">{ago(s.last_active_at, lang, t('staff.never'))}</td>
                   <td className="px-4 py-3 text-right max-md:ml-auto max-md:p-0">
                     {s.status === 'removed'
                       ? <Button kind="ghost" icon="undo" onClick={() => void restore(s)} disabled={readOnly}>{t('staff.restore')}</Button>
-                      : s.role !== 'owner' && s.id !== me.user.id && <Button kind="ghost" className="text-red" onClick={() => setRemoving(s)}>{t('staff.remove')}</Button>}
+                      : s.role !== 'owner' && s.id !== me.user.id && <span className="inline-flex flex-wrap justify-end gap-1">
+                        {(s.status === 'active' || s.role === 'housekeeper') && <Button kind="ghost" icon="phone" disabled={readOnly} onClick={() => setPairing(s)}>{t('staff.pair')}</Button>}
+                        <Button kind="ghost" className="text-red" onClick={() => setRemoving(s)}>{t('staff.remove')}</Button></span>}
                   </td>
                 </tr>
               ))}
@@ -102,6 +107,7 @@ export function Staff({ me }: { me: Me }) {
         onAdded={(name, mobile, url) => { setAdding(false); void refresh(); setInvite({ name, mobile, url, text: t('staff.added', { name }) }); }} />}
       {removing && <RemovePerson person={removing} colleagues={all.filter(s => s.status === 'active' && s.id !== removing.id)} onClose={() => setRemoving(null)}
         onDone={() => { toast(t('staff.removed', { name: removing.name })); setRemoving(null); void refresh(); }} />}
+      {pairing && <PairPhone person={pairing} onClose={() => { setPairing(null); void refresh(); }} />}
       {invite && <ShareInvite {...invite} hotel={me.property.name} onClose={() => setInvite(null)} />}
     </div>
   );

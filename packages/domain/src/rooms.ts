@@ -8,13 +8,14 @@ import type { LocalDate } from './gst.js';
 export type RoomState = 'vac' | 'occ' | 'dueout' | 'arr' | 'dirty' | 'ooo';
 export const ROOM_STATES: RoomState[] = ['arr', 'dueout', 'occ', 'dirty', 'ooo', 'vac'];
 
-export interface RoomFacts { oooReason: string | null; hk: 'clean' | 'dirty'; inHouseDeparture: LocalDate | null; arrivingToday?: boolean }
+/** hk 'inspect': cleaned, waiting for the supervisor; not Ready yet, so it shows as Needs cleaning. */
+export interface RoomFacts { oooReason: string | null; hk: 'clean' | 'dirty' | 'inspect'; inHouseDeparture: LocalDate | null; arrivingToday?: boolean }
 
 export function roomState(r: RoomFacts, today: LocalDate): RoomState {
   if (r.inHouseDeparture) return r.inHouseDeparture <= today ? 'dueout' : 'occ';
   if (r.oooReason) return 'ooo';
   if (r.arrivingToday) return 'arr';
-  return r.hk === 'dirty' ? 'dirty' : 'vac';
+  return r.hk === 'clean' ? 'vac' : 'dirty';
 }
 
 /** 101, G1, A12, 12B, PH1: digits with at most two letters before and one after. */

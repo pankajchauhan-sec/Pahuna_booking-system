@@ -18,6 +18,11 @@ describe('what a room needs today', () => {
     expect(hkNeed(room({ inHouse: { arrival: '2026-11-04', departure: '2026-11-07' } }), today)).toBe('stayover');
     expect(hkNeed(room({ inHouse: { arrival: '2026-11-04', departure: '2026-11-07' }, serviceDate: today }), today)).toBe('none');
   });
+  it('with inspection on, a cleaned room waits for the supervisor, right after arrivals', () => {
+    expect(hkNeed(room({ hk: 'inspect' }), today)).toBe('inspect');
+    expect(HK_PRIORITY.arrival).toBeLessThan(HK_PRIORITY.inspect);
+    expect(HK_PRIORITY.inspect).toBeLessThan(HK_PRIORITY.departure);
+  });
   it('clean empty rooms and rooms out of order need nothing', () => {
     expect(hkNeed(room({}), today)).toBe('none');
     expect(hkNeed(room({ hk: 'dirty', outOfOrder: true }), today)).toBe('none');

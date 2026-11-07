@@ -185,7 +185,7 @@ function Tile({ room: x, type, today, checkoutTime, epRate, dim, hit, onOpen }: 
   const sub = x.state === 'arr' && a ? `${t('desk.nights', { count: Math.round((Date.parse(a.departure) - Date.parse(a.arrival)) / 86_400_000) })} · #${a.ref}`
     : x.state === 'occ' ? t('desk.nightOf', { n: night, total: nights, date: fmtDay(s!.departure, lang) })
     : x.state === 'dueout' ? (s!.departure < today ? t('desk.overdue', { date: fmtDay(s!.departure, lang) }) : t('desk.leavingBy', { time: checkoutTime }))
-    : x.state === 'dirty' ? t('desk.dirtySub')
+    : x.state === 'dirty' ? t(x.hk === 'inspect' ? 'desk.inspectSub' : 'desk.dirtySub')
     : x.state === 'ooo' ? x.oooReason ?? ''
     : t('desk.tonightRate', { amount: inr(epRate) });
   return (

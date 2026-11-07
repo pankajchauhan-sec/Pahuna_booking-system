@@ -78,8 +78,8 @@ describe('sign-in', () => {
     const r = await call('pineridge', 'POST', '/auth/login', { body: { id: '9837010002', password: PW } });
     expect(r.status).toBe(429); expect(r.body.code).toBe('locked');
   });
-  it('offline edition: only the registered email', async () => {
-    expect((await call('gangaview', 'POST', '/auth/login', { body: { id: '94120 55550', password: PW } })).body.message).toMatch(/registered email/);
+  it('offline edition: mobile or email (D-54)', async () => {
+    expect((await call('gangaview', 'POST', '/auth/login', { body: { id: '94120 55550', password: PW } })).status).toBe(200);
     expect((await call('gangaview', 'POST', '/auth/login', { body: { id: 'ritu.bhatt@gmail.com', password: PW } })).status).toBe(200);
   });
 });

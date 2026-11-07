@@ -10,16 +10,19 @@ import type { Config } from '../config.js';
 export const COOKIE = 'pahuna_sid';
 export const sha256 = (s: string) => createHash('sha256').update(s).digest();
 export const newToken = () => randomBytes(32).toString('base64url');
+/** How long a paired phone stays signed in. The owner can sign it out any time (Staff & access). */
+export const PAIRED_DAYS = 30;
 
 /** Server-side sessions: the cookie holds a random token; the database holds only its hash. Revoking is instant. */
 @Injectable()
 export class Sessions {
   constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
 
-  async create(tx: Tx, userId: string, userAgent: string | undefined): Promise<string> {
-    const token = newToken();
-    await tx.execute(sql`insert into session (property_id, user_id, token_hash, user_agent, expires_at)
-      values (current_property_id(), ${userId}, ${sha256(token)}, ${userAgent?.slice(0, 200) ?? null}, now() + make_interval(hours => ${this.cfg.SESSION_HOURS}))`);
+  /** `paired`: a phone paired by the owner's QR code, signed in for PAIRED_DAYS and remembering who paired it. */
+  async create(tx: Tx, userId: string, userAgent: string | undefined, paired?: { by: string }): Promise<string> {
+    const token = newToken(), hours = paired ? PAIRED_DAYS * 24 : this.cfg.SESSION_HOURS;
+    await tx.execute(sql`insert into session (property_id, user_id, token_hash, user_agent, expires_at, paired_by)
+      values (current_property_id(), ${userId}, ${sha256(token)}, ${userAgent?.slice(0, 200) ?? null}, now() + make_interval(hours => ${hours}), ${paired?.by ?? null})`);
     return token;
   }
 
@@ -37,9 +40,9 @@ export class Sessions {
   revoke = (tx: Tx, sessionId: string) => tx.execute(sql`update session set revoked_at = now() where id = ${sessionId} and revoked_at is null`);
   revokeAllFor = (tx: Tx, userId: string) => tx.execute(sql`update session set revoked_at = now() where user_id = ${userId} and revoked_at is null`);
 
-  setCookie(reply: FastifyReply, token: string) {
+  setCookie(reply: FastifyReply, token: string, paired = false) {
     // Host-only cookie: a session for pineridge.cynatech.in is never sent to doondhaba.cynatech.in.
-    reply.setCookie(COOKIE, token, { httpOnly: true, secure: this.cfg.COOKIE_SECURE, sameSite: 'lax', path: '/', maxAge: this.cfg.SESSION_HOURS * 3600 });
+    reply.setCookie(COOKIE, token, { httpOnly: true, secure: this.cfg.COOKIE_SECURE, sameSite: 'lax', path: '/', maxAge: (paired ? PAIRED_DAYS * 24 : this.cfg.SESSION_HOURS) * 3600 });
   }
   clearCookie(reply: FastifyReply) { reply.clearCookie(COOKIE, { path: '/' }); }
 }

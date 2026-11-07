@@ -7,6 +7,7 @@ import { ApiError, type Me } from './api';
 import { AREAS, homePath, navFor } from './areas';
 import { Locked, Soon } from './pages/AreaPage';
 import { Invite } from './pages/Invite';
+import { Pair } from './pages/Pair';
 import { SignIn } from './pages/SignIn';
 import { Staff } from './pages/Staff';
 import { useMe } from './session';
@@ -27,6 +28,7 @@ export function App() {
       <Routes>
         <Route path="/login" element={<SignedOutOnly><SignIn /></SignedOutOnly>} />
         <Route path="/invite" element={<Invite />} />
+        <Route path="/pair" element={<Pair />} />
         <Route path="*" element={<SignedIn />} />
       </Routes>
     </Toasts>

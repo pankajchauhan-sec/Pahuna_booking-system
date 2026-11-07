@@ -62,14 +62,17 @@ export function HkBoard({ me }: { me: Me }) {
                   {r.issue && <span className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-red"><Icon name="wrench" size={14} />{r.issue}
                     {!readOnly && <button type="button" className="ml-1 text-xs font-semibold text-brand underline" onClick={() => void act(r, 'issue', { note: null }, t('hk.issueCleared', { room: r.number }))}>{t('hk.fixed')}</button>}</span>}
                 </div>
-                <select aria-label={t('hk.giveTo', { room: r.number })} value={r.assignee?.id ?? ''} disabled={readOnly || busy === r.id || r.need === 'none'}
+                <select aria-label={t('hk.giveTo', { room: r.number })} value={r.assignee?.id ?? ''} disabled={readOnly || busy === r.id || r.need === 'none' || r.need === 'inspect'}
                   onChange={e => void act(r, 'assign', { userId: e.target.value || null }, e.target.value ? t('hk.given', { room: r.number, name: b.staff.find(s => s.id === e.target.value)?.name }) : t('hk.taken', { room: r.number }))}
                   className="min-h-10 w-44 rounded-lg border border-line bg-surface px-2 text-sm">
                   <option value="">{t('hk.nobody')}</option>
                   {b.staff.map(s => <option key={s.id} value={s.id}>{s.name} ({s.open})</option>)}
                 </select>
                 <div className="flex w-56 items-center justify-end gap-2">
-                  {r.startedAt ? <>
+                  {r.need === 'inspect' ? !readOnly && <>
+                    <Button className="!min-h-9 text-sm" busy={busy === r.id} onClick={() => { const note = window.prompt(t('hk.whatToFix', { room: r.number })); if (note && note.trim().length >= 3) void act(r, 'inspect', { pass: false, note: note.trim() }, t('hk.sentBack', { room: r.number })); }}>{t('hk.cleanAgain')}</Button>
+                    <Button className="!min-h-9 text-sm" icon="check" busy={busy === r.id} onClick={() => void act(r, 'inspect', { pass: true }, t('hk.passedToast', { room: r.number }))}>{t('hk.passed')}</Button></>
+                  : r.startedAt ? <>
                     <span className="flex items-center gap-1 text-sm font-semibold text-vac"><span className="size-2 animate-pulse rounded-full bg-vac" />{t('hk.minutes', { mins: minsSince(r.startedAt) })}</span>
                     {!readOnly && <Button className="!min-h-9 text-sm" icon="check" busy={busy === r.id} onClick={() => void act(r, 'done', undefined, t('hk.doneToast', { room: r.number }))}>{t('hk.done')}</Button>}</>
                     : !readOnly && r.need !== 'none' && r.need !== 'after_checkout' && <>

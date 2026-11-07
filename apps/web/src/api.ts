@@ -46,5 +46,5 @@ export interface Me {
 export interface CounterPerson { id: string; name: string; role: Role; current: boolean; roleName: Bilingual }
 export interface StaffMember {
   id: string; name: string; mobile: string; email: string | null; role: Role; status: 'invited' | 'active' | 'removed';
-  last_active_at: string | null; removed_at: string | null; removed_reason: 'left' | 'role_change' | 'other' | null; created_at: string; has_pin: boolean;
+  last_active_at: string | null; removed_at: string | null; removed_reason: 'left' | 'role_change' | 'other' | null; created_at: string; has_pin: boolean; phones: number;
 }

@@ -38,10 +38,17 @@ export async function startEmbedded(opts: { dir: string; port: number; ownerPass
   return { ownerUrl, appUrl: `postgres://pahuna_app:${encodeURIComponent(opts.appPassword)}@127.0.0.1:${opts.port}/${opts.database}`, stop: () => server.stop() };
 }
 
-/** A throwaway, migrated database on a free port in a temp folder. */
+/**
+ * A throwaway, migrated database on a free port in a temp folder. Several test runs at once can pick the same "free"
+ * port (it is free when asked, taken a moment later), so a failed start is retried on a new port and a new folder.
+ */
 export async function startTestDatabase(): Promise<RunningDb> {
-  return startEmbedded({
-    dir: mkdtempSync(join(tmpdir(), 'pahuna-test-')), port: await freePort(), database: 'pahuna_test',
-    ownerPassword: randomBytes(12).toString('hex'), appPassword: randomBytes(12).toString('hex'), persistent: false, quiet: true,
-  });
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await startEmbedded({
+        dir: mkdtempSync(join(tmpdir(), 'pahuna-test-')), port: await freePort(), database: 'pahuna_test',
+        ownerPassword: randomBytes(12).toString('hex'), appPassword: randomBytes(12).toString('hex'), persistent: false, quiet: true,
+      });
+    } catch (e) { if (attempt >= 3) throw e; }
+  }
 }

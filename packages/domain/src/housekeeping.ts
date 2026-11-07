@@ -4,12 +4,13 @@
  */
 import type { LocalDate } from './gst.js';
 
-export type HkNeed = 'arrival' | 'departure' | 'after_checkout' | 'stayover' | 'none';
+/** `inspect`: cleaned, waiting for the supervisor (hotels that turn inspection on, D-55). */
+export type HkNeed = 'arrival' | 'inspect' | 'departure' | 'after_checkout' | 'stayover' | 'none';
 /** Lower is more urgent. */
-export const HK_PRIORITY: Record<HkNeed, number> = { arrival: 1, departure: 2, after_checkout: 3, stayover: 4, none: 9 };
+export const HK_PRIORITY: Record<HkNeed, number> = { arrival: 1, inspect: 2, departure: 3, after_checkout: 4, stayover: 5, none: 9 };
 
 export interface HkRoomFacts {
-  hk: 'clean' | 'dirty';
+  hk: 'clean' | 'dirty' | 'inspect';
   outOfOrder: boolean;
   /** The guest in the room now, if any. */
   inHouse: { arrival: LocalDate; departure: LocalDate } | null;
@@ -26,6 +27,7 @@ export function hkNeed(r: HkRoomFacts, today: LocalDate): HkNeed {
     // Daily service from the second day of a stay, once a day.
     return r.inHouse.arrival < today && (r.serviceDate === null || r.serviceDate < today) ? 'stayover' : 'none';
   }
+  if (r.hk === 'inspect') return 'inspect';
   if (r.hk === 'dirty') return r.arrivingToday ? 'arrival' : 'departure';
   return 'none';
 }

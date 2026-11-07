@@ -110,6 +110,8 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `POST /bookings/stays/:id/room`, `…/dates`, `POST /bookings/:id/confirm`, `…/cancel` | booking roles | choose the room, new dates, confirm a hold, cancel or no-show (`refundMode` when an advance was paid) |
 | `GET /hk/board`, `POST /hk/rooms/:id/assign`, `…/start`, `…/done`, `…/issue` | housekeeping roles | the board; `issue: null` marks a problem fixed |
 | `GET /my-work`, `POST /my-work/rooms/:id/start`, `…/done`, `…/issue` | housekeeper | only rooms given to them (403 `not_yours`) |
+| `POST /staff/:id/pair`, `POST /auth/pair`, `POST /staff/:id/unpair`, `GET /staff/lan` | owner / the phone | one-time pairing code (10 min) → the phone's session (30 days); sign phones out; the PC's LAN addresses for the QR |
+| `POST /hk/rooms/:id/inspect` | housekeeping roles | `{ pass, note }` when inspection is on |
 | `POST /desk/stays/:id/check-in` | desk roles | a booked guest arrives: room, masked ID, consent, more advance |
 | `GET /documents`, `GET /documents/:id`, `POST /documents/:id/printed` | billing roles | invoice list, one invoice as issued, print log (allowed when view-only) |
 | `GET /setup/rooms`, `POST /setup/room-types[/:id[/remove]]`, `POST /setup/rooms[/:id]`, `POST /setup/desk` | owner | Admin → Rooms & rates |

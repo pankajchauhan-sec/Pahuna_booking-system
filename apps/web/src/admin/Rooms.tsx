@@ -15,7 +15,7 @@ import { AdminTabs } from './AdminTabs';
 
 interface SetupType { id: string; nameEn: string; nameHi: string; maxGuests: number; rooms: number; rates: Record<MealPlan, number | null> }
 interface SetupRoom { id: string; number: string; floor: string; typeId: string; oooReason: string | null; occupied: boolean }
-interface Setup { types: SetupType[]; rooms: SetupRoom[]; settings: { upiVpa: string | null; checkoutTime: string } }
+interface Setup { types: SetupType[]; rooms: SetupRoom[]; settings: { upiVpa: string | null; checkoutTime: string; hkInspect: boolean } }
 
 const gstOn = (paise: number) => findRule(DEFAULT_RULES, 'accommodation', istDate(), paise, false).rateBp! / 100;
 
@@ -180,12 +180,12 @@ function RoomChip({ room, readOnly, onRemoved }: { room: SetupRoom; readOnly: bo
 
 function DeskSettings({ s, readOnly, onSaved }: { s: Setup['settings']; readOnly: boolean; onSaved: () => void }) {
   const { t } = useTranslation();
-  const [upi, setUpi] = useState(s.upiVpa ?? ''), [time, setTime] = useState(s.checkoutTime), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [inspect, setInspect] = useState(s.hkInspect), [upi, setUpi] = useState(s.upiVpa ?? ''), [time, setTime] = useState(s.checkoutTime), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const toast = useToast();
   const upiBad = !!upi.trim() && !UPI_VPA_RE.test(upi.trim());
   const go = async () => {
     setBusy(true); setErr('');
-    try { await api('/setup/desk', { method: 'POST', body: { upiVpa: upi.trim() || null, checkoutTime: time } }); toast(t('rooms.deskSaved')); onSaved(); }
+    try { await api('/setup/desk', { method: 'POST', body: { upiVpa: upi.trim() || null, checkoutTime: time, hkInspect: inspect } }); toast(t('rooms.deskSaved')); onSaved(); }
     catch (e) { setErr(errText(e)); } finally { setBusy(false); }
   };
   return (
@@ -194,8 +194,10 @@ function DeskSettings({ s, readOnly, onSaved }: { s: Setup['settings']; readOnly
         <Field label={t('rooms.upi')} hint={t('rooms.upiHint')} error={upiBad ? t('rooms.upiBad') : null}>{(id, d) => <Input id={id} aria-describedby={d} value={upi} onChange={e => setUpi(e.target.value)} placeholder="hotelname@okaxis" invalid={upiBad} disabled={readOnly} />}</Field>
         <Field label={t('rooms.checkoutTime')}>{id => <Input id={id} type="time" value={time} onChange={e => setTime(e.target.value)} disabled={readOnly} />}</Field>
       </div>
+      <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={inspect} disabled={readOnly} onChange={e => setInspect(e.target.checked)} className="mt-1 size-5 accent-[var(--brand)]" />
+        <span><b>{t('rooms.inspect')}</b><span className="block text-sm text-muted">{t('rooms.inspectHint')}</span></span></label>
       {err && <Note tone="danger">{err}</Note>}
-      {!readOnly && <Button className="self-end" busy={busy} disabled={upiBad || ((upi.trim() || null) === s.upiVpa && time === s.checkoutTime)} onClick={() => void go()}>{t('rooms.save')}</Button>}
+      {!readOnly && <Button className="self-end" busy={busy} disabled={upiBad || ((upi.trim() || null) === s.upiVpa && time === s.checkoutTime && inspect === s.hkInspect)} onClick={() => void go()}>{t('rooms.save')}</Button>}
     </div>
   );
 }

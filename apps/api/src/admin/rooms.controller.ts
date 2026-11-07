@@ -29,12 +29,12 @@ export class RoomsSetupController {
       const rooms = (await tx.execute(sql`select r.id, r.number, r.floor, r.room_type_id, r.ooo_reason,
           exists (select 1 from stay s where s.room_id = r.id and s.status = 'in_house') as occupied
         from room r where r.active order by r.floor, length(r.number), r.number`)).rows as Record<string, string | boolean | null>[];
-      const s = (await tx.execute(sql`select upi_vpa, to_char(checkout_time, 'HH24:MI') as checkout_time from property_setting`)).rows[0] as { upi_vpa: string | null; checkout_time: string } | undefined;
+      const s = (await tx.execute(sql`select upi_vpa, to_char(checkout_time, 'HH24:MI') as checkout_time, hk_inspect from property_setting`)).rows[0] as { upi_vpa: string | null; checkout_time: string; hk_inspect: boolean } | undefined;
       return {
         types: types.map(t => ({ id: t.id, nameEn: t.name_en, nameHi: t.name_hi, maxGuests: t.max_guests, rooms: t.rooms,
           rates: { EP: Number(t.ep), CP: t.cp == null ? null : Number(t.cp), MAP: t.map == null ? null : Number(t.map) } })),
         rooms: rooms.map(r => ({ id: r.id, number: r.number, floor: r.floor, typeId: r.room_type_id, oooReason: r.ooo_reason, occupied: r.occupied })),
-        settings: { upiVpa: s?.upi_vpa ?? null, checkoutTime: s?.checkout_time ?? '11:00' },
+        settings: { upiVpa: s?.upi_vpa ?? null, checkoutTime: s?.checkout_time ?? '11:00', hkInspect: s?.hk_inspect ?? false },
       };
     });
   }
@@ -123,8 +123,8 @@ export class RoomsSetupController {
   settings(@R() req: Req, @Body() body: unknown) {
     const s = parse(DeskSettingsInput, body);
     return withTenant(this.db, req.tenant!.id, async tx => {
-      await tx.execute(sql`insert into property_setting (property_id, upi_vpa, checkout_time) values (current_property_id(), ${s.upiVpa}, ${s.checkoutTime}::time)
-        on conflict (property_id) do update set upi_vpa = excluded.upi_vpa, checkout_time = excluded.checkout_time, updated_at = now()`);
+      await tx.execute(sql`insert into property_setting (property_id, upi_vpa, checkout_time, hk_inspect) values (current_property_id(), ${s.upiVpa}, ${s.checkoutTime}::time, ${s.hkInspect})
+        on conflict (property_id) do update set upi_vpa = excluded.upi_vpa, checkout_time = excluded.checkout_time, hk_inspect = excluded.hk_inspect, updated_at = now()`);
       await audit(tx, { actorId: req.user!.id, actorLabel: req.user!.name, action: 'setup.desk', data: s });
       return s;
     });

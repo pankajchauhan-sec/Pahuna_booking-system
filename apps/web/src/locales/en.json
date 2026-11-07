@@ -141,7 +141,9 @@
     "restored": "{{name}} can sign in again.",
     "restoredInvite": "{{name}} is back. They still need to set a password:",
     "badName": "Enter their name.",
-    "badMobile": "Enter a 10-digit mobile number starting with 6, 7, 8 or 9."
+    "badMobile": "Enter a 10-digit mobile number starting with 6, 7, 8 or 9.",
+    "pair": "Pair phone",
+    "phonePaired": "Phone"
   },
   "pin": {
     "title": "Switch user",
@@ -234,7 +236,8 @@
     "paidAmount": "{{amount}} paid",
     "bookedFor": "Booked · #{{ref}}",
     "freeByType": "Free tonight",
-    "openHk": "Open the housekeeping board"
+    "openHk": "Open the housekeeping board",
+    "inspectSub": "Cleaned · waiting for inspection"
   },
   "checkin": {
     "title": "Walk-in check-in",
@@ -427,7 +430,9 @@
     "checkoutTime": "Checkout time",
     "deskSaved": "Saved.",
     "preview": "Live preview",
-    "previewNote": "What a guest pays for 2 nights, with GST."
+    "previewNote": "What a guest pays for 2 nights, with GST.",
+    "inspect": "Supervisor inspects every cleaned room",
+    "inspectHint": "When on, “Done” sends the room to the supervisor; it is Ready only after “Passed”."
   },
   "tape": {
     "room": "Room",
@@ -532,7 +537,8 @@
       "departure": "Guest has left",
       "after_checkout": "After checkout",
       "stayover": "Daily service",
-      "none": "Nothing to do"
+      "none": "Nothing to do",
+      "inspect": "To inspect"
     },
     "arriving": "Arriving: {{name}}",
     "giveTo": "Give room {{room}} to",
@@ -548,7 +554,12 @@
     "fixed": "Fixed",
     "issueCleared": "Room {{room}}: problem marked fixed.",
     "next": "next",
-    "cleaningBy": "{{name}} is cleaning it ({{mins}} min)"
+    "cleaningBy": "{{name}} is cleaning it ({{mins}} min)",
+    "passed": "Passed",
+    "cleanAgain": "Clean again",
+    "whatToFix": "Room {{room}}: what should be cleaned again?",
+    "sentBack": "Room {{room}} sent back.",
+    "passedToast": "Room {{room}} passed: Ready."
   },
   "mywork": {
     "hello": "Hello, {{name}}",
@@ -561,7 +572,8 @@
       "departure": "The guest has left. Clean and make it ready.",
       "after_checkout": "{{name}} leaves today. Clean after they check out.",
       "stayover": "{{name}} is staying. Daily cleaning and towels.",
-      "none": "Nothing more to do here."
+      "none": "Nothing more to do here.",
+      "inspect": "Waiting for the supervisor."
     },
     "start": "Start cleaning",
     "done": "Done",
@@ -571,5 +583,23 @@
     "issueHint": "Tap leaking, bulb not working, AC noisy…",
     "send": "Send to the desk",
     "reported": "Sent. The desk can see it."
+  },
+  "pair": {
+    "noCode": "This link has no code. Scan the QR again.",
+    "working": "Signing this phone in…",
+    "done": "This phone is now signed in as {{name}}.",
+    "doneSub": "Opening your work…",
+    "title": "Pair {{name}}’s phone",
+    "steps": "Open the camera on {{name}}’s phone and point it at this code. The phone signs in by itself; nothing to type.",
+    "expires": "The code works once, for {{mins}} more minutes.",
+    "expired": "The code has expired.",
+    "newCode": "Show a new code",
+    "network": "The phone must be on the hotel’s Wi-Fi.",
+    "address": "Address in the code",
+    "paired": "Paired. {{name}} can start work on the phone.",
+    "signOut": "Sign out {{name}}’s phones",
+    "signedOut_one": "{{count}} phone signed out.",
+    "signedOut_other": "{{count}} phones signed out.",
+    "record": "Recorded: you paired this phone, now."
   }
 }

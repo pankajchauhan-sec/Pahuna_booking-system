@@ -99,3 +99,62 @@ describe('the housekeeper’s phone', () => {
     await expect(owner.db.execute(sql`update room_status_event set minutes = 1`)).rejects.toThrow();
   });
 });
+
+describe('room inspection (an option per hotel, D-55)', () => {
+  it('with inspection on, Done waits for the supervisor; not passed goes back with what to fix', async () => {
+    const boss = await login('negi@pineridge.in');
+    expect((await call(boss, 'POST', '/setup/desk', { upiVpa: 'pineridge@okaxis', checkoutTime: '11:00', hkInspect: true })).status).toBe(200);
+    expect((await call(raju, 'POST', `/my-work/rooms/${R['202']}/start`)).status).toBe(200);
+    expect((await call(raju, 'POST', `/my-work/rooms/${R['202']}/done`)).status).toBe(200);
+    const need = async () => (await board()).rooms.find((r: { number: string }) => r.number === '202');
+    expect(await need()).toMatchObject({ need: 'inspect', assignee: { name: 'Raju Thapa' } });
+    expect((await rackRoom('202')).state).toBe('dirty'); // not sold as Ready yet
+    expect((await call(raju, 'GET', '/my-work')).body.rooms.map((r: { number: string }) => r.number)).not.toContain('202');
+    expect((await call(raju, 'POST', `/my-work/rooms/${R['202']}/done`)).body.code).toBe('waiting_inspection'); // nobody passes their own work
+    expect((await call(meena, 'POST', `/hk/rooms/${R['202']}/inspect`, { pass: false })).status).toBe(422); // say what to fix
+    expect((await call(meena, 'POST', `/hk/rooms/${R['202']}/inspect`, { pass: false, note: 'Mirror not cleaned' })).status).toBe(200);
+    expect(await need()).toMatchObject({ need: 'departure', assignee: { name: 'Raju Thapa' }, issue: 'Mirror not cleaned' });
+    await call(raju, 'POST', `/my-work/rooms/${R['202']}/done`);
+    expect((await call(meena, 'POST', `/hk/rooms/${R['202']}/inspect`, { pass: true })).status).toBe(200);
+    expect((await rackRoom('202')).state).toBe('vac');
+    await call(boss, 'POST', '/setup/desk', { upiVpa: 'pineridge@okaxis', checkoutTime: '11:00', hkInspect: false });
+  });
+});
+
+describe('pairing a phone with the owner\u2019s QR code (D-54)', () => {
+  let boss: string, mohan: string;
+  const pairCode = async (userId: string, cookie = boss) => call(cookie, 'POST', `/staff/${userId}/pair`);
+  const usePair = async (token: string) => {
+    const r = await http.inject({ method: 'POST', url: '/auth/pair', headers: { host: 'pineridge.cynatech.in', 'x-pahuna': '1', 'user-agent': 'Kamla phone (Android 13)' }, payload: { token } });
+    return { status: r.statusCode, body: JSON.parse(r.body), cookie: ([] as string[]).concat(r.headers['set-cookie'] ?? []).map(c => c.split(';')[0]!).find(c => c.startsWith('pahuna_sid=')) };
+  };
+  beforeAll(async () => {
+    boss = await login('negi@pineridge.in');
+    mohan = (await call(boss, 'GET', '/staff')).body.find((u: { name: string }) => u.name === 'Mohan Lal').id; // housekeeper, invited, no password
+  });
+  it('only the owner makes a code; it signs the phone in once, and a new housekeeper needs no password', async () => {
+    expect((await pairCode(mohan, meena)).body.code).toBe('role_not_allowed');
+    const code = (await pairCode(mohan)).body;
+    expect(code.expiresAt).toEqual(expect.any(String));
+    const phone = await usePair(code.token);
+    expect(phone.status).toBe(200);
+    expect(phone.body.user).toMatchObject({ name: 'Mohan Lal', role: 'housekeeper' });
+    expect((await call(phone.cookie!, 'GET', '/my-work')).status).toBe(200);
+    expect((await usePair(code.token)).status).toBe(410); // used once
+    const row = (await call(boss, 'GET', '/staff')).body.find((u: { id: string }) => u.id === mohan);
+    expect(row).toMatchObject({ status: 'active', phones: 1 });
+    // On record: who paired whom, on what device.
+    const log = (await owner.db.execute(sql`select actor_label, data from audit_event where action = 'device.paired'`)).rows;
+    expect(log).toEqual([{ actor_label: 'Mr. Negi', data: { name: 'Mohan Lal', device: 'Kamla phone (Android 13)' } }]);
+    // Lost phone: the owner signs it out.
+    expect((await call(boss, 'POST', `/staff/${mohan}/unpair`)).body).toEqual({ phones: 1 });
+    expect((await call(phone.cookie!, 'GET', '/auth/me')).status).toBe(401);
+  });
+  it('an old code no longer works; other roles must set a password first', async () => {
+    const code = (await pairCode(mohan)).body;
+    await owner.db.execute(sql`update device_pairing set expires_at = now() - interval '1 minute' where used_at is null`);
+    expect((await usePair(code.token)).body.code).toBe('pairing_invalid');
+    const cap = (await call(boss, 'POST', '/staff', { name: 'New Captain', mobile: '9000011111', role: 'captain' })).body.user.id;
+    expect((await pairCode(cap)).body.code).toBe('invite_pending');
+  });
+});
