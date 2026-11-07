@@ -1,7 +1,7 @@
 /**
  * The housekeeper's phone ("My work"): only my rooms, most urgent first, as big cards with one obvious button.
  * Start → Done (the desk sees the room turn Ready), and "Report a problem" for anything broken. Touch-first, large type,
- * works in Hindi. Refreshes every 15 s, and when the phone comes back to the page.
+ * works in Hindi. Updates live, and when the phone comes back to the page.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -14,7 +14,7 @@ import { minsSince, NEED_STYLE, type HkRoom, type MyWork as Work } from './types
 export function MyWork({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'en' | 'hi';
-  const q = useQuery({ queryKey: ['my-work'], queryFn: () => api<Work>('/my-work'), refetchInterval: 15_000 });
+  const q = useQuery({ queryKey: ['my-work'], queryFn: () => api<Work>('/my-work'), refetchInterval: 60_000 });
   const [busy, setBusy] = useState<string | null>(null), [reporting, setReporting] = useState<HkRoom | null>(null), [note, setNote] = useState('');
   const qc = useQueryClient(), toast = useToast();
   const readOnly = me.access.mode === 'read_only';

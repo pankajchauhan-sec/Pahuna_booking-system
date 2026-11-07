@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S2, part 3: live updates)
+- 2026-11-08: **Every screen updates on its own, in under a second.** Examples:
+  - a housekeeper taps Done on her phone, and the front desk tile turns Ready (tested in a real browser and by an automated test with a < 1 s limit);
+  - a booking made at one desk appears on the other desk's calendar;
+  - a charge appears on the rack balance.
+- 2026-11-08: **How:**
+  - each change already writes an event in the same transaction; the database announces it the moment it commits (a refused or rolled-back change announces nothing);
+  - the API streams it only to the screens of that hotel, and screens re-read what they show;
+  - after a lost connection the screen catches up by itself; the old 15–20 s polling is now a 60 s safety net;
+  - a signed-out or removed person's stream ends at the next heartbeat (25 s).
+- 2026-11-08: **The sidebar dot shows it:** green = live, amber = reconnecting, grey = not live (reload).
+- 2026-11-08: Folio charges and payments, stay extensions and rooms setup now announce their changes too. Migration 0010. The API declares `pg` as a runtime dependency.
+
 ### Added (S2: phone pairing, mobile sign-in offline, room inspection; decisions D-54, D-55)
 - 2026-11-08: **Pair a staff phone with a QR code** (Staff & access → Pair phone):
   - the owner shows a one-time code (10 minutes); the staff member points their phone camera at it, and the phone is signed in as them, with nothing to type;

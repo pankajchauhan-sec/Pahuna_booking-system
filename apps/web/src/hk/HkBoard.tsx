@@ -1,7 +1,7 @@
 /**
  * Housekeeping board (supervisor, front desk, manager, owner): the team at a glance (who is cleaning what, how many
  * rooms each has, done today), then every room that needs work, most urgent first, to give out with one tap.
- * Refreshes every 15 s until live updates arrive.
+ * Updates live; re-reads every 60 s as a safety net.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -15,7 +15,7 @@ import { minsSince, NEED_STYLE, type HkBoard as Board, type HkRoom } from './typ
 export function HkBoard({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'en' | 'hi';
-  const q = useQuery({ queryKey: ['hk-board'], queryFn: () => api<Board>('/hk/board'), refetchInterval: 15_000 });
+  const q = useQuery({ queryKey: ['hk-board'], queryFn: () => api<Board>('/hk/board'), refetchInterval: 60_000 });
   const [show, setShow] = useState<'work' | 'all'>('work'), [busy, setBusy] = useState<string | null>(null);
   const qc = useQueryClient(), toast = useToast();
   const readOnly = me.access.mode === 'read_only';

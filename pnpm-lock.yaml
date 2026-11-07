@@ -37,6 +37,9 @@ importers:
       fastify:
         specifier: 5.11.3
         version: 5.11.3
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
@@ -50,7 +53,7 @@ importers:
       '@types/node':
         specifier: 22.15.30
         version: 22.15.30
-      pg:
+      '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
       typescript:

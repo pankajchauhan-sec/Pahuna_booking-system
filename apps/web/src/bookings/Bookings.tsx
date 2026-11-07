@@ -27,7 +27,7 @@ export function Bookings({ me }: { me: Me }) {
   const lang = i18n.language;
   const [params, setParams] = useSearchParams();
   const [from, setFrom] = useState<string | null>(null);
-  const tape = useQuery({ queryKey: ['tape', from], queryFn: () => api<Tape>(`/bookings/tape${from ? `?from=${from}&days=14` : ''}`), refetchInterval: 20_000 });
+  const tape = useQuery({ queryKey: ['tape', from], queryFn: () => api<Tape>(`/bookings/tape${from ? `?from=${from}&days=14` : ''}`), refetchInterval: 60_000 });
   const [open, setOpen] = useState<{ bookingId: string; stayId: string } | null>(null), [seed, setSeed] = useState<NewBookingSeed | null>(null);
   const [drag, setDrag] = useState<TapeStay | null>(null);
   const qc = useQueryClient(), toast = useToast();

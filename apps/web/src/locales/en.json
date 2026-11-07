@@ -73,7 +73,12 @@
     "local": "This computer",
     "localHint": "Local server: works without internet",
     "switch": "Switch user",
-    "switchHint": "{{role}} · switch with PIN"
+    "switchHint": "{{role}} · switch with PIN",
+    "live": {
+      "live": "Live: changes appear at once",
+      "connecting": "Reconnecting…",
+      "off": "Not live: reload the page"
+    }
   },
   "readOnly": {
     "trial_ended": "Your 7-day trial has ended. Everything is safe and viewable; to keep adding bookings and bills, choose a plan with Cynatech.",

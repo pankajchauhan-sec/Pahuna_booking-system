@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Req as R } from '@nestjs/common';
-import { audit, withTenant, type Db } from '@pahuna/db';
+import { audit, emit, withTenant, type Db } from '@pahuna/db';
 import { AddRoomsInput, DeskSettingsInput, RoomTypeInput } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -48,6 +48,7 @@ export class RoomsSetupController {
           values (current_property_id(), ${t.nameEn}, ${t.nameHi}, ${t.maxGuests}, ${t.rates.EP}, ${t.rates.CP}, ${t.rates.MAP},
             (select coalesce(max(sort), -1) + 1 from room_type)) returning id`)).rows[0] as { id: string };
         await audit(tx, { actorId: req.user!.id, actorLabel: req.user!.name, action: 'setup.room_type_add', entity: 'room_type', entityId: r.id, data: t });
+        await emit(tx, 'setup.changed', {});
         return r;
       });
     } catch (e) {
@@ -67,6 +68,7 @@ export class RoomsSetupController {
         await tx.execute(sql`update room_type set name_en = ${t.nameEn}, name_hi = ${t.nameHi}, max_guests = ${t.maxGuests},
           rate_ep = ${t.rates.EP}, rate_cp = ${t.rates.CP}, rate_map = ${t.rates.MAP} where id = ${id}`);
         await audit(tx, { actorId: req.user!.id, actorLabel: req.user!.name, action: 'setup.room_type_edit', entity: 'room_type', entityId: id, data: { before, after: t } });
+        await emit(tx, 'setup.changed', {});
         return { id };
       });
     } catch (e) {
@@ -83,6 +85,7 @@ export class RoomsSetupController {
       const r = (await tx.execute(sql`update room_type set active = false where id = ${id} and active returning name_en`)).rows[0] as { name_en: string } | undefined;
       if (!r) return fail(404, 'not_found', 'No such room type.');
       await audit(tx, { actorId: req.user!.id, actorLabel: req.user!.name, action: 'setup.room_type_remove', entity: 'room_type', entityId: id, data: { name: r.name_en } });
+        await emit(tx, 'setup.changed', {});
       return { ok: true };
     });
   }
@@ -98,6 +101,7 @@ export class RoomsSetupController {
       for (const n of input.numbers)
         await tx.execute(sql`insert into room (property_id, room_type_id, number, floor) values (current_property_id(), ${input.roomTypeId}, ${n}, ${input.floor})`);
       await audit(tx, { actorId: req.user!.id, actorLabel: req.user!.name, action: 'setup.rooms_add', entity: 'room_type', entityId: input.roomTypeId, data: { numbers: input.numbers, floor: input.floor } });
+        await emit(tx, 'setup.changed', {});
       return { added: input.numbers };
     });
   }
@@ -126,6 +130,7 @@ export class RoomsSetupController {
       await tx.execute(sql`insert into property_setting (property_id, upi_vpa, checkout_time, hk_inspect) values (current_property_id(), ${s.upiVpa}, ${s.checkoutTime}::time, ${s.hkInspect})
         on conflict (property_id) do update set upi_vpa = excluded.upi_vpa, checkout_time = excluded.checkout_time, hk_inspect = excluded.hk_inspect, updated_at = now()`);
       await audit(tx, { actorId: req.user!.id, actorLabel: req.user!.name, action: 'setup.desk', data: s });
+        await emit(tx, 'setup.changed', {});
       return s;
     });
   }

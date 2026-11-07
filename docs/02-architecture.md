@@ -299,8 +299,13 @@ flowchart LR
 
 ## 7. Real-time
 
-- Socket.IO namespaces per app. Rooms: `prop:{id}` (rack, tape), `station:{id}` (KDS), `outlet:{id}` (captains: tables, out-of-stock), `hub:{id}`.
-- Events carry the **new version** of the entity (not a "refresh" ping). Clients merge by `version`. On reconnect, a client asks for "changes since version N" (cheap via an `updated_seq` bigserial per property), so a missed event can't cause drift.
+- **Built in S2 (2026-11-08) with Server-Sent Events instead of Socket.IO** (D-56):
+  - every outbox insert fires `pg_notify('pahuna_live', {property, topic})` when its transaction commits (migration 0010);
+  - the API listens on one connection and streams `GET /events` to the screens of that property only;
+  - screens re-read what they show (TanStack Query invalidation, bursts folded into one), so an event never carries data a person isn't allowed to see;
+  - on reconnect, the server's `hello` makes the screen catch up; polling every 60 s is the safety net;
+  - SSE is plain HTTP, so it works through Caddy, the offline PC's Wi-Fi and proxies, with no extra library.
+- Still planned: per-entity versions (`updated_seq`) when screens need to merge changes instead of re-reading, and a two-way channel for the print Hub and KDS (S5), where Socket.IO or WebSockets may still fit.
 - Latency budget for KOT ≤ 2 s: command commit ≈ 50 ms → outbox relay via `LISTEN/NOTIFY` (no polling) ≈ 20 ms → socket push ≈ 100–300 ms over 4G → Hub prints.
 
 ---

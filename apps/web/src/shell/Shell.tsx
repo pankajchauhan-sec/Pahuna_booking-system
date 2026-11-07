@@ -13,6 +13,7 @@ import { applyTheme, currentTheme } from '../theme';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/kit';
 import { PinSwitch } from './PinSwitch';
+import { useLive } from '../live';
 
 const GROUPS = ['hotel', 'restaurant', 'money', 'settings'] as const;
 const COUNTER = ['owner', 'manager', 'frontdesk', 'captain'];
@@ -22,7 +23,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false), [switching, setSwitching] = useState(false), [theme, setTheme] = useState(currentTheme());
   const qc = useQueryClient(), nav = useNavigate(), toast = useToast(), loc = useLocation();
-  const items = navFor(me), here = areaOfPath(loc.pathname);
+  const items = navFor(me), here = areaOfPath(loc.pathname), live = useLive();
   const lang = i18n.language as 'en' | 'hi', local = me.property.mode === 'local';
   const title = here ? t(`nav.${here.area}`) : '';
 
@@ -51,8 +52,9 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
           })}
         </nav>
         <div className="border-t border-white/10 p-3">
-          <div className="mb-2.5 flex items-center gap-2 rounded-lg bg-white/5 px-2.5 py-2 text-xs" title={local ? t('shell.localHint') : undefined}>
-            <Icon name={local ? 'monitor' : 'cloud'} size={16} />{t(local ? 'shell.local' : 'shell.cloud')}<span className="ml-auto size-2 rounded-full bg-[#34D399]" aria-hidden="true" />
+          <div className="mb-2.5 flex items-center gap-2 rounded-lg bg-white/5 px-2.5 py-2 text-xs" title={`${local ? `${t('shell.localHint')} · ` : ''}${t(`shell.live.${live}`)}`}>
+            <Icon name={local ? 'monitor' : 'cloud'} size={16} />{t(local ? 'shell.local' : 'shell.cloud')}
+            <span className={`ml-auto size-2 rounded-full ${live === 'live' ? 'bg-[#34D399]' : live === 'connecting' ? 'animate-pulse bg-[#F0A64A]' : 'bg-[#7E84AA]'}`} role="img" aria-label={t(`shell.live.${live}`)} />
           </div>
           <div className="mb-2.5 flex rounded-lg bg-white/5 p-1" role="group" aria-label="Language">
             {(['en', 'hi'] as const).map(l => <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l}

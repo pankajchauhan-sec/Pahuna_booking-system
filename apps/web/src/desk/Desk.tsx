@@ -1,7 +1,7 @@
 /**
  * Front desk home: the room rack (design D2). Tiles by floor in six states, counts that filter, search by room,
  * guest or phone, and today's work on the right. Keyboard first: "/" search, "W" walk-in, a digit starts a room number.
- * Refreshes every 20 s until live updates arrive (S2).
+ * Updates live; re-reads every 60 s as a safety net.
  */
 import type { RoomState } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -24,7 +24,7 @@ type Filter = RoomState | 'all' | 'free';
 export type DeskView = { kind: 'room'; roomId: string } | { kind: 'checkin'; roomId: string | null; arrival?: StayFacts } | { kind: 'folio'; stayId: string; addCharge?: boolean }
   | { kind: 'checkout'; stayId: string } | { kind: 'invoice'; documentId: string } | null;
 
-export const useRack = () => useQuery({ queryKey: ['rack'], queryFn: () => api<Rack>('/desk/rack'), refetchInterval: 20_000 });
+export const useRack = () => useQuery({ queryKey: ['rack'], queryFn: () => api<Rack>('/desk/rack'), refetchInterval: 60_000 });
 
 export function Desk({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();

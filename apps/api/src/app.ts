@@ -16,6 +16,7 @@ import { DeskController } from './desk/desk.controller.js';
 import type { Config } from './config.js';
 import { EnquiryController } from './enquiry.controller.js';
 import { HealthController } from './health.controller.js';
+import { LiveController, LiveHub } from './live.js';
 import { LicenceController } from './licence.controller.js';
 import { StaffController } from './staff/staff.controller.js';
 import { rewriteForWeb, serveWeb } from './web.js';
@@ -25,9 +26,9 @@ class AppModule {
   static forRoot(cfg: Config, db: ReturnType<typeof createDb>['db'], gate: LicenceGate | null): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController, HkController, MyWorkController],
+      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController, HkController, MyWorkController, LiveController],
       providers: [
-        { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions,
+        { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions, LiveHub,
         { provide: APP_GUARD, useClass: AccessGuard }, // deny by default: every route goes through it
       ],
     };
@@ -52,5 +53,7 @@ export async function createApp(cfg: Config, opts: { licenceGate?: LicenceGate; 
     if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store'); // web files set their own
   });
   await app.init();
-  return { app, close: async () => { await app.close(); await pool.end(); } };
+  const live = app.get(LiveHub);
+  await live.start();
+  return { app, close: async () => { await live.stop(); await app.close(); await pool.end(); } };
 }

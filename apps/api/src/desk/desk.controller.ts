@@ -203,6 +203,7 @@ export class DeskController {
       const lineId = await addLine(tx, { folioId: s.folioId, stayId: s.id, kind: 'charge', chargeCode: input.chargeCode, description, businessDate: istDate(),
         quantity: input.quantity, unitPaise: input.unitPaise, amountPaise: input.quantity * input.unitPaise, payMode: null, reversesId: null, source: 'desk', userId: req.user!.id });
       await audit(tx, { ...this.who(req), action: 'folio.charge', entity: 'folio_line', entityId: lineId!, data: { room: s.roomNumber, code: input.chargeCode, amountPaise: input.quantity * input.unitPaise } });
+      await emit(tx, 'folio.changed', { stayId: s.id });
       return { lineId };
     });
   }
@@ -215,6 +216,7 @@ export class DeskController {
       const lineId = await addLine(tx, { folioId: s.folioId, stayId: s.id, kind: 'payment', chargeCode: null, description: 'Payment', businessDate: istDate(),
         quantity: 1, unitPaise: input.amountPaise, amountPaise: input.amountPaise, payMode: input.mode, reversesId: null, source: 'desk', userId: req.user!.id });
       await audit(tx, { ...this.who(req), action: 'folio.payment', entity: 'folio_line', entityId: lineId!, data: { room: s.roomNumber, mode: input.mode, amountPaise: input.amountPaise } });
+      await emit(tx, 'folio.changed', { stayId: s.id });
       return { lineId };
     });
   }
@@ -229,6 +231,7 @@ export class DeskController {
         const today = istDate(), from = s.departure > today ? s.departure : today, departure = addDays(from, nights);
         await tx.execute(sql`update stay set departure = ${departure} where id = ${s.id}`);
         await audit(tx, { ...this.who(req), action: 'stay.extend', entity: 'stay', entityId: s.id, data: { room: s.roomNumber, from: s.departure, to: departure } });
+      await emit(tx, 'folio.changed', { stayId: s.id });
         return { departure };
       });
     } catch (e) {
@@ -253,6 +256,7 @@ export class DeskController {
         businessDate: istDate(), quantity: orig.quantity, unitPaise: -orig.unitPaise, amountPaise: -orig.amountPaise, payMode: orig.payMode, reversesId: orig.id,
         reason, source: 'desk', userId: req.user!.id });
       await audit(tx, { ...this.who(req), action: 'folio.reverse', entity: 'folio_line', entityId: orig.id, data: { room: s.roomNumber, kind: orig.kind, amountPaise: orig.amountPaise, reason } });
+      await emit(tx, 'folio.changed', { stayId: s.id });
       return { lineId };
     });
   }
