@@ -12,10 +12,29 @@ import { InvoiceView } from '../docs/InvoiceView';
 import { fmtDay, inr, inr2 } from '../format';
 import { Icon } from '../ui/Icon';
 import { errText, Note, Seg } from '../ui/kit';
+import { CompaniesPanel, LeaksPanel, ShiftPanel } from './Money';
 
 type Preset = 'today' | '7' | '30' | 'custom';
 
+type Tab = 'invoices' | 'shift' | 'companies' | 'leaks';
+/** Billing (S6): invoices, my cash shift, companies on credit, and the leak report for owners and managers. */
 export function Billing({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const boss = me.user.role === 'owner' || me.user.role === 'manager';
+  const tabs: Tab[] = ['invoices', 'shift', 'companies', ...(boss ? ['leaks' as const] : [])];
+  const [tab, setTab] = useState<Tab>('invoices');
+  return (
+    <div className="mx-auto max-w-6xl">
+      <nav className="mb-4 flex gap-1 border-b border-line" aria-label={t('nav.billing')}>
+        {tabs.map(k => <button key={k} type="button" onClick={() => setTab(k)} aria-current={tab === k ? 'page' : undefined}
+          className={`-mb-px min-h-11 border-b-2 px-4 pt-1 text-[15px] font-semibold ${tab === k ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{t(`billing.tab.${k}`)}</button>)}
+      </nav>
+      {tab === 'invoices' ? <Invoices me={me} /> : tab === 'shift' ? <ShiftPanel me={me} /> : tab === 'companies' ? <CompaniesPanel /> : <LeaksPanel />}
+    </div>
+  );
+}
+
+function Invoices({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const [preset, setPreset] = useState<Preset>('7'), [range, setRange] = useState<{ from: string; to: string } | null>(null), [open, setOpen] = useState<string | null>(null);
@@ -35,7 +54,7 @@ export function Billing({ me }: { me: Me }) {
   const total = docs.reduce((a, d) => a + d.totalPaise, 0), tax = docs.reduce((a, d) => a + d.taxPaise, 0);
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div>
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <Seg label={t('billing.period')} value={preset} onChange={pick} options={[{ v: 'today', label: t('billing.today') }, { v: '7', label: t('billing.days', { count: 7 }) }, { v: '30', label: t('billing.days', { count: 30 }) }, { v: 'custom', label: t('billing.pick') }]} />
         {preset === 'custom' && <div className="flex items-center gap-2">

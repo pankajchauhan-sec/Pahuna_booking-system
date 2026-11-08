@@ -17,6 +17,7 @@ export interface OrderLine { id: string; itemId: string; name: Bi; qty: number; 
 export interface Order {
   id: string; ref: number; kind: FloorOrder['kind']; status: 'open' | 'billed' | 'settled' | 'posted_to_room' | 'cancelled' | 'merged'; outletId: string; outlet: string; where: string;
   tableId: string | null; stayId: string | null; room: string | null; covers: number; guestName: string; captain: string; openedAt: string; documentId: string | null;
+  discountPaise: number; discountReason: string | null;
   lines: OrderLine[]; kots: { id: string; number: number; status: 'new' | 'preparing' | 'ready' | 'served'; station: string; at: string }[];
   totals: { taxablePaise: number; cgstPaise: number; sgstPaise: number; grandTotalPaise: number; roundOffPaise: number };
   payments: { mode: string; amountPaise: number }[];

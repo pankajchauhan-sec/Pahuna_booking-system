@@ -24,7 +24,7 @@ export interface Rack {
 }
 
 export interface Line {
-  id: string; kind: 'charge' | 'payment' | 'refund' | 'reversal'; chargeCode: ChargeCode | null; description: string; businessDate: LocalDate;
+  id: string; kind: 'charge' | 'payment' | 'refund' | 'reversal' | 'discount'; chargeCode: ChargeCode | null; description: string; businessDate: LocalDate;
   quantity: number; unitPaise: number; amountPaise: number; payMode: PayMode | null; reversesId: string | null; reason: string | null;
   source: string; createdAt: string; by: string; reversed: boolean;
 }

@@ -91,7 +91,7 @@ npx pnpm@10.34.9 -r test
 - `packages/db`: row-level security, people rules and the audit chain, on a throwaway PostgreSQL 16 (it starts in a temp folder and is deleted afterwards).
 - `apps/api`: end-to-end HTTP tests (sign-in, roles, plans, staff, PIN switch, trial view-only) against a throwaway PostgreSQL.
 
-## 4. API at a glance (S0–S5)
+## 4. API at a glance (S0–S6)
 
 All errors are `{ code, message }`. `code` is stable for the UI, and `message` is meant to be shown to people. Every write must send the header `x-pahuna: 1` (CSRF protection).
 
@@ -136,6 +136,14 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `POST /pos/kots/:id/raster` | POS roles | the Hindi KOT as a 1-bit picture `{ width, height, bits }` (else English after 4 s) |
 | `GET /kds?stationId`, `POST /kds/kots/:id/status`, `POST /kds/items/:id/availability` | kitchen, captains | kitchen display; out of stock |
 | `GET /pos/admin`, `POST /pos/admin/{outlets,stations,items,printers,hubs}[/:id]`, `…/outlets/:id/{categories,tables}`, `…/printers/:id/test` | owner | Admin → Restaurant |
+| any write that answers 403 `approval_needed` | — | send it again with `approval: { approverId, pin }` (a manager's PIN); `GET /approvers` lists who can approve |
+| `POST /desk/stays/:id/discounts`, `POST /desk/lines/:id/transfer` | desk roles | `{ chargeCode, amountPaise, reason }`; `{ toStayId, reason }` |
+| `POST /pos/orders/:id/discount` | POS roles | `{ amountPaise, reason }` (0 removes it) |
+| `POST /documents/:id/credit-note` | billing roles | `{ reason }` → `{ documentId, number }` |
+| `GET /shifts`, `POST /shifts/open`, `POST /shifts/close` | cashiers | `{ openingPaise }`; `{ counts: { "500": 4, … }, note }` |
+| `GET /companies`, `POST /companies[/:id]`, `GET /companies/:id`, `POST /companies/:id/payments` | billing roles | city ledger; `{ amountPaise, tdsPaise, mode, reference }` |
+| `GET /reports/leaks?from&to` | owner, manager | the leak report |
+| `GET /admin/controls`, `POST /admin/controls` | owner | `{ discountPctDesk, cashTolerancePaise, kotCancelApproval }` |
 | `GET /hub/jobs`, `POST /hub/jobs/:id/done` | the paired Hub (`Authorization: Bearer`) | print jobs for "hub" printers |
 | `POST /sync/push` | the activated offline PC | `{ batch, signature }` signed with the PC's device key → `{ ackedTo }`; replays are harmless |
 | `GET /owner/today` | owner, manager | the owner's day; for an activated offline hotel on the cloud: the synced copy with `asOf` and `stale` |

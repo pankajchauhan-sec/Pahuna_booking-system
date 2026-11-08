@@ -1,13 +1,14 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
 import { audit, emit, nextCounter, nextDocSeq, withTenant, type Db, type Tx } from '@pahuna/db';
 import {
-  AddLinesInput, AvailabilityInput, billEscPos, EscPos, billFor, CancelLineInput, financialYear, formatInvoiceNo, gstinStateCode, isValidGstin, kotEscPos, lineAmount, MergeInput,
+  AddLinesInput, AvailabilityInput, billEscPos, CancelSentInput, EscPos, PosDiscountInput, billFor, financialYear, formatInvoiceNo, gstinStateCode, isValidGstin, kotEscPos, lineAmount, MergeInput,
   MoveTableInput, NewOrderInput, PostToRoomInput, posDay, routeKots, rupeesInWords, SettleInput, SplitInput, STATE_NAMES, tableLabel,
   type InvoiceSnapshot, type KotSlip, type OrderKind, type QuickNote, type Recipient,
 } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
+import { approve } from '../controls/approvals.js';
 import { pgConstraint, propertyOf, supplierOf, type Property } from '../desk/data.js';
 import { Printing } from './printing.js';
 
@@ -17,10 +18,11 @@ const HINDI_WAIT_MS = 4000;
 const RasterInput = z.object({ width: z.number().int().min(8).max(576), height: z.number().int().min(8).max(4000), bits: z.string().max(400_000) });
 interface LineRow { id: string; item_id: string; station_id: string; name_en: string; name_hi: string; qty: number; unit_paise: string; notes: QuickNote[]; text: string; kot_id: string | null; cancelled_at: string | null; created_at: string }
 interface OrderRow { id: string; outlet_id: string; ref: number; kind: OrderKind; table_id: string | null; table_name: string | null; stay_id: string | null; room: string | null; covers: number; guest_name: string; phone: string;
-  status: string; document_id: string | null; opened_at: string; opened_by: string; captain: string; outlet: string; prefix: string; bill_printer_id: string | null; business_date: string }
+  status: string; document_id: string | null; opened_at: string; opened_by: string; captain: string; outlet: string; prefix: string; bill_printer_id: string | null; business_date: string;
+  discount_paise: string; discount_reason: string | null }
 
 const ORDER_SQL = sql`select o.id, o.outlet_id, o.ref, o.kind, o.table_id, t.name as table_name, o.stay_id, r.number as room, o.covers, o.guest_name, o.phone, o.status, o.document_id,
-    o.opened_at, o.opened_by, u.name as captain, ou.name_en as outlet, ou.prefix, ou.bill_printer_id, o.business_date::text as business_date
+    o.opened_at, o.opened_by, u.name as captain, ou.name_en as outlet, ou.prefix, ou.bill_printer_id, o.business_date::text as business_date, o.discount_paise::text, o.discount_reason
   from pos_order o join outlet ou on ou.id = o.outlet_id join app_user u on u.id = o.opened_by
   left join dining_table t on t.id = o.table_id left join stay s on s.id = o.stay_id left join room r on r.id = s.room_id`;
 const orderById = async (tx: Tx, id: string, lock = false) =>
@@ -34,10 +36,12 @@ const whereOf = (o: OrderRow) => tableLabel(o.kind, o.table_name, o.room, o.ref)
 const lineText = (l: LineRow) => [l.name_en, ...l.notes.map(n => n.en)].join(', ');
 
 /** The bill: each live line as an F&B charge, through the same GST engine as rooms. */
-function billOf(p: Property, lines: LineRow[], date: string, recipient?: Recipient) {
-  return billFor(live(lines).map(l => ({ kind: 'charge' as const, chargeCode: 'FNB' as const, description: lineText(l), businessDate: date, quantity: l.qty,
+function billOf(p: Property, lines: LineRow[], date: string, recipient?: Recipient, discountPaise = 0) {
+  const discount = discountPaise > 0 ? [{ kind: 'discount' as const, chargeCode: 'FNB' as const, description: 'Discount', businessDate: date, quantity: 1,
+    unitPaise: -discountPaise, amountPaise: -discountPaise, payMode: null, reversesId: null }] : [];
+  return billFor([...discount, ...live(lines).map(l => ({ kind: 'charge' as const, chargeCode: 'FNB' as const, description: lineText(l), businessDate: date, quantity: l.qty,
     unitPaise: lineAmount({ qty: 1, unitPaise: Number(l.unit_paise), notes: l.notes }), amountPaise: lineAmount({ qty: l.qty, unitPaise: Number(l.unit_paise), notes: l.notes }),
-    payMode: null, reversesId: null })), supplierOf(p), recipient);
+    payMode: null, reversesId: null }))], supplierOf(p), recipient);
 }
 
 /**
@@ -138,13 +142,14 @@ export class PosController {
       const lines = await linesOf(tx, id), p = await propertyOf(tx);
       const kots = (await tx.execute(sql`select k.id, k.number, k.status, k.created_at, s.name_en as station from kot k join station s on s.id = k.station_id where k.order_id = ${id} order by k.number`)).rows as Row[];
       const pays = (await tx.execute(sql`select mode, amount_paise::text as amount from pos_payment where order_id = ${id} order by created_at`)).rows as Row[];
-      const bill = billOf(p, lines, o.business_date);
+      const bill = billOf(p, lines, o.business_date, undefined, Number(o.discount_paise));
       return {
         id: o.id, ref: o.ref, kind: o.kind, status: o.status, outletId: o.outlet_id, outlet: o.outlet, where: whereOf(o), tableId: o.table_id, stayId: o.stay_id, room: o.room,
         covers: o.covers, guestName: o.guest_name, captain: o.captain, openedAt: new Date(o.opened_at).toISOString(), documentId: o.document_id,
         lines: lines.map(l => ({ id: l.id, itemId: l.item_id, name: { en: l.name_en, hi: l.name_hi }, qty: l.qty, unitPaise: Number(l.unit_paise), notes: l.notes, text: l.text,
           amountPaise: lineAmount({ qty: l.qty, unitPaise: Number(l.unit_paise), notes: l.notes }), kotId: l.kot_id, cancelled: !!l.cancelled_at })),
         kots: kots.map(k => ({ id: k.id, number: k.number, status: k.status, station: k.station, at: new Date(k.created_at as string).toISOString() })),
+        discountPaise: Number(o.discount_paise), discountReason: o.discount_reason,
         totals: bill.tax.totals, regime: p.regime, payments: pays.map(x => ({ mode: x.mode, amountPaise: Number(x.amount) })),
       };
     });
@@ -224,9 +229,11 @@ export class PosController {
       const l = (await tx.execute(sql`select l.id, l.kot_id, l.name_en, l.qty, o.status, o.id as order_id from pos_line l join pos_order o on o.id = l.order_id where l.id = ${id} and l.cancelled_at is null for update of l`)).rows[0] as Row | undefined;
       if (!l) return fail(404, 'not_found', 'No such item on the order.');
       if (l.status !== 'open') return fail(409, 'order_closed', 'The bill is already made.');
-      const reason = l.kot_id ? parse(CancelLineInput, body ?? {}).reason : null;
+      const input = l.kot_id ? parse(CancelSentInput, body ?? {}) : null, reason = input?.reason ?? null;
+      const needs = ((await tx.execute(sql`select coalesce((select kot_cancel_approval from property_setting where property_id = current_property_id()), true) as v`)).rows[0] as { v: boolean }).v;
+      const by = input && needs ? await approve(tx, req, 'pos.cancel_sent', input.approval, { reason: input.reason, entity: 'pos_line', entityId: id, data: { item: l.name_en, qty: l.qty } }) : null;
       await tx.execute(sql`update pos_line set cancelled_at = now(), cancelled_by = ${req.user!.id}, cancel_reason = ${reason} where id = ${id}`);
-      if (l.kot_id) await audit(tx, { ...this.who(req), action: 'pos.line_cancelled', entity: 'pos_line', entityId: id, data: { item: l.name_en, qty: l.qty, reason } });
+      if (l.kot_id) await audit(tx, { ...this.who(req), action: 'pos.line_cancelled', entity: 'pos_line', entityId: id, data: { item: l.name_en, qty: l.qty, reason, approvedBy: by?.name ?? null } });
       await emit(tx, 'pos.changed', { orderId: l.order_id });
       return { ok: true };
     });
@@ -289,6 +296,25 @@ export class PosController {
     }).then(r => { this.printing.kick(req.tenant!.id); return r; });
   }
 
+  /** A discount on the food before the bill (0 removes it). Above the hotel's limit, a manager approves. */
+  @Post('orders/:id/discount') @HttpCode(200)
+  discount(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const input = parse(PosDiscountInput, body);
+    return this.tx(req, async tx => {
+      const o = await orderById(tx, id, true);
+      if (!o) return fail(404, 'not_found', 'No such order.');
+      if (o.status !== 'open') return fail(409, 'already_billed', 'The bill is already made. A credit note is needed to change it.');
+      const food = live(await linesOf(tx, id)).reduce((a, l) => a + lineAmount({ qty: l.qty, unitPaise: Number(l.unit_paise), notes: l.notes }), 0);
+      if (input.amountPaise > food) return fail(422, 'discount_too_big', `The food is only ₹${(food / 100).toFixed(2)}.`);
+      const limit = ((await tx.execute(sql`select coalesce((select discount_pct_desk from property_setting where property_id = current_property_id()), 10) as p`)).rows[0] as { p: number }).p;
+      const by = input.amountPaise * 100 > food * limit ? await approve(tx, req, 'pos.discount', input.approval, { reason: input.reason, entity: 'pos_order', entityId: id, data: { amountPaise: input.amountPaise, of: food } }) : null;
+      await tx.execute(sql`update pos_order set discount_paise = ${input.amountPaise}, discount_reason = ${input.amountPaise ? input.reason : null}, discount_by = ${input.amountPaise ? req.user!.id : null} where id = ${id}`);
+      await audit(tx, { ...this.who(req), action: 'pos.discount', entity: 'pos_order', entityId: id, data: { amountPaise: input.amountPaise, of: food, reason: input.reason, approvedBy: by?.name ?? null } });
+      await emit(tx, 'pos.changed', { orderId: id });
+      return { ok: true };
+    });
+  }
+
   /** The GST invoice from the outlet's series. The order can then only be settled. */
   @Post('orders/:id/bill') @HttpCode(200)
   async bill(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
@@ -311,7 +337,7 @@ export class PosController {
     const gstin = customer.gstin ? customer.gstin : null;
     if (gstin && !isValidGstin(gstin)) return fail(422, 'bad_gstin', 'This GSTIN is not valid. Check it, or leave it empty.');
     const recipient: Recipient | undefined = gstin ? { name: customer.name || o.guest_name || 'Customer', gstin, stateCode: gstinStateCode(gstin) } : undefined;
-    const bill = billOf(p, lines, today, recipient);
+    const bill = billOf(p, lines, today, recipient, Number(o.discount_paise));
     const docType = bill.tax.document, fy = financialYear(today), seq = await nextDocSeq(tx, docType, fy, `outlet:${o.outlet_id}`);
     const number = formatInvoiceNo(o.prefix, today, seq);
     const rState = recipient?.stateCode ?? null;

@@ -14,3 +14,4 @@ export * from './guest-id.js';
 export * from './sync.js';
 export * from './escpos.js';
 export * from './pos.js';
+export * from './controls.js';

@@ -12,6 +12,7 @@ import { SignIn } from './pages/SignIn';
 import { Staff } from './pages/Staff';
 import { useMe } from './session';
 import { Shell } from './shell/Shell';
+import { ApprovalProvider } from './ui/Approval';
 import { Button, Toasts } from './ui/kit';
 import { isConsoleHost } from './console/host';
 
@@ -28,6 +29,7 @@ const Registers = lazy(() => import('./registers/Registers').then(m => ({ defaul
 const OwnerView = lazy(() => import('./owner/OwnerView').then(m => ({ default: m.OwnerView })));
 const Pos = lazy(() => import('./pos/Pos').then(m => ({ default: m.Pos })));
 const Kds = lazy(() => import('./pos/Kds').then(m => ({ default: m.Kds })));
+const ControlsPage = lazy(() => import('./admin/Controls').then(m => ({ default: m.ControlsPage })));
 const RestaurantSetup = lazy(() => import('./admin/Restaurant').then(m => ({ default: m.RestaurantSetup })));
 const Console = lazy(() => import('./console/Console').then(m => ({ default: m.Console })));
 
@@ -35,14 +37,14 @@ export function App() {
   // admin.cynatech.in is Cynatech's own console, not a hotel.
   if (isConsoleHost()) return <Toasts><Suspense fallback={null}><Console /></Suspense></Toasts>;
   return (
-    <Toasts>
+    <Toasts><ApprovalProvider>
       <Routes>
         <Route path="/login" element={<SignedOutOnly><SignIn /></SignedOutOnly>} />
         <Route path="/invite" element={<Invite />} />
         <Route path="/pair" element={<Pair />} />
         <Route path="*" element={<SignedIn />} />
       </Routes>
-    </Toasts>
+    </ApprovalProvider></Toasts>
   );
 }
 
@@ -76,6 +78,7 @@ function AreaRoutes({ me }: { me: Me }) {
       {me.areas.includes('admin') && <Route path="/admin/staff" element={<Staff me={me} />} />}
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/rooms" element={<Rooms me={me} />} />}
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/privacy" element={<PrivacyPage me={me} />} />}
+      {me.areas.includes('admin') && <Route path="/admin/controls" element={<ControlsPage me={me} />} />}
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rest') && <Route path="/admin/restaurant" element={<RestaurantSetup me={me} />} />}
       {AREAS.filter(a => a.area !== 'admin').map(a => {
         const item = items.find(i => i.area === a.area);

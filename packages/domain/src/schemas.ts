@@ -155,6 +155,8 @@ export const BillTo = z.object({
 export type BillTo = z.infer<typeof BillTo>;
 
 export const CheckoutInput = z.object({
+  /** City ledger (S6): what is still due goes to this company's account instead of being paid now. */
+  companyId: z.string().uuid().nullable().default(null),
   payments: z.array(PaymentInput).max(3).default([]),
   billTo: BillTo.nullable().default(null),
   /** When the advance was more than the bill (left early): how the difference is given back. */

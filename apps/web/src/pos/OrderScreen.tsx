@@ -11,6 +11,7 @@ import { api, type Me } from '../api';
 import { InvoiceView } from '../docs/InvoiceView';
 import { inr } from '../format';
 import { Icon } from '../ui/Icon';
+import { shown as worthShowing, useApproved } from '../ui/Approval';
 import { Button, Chip, errText, Field, Input, Modal, Note, Stepper, useToast } from '../ui/kit';
 import { kotPicture } from './kotPicture';
 import { itemName, type Order, type PosItem, type PosSetup } from './types';
@@ -23,9 +24,9 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
   const lang = i18n.language;
   const q = useQuery({ queryKey: ['pos-order', id], queryFn: () => api<Order>(`/pos/orders/${id}`) });
   const live = useQuery({ queryKey: ['pos-setup'], queryFn: () => api<PosSetup>('/pos/setup'), initialData: setup, staleTime: 30_000 });
-  const qc = useQueryClient(), toast = useToast();
+  const qc = useQueryClient(), toast = useToast(), approved = useApproved();
   const [cat, setCat] = useState<string | null>(null), [search, setSearch] = useState(''), [pending, setPending] = useState<Pending[]>([]), [tab, setTab] = useState<'menu' | 'order'>('menu');
-  const [busy, setBusy] = useState(''), [sheet, setSheet] = useState<null | 'settle' | 'room' | 'move' | 'merge' | 'bill'>(null), [splitting, setSplitting] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(''), [sheet, setSheet] = useState<null | 'settle' | 'room' | 'move' | 'merge' | 'bill' | 'discount'>(null), [splitting, setSplitting] = useState<string[] | null>(null);
   const keyRef = useRef(1), searchRef = useRef<HTMLInputElement>(null);
   const o = q.data, readOnly = me.access.mode === 'read_only';
 
@@ -47,8 +48,8 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['pos-order', id] }); void qc.invalidateQueries({ queryKey: ['pos-floor'] }); };
   const act = async (key: string, url: string, body: unknown, msg?: string) => {
     setBusy(key);
-    try { const r = await api<Record<string, unknown>>(url, { method: 'POST', body }); if (msg) toast(msg); refresh(); return r; }
-    catch (e) { toast(errText(e), 'error'); return null; } finally { setBusy(''); }
+    try { const r = await approved<Record<string, unknown>>(url, (body ?? {}) as Record<string, unknown>); if (msg) toast(msg); refresh(); return r; }
+    catch (e) { if (worthShowing(e)) toast(errText(e), 'error'); return null; } finally { setBusy(''); }
   };
   const sendKot = async () => {
     if (!pending.length) return;
@@ -154,6 +155,7 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
 
       <div className="border-t border-line pt-3">
         {o.totals.grandTotalPaise > 0 && <>
+          {o.discountPaise > 0 && <Row l={<span className="text-vac">{t('pos.discount')} · {o.discountReason}</span>} v={<span className="text-vac">− {inr(o.discountPaise)}</span>} />}
           <Row l={t('pos.foodValue')} v={inr(o.totals.taxablePaise)} />
           {o.totals.cgstPaise > 0 && <Row l={t('pos.gst')} v={inr(o.totals.cgstPaise + o.totals.sgstPaise)} />}
           <Row l={<b>{t('folio.total')}</b>} v={<b className="text-lg">{inr(o.totals.grandTotalPaise)}</b>} />
@@ -191,6 +193,7 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
         {open && !readOnly && <div className="flex gap-1.5 max-sm:hidden">
           {o.kind === 'dine_in' && <Button className="!min-h-9" icon="swap" onClick={() => setSheet('move')}>{t('pos.move')}</Button>}
           {o.kind === 'dine_in' && <Button className="!min-h-9" icon="plus" onClick={() => setSheet('merge')}>{t('pos.merge')}</Button>}
+          {sent.length > 0 && <Button className="!min-h-9" icon="minus" onClick={() => setSheet('discount')}>{t('pos.discount')}</Button>}
           {sent.length > 1 && <Button className="!min-h-9" icon="copy" onClick={() => setSplitting([])}>{t('pos.split')}</Button>}
           {!sent.length && <Button className="!min-h-9" icon="trash" onClick={async () => { if (window.confirm(t('pos.cancelOrderConfirm'))) { if (await act('cancel', `/pos/orders/${id}/cancel`, undefined, t('pos.orderCancelled'))) onClose(); } }}>{t('pos.cancelOrder')}</Button>}
         </div>}
@@ -215,6 +218,8 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
         onSettle={async payments => { if (await act('settle', `/pos/orders/${id}/settle`, { payments }, t('pos.settled'))) { setSheet(null); onClose(); } }} />}
       {sheet === 'room' && <PickSheet title={t('pos.toRoom')} options={setup.inHouse.map(s => ({ id: s.id, label: s.room, sub: s.guest }))} initial={o.stayId} onClose={() => setSheet(null)}
         onPick={async stayId => { const r = await act('room', `/pos/orders/${id}/post-to-room`, { stayId }); if (r) { toast(t('pos.postedToRoom', { room: r.room })); setSheet(null); onClose(); } }} />}
+      {sheet === 'discount' && <DiscountSheet food={o.lines.filter(l => !l.cancelled).reduce((a, l) => a + l.amountPaise, 0)} current={o.discountPaise} onClose={() => setSheet(null)}
+        onSave={async (amountPaise, reason) => { if (await act('discount', `/pos/orders/${id}/discount`, { amountPaise, reason }, t('pos.discountSaved'))) setSheet(null); }} />}
       {sheet === 'move' && <MoveSheet setup={setup} order={o} onClose={() => setSheet(null)} onDone={() => { setSheet(null); refresh(); }} />}
       {sheet === 'merge' && <MergeSheet order={o} onClose={() => setSheet(null)} onDone={() => { setSheet(null); refresh(); }} />}
     </div>
@@ -224,6 +229,23 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
 const CatButton = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) =>
   <button type="button" onClick={onClick} className={`min-h-11 rounded-lg px-3 text-left text-[15px] font-semibold ${on ? 'bg-brand text-white' : 'hover:bg-surface-2'}`}>{children}</button>;
 const Row = ({ l, v }: { l: React.ReactNode; v: React.ReactNode }) => <div className="flex justify-between py-0.5 text-[15px]"><span>{l}</span><span className="num">{v}</span></div>;
+
+function DiscountSheet({ food, current, onClose, onSave }: { food: number; current: number; onClose: () => void; onSave: (amountPaise: number, reason: string) => void }) {
+  const { t } = useTranslation();
+  const [pct, setPct] = useState(current ? String(Math.round((current / food) * 100)) : ''), [reason, setReason] = useState('');
+  const amount = Math.round((food * Math.min(100, Number(pct) || 0)) / 100 / 100) * 100;
+  return (
+    <Modal title={t('pos.discount')} sub={t('pos.discountSub', { amount: inr(food) })} onClose={onClose}
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button>{current > 0 && <Button onClick={() => onSave(0, '')}>{t('pos.removeDiscount')}</Button>}
+        <Button kind="primary" disabled={amount < 100 || reason.trim().length < 3} onClick={() => onSave(amount, reason.trim())}>{amount ? t('folio.giveDiscount', { amount: inr(amount) }) : t('pos.discount')}</Button></>}>
+      <div className="mb-3 flex flex-wrap gap-2">{[5, 10, 15, 20].map(p => <Chip key={p} on={pct === String(p)} onClick={() => setPct(String(p))}>{p}%</Chip>)}</div>
+      <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
+        <Field label="%">{id => <Input id={id} value={pct} onChange={e => setPct(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" className="num" />}</Field>
+        <Field label={t('folio.reason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={200} placeholder={t('pos.discountHint')} autoFocus />}</Field>
+      </div>
+    </Modal>
+  );
+}
 
 function BillSheet({ onClose, onBill, busy }: { onClose: () => void; onBill: (c: { name: string; gstin: string }) => void; busy: boolean }) {
   const { t } = useTranslation();

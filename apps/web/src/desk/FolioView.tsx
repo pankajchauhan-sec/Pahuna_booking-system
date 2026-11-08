@@ -1,19 +1,21 @@
 /**
  * The folio (design D10): every charge and payment in order, the nights still to be posted, and the totals with GST.
- * Lines are never edited: a manager undoes one with a reason, and both lines stay visible.
+ * Lines are never edited: one is undone with a reason (a manager approves with their PIN), and both lines stay visible.
+ * A discount is its own line; a charge can move to another guest's room. Both need a reason, and above the limits, a PIN.
  */
-import { CHARGE_NAMES, EXTRA_CHARGES, PAY_MODES, PLAN_NAMES, type ExtraCharge, type PayMode } from '@pahuna/domain';
+import { CHARGE_NAMES, EXTRA_CHARGES, isRoomCharge, PAY_MODES, PLAN_NAMES, type ChargeCode, type ExtraCharge, type PayMode } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { fmtDay, inr, inr2, toPaise } from '../format';
 import { Icon } from '../ui/Icon';
+import { shown, useApproved } from '../ui/Approval';
 import { Button, Chip, errText, Field, Input, Modal, Note, Seg, useToast } from '../ui/kit';
 import { UpiBox } from './CheckIn';
-import { typeName, type Folio, type Line } from './types';
+import { typeName, type Folio, type Line, type Rack } from './types';
 
-type Panel = 'charge' | 'payment' | { reverse: Line } | null;
+type Panel = 'charge' | 'payment' | 'discount' | { reverse: Line } | { move: Line } | null;
 
 export function FolioView({ stayId, addCharge, readOnly, onClose, onCheckout }: { stayId: string; addCharge?: boolean; readOnly: boolean; onClose: () => void; onCheckout: () => void }) {
   const { t, i18n } = useTranslation();
@@ -33,6 +35,7 @@ export function FolioView({ stayId, addCharge, readOnly, onClose, onCheckout }: 
       footer={open ? <>
         <Button icon="plus" onClick={() => setPanel('charge')}>{t('folio.addCharge')}</Button>
         <Button icon="rupee" onClick={() => setPanel('payment')}>{t('folio.takePayment')}</Button>
+        <Button icon="minus" onClick={() => setPanel('discount')}>{t('folio.discount')}</Button>
         <Button kind={panel ? 'secondary' : 'primary'} icon="out" onClick={onCheckout}>{t('desk.checkOut')}</Button></> : <Button onClick={onClose}>{t('common.close')}</Button>}>
       {folio.isPending && <p className="text-muted">{t('common.loading')}</p>}
       {folio.isError && <Note tone="danger">{errText(folio.error)}</Note>}
@@ -41,7 +44,9 @@ export function FolioView({ stayId, addCharge, readOnly, onClose, onCheckout }: 
           {s.status !== 'in_house' && <Note>{t('folio.closed')}</Note>}
           {panel === 'charge' && <ChargeForm stayId={stayId} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
           {panel === 'payment' && <PaymentForm f={f} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
-          {panel && typeof panel === 'object' && <ReverseForm line={panel.reverse} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
+          {panel === 'discount' && <DiscountForm f={f} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
+          {panel && typeof panel === 'object' && 'reverse' in panel && <ReverseForm line={panel.reverse} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
+          {panel && typeof panel === 'object' && 'move' in panel && <MoveForm line={panel.move} from={s.id} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
 
           <div className="overflow-x-auto rounded-xl border border-line">
             <table className="w-full text-left text-[15px]">
@@ -57,10 +62,11 @@ export function FolioView({ stayId, addCharge, readOnly, onClose, onCheckout }: 
                       <td className="num whitespace-nowrap px-3 py-2 align-top text-sm">{fmtDay(l.businessDate, lang)}</td>
                       <td className="px-3 py-2 align-top">
                         <span className={l.kind === 'reversal' ? 'text-muted' : ''}>{lineText(l, t)}</span>
-                        <span className="block text-xs text-muted no-underline">{l.kind === 'reversal' && l.reason ? `“${l.reason}” · ` : ''}{l.by}</span></td>
+                        <span className="block text-xs text-muted no-underline">{(l.kind === 'reversal' || l.kind === 'discount') && l.reason ? `“${l.reason}” · ` : ''}{l.by}</span></td>
                       <td className={`num whitespace-nowrap px-3 py-2 text-right align-top ${effect < 0 ? 'text-vac' : ''}`}>{effect < 0 ? `− ${inr2(-effect)}` : inr2(effect)}</td>
-                      <td className="px-2 py-1 align-top">{open && f.canReverse && l.kind !== 'reversal' && !l.reversed &&
-                        <button type="button" onClick={() => setPanel({ reverse: l })} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-red" aria-label={`${t('folio.undo')}: ${l.description}`} title={t('folio.undo')}><Icon name="undo" size={17} /></button>}</td>
+                      <td className="whitespace-nowrap px-2 py-1 align-top">{open && f.canReverse && l.kind !== 'reversal' && !l.reversed && <span className="flex">
+                        {l.kind === 'charge' && !isRoomCharge(l.chargeCode as ChargeCode) && <button type="button" onClick={() => setPanel({ move: l })} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-brand" aria-label={`${t('folio.move')}: ${l.description}`} title={t('folio.move')}><Icon name="swap" size={16} /></button>}
+                        <button type="button" onClick={() => setPanel({ reverse: l })} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-red" aria-label={`${t('folio.undo')}: ${l.description}`} title={t('folio.undo')}><Icon name="undo" size={17} /></button></span>}</td>
                     </tr>);
                 })}
                 {f.pending.map(l => (
@@ -143,16 +149,65 @@ function PaymentForm({ f, onCancel, onDone }: { f: Folio; onCancel: () => void; 
 
 function ReverseForm({ line, onCancel, onDone }: { line: Line; onCancel: () => void; onDone: (msg: string) => void }) {
   const { t } = useTranslation();
+  const approved = useApproved();
   const [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const go = async () => {
     setBusy(true); setErr('');
-    try { await api(`/desk/lines/${line.id}/reverse`, { method: 'POST', body: { reason: reason.trim() } }); onDone(t('folio.undone')); }
-    catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+    try { await approved(`/desk/lines/${line.id}/reverse`, { reason: reason.trim() }); onDone(t('folio.undone')); }
+    catch (e) { if (shown(e)) setErr(errText(e)); } finally { setBusy(false); }
   };
   return (
     <Panel title={t('folio.undoTitle', { what: line.description, amount: inr(line.amountPaise) })} onCancel={onCancel} onGo={() => void go()} busy={busy} disabled={reason.trim().length < 3} go={t('folio.undo')} danger err={err}>
       <p className="text-sm text-muted">{t(line.chargeCode && ['ROOM', 'ROOM_CP', 'ROOM_MAP'].includes(line.chargeCode) ? 'folio.undoNight' : 'folio.undoBody')}</p>
       <Field label={t('folio.reason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={200} autoFocus placeholder={t('folio.reasonHint')} />}</Field>
+    </Panel>
+  );
+}
+
+/** A discount: what it is on, how much (₹ or %), and why. Above the hotel's limit a manager approves. */
+function DiscountForm({ f, onCancel, onDone }: { f: Folio; onCancel: () => void; onDone: (msg: string) => void }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language as 'en' | 'hi';
+  const approved = useApproved();
+  const codes = [...new Set([...f.lines, ...f.pending].filter(l => l.kind === 'charge' && !('reversed' in l && l.reversed)).map(l => (isRoomCharge(l.chargeCode as ChargeCode) ? 'ROOM' : l.chargeCode!)))] as ChargeCode[];
+  const [code, setCode] = useState<ChargeCode>(codes[0] ?? 'ROOM'), [how, setHow] = useState<'amount' | 'pct'>('amount'), [value, setValue] = useState(''), [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const base = [...f.lines, ...f.pending].filter(l => (l.kind === 'charge' && !('reversed' in l && l.reversed) || l.kind === 'discount') && (isRoomCharge(l.chargeCode as ChargeCode) ? 'ROOM' : l.chargeCode) === code).reduce((a, l) => a + l.amountPaise, 0);
+  const amount = how === 'pct' ? Math.round((base * Math.min(100, Number(value) || 0)) / 100 / 100) * 100 : toPaise(value) ?? 0;
+  const go = async () => {
+    setBusy(true); setErr('');
+    try { await approved(`/desk/stays/${f.stay.id}/discounts`, { chargeCode: code, amountPaise: amount, reason: reason.trim() }); onDone(t('folio.discounted', { amount: inr(amount) })); }
+    catch (e) { if (shown(e)) setErr(errText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Panel title={t('folio.discount')} onCancel={onCancel} onGo={() => void go()} busy={busy} disabled={amount < 100 || amount > base || reason.trim().length < 3} go={amount ? t('folio.giveDiscount', { amount: inr(amount) }) : t('folio.discount')} err={err}>
+      <div className="flex flex-wrap gap-2">{codes.map(c => <Chip key={c} on={code === c} onClick={() => setCode(c)}>{c === 'ROOM' ? t('folio.onRoom') : CHARGE_NAMES[c][lang]}</Chip>)}</div>
+      <div className="flex flex-wrap items-end gap-3">
+        <Seg label={t('folio.discountHow')} value={how} onChange={setHow} options={[{ v: 'amount', label: '₹' }, { v: 'pct', label: '%' }]} />
+        <div className="w-32"><Field label={how === 'pct' ? '%' : t('folio.amount')}>{id => <Input id={id} value={value} onChange={e => setValue(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" className="num" autoFocus />}</Field></div>
+        <p className="pb-2.5 text-sm text-muted">{t('folio.ofBase', { amount: inr(base) })}</p>
+      </div>
+      <Field label={t('folio.reason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={200} placeholder={t('folio.discountHint')} />}</Field>
+    </Panel>
+  );
+}
+
+/** Move a charge to another guest's folio (they are paying for it). */
+function MoveForm({ line, from, onCancel, onDone }: { line: Line; from: string; onCancel: () => void; onDone: (msg: string) => void }) {
+  const { t } = useTranslation();
+  const approved = useApproved();
+  const rack = useQuery({ queryKey: ['rack'], queryFn: () => api<Rack>('/desk/rack') });
+  const rooms = (rack.data?.rooms ?? []).filter(r => r.stay && r.stay.id !== from);
+  const [to, setTo] = useState(''), [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const go = async () => {
+    setBusy(true); setErr('');
+    try { await approved(`/desk/lines/${line.id}/transfer`, { toStayId: to, reason: reason.trim() }); onDone(t('folio.moved', { room: rooms.find(r => r.stay!.id === to)?.number })); }
+    catch (e) { if (shown(e)) setErr(errText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Panel title={t('folio.moveTitle', { what: line.description, amount: inr(line.amountPaise) })} onCancel={onCancel} onGo={() => void go()} busy={busy} disabled={!to || reason.trim().length < 3} go={t('folio.move')} err={err}>
+      <div className="flex flex-wrap gap-2">{rooms.map(r => <Chip key={r.id} on={to === r.stay!.id} onClick={() => setTo(r.stay!.id)}><b className="num">{r.number}</b> {r.stay!.guest.name}</Chip>)}</div>
+      <Field label={t('folio.reason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={200} placeholder={t('folio.moveHint')} />}</Field>
     </Panel>
   );
 }
