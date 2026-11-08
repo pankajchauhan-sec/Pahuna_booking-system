@@ -4,6 +4,30 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S5: restaurant, KOT, kitchen display, printing)
+- 2026-11-08: **Restaurant floor** (Petpooja-style): tables by area, coloured free / running / bill printed, with the amount, minutes since opening, guests, and a "ready" badge when the kitchen has food waiting. Takeaway and room service sit beside it. Two captains can't open the same table (the database refuses the second).
+- 2026-11-08: **Order screen**, on the counter PC and on a captain's phone (Menu / Order tabs):
+  - categories, a search (press `/`, Enter adds the first match, short codes like "DM"), veg / non-veg marks, out-of-stock greyed out live;
+  - quick notes per dish ("No onion", "Extra butter +₹30") and a free note for the kitchen;
+  - **Send KOT**: one slip per station (kitchen, tandoor, beverages), numbered per outlet per day (the day turns at 4 am).
+- 2026-11-08: **Changes:**
+  - an item already in the kitchen can only be cancelled with a reason, which goes to the audit log (leak reports, S6);
+  - **move** to a free table, **merge** two tables, **split** chosen items into their own bill.
+- 2026-11-08: **Bills:**
+  - a GST invoice from the **outlet's own series** (e.g. `DDR/26-27/0001`): SAC 996331, 5% (18% in specified premises, D-45), B2B with GSTIN;
+  - **settle** across cash / UPI / card (must match the bill exactly);
+  - print on 80 mm or A4, every print logged.
+- 2026-11-08: **Post to room / room service**: the food goes on the guest's folio before tax, and the checkout invoice charges the GST, so nothing is billed twice.
+- 2026-11-08: **Kitchen display**: big cards per station, oldest first, timer amber at 15 min and red at 25; Start → Ready (the captain's floor shows it) → Served. "Out of stock" greys a dish out on every phone at once. Hindi names on a Hindi screen.
+- 2026-11-08: **Thermal printing (ESC/POS)**:
+  - network printers on the hotel's network print straight from the offline PC (a test KOT reaches the printer well under 2 s in the automated test);
+  - cloud hotels run the **Pahuna Hub** (`apps/hub`, no dependencies) on any PC in the hotel, paired once in Admin with a token shown once;
+  - every slip is a print job, so a printer that was off prints when it is back, and reprints are counted.
+- 2026-11-08: **Hindi KOTs**: printer fonts can't join Devanagari letters, so the screen draws the slip (big table name, dish, notes) and it prints as a picture. If the picture doesn't arrive within 4 s, the English slip prints, so the kitchen never waits.
+- 2026-11-08: **Admin → Restaurant**: menu (English + Hindi, price, veg, the station that makes it, quick notes, short codes), tables by area, stations with their printer and KOT language, printers with a test print, the Hub, and the outlet's bill prefix and bill printer.
+- 2026-11-08: Demo data: Doon Dhaba and Pine Ridge's restaurant, with a bilingual menu that has a Garhwali corner (kafuli, chainsoo, mandua roti, jhangora kheer) and table 4 running.
+- 2026-11-08: Migration 0013 (restaurant tables also sync from the offline PC). Invoice series are now per outlet (rooms keep theirs).
+
 ### Added (S4: offline edition sync, owner's phone, fleet, updates, apps)
 - 2026-11-08: **The offline PC syncs to the cloud whenever it is online** (every 2 minutes, and `pahuna-local sync`):
   - every change to a hotel table is noted on the PC; the sync agent sends the changed rows, signed with the PC's device key;

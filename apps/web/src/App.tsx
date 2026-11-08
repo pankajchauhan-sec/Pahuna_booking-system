@@ -26,6 +26,9 @@ const PrivacyPage = lazy(() => import('./admin/Privacy').then(m => ({ default: m
 const Guests = lazy(() => import('./guests/Guests').then(m => ({ default: m.Guests })));
 const Registers = lazy(() => import('./registers/Registers').then(m => ({ default: m.Registers })));
 const OwnerView = lazy(() => import('./owner/OwnerView').then(m => ({ default: m.OwnerView })));
+const Pos = lazy(() => import('./pos/Pos').then(m => ({ default: m.Pos })));
+const Kds = lazy(() => import('./pos/Kds').then(m => ({ default: m.Kds })));
+const RestaurantSetup = lazy(() => import('./admin/Restaurant').then(m => ({ default: m.RestaurantSetup })));
 const Console = lazy(() => import('./console/Console').then(m => ({ default: m.Console })));
 
 export function App() {
@@ -73,10 +76,12 @@ function AreaRoutes({ me }: { me: Me }) {
       {me.areas.includes('admin') && <Route path="/admin/staff" element={<Staff me={me} />} />}
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/rooms" element={<Rooms me={me} />} />}
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/privacy" element={<PrivacyPage me={me} />} />}
+      {me.areas.includes('admin') && hasModule(me.property.plan, 'rest') && <Route path="/admin/restaurant" element={<RestaurantSetup me={me} />} />}
       {AREAS.filter(a => a.area !== 'admin').map(a => {
         const item = items.find(i => i.area === a.area);
         const built = a.area === 'desk' ? <Desk me={me} /> : a.area === 'bookings' ? <Bookings me={me} /> : a.area === 'hk' ? <HkBoard me={me} /> : a.area === 'staffapp' ? <MyWork me={me} /> : a.area === 'billing' ? <Billing me={me} />
-          : a.area === 'guests' ? <Guests me={me} /> : a.area === 'registers' ? <Registers me={me} /> : a.area === 'owner' ? <OwnerView me={me} /> : <Soon item={item!} />;
+          : a.area === 'guests' ? <Guests me={me} /> : a.area === 'registers' ? <Registers me={me} /> : a.area === 'owner' ? <OwnerView me={me} />
+          : a.area === 'pos' ? <Pos me={me} /> : a.area === 'kds' ? <Kds me={me} /> : <Soon item={item!} />;
         return item && <Route key={a.area} path={a.path} element={item.state === 'locked' ? <Locked item={item} /> : built} />;
       })}
       <Route path="*" element={<Navigate to={home} replace />} />

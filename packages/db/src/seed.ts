@@ -5,6 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { seedBookings, seedHousekeeping } from './seed-bookings.js';
 import { seedFrontDesk } from './seed-desk.js';
+import { seedRestaurant } from './seed-restaurant.js';
 
 export const DEMO_PASSWORD = 'Pahuna@2026';
 export const ARGON2 = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const; // OWASP argon2id baseline
@@ -32,6 +33,7 @@ export async function seedDemo(ownerUrl: string, now = new Date()): Promise<Seed
       await seedFrontDesk(c, now);
       await seedBookings(c, now);
       await seedHousekeeping(c, now);
+      await seedRestaurant(c);
       await seedPlatform(c);
       return { properties: Object.fromEntries(already.rows.map(r => [r.slug, r.id])), activationKeys: {} };
     }
@@ -78,6 +80,7 @@ export async function seedDemo(ownerUrl: string, now = new Date()): Promise<Seed
     await seedFrontDesk(c, now);
     await seedBookings(c, now);
     await seedHousekeeping(c, now);
+    await seedRestaurant(c);
     await seedPlatform(c);
     return { properties: ids, activationKeys: keys };
   } catch (e) { await c.query('ROLLBACK'); throw e; } finally { await c.end(); }

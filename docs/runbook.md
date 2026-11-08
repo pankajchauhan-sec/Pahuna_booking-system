@@ -91,7 +91,7 @@ npx pnpm@10.34.9 -r test
 - `packages/db`: row-level security, people rules and the audit chain, on a throwaway PostgreSQL 16 (it starts in a temp folder and is deleted afterwards).
 - `apps/api`: end-to-end HTTP tests (sign-in, roles, plans, staff, PIN switch, trial view-only) against a throwaway PostgreSQL.
 
-## 4. API at a glance (S0–S4)
+## 4. API at a glance (S0–S5)
 
 All errors are `{ code, message }`. `code` is stable for the UI, and `message` is meant to be shown to people. Every write must send the header `x-pahuna: 1` (CSRF protection).
 
@@ -129,6 +129,14 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `GET /registers/police`, `GET /registers/guest` | desk roles | `?from&to&lang=en/hi[&format=csv]` (CSV downloads are logged) |
 | `GET /registers/form-c`, `GET /registers/form-c/:id`, `POST /registers/form-c/:id/submitted` | desk roles | foreign guests; one Form C in portal order (logged); `{ frroRef }` |
 | `GET /admin/privacy`, `POST /admin/privacy`, `POST /admin/privacy/run` | owner | retention settings, access log, run retention now |
+| `GET /pos/setup`, `GET /pos/floor` | POS roles | menu, stations, tables, printers, rooms in house; the floor with running orders |
+| `POST /pos/orders`, `GET /pos/orders/:id`, `POST /pos/orders/:id/lines` (`sendKot`), `…/kot` | POS roles | open a table / takeaway / room service; add items; KOTs per station; 409 `table_busy`, `out_of_stock` |
+| `POST /pos/lines/:id/cancel`, `POST /pos/orders/:id/move`, `…/merge`, `…/split`, `…/cancel` | POS roles | a sent item needs `{ reason }` |
+| `POST /pos/orders/:id/bill`, `…/settle`, `…/post-to-room`, `…/reprint` | POS roles | GST invoice from the outlet series; payments must match; folio line for a guest |
+| `POST /pos/kots/:id/raster` | POS roles | the Hindi KOT as a 1-bit picture `{ width, height, bits }` (else English after 4 s) |
+| `GET /kds?stationId`, `POST /kds/kots/:id/status`, `POST /kds/items/:id/availability` | kitchen, captains | kitchen display; out of stock |
+| `GET /pos/admin`, `POST /pos/admin/{outlets,stations,items,printers,hubs}[/:id]`, `…/outlets/:id/{categories,tables}`, `…/printers/:id/test` | owner | Admin → Restaurant |
+| `GET /hub/jobs`, `POST /hub/jobs/:id/done` | the paired Hub (`Authorization: Bearer`) | print jobs for "hub" printers |
 | `POST /sync/push` | the activated offline PC | `{ batch, signature }` signed with the PC's device key → `{ ackedTo }`; replays are harmless |
 | `GET /owner/today` | owner, manager | the owner's day; for an activated offline hotel on the cloud: the synced copy with `asOf` and `stale` |
 | `POST /platform/login`, `GET /platform/me`, `POST /platform/logout` | Cynatech, at admin.<domain> only | password + 6-digit authenticator code |
@@ -148,6 +156,12 @@ Status codes: 401 signed out · 402 view-only (trial ended or account paused) ·
 | `pahuna-local update E:\` | install an update from a USB drive; refuses anything not signed by Cynatech or not newer |
 
 Cynatech's console: http://admin.localhost:5173 in development (`ops@cynatech.in`, the demo password, and the code from `node apps/api/scripts/console-code.mjs`). In production, make accounts with `DATABASE_OWNER_URL=… pnpm --filter @pahuna/db platform add <email> <name>`.
+
+## 4c. Restaurant printers (S5)
+
+- **Offline PC:** add each thermal printer in Admin → Restaurant → Kitchen & printers as "On the network" with its IP address (port 9100). Give it a fixed IP in the router. "Test print" proves the address, the paper width and the cutter.
+- **Cloud hotel:** add the printers as "through the Hub", pair a Hub (the token is shown once), and on a PC in the hotel run `node apps/hub/src/hub.mjs --site https://<hotel>.cynatech.in --token <token>` (D-64: packaged as a service later).
+- **No thermal printer:** "This PC's printer" uses the browser's print window (80 mm or A4). Stations without a printer show their KOTs only on the kitchen screen.
 
 ## 5. Database rules worth knowing
 

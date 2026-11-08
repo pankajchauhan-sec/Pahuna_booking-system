@@ -6,7 +6,8 @@ import type { Me } from '../api';
 
 export function AdminTabs({ me }: { me: Me }) {
   const { t } = useTranslation();
-  const tabs = [{ to: '/admin/staff', label: t('nav.staff') }, ...(hasModule(me.property.plan, 'rooms') ? [{ to: '/admin/rooms', label: t('rooms.title') }, { to: '/admin/privacy', label: t('privacy.title') }] : [])];
+  const tabs = [{ to: '/admin/staff', label: t('nav.staff') }, ...(hasModule(me.property.plan, 'rooms') ? [{ to: '/admin/rooms', label: t('rooms.title') }, { to: '/admin/privacy', label: t('privacy.title') }] : []),
+    ...(hasModule(me.property.plan, 'rest') ? [{ to: '/admin/restaurant', label: t('rest.title') }] : [])];
   return (
     <nav className="mb-5 flex gap-1 border-b border-line" aria-label={t('nav.admin')}>
       {tabs.map(tab => (
