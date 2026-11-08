@@ -64,6 +64,7 @@ console.log(`
     http://doondhaba.localhost:5173       Doon Dhaba (restaurant only)            aman@doondhaba.com
     http://gangaview.localhost:5173       Ganga View (offline edition, trial)     ritu.bhatt@gmail.com
     http://himalayannest.localhost:5173   Himalayan Nest (trial over: view-only)  deepak@himalayannest.in
+    http://admin.localhost:5173           Pahuna Admin (Cynatech console)         ops@cynatech.in + code: node apps/api/scripts/console-code.mjs
 
   Password for every demo account: ${DEMO_PASSWORD}     Counter PIN: 1234
   API: http://localhost:3000   Database: ${ownerUrl}

@@ -42,6 +42,8 @@ export interface Me {
   user: { id: string; name: string; role: Role; roleName: Bilingual };
   property: { id: string; name: string; city: string | null; plan: Plan; status: string; mode: 'cloud' | 'local' };
   access: AccessMode; areas: Area[]; licence?: LicenceState; clock?: ClockStatus;
+  /** On the cloud, a hotel that runs on its own PC: only the owner's synced summary opens here. */
+  cloudCopy?: boolean;
 }
 export interface CounterPerson { id: string; name: string; role: Role; current: boolean; roleName: Bilingual }
 export interface StaffMember {

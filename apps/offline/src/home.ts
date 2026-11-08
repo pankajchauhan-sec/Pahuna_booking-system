@@ -28,6 +28,8 @@ export interface Settings {
   dbPort: number; appPort: number; ownerPassword: string; appPassword: string; database: string;
   /** Saved at activation: where to renew, and for which property (still known if licence.json is damaged). */
   cloudUrl?: string; propertyId?: string;
+  /** A second disk or USB drive for a copy of every nightly backup (`pahuna-local backup-copy D:\PahunaBackups`). */
+  backupCopyDir?: string; backupCopiedAt?: string;
 }
 
 export const paths = (home: string) => ({

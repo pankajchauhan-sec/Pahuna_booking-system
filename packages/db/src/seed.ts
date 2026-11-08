@@ -9,6 +9,18 @@ import { seedFrontDesk } from './seed-desk.js';
 export const DEMO_PASSWORD = 'Pahuna@2026';
 export const ARGON2 = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const; // OWASP argon2id baseline
 
+/**
+ * Developers only: Cynatech's console sign-in at admin.localhost (password + code from an authenticator app set up with
+ * this secret, or from `node -e` with the API's totpAt). Never used in production, where `pnpm --filter @pahuna/db
+ * platform add` makes real accounts with their own secrets.
+ */
+export const DEMO_PLATFORM = { email: 'ops@cynatech.in', name: 'Cynatech Ops (demo)', totpSecret: 'KRSXG5CTMVRXEZLUKN2XAZLSKNSWG4TF' } as const;
+
+async function seedPlatform(c: pg.Client): Promise<void> {
+  await c.query(`INSERT INTO platform_user (email, name, password_hash, totp_secret) VALUES ($1, $2, $3, $4) ON CONFLICT (email) DO NOTHING`,
+    [DEMO_PLATFORM.email, DEMO_PLATFORM.name, await hash(DEMO_PASSWORD, ARGON2), DEMO_PLATFORM.totpSecret]);
+}
+
 export interface SeedResult { properties: Record<string, string>; activationKeys: Record<string, string> }
 
 export async function seedDemo(ownerUrl: string, now = new Date()): Promise<SeedResult> {
@@ -20,6 +32,7 @@ export async function seedDemo(ownerUrl: string, now = new Date()): Promise<Seed
       await seedFrontDesk(c, now);
       await seedBookings(c, now);
       await seedHousekeeping(c, now);
+      await seedPlatform(c);
       return { properties: Object.fromEntries(already.rows.map(r => [r.slug, r.id])), activationKeys: {} };
     }
     await c.query('BEGIN');
@@ -65,6 +78,7 @@ export async function seedDemo(ownerUrl: string, now = new Date()): Promise<Seed
     await seedFrontDesk(c, now);
     await seedBookings(c, now);
     await seedHousekeeping(c, now);
+    await seedPlatform(c);
     return { properties: ids, activationKeys: keys };
   } catch (e) { await c.query('ROLLBACK'); throw e; } finally { await c.end(); }
 }

@@ -11,7 +11,7 @@ import { Sessions, sha256 } from './sessions.js';
 
 const MAX_TRIES = 5, LOCK_MINUTES = 15;
 const COUNTER_ROLES: Role[] = ['owner', 'manager', 'frontdesk', 'captain'];
-const AREAS: Area[] = ['desk', 'bookings', 'hk', 'guests', 'registers', 'pos', 'kds', 'billing', 'admin', 'staffapp'];
+const AREAS: Area[] = ['desk', 'bookings', 'hk', 'guests', 'registers', 'pos', 'kds', 'billing', 'owner', 'admin', 'staffapp'];
 // Verifying against a dummy hash when the account doesn't exist keeps response times the same (no account probing).
 const DUMMY = hash('not-a-real-password', ARGON2);
 
@@ -24,8 +24,10 @@ export class AuthController {
 
   /** Public facts for the sign-in page of this web address. */
   @Public() @Get('site')
-  site(@R() req: Req) {
+  site(@R() req: Req, @Res({ passthrough: true }) reply: FastifyReply) {
     const t = req.tenant!;
+    // The phone app's connect screen checks an address from its own origin; these fields are public, no cookies involved.
+    reply.header('access-control-allow-origin', '*');
     return { name: t.name, city: t.city, logoUrl: t.logo_url, mode: t.mode, signIn: ['mobile', 'email'], // D-54: the offline PC accepts mobile numbers too
       // Offline edition: the sign-in screen warns about a wrong PC date or an expiring licence before anyone signs in.
       ...(req.clock ? { clock: req.clock, licence: req.licence, access: req.access } : {}) };
@@ -161,7 +163,7 @@ export class AuthController {
     return {
       user: { id: u.id, name: u.name, role: u.role, roleName: { en: ROLES[u.role].en, hi: ROLES[u.role].hi } },
       property: { id: t.id, name: t.name, city: t.city, plan: t.plan, status: t.status, mode: t.mode },
-      access: req.access, areas: AREAS.filter(a => canOpen(t.plan, u.role, a)), ...(req.licence ? { licence: req.licence, clock: req.clock } : {}),
+      access: req.access, areas: AREAS.filter(a => canOpen(t.plan, u.role, a) && (!req.cloudCopy || a === 'owner')), cloudCopy: !!req.cloudCopy, ...(req.licence ? { licence: req.licence, clock: req.clock } : {}),
     };
   }
 }

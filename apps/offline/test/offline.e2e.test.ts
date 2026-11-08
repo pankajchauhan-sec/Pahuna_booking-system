@@ -114,6 +114,35 @@ describe('running offline', () => {
     return { me, write: { status: write.status, body: await write.json() as { reason: string; message: string } } };
   };
 
+  it("syncs the hotel's day to the cloud, picks up where it stopped, and keeps guest secrets on the PC", async () => {
+    // The hotel sets up its rooms and takes a guest on the PC (a fresh install has only the property and the owner).
+    const pc = new pg.Client({ connectionString: ownerUrl() });
+    await pc.connect();
+    try {
+      const p = (await pc.query(`SELECT id, (SELECT id FROM app_user WHERE role = 'owner' LIMIT 1) AS owner FROM property`)).rows[0];
+      const type = (await pc.query(`INSERT INTO room_type (property_id, name_en, max_guests, rate_ep) VALUES ($1, 'Garden room', 3, 220000) RETURNING id`, [p.id])).rows[0].id;
+      for (const n of ['1', '2', '3']) await pc.query(`INSERT INTO room (property_id, room_type_id, number) VALUES ($1, $2, $3)`, [p.id, type, n]);
+      const g = (await pc.query(`INSERT INTO guest (property_id, name, phone) VALUES ($1, 'Meera Thakur', '9760088997') RETURNING id`, [p.id])).rows[0].id;
+      await pc.query(`INSERT INTO id_document (property_id, guest_id, doc_type, masked_number, verified, created_by) VALUES ($1, $2, 'aadhaar', 'XXXX XXXX 8997', true, $3)`, [p.id, g, p.owner]);
+    } finally { await pc.end(); }
+    const first = await local!.syncNow();
+    expect(first).toMatchObject({ upToDate: true });
+    expect(first!.sent).toBeGreaterThanOrEqual(6);
+    expect((await local!.syncNow())!.sent).toBe(0); // nothing new: nothing sent
+    const cloud = new pg.Client({ connectionString: cloudDb.ownerUrl });
+    await cloud.connect();
+    try {
+      const pid = (await cloud.query(`SELECT id FROM property WHERE slug = 'gangaview'`)).rows[0].id;
+      const t = Object.fromEntries((await cloud.query(`SELECT tbl, count(*)::int AS n FROM replica_row WHERE property_id = $1 GROUP BY tbl`, [pid])).rows.map(r => [r.tbl, r.n]));
+      expect(t).toMatchObject({ room_type: 1, room: 3, guest: 1, id_document: 1 });
+      expect(t.app_user).toBeUndefined(); // staff and passwords stay on the PC
+      const ids = (await cloud.query(`SELECT data FROM replica_row WHERE property_id = $1 AND tbl = 'id_document'`, [pid])).rows;
+      expect(ids.length).toBe(1);
+      expect(Object.keys(ids[0].data)).not.toContain('number_enc');
+      expect((await cloud.query(`SELECT app_version FROM replica_status WHERE property_id = $1`, [pid])).rows[0]).toMatchObject({ app_version: 'dev' });
+    } finally { await cloud.end(); }
+  });
+
   it('editing plan and trial in the local database changes nothing: the signed licence decides', async () => {
     const c = new pg.Client({ connectionString: ownerUrl() }); await c.connect(); // the server (and its database) is still running
     await c.query(`UPDATE property SET plan = 'both', status = 'active', trial_ends_at = '2099-01-01', valid_until = '2099-01-01'`);

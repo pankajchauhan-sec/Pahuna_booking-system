@@ -13,6 +13,7 @@ import { Staff } from './pages/Staff';
 import { useMe } from './session';
 import { Shell } from './shell/Shell';
 import { Button, Toasts } from './ui/kit';
+import { isConsoleHost } from './console/host';
 
 // Module screens load when first opened, so sign-in stays small on a slow hill-station connection.
 const Desk = lazy(() => import('./desk/Desk').then(m => ({ default: m.Desk })));
@@ -24,8 +25,12 @@ const Rooms = lazy(() => import('./admin/Rooms').then(m => ({ default: m.Rooms }
 const PrivacyPage = lazy(() => import('./admin/Privacy').then(m => ({ default: m.PrivacyPage })));
 const Guests = lazy(() => import('./guests/Guests').then(m => ({ default: m.Guests })));
 const Registers = lazy(() => import('./registers/Registers').then(m => ({ default: m.Registers })));
+const OwnerView = lazy(() => import('./owner/OwnerView').then(m => ({ default: m.OwnerView })));
+const Console = lazy(() => import('./console/Console').then(m => ({ default: m.Console })));
 
 export function App() {
+  // admin.cynatech.in is Cynatech's own console, not a hotel.
+  if (isConsoleHost()) return <Toasts><Suspense fallback={null}><Console /></Suspense></Toasts>;
   return (
     <Toasts>
       <Routes>
@@ -71,7 +76,7 @@ function AreaRoutes({ me }: { me: Me }) {
       {AREAS.filter(a => a.area !== 'admin').map(a => {
         const item = items.find(i => i.area === a.area);
         const built = a.area === 'desk' ? <Desk me={me} /> : a.area === 'bookings' ? <Bookings me={me} /> : a.area === 'hk' ? <HkBoard me={me} /> : a.area === 'staffapp' ? <MyWork me={me} /> : a.area === 'billing' ? <Billing me={me} />
-          : a.area === 'guests' ? <Guests me={me} /> : a.area === 'registers' ? <Registers me={me} /> : <Soon item={item!} />;
+          : a.area === 'guests' ? <Guests me={me} /> : a.area === 'registers' ? <Registers me={me} /> : a.area === 'owner' ? <OwnerView me={me} /> : <Soon item={item!} />;
         return item && <Route key={a.area} path={a.path} element={item.state === 'locked' ? <Locked item={item} /> : built} />;
       })}
       <Route path="*" element={<Navigate to={home} replace />} />

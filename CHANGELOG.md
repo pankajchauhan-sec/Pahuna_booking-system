@@ -4,6 +4,25 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S4: offline edition sync, owner's phone, fleet, updates, apps)
+- 2026-11-08: **The offline PC syncs to the cloud whenever it is online** (every 2 minutes, and `pahuna-local sync`):
+  - every change to a hotel table is noted on the PC; the sync agent sends the changed rows, signed with the PC's device key;
+  - only the activated PC of that hotel can send;
+  - resumable: after days without internet or a power cut it starts from the last change the cloud confirmed;
+  - safe to repeat: the same batch sent three times stores nothing twice, and an older copy of a row never replaces a newer one;
+  - **guest secrets never leave the PC**: no encrypted passport numbers, no Form C details, no ID photos, no staff, passwords or sessions.
+- 2026-11-08: **Owner summary** (new menu item for owners and managers), phone first: rooms occupied, checked in / out today, money collected by mode, today's invoices, the next 7 nights and who is in house.
+  - For an offline hotel opened on the cloud, it is the PC's last synced copy, with "As of 12:42". It warns after 3 days without a sync (D-16).
+  - Once an offline hotel's PC is activated, the cloud opens only this summary for it. The hotel works on its PC, so nobody enters data in a copy that would never reach it.
+- 2026-11-08: **Pahuna Admin** at admin.cynatech.in (Cynatech only): sign-in with password **and** a 6-digit authenticator code (a code works once; 5 wrong tries lock for 15 minutes).
+  - The fleet screen shows every hotel with its edition, plan, PC, licence renewal, last sync, app version, backups and what needs a call: not activated, no sync for 3 days, old backup, no second backup copy, revoked key, serious alerts.
+  - The licence alerts can be marked handled there (until now, command line only).
+  - Accounts: `pnpm --filter @pahuna/db platform add <email> <name>`.
+- 2026-11-08: **Second backup copy**: `pahuna-local backup-copy E:\PahunaBackups` copies every nightly backup to another disk or a USB drive, with the key for guest IDs. `pahuna-local status` shows the backups, the copy and the sync.
+- 2026-11-08: **Updates from a USB drive**: `pahuna-local update E:\`. It checks Cynatech's signature, the installer's hash and that the version is newer, then runs the installer silently (data kept). Packaging now writes the signed `pahuna-update.json` next to the installer.
+- 2026-11-08: **Android and iOS app** (`apps/mobile`, Capacitor): a connect screen that scans the pairing QR or takes the hotel's address (offline PC on the Wi-Fi, or the cloud), remembers it, and opens the hotel's own Pahuna. Store builds need Android Studio / Xcode and the accounts (D-15).
+- 2026-11-08: Migration 0012. `/auth/site` (public name and city) answers other origins, so the phone app can check an address.
+
 ### Added (S3: guest ID, consent, encryption, registers)
 - 2026-11-08: **Aadhaar Secure QR at check-in.** A USB QR scanner (or a phone camera) reads the QR on the Aadhaar card, e-Aadhaar or mAadhaar:
   - it fills the name, gender, year of birth, father's / husband's name, address and city;

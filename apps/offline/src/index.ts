@@ -8,3 +8,6 @@ export { renew, type RenewOptions } from './renew.js';
 export { addReport, readReports } from './reports.js';
 export { checkInstall, signManifest, type InstallCheck, type Manifest, type ManifestFile } from './integrity.js';
 export { startLocalServer, type LocalServer, type StartOptions } from './server.js';
+export { copyBackup } from './backup.js';
+export { enableTracking, syncNow, syncStatus, type SyncOptions, type SyncResult } from './sync.js';
+export { checkUpdate, newerVersion, runInstaller, signUpdate, UPDATE_FILE, type UpdateFile } from './update.js';

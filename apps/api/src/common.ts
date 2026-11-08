@@ -24,7 +24,11 @@ export interface LicenceGate {
 export interface ClockStatus { state: 'ok' | 'behind' | 'ahead' | 'suspicious'; pcTime: string; notBefore?: string; realTime?: string }
 
 export interface SessionUser { id: string; name: string; role: Role; sessionId: string }
-export type Req = FastifyRequest & { tenant?: ResolvedProperty; user?: SessionUser; access?: AccessMode; licence?: LicenceState; clock?: ClockStatus };
+/**
+ * `cloudCopy`: the cloud's view of a hotel that runs on its own PC (offline edition, activated). Only the owner's
+ * summary from the synced copy is open there; the hotel works on its PC.
+ */
+export type Req = FastifyRequest & { tenant?: ResolvedProperty; user?: SessionUser; access?: AccessMode; licence?: LicenceState; clock?: ClockStatus; cloudCopy?: boolean };
 
 /** Every error the API returns: { code, message }. `code` is stable for the UI; `message` is for people. */
 export const fail = (status: number, code: string, message: string, extra: Record<string, unknown> = {}): never => {

@@ -1,6 +1,7 @@
 import { Inject, Injectable, SetMetadata, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { resolveProperty, type Db } from '@pahuna/db';
+import { resolveProperty, withTenant, type Db } from '@pahuna/db';
+import { sql } from 'drizzle-orm';
 import { accessMode, AREA_MODULE, hasModule, roleCanOpen, type Area, type ReadOnlyReason } from '@pahuna/domain';
 import { AREA, CONFIG, DB, fail, LICENCE_GATE, NO_TENANT, PUBLIC, type LicenceGate, type Req } from '../common.js';
 import type { Config } from '../config.js';
@@ -31,6 +32,17 @@ export class AccessGuard implements CanActivate {
     @Inject(CONFIG) private readonly cfg: Config, @Inject(Sessions) private readonly sessions: Sessions,
     @Inject(LICENCE_GATE) private readonly gate: LicenceGate | null) {}
 
+  /** An offline-edition hotel whose PC is activated: cached for a minute (one small query per hotel). */
+  private readonly onPc = new Map<string, { v: boolean; until: number }>();
+  private async runsOnPc(propertyId: string): Promise<boolean> {
+    const c = this.onPc.get(propertyId);
+    if (c && c.until > Date.now()) return c.v;
+    const v = await withTenant(this.db, propertyId, async tx =>
+      (await tx.execute(sql`select exists (select 1 from licence_key where activated_at is not null and revoked_at is null) as v`)).rows[0] as { v: boolean });
+    this.onPc.set(propertyId, { v: v.v, until: Date.now() + 60_000 });
+    return v.v;
+  }
+
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const meta = <T>(key: string) => this.reflector.getAllAndOverride<T>(key, [ctx.getHandler(), ctx.getClass()]);
     if (meta<boolean>(NO_TENANT)) return true;
@@ -46,6 +58,7 @@ export class AccessGuard implements CanActivate {
     } else {
       req.tenant = tenant;
       req.access = accessMode({ status: tenant.status, trialEndsAt: tenant.trial_ends_at, validUntil: tenant.valid_until }, new Date());
+      req.cloudCopy = tenant.mode === 'local' && await this.runsOnPc(tenant.id);
     }
 
     const writing = !SAFE.has(req.method);
@@ -63,6 +76,7 @@ export class AccessGuard implements CanActivate {
       const mod = AREA_MODULE[area];
       if (mod && !hasModule(tenant.plan, mod)) return fail(403, 'module_not_in_plan', 'This is not part of your plan. Ask Cynatech to add it.');
       if (!roleCanOpen(user.role, area)) return fail(403, 'role_not_allowed', 'Your role can’t open this.');
+      if (req.cloudCopy && area !== 'owner') return fail(403, 'runs_on_pc', 'This hotel runs on its own PC. Open Pahuna there; here you can see the owner’s summary.');
     }
     if (writing && req.access.mode === 'read_only' && !meta<boolean>(READ_ONLY_OK))
       return fail(402, 'subscription_inactive', READ_ONLY_WHY[req.access.reason], { reason: req.access.reason });

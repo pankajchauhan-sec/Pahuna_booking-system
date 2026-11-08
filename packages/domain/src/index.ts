@@ -11,3 +11,4 @@ export * from './schemas.js';
 export * from './bookings.js';
 export * from './housekeeping.js';
 export * from './guest-id.js';
+export * from './sync.js';

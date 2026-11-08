@@ -91,7 +91,7 @@ npx pnpm@10.34.9 -r test
 - `packages/db`: row-level security, people rules and the audit chain, on a throwaway PostgreSQL 16 (it starts in a temp folder and is deleted afterwards).
 - `apps/api`: end-to-end HTTP tests (sign-in, roles, plans, staff, PIN switch, trial view-only) against a throwaway PostgreSQL.
 
-## 4. API at a glance (S0–S3)
+## 4. API at a glance (S0–S4)
 
 All errors are `{ code, message }`. `code` is stable for the UI, and `message` is meant to be shown to people. Every write must send the header `x-pahuna: 1` (CSRF protection).
 
@@ -129,10 +129,25 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `GET /registers/police`, `GET /registers/guest` | desk roles | `?from&to&lang=en/hi[&format=csv]` (CSV downloads are logged) |
 | `GET /registers/form-c`, `GET /registers/form-c/:id`, `POST /registers/form-c/:id/submitted` | desk roles | foreign guests; one Form C in portal order (logged); `{ frroRef }` |
 | `GET /admin/privacy`, `POST /admin/privacy`, `POST /admin/privacy/run` | owner | retention settings, access log, run retention now |
+| `POST /sync/push` | the activated offline PC | `{ batch, signature }` signed with the PC's device key → `{ ackedTo }`; replays are harmless |
+| `GET /owner/today` | owner, manager | the owner's day; for an activated offline hotel on the cloud: the synced copy with `asOf` and `stale` |
+| `POST /platform/login`, `GET /platform/me`, `POST /platform/logout` | Cynatech, at admin.<domain> only | password + 6-digit authenticator code |
+| `GET /platform/fleet`, `GET /platform/alerts[?all=1]`, `POST /platform/alerts/:id/ack` | Cynatech | every hotel's licence, sync, backup and warnings; licence alerts |
 | `GET /documents`, `GET /documents/:id`, `POST /documents/:id/printed` | billing roles | invoice list, one invoice as issued, print log (allowed when view-only) |
 | `GET /setup/rooms`, `POST /setup/room-types[/:id[/remove]]`, `POST /setup/rooms[/:id]`, `POST /setup/desk` | owner | Admin → Rooms & rates |
 
 Status codes: 401 signed out · 402 view-only (trial ended or account paused) · 403 plan/role/CSRF · 404 unknown address · 409 number already used · 410 invite expired · 422 invalid input · 429 locked.
+
+## 4b. Offline edition commands (S4)
+
+| Command | What |
+|---|---|
+| `pahuna-local status` | licence, last backup, second copy, last sync and how many changes wait |
+| `pahuna-local sync` | send the hotel's changes to the cloud now (it also runs every 2 minutes when online) |
+| `pahuna-local backup-copy E:\PahunaBackups` / `off` | also copy every nightly backup (and the ID key) to a second disk or USB drive |
+| `pahuna-local update E:\` | install an update from a USB drive; refuses anything not signed by Cynatech or not newer |
+
+Cynatech's console: http://admin.localhost:5173 in development (`ops@cynatech.in`, the demo password, and the code from `node apps/api/scripts/console-code.mjs`). In production, make accounts with `DATABASE_OWNER_URL=… pnpm --filter @pahuna/db platform add <email> <name>`.
 
 ## 5. Database rules worth knowing
 
