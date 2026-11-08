@@ -4,6 +4,37 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S3: guest ID, consent, encryption, registers)
+- 2026-11-08: **Aadhaar Secure QR at check-in.** A USB QR scanner (or a phone camera) reads the QR on the Aadhaar card, e-Aadhaar or mAadhaar:
+  - it fills the name, gender, year of birth, father's / husband's name, address and city;
+  - the server checks UIDAI's RSA signature, so a fake card is refused ("not signed by UIDAI");
+  - only "XXXX XXXX 1234" is kept, marked "verified by QR"; nothing else from the QR is stored or logged;
+  - the scan's receipt is signed by the server, so a screen can't mark an ID verified on its own.
+  - Demo: a walk-in with a scanned QR took 4 seconds in the browser.
+- 2026-11-08: **Passports and Form C for foreign guests.**
+  - Scan or type the two MRZ lines: every check digit is verified, and the number, country, expiry, name and date of birth fill in.
+  - The full passport number is stored **encrypted** (D-47). A foreign guest can't be checked in without a passport and the Form C details (visa too, except Nepal and Bhutan).
+  - Registers → Form C: every foreign guest with a 24-hour deadline (To file / Overdue / Submitted). Each field is shown in the FRRO portal's order with a copy button, and the sheet can be printed. "Mark as submitted" records who filed it, when, and the FRRO reference.
+- 2026-11-08: **Encryption (envelope).**
+  - A master key lives in a file outside the database and outside git: the offline PC makes `id.key` on first start, with a copy next to the backups; dev uses `./secrets/dev-id.key`.
+  - Each hotel has its own data key, sealed by the master key. Passport numbers and Form C are AES-256-GCM under it.
+  - Each ID photo has a key of its own, so erasing the key makes the photo unreadable even in old backups.
+  - A blind index finds the same passport again without decrypting.
+- 2026-11-08: **ID photos** (licence, voter ID, passport page; never Aadhaar):
+  - taken with the PC's webcam or a phone camera, resized on screen, encrypted, and uploaded after check-in so the guest never waits;
+  - the owner or a manager can erase one when the guest asks.
+- 2026-11-08: **Guests** (new menu item): search by name or mobile. The profile shows past stays, IDs (masked; "Show full number" for passports), photos and consent, where the guest can say yes or no to offers at any time (the history is kept).
+- 2026-11-08: **Who looked at what:** every look at a full passport number, an ID photo or a Form C, and every register download, goes into a log that can't be changed. It is shown in Admin → Data & privacy.
+- 2026-11-08: **Registers** (new menu item):
+  - the police register (daily guest list: father's / husband's name, age, ID, companions, coming from and going to) and the guest register;
+  - any dates, in English or Hindi, on screen, printed (A4 landscape, only the register) or as Excel/CSV that keeps the Hindi;
+  - masked IDs only; a cell starting with "=" can't become an Excel formula.
+- 2026-11-08: **Retention (D-06)** in Admin → Data & privacy (defaults: photos 30 days after checkout, register details 3 years):
+  - it runs by itself every day (an offline PC that was switched off catches up when it starts), or on "Run now";
+  - register purge removes the address, father's name, phone, passport number and Form C, and keeps the name, which is on GST invoices.
+- 2026-11-08: Check-in has a new step, "For the register": nationality, coming from / going to, purpose of visit (with Pilgrimage), and folded-away extras for the police register.
+- 2026-11-08: Migration 0011. New settings `ID_KEY` / `ID_KEY_FILE` and `AADHAAR_QR_CERT_FILE` (runbook §2). `node apps/api/scripts/sample-aadhaar-qr.mjs` prints a test QR that verifies against the dev key.
+
 ### Added (S2, part 3: live updates)
 - 2026-11-08: **Every screen updates on its own, in under a second.** Examples:
   - a housekeeper taps Done on her phone, and the front desk tile turns Ready (tested in a real browser and by an automated test with a < 1 s limit);

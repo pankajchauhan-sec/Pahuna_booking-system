@@ -190,7 +190,8 @@ export type IdType = (typeof ID_TYPES)[number];
 
 /**
  * What leaves the check-in screen: the masked number only. Aadhaar is checked (Verhoeff) in the browser and only
- * "XXXX XXXX 1234" is sent; other IDs keep their last 4 characters. Full numbers arrive with encryption in S3.
+ * "XXXX XXXX 1234" is sent; other IDs keep their last 4 characters. A passport's full number travels separately and
+ * is stored encrypted (Form C needs it).
  */
 export function maskIdNumber(type: IdType, input: string): string {
   const s = input.replace(/[\s-]/g, '').toUpperCase();

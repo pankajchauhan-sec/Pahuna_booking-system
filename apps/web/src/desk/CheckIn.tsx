@@ -1,11 +1,12 @@
 /**
- * Walk-in check-in (design D4), one screen with a timer (target: under 60 s): phone → returning guest, ID proof,
- * stay, advance, consent. Aadhaar is checked (Verhoeff) here and masked at once: only "XXXX XXXX 1234" is kept in
- * memory and sent. The summary uses the same bill arithmetic as the server, so the total shown is the total charged.
+ * Walk-in check-in (design D4), one screen with a timer (target: under 60 s): phone → returning guest, ID proof
+ * (Aadhaar QR scan, passport MRZ, or typed), register details and Form C, stay, advance, consent. Only masked ID
+ * numbers are kept in memory, except a passport's (stored encrypted for Form C). ID photos upload after check-in.
+ * The summary uses the same bill arithmetic as the server, so the total shown is the total charged.
  */
 import {
-  addDays, billFor, daysBetween, isValidAadhaar, maskIdNumber, MEAL_PLANS, nightsOf, normaliseMobile, PAY_MODES, PLAN_CHARGE, PLAN_NAMES, roomLineText, upiLink,
-  type IdType, type MealPlan, type PayMode,
+  addDays, billFor, daysBetween, MEAL_PLANS, nightsOf, normaliseMobile, PAY_MODES, PLAN_CHARGE, PLAN_NAMES, roomLineText, upiLink,
+  type MealPlan, type PayMode,
 } from '@pahuna/domain';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,12 +14,13 @@ import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api';
 import { fmtDayW, inr, inr2 } from '../format';
 import { Icon } from '../ui/Icon';
-import { Button, Chip, errText, Field, Input, Note, Seg, Stepper } from '../ui/kit';
+import { Button, Chip, errText, Field, Input, Note, Seg, Stepper, useToast } from '../ui/kit';
 import { Qr } from '../ui/Qr';
+import { emptyId, IdCapture, type IdFill, type IdValue } from './IdCapture';
+import { emptyFormC, emptyReg, RegisterDetails, registrationBody, type FormCDraft, type RegDraft } from './Registration';
 import { typeName, type Rack, type StayFacts } from './types';
 
 type Advance = 'full' | 'half' | 'none';
-const ID_TYPES: IdType[] = ['aadhaar', 'passport', 'driving_licence', 'voter_id'];
 
 /**
  * `arrival`: a guest who booked. Name, phone, nights, meal plan and price come from the booking and can't change here;
@@ -35,7 +37,8 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
   const plans = MEAL_PLANS.filter(p => type?.rates[p] != null);
 
   const [phone, setPhone] = useState(arrival?.guest.phone ?? ''), [name, setName] = useState(arrival?.guest.name ?? ''), [city, setCity] = useState(arrival?.guest.city ?? '');
-  const [idType, setIdType] = useState<IdType>('aadhaar'), [idRaw, setIdRaw] = useState(''), [masked, setMasked] = useState(''), [idBad, setIdBad] = useState(false);
+  const [idv, setIdv] = useState<IdValue>(emptyId()), [reg, setReg] = useState<RegDraft>(emptyReg()), [formC, setFormC] = useState<FormCDraft>(emptyFormC());
+  const toast = useToast();
   const [nights, setNights] = useState(arrival ? Math.max(1, daysBetween(rack.today, arrival.departure)) : 1);
   const [adults, setAdults] = useState(arrival?.adults ?? 2), [children, setChildren] = useState(arrival?.children ?? 0);
   const [plan, setPlan] = useState<MealPlan>(arrival?.plan ?? (plans.includes('CP') ? 'CP' : 'EP'));
@@ -54,18 +57,17 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
     queryFn: () => api<{ name: string; city: string; stays: number; last_stay: string | null } | null>(`/desk/guests?phone=${mobile}`) });
   const found = returning.data && !name ? returning.data : null;
 
-  // Aadhaar: as soon as 12 digits pass the checksum, keep only the masked form.
-  const onId = (v: string) => {
-    if (masked) { setMasked(''); }
-    if (idType === 'aadhaar') {
-      const d = v.replace(/\D/g, '').slice(0, 12);
-      setIdRaw(d.replace(/(\d{4})(?=\d)/g, '$1 '));
-      if (d.length === 12) { if (isValidAadhaar(d)) { setMasked(maskIdNumber('aadhaar', d)); setIdRaw(''); setIdBad(false); } else setIdBad(true); }
-      else setIdBad(false);
-    } else { setIdRaw(v.toUpperCase().slice(0, 20)); setIdBad(false); }
+  const idMasked = idv.masked;
+  /** A scanned Aadhaar QR or passport fills what is still empty (a booked guest's name stays as booked). */
+  const onFill = (f: IdFill) => {
+    if (f.name && !arrival && !name.trim()) setName(f.name);
+    if (f.city && !city.trim()) setCity(f.city);
+    setReg(r => ({ ...r, gender: f.gender ?? r.gender, birthYear: f.birthYear ? String(f.birthYear) : f.birthDate ? f.birthDate.slice(0, 4) : r.birthYear, careOf: f.careOf || r.careOf, address: f.address || r.address,
+      nationality: f.nationality ?? r.nationality }));
+    if (f.birthDate) setFormC(c => ({ ...c, birthDate: f.birthDate! }));
   };
-  const otherIdOk = idType !== 'aadhaar' && /^[A-Z0-9]{5,20}$/.test(idRaw.replace(/[\s-]/g, ''));
-  const idMasked = idType === 'aadhaar' ? masked : otherIdOk ? maskIdNumber(idType, idRaw) : '';
+  const regOut = registrationBody({ ...reg, comingFrom: reg.comingFrom || city.trim() }, formC);
+  const foreignNeedsPassport = reg.nationality !== 'IND' && idv.type !== 'passport';
 
   const ratePaise = listRate;
   const today = rack.today, departure = addDays(today, nights);
@@ -84,6 +86,7 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
     !name.trim() || !/\p{L}.*\p{L}/u.test(name) ? t('checkin.missing.name') : null,
     !mobile ? t('checkin.missing.phone') : null,
     !idMasked ? t('checkin.missing.id') : null,
+    foreignNeedsPassport ? t('checkin.missing.passport') : regOut.problem ? t('checkin.missing.formC') : null,
     !consent ? t('checkin.missing.consent') : null,
   ].filter(Boolean) as string[];
 
@@ -92,13 +95,19 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
     setBusy(true); setErr('');
     try {
       const pay = advancePaise > 0 ? { mode, amountPaise: advancePaise } : null, consentBody = { registration: true, marketing };
+      const idProof = { type: idv.type, masked: idMasked, ...(idv.qrToken ? { qrToken: idv.qrToken } : {}), ...(idv.passport ? { passport: idv.passport } : {}) };
       const r = arrival
         ? await api<{ stayId: string }>(`/desk/stays/${arrival.id}/check-in`, { method: 'POST', body: {
-          roomId: x.id, guest: { name: name.trim(), city: city.trim() }, idProof: { type: idType, masked: idMasked }, adults, children, advance: pay, consent: consentBody } })
+          roomId: x.id, guest: { name: name.trim(), city: city.trim() }, idProof, registration: regOut.body, adults, children, advance: pay, consent: consentBody } })
         : await api<{ stayId: string }>('/desk/walk-in', { method: 'POST', body: {
-          roomId: x.id, guest: { name: name.trim(), phone: mobile, city: city.trim() }, idProof: { type: idType, masked: idMasked },
+          roomId: x.id, guest: { name: name.trim(), phone: mobile, city: city.trim() }, idProof, registration: regOut.body,
           nights, adults, children, plan, advance: pay, consent: consentBody } });
       setDone({ stayId: r.stayId, secs: Math.round((Date.now() - t0.current) / 1000) });
+      // ID photos go up after the guest is in: the check-in never waits for a slow upload.
+      for (const p of idv.photos) {
+        await api(`/guests/stays/${r.stayId}/id-image`, { method: 'POST', body: { side: p.side, jpegBase64: p.photo.jpegBase64 } })
+          .catch(e => toast(`${t('checkin.photo.failed')}: ${errText(e)}`, 'error'));
+      }
     } catch (e) { setErr(e instanceof ApiError ? e.message : errText(e)); } finally { setBusy(false); }
   };
 
@@ -143,20 +152,15 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
                   <Button className="!min-h-9" onClick={() => { setName(found.name); setCity(found.city); }}>{t('checkin.useDetails')}</Button></div>}
               </Section>
 
-              <Section n={2} done={!!idMasked} title={t('checkin.idProof')}>
-                <Seg label={t('checkin.idProof')} value={idType} onChange={v => { setIdType(v); setIdRaw(''); setMasked(''); setIdBad(false); }} options={ID_TYPES.map(v => ({ v, label: t(`id.${v}`) }))} />
-                <div className="mt-3 max-w-sm">
-                  <Field label={t(idType === 'aadhaar' ? 'checkin.aadhaar' : 'checkin.idNumber')} error={idBad ? t('checkin.aadhaarBad') : null}
-                    hint={idType === 'aadhaar' ? (masked ? <span className="flex items-center gap-1.5 font-semibold text-vac"><Icon name="check" size={15} />{t('checkin.aadhaarOk')}</span> : t('checkin.aadhaarHint')) : t('checkin.idHint')}>
-                    {(id, d) => <Input id={id} aria-describedby={d} value={masked || idRaw} onChange={e => onId(e.target.value)} onFocus={() => { if (masked) { setMasked(''); setIdRaw(''); } }}
-                      inputMode={idType === 'aadhaar' ? 'numeric' : 'text'} autoComplete="off" invalid={idBad} className={`num text-lg tracking-wider ${masked ? 'border-vac' : ''}`}
-                      placeholder={idType === 'aadhaar' ? '0000 0000 0000' : ''} />}
-                  </Field>
-                </div>
-                <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Icon name="lock" size={14} />{t('checkin.neverStored')}</p>
+              <Section n={2} done={!!idMasked && !foreignNeedsPassport} title={t('checkin.idProof')}>
+                <IdCapture value={idv} onChange={setIdv} onFill={onFill} today={rack.today} />
               </Section>
 
-              <Section n={3} done title={t('desk.stay')}>
+              <Section n={3} done={!regOut.problem && !foreignNeedsPassport} title={t('checkin.register')}>
+                <RegisterDetails reg={reg} onReg={setReg} formC={formC} onFormC={setFormC} cityHint={city.trim()} />
+              </Section>
+
+              <Section n={4} done title={t('desk.stay')}>
                 <div className="flex flex-wrap items-end gap-5">
                   {free.length > 1 && <Field label={t('checkin.room')}>{id => (
                     <select id={id} value={room} onChange={e => setRoom(e.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-3">
@@ -175,7 +179,7 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
                   <span>{arrival && <>{PLAN_NAMES[plan][lang]} · </>}{t('checkin.price')}: <b className="num text-ink">{inr(listRate)}</b> · {t(arrival ? 'checkin.asBooked' : 'checkin.priceFixed')}</span></p>}
               </Section>
 
-              <Section n={4} done title={t('checkin.advance')}>
+              <Section n={5} done title={t('checkin.advance')}>
                 <div className="flex flex-wrap gap-3">
                   <Seg label={t('checkin.advance')} value={advance} onChange={setAdvance} options={[{ v: 'full', label: t('checkin.advFull') }, { v: 'half', label: '50%' }, { v: 'none', label: t('checkin.advNone') }]} />
                   {advancePaise > 0 && <Seg label={t('pay.mode')} value={mode} onChange={setMode} options={PAY_MODES.map(v => ({ v, label: t(`pay.${v}`) }))} />}
@@ -183,7 +187,7 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
                 {advancePaise > 0 && mode === 'upi' && <UpiBox rack={rack} amount={advancePaise} note={`Room ${x?.number ?? ''} advance`} />}
               </Section>
 
-              <Section n={5} done={consent} title={t('checkin.consent')}>
+              <Section n={6} done={consent} title={t('checkin.consent')}>
                 <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-1 size-5 accent-[var(--brand)]" /><span>{t('checkin.consentText')}</span></label>
                 <label className="mt-3 flex cursor-pointer items-start gap-3 text-muted"><input type="checkbox" checked={marketing} onChange={e => setMarketing(e.target.checked)} className="mt-1 size-5 accent-[var(--brand)]" /><span>{t('checkin.marketing')}</span></label>
               </Section>

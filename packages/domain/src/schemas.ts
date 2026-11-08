@@ -4,6 +4,7 @@ import { assignableRoles, type Role } from './access.js';
 import { normaliseMobile, parseLoginId } from './contact.js';
 import { isValidGstin } from './ids.js';
 import { parseRoomNumbers } from './rooms.js';
+import { COUNTRY_RE, needsVisa, PASSPORT_NO_RE, VISA_TYPES, VISIT_PURPOSES } from './guest-id.js';
 import { EXTRA_CHARGES, ID_TYPES, MASKED_ID_RE, MEAL_PLANS, PAY_MODES, UPI_VPA_RE, type PayMode } from './stay.js';
 
 export const LoginInput = z.object({
@@ -48,8 +49,72 @@ const Count = (min: number, max: number) => z.number().int().min(min).max(max);
 /** Up to ₹10,00,000 in one line or payment: a typo guard, not a business limit. */
 export const Amount = z.number().int('Amount must be in whole paise').min(100, 'Amount must be at least ₹1').max(100_000_000, 'Amount looks too large');
 
-export const IdProof = z.object({ type: z.enum(ID_TYPES), masked: z.string() })
-  .refine(p => MASKED_ID_RE[p.type].test(p.masked), 'Send only the masked ID number');
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date');
+
+/**
+ * The ID shown at check-in. Aadhaar, licence and voter ID travel masked only. A passport also carries its full number,
+ * which the API stores encrypted (Form C needs it, D-47). `qrToken` is the API's receipt for an Aadhaar Secure QR scan:
+ * the screen can't mark an ID "verified" on its own.
+ */
+export const IdProof = z.object({
+  type: z.enum(ID_TYPES),
+  masked: z.string(),
+  qrToken: z.string().max(600).optional(),
+  passport: z.object({
+    number: z.string().trim().toUpperCase().regex(PASSPORT_NO_RE, 'A passport number has 6 to 12 letters and digits'),
+    country: z.string().regex(COUNTRY_RE, 'Pick the country that issued the passport'),
+    expires: Day,
+    /** The two MRZ lines when the passport was scanned; the API checks them again. */
+    mrz: z.string().max(100).optional(),
+  }).optional(),
+})
+  .refine(p => MASKED_ID_RE[p.type].test(p.masked), 'Send only the masked ID number')
+  .refine(p => p.type !== 'passport' || (!!p.passport && p.masked.endsWith(p.passport.number.slice(-4))), 'Enter the passport details')
+  .refine(p => p.type === 'passport' || !p.passport, 'Passport details are only for a passport');
+export type IdProof = z.infer<typeof IdProof>;
+
+/** Filled for every foreign guest (Form C, within 24 hours). Visa fields are optional for Nepal and Bhutan. */
+export const FormCInput = z.object({
+  birthDate: Day,
+  passportIssuedAt: z.string().trim().min(2, 'Where was the passport issued?').max(60),
+  passportIssuedOn: Day,
+  visaNumber: z.string().trim().toUpperCase().max(20).default(''),
+  visaType: z.enum(VISA_TYPES).or(z.literal('')).default(''),
+  visaIssuedAt: z.string().trim().max(60).default(''),
+  visaIssuedOn: Day.or(z.literal('')).default(''),
+  visaExpires: Day.or(z.literal('')).default(''),
+  arrivedIndiaOn: Day,
+  portOfArrival: z.string().trim().min(2, 'Where did they enter India?').max(60),
+  arrivedFrom: z.string().trim().max(80).default(''),
+  nextDestination: z.string().trim().max(80).default(''),
+  addressAbroad: z.string().trim().min(5, 'Enter their home address abroad').max(200),
+  contactIndia: z.string().trim().max(20).default(''),
+  employedInIndia: z.boolean().default(false),
+});
+export type FormCInput = z.infer<typeof FormCInput>;
+
+/** What the guest and police registers ask for, beyond name and phone. All optional except for foreign guests. */
+export const RegistrationInput = z.object({
+  nationality: z.string().regex(COUNTRY_RE, 'Pick a nationality').default('IND'),
+  gender: z.enum(['M', 'F', 'T']).nullable().default(null),
+  birthYear: z.number().int().min(1900).max(2100).nullable().default(null),
+  careOf: z.string().trim().max(80).default(''),
+  address: z.string().trim().max(200).default(''),
+  comingFrom: z.string().trim().max(60).default(''),
+  goingTo: z.string().trim().max(60).default(''),
+  purpose: z.enum(VISIT_PURPOSES).nullable().default(null),
+  formC: FormCInput.nullable().default(null),
+});
+export type RegistrationInput = z.infer<typeof RegistrationInput>;
+
+/** Cross-checks shared by walk-in and booked check-in. Returns the first problem, for the person to fix. */
+export function foreignGuestProblem(reg: RegistrationInput, id: IdProof): string | null {
+  if (reg.nationality === 'IND') return reg.formC ? 'Form C is only for foreign guests' : null;
+  if (id.type !== 'passport') return 'A foreign guest checks in with their passport';
+  if (!reg.formC) return 'Fill in the Form C details for this foreign guest';
+  if (needsVisa(reg.nationality) && (!reg.formC.visaNumber || !reg.formC.visaType || !reg.formC.visaExpires)) return 'Enter the visa number, type and expiry date';
+  return null;
+}
 
 export const PaymentInput = z.object({ mode: z.enum(PAY_MODES as [PayMode, ...PayMode[]]), amountPaise: Amount });
 export type PaymentInput = z.infer<typeof PaymentInput>;
@@ -64,11 +129,12 @@ export const WalkInInput = z.object({
   plan: z.enum(MEAL_PLANS),
   // No price here: the room is always sold at the owner's price from Rooms & rates (the server looks it up).
   advance: PaymentInput.nullable().default(null),
+  registration: RegistrationInput.default({}),
   consent: z.object({
     registration: z.literal(true, { errorMap: () => ({ message: 'The guest must agree to the registration record' }) }),
     marketing: z.boolean().default(false),
   }),
-});
+}).superRefine((v, ctx) => { const p = foreignGuestProblem(v.registration, v.idProof); if (p) ctx.addIssue({ code: 'custom', path: ['registration'], message: p }); });
 export type WalkInInput = z.infer<typeof WalkInInput>;
 
 export const ChargeInput = z.object({
@@ -125,3 +191,21 @@ export const DeskSettingsInput = z.object({
   /** Supervisor inspects every cleaned room before it is Ready (D-55). */
   hkInspect: z.boolean().default(false),
 });
+
+// ---- guests, IDs and privacy (S3) ------------------------------------------------------------------
+/** Admin → Data & privacy (D-06): how long ID photos and register details are kept. */
+export const PrivacySettingsInput = z.object({
+  idImageDays: z.number().int().min(1, 'At least 1 day').max(365, 'At most a year'),
+  registerYears: z.number().int().min(1, 'At least 1 year').max(10, 'At most 10 years'),
+});
+export type PrivacySettingsInput = z.infer<typeof PrivacySettingsInput>;
+
+/** A photo of an ID (licence, voter ID, passport page), taken at the desk. JPEG only, resized by the screen first. */
+export const IdImageInput = z.object({
+  side: z.enum(['front', 'back']),
+  jpegBase64: z.string().max(1_000_000, 'The photo is too large').regex(/^[A-Za-z0-9+/]+={0,2}$/, 'Not a photo'),
+});
+export type IdImageInput = z.infer<typeof IdImageInput>;
+
+/** A guest changes their mind about marketing messages (registration consent can't be withdrawn while staying). */
+export const ConsentChangeInput = z.object({ marketing: z.boolean() });

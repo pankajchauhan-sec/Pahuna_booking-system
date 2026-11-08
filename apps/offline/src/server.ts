@@ -11,7 +11,7 @@ import pg from 'pg';
 import { backup, newestBackup } from './backup.js';
 import { OfflineError } from './errors.js';
 import { LocalLicenceGate, plausibleUntil } from './gate.js';
-import { loadSettings, paths, withUsableDbPort } from './home.js';
+import { ensureIdKey, loadSettings, paths, withUsableDbPort } from './home.js';
 import { checkLicence, deviceFingerprint } from './licence.js';
 import { renew } from './renew.js';
 import { addReport } from './reports.js';
@@ -62,7 +62,7 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
       ...(o.now ? { clock: o.now } : {}), onReport: kind => addReport(o.home, kind, o.now?.()),
     });
     api = await createApp(loadConfig({
-      DATABASE_URL: db.appUrl, FIXED_SITE: chk.payload.slug, BASE_DOMAINS: 'localhost',
+      DATABASE_URL: db.appUrl, FIXED_SITE: chk.payload.slug, BASE_DOMAINS: 'localhost', ID_KEY_FILE: ensureIdKey(o.home),
       COOKIE_SECURE: 'false', APP_ORIGIN_TEMPLATE: `http://localhost:${s.appPort}`,
     }), { licenceGate: gate, ...(o.webRoot ? { webRoot: o.webRoot } : {}) });
     await api.app.listen({ port: s.appPort, host: o.host ?? '0.0.0.0' });

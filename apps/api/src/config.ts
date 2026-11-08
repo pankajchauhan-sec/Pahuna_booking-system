@@ -15,6 +15,14 @@ const Env = z.object({
   LICENCE_PRIVATE_KEY: z.string().optional(),
   /** Serve the web app (apps/web build) from this folder too; the API then lives under /api. */
   WEB_ROOT: z.string().optional(),
+  /**
+   * Master key for guest ID encryption (32 random bytes, base64), or a file holding it. Never in the database or git.
+   * Without it the desk still works, but passports, Form C and ID photos are refused with 503.
+   */
+  ID_KEY: z.string().optional(),
+  ID_KEY_FILE: z.string().optional(),
+  /** UIDAI's certificate(s) for Aadhaar Secure QR signatures (PEM or DER; several separated by ";"). D-57. */
+  AADHAAR_QR_CERT_FILE: z.string().optional(),
 });
 export type Config = z.infer<typeof Env>;
 

@@ -19,6 +19,11 @@ import { HealthController } from './health.controller.js';
 import { LiveController, LiveHub } from './live.js';
 import { LicenceController } from './licence.controller.js';
 import { StaffController } from './staff/staff.controller.js';
+import { GuestsController } from './guests/guests.controller.js';
+import { PrivacyController } from './guests/privacy.controller.js';
+import { RegistersController } from './guests/registers.controller.js';
+import { RetentionJob } from './guests/retention.job.js';
+import { Vault } from './guests/vault.js';
 import { rewriteForWeb, serveWeb } from './web.js';
 
 @Module({})
@@ -26,9 +31,10 @@ class AppModule {
   static forRoot(cfg: Config, db: ReturnType<typeof createDb>['db'], gate: LicenceGate | null): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController, HkController, MyWorkController, LiveController],
+      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController, HkController, MyWorkController, LiveController,
+        GuestsController, RegistersController, PrivacyController],
       providers: [
-        { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions, LiveHub,
+        { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions, LiveHub, Vault, RetentionJob,
         { provide: APP_GUARD, useClass: AccessGuard }, // deny by default: every route goes through it
       ],
     };

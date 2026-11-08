@@ -74,7 +74,7 @@ describe('walk-in check-in', () => {
   });
 
   it('the price is always the owner’s list price; a price sent by the desk is ignored', async () => {
-    const r = await call('pineridge', 'POST', '/desk/walk-in', desk, walkIn((await room('108')).id, { ratePaise: 100, plan: 'CP', advance: null, guest: { name: 'Price Test', phone: '9837055502' }, idProof: { type: 'passport', masked: 'XXXX4567' } }));
+    const r = await call('pineridge', 'POST', '/desk/walk-in', desk, walkIn((await room('108')).id, { ratePaise: 100, plan: 'CP', advance: null, guest: { name: 'Price Test', phone: '9837055502' }, idProof: { type: 'driving_licence', masked: 'XXXX4567' } }));
     expect(r.status).toBe(201);
     expect((await room('108')).stay).toMatchObject({ plan: 'CP', ratePaise: 430_000 }); // Deluxe with breakfast
   });

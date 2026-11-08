@@ -4,7 +4,7 @@
  * up one room of that type for each of its nights, so the hotel never sells more rooms of a type than it has.
  */
 import { z } from 'zod';
-import { IdProof, MobileNumber, PaymentInput } from './schemas.js';
+import { foreignGuestProblem, IdProof, MobileNumber, PaymentInput, RegistrationInput } from './schemas.js';
 import { addDays, MEAL_PLANS, nightsOf } from './stay.js';
 import type { LocalDate } from './gst.js';
 
@@ -80,9 +80,10 @@ export const ArrivalCheckInInput = z.object({
   adults: z.number().int().min(1).max(12),
   children: z.number().int().min(0).max(12),
   advance: PaymentInput.nullable().default(null),
+  registration: RegistrationInput.default({}),
   consent: z.object({
     registration: z.literal(true, { errorMap: () => ({ message: 'The guest must agree to the registration record' }) }),
     marketing: z.boolean().default(false),
   }),
-});
+}).superRefine((v, ctx) => { const p = foreignGuestProblem(v.registration, v.idProof); if (p) ctx.addIssue({ code: 'custom', path: ['registration'], message: p }); });
 export type ArrivalCheckInInput = z.infer<typeof ArrivalCheckInInput>;

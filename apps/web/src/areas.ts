@@ -11,6 +11,8 @@ export const AREAS: AreaInfo[] = [
   { area: 'desk', path: '/desk', icon: 'bed', group: 'hotel' },
   { area: 'bookings', path: '/bookings', icon: 'calendar', group: 'hotel' },
   { area: 'hk', path: '/hk', icon: 'sparkle', group: 'hotel' },
+  { area: 'guests', path: '/guests', icon: 'users', group: 'hotel' },
+  { area: 'registers', path: '/registers', icon: 'idcard', group: 'hotel' },
   { area: 'staffapp', path: '/my-work', icon: 'phone', group: 'hotel' },
   { area: 'pos', path: '/pos', icon: 'utensils', group: 'restaurant' },
   { area: 'kds', path: '/kds', icon: 'chef', group: 'restaurant' },

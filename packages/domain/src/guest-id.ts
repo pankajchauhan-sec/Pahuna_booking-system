@@ -1,0 +1,240 @@
+/**
+ * Guest identity for registration (S3): the Aadhaar Secure QR decoder, the passport MRZ check, the Form C fields for
+ * foreign guests, and the guest / police registers as column templates. Pure: decompression is passed in, and the
+ * signature is checked by the API against UIDAI's certificate.
+ */
+
+// ---- Aadhaar Secure QR --------------------------------------------------------------------------------
+/**
+ * What the scanner reads off an Aadhaar card, e-Aadhaar or mAadhaar: one long decimal number. That number is a
+ * big-endian byte string, GZIP-compressed; inside, text fields end with byte 255, then the photo, then (last 256 bytes)
+ * UIDAI's RSA-SHA256 signature over everything before it. Only the last 4 digits of the Aadhaar number are in the QR.
+ */
+export interface SecureQr {
+  version: 'V1' | 'V2';
+  last4: string;
+  name: string;
+  dob: string; // DD-MM-YYYY, or YYYY when only the year is known
+  birthYear: number | null;
+  gender: 'M' | 'F' | 'T' | null;
+  careOf: string;
+  address: string;
+  district: string;
+  state: string;
+  pincode: string;
+  /** The signed bytes and the signature, for the API to check. Never stored. */
+  signed: Uint8Array;
+  signature: Uint8Array;
+}
+
+const QR_FIELDS = ['indicator', 'ref', 'name', 'dob', 'gender', 'careOf', 'district', 'landmark', 'house', 'location', 'pincode', 'postOffice', 'state', 'street', 'subDistrict', 'vtc'] as const;
+const SIGNATURE_BYTES = 256;
+
+export function decimalToBytes(decimal: string): Uint8Array {
+  const d = decimal.replace(/\s/g, '');
+  if (!/^\d{100,12000}$/.test(d)) throw new RangeError('not_secure_qr');
+  let hex = BigInt(d).toString(16);
+  if (hex.length % 2) hex = `0${hex}`;
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+/** Throws RangeError('not_secure_qr') for anything that is not an Aadhaar Secure QR (old XML QRs included). */
+export function decodeSecureQr(decimal: string, gunzip: (b: Uint8Array) => Uint8Array): SecureQr {
+  let data: Uint8Array;
+  try { data = gunzip(decimalToBytes(decimal)); } catch { throw new RangeError('not_secure_qr'); }
+  if (data.length < SIGNATURE_BYTES + 40) throw new RangeError('not_secure_qr');
+  const v2 = data[0] === 0x56 && data[1] === 0x32 && data[2] === 255; // "V2"
+  const text: string[] = [];
+  let start = v2 ? 3 : 0;
+  const want = QR_FIELDS.length + (v2 ? 1 : 0); // V2 adds the last 4 digits of the mobile
+  for (let i = start; i < data.length - SIGNATURE_BYTES && text.length < want; i++) {
+    if (data[i] === 255) { text.push(latin1(data.subarray(start, i))); start = i + 1; }
+  }
+  if (text.length < QR_FIELDS.length) throw new RangeError('not_secure_qr');
+  const f = Object.fromEntries(QR_FIELDS.map((k, i) => [k, utf8(text[i]!).trim()])) as Record<(typeof QR_FIELDS)[number], string>;
+  if (!/^\d{4}/.test(f.ref) || !/^[0-3]$/.test(f.indicator)) throw new RangeError('not_secure_qr');
+  const year = /(\d{4})$/.exec(f.dob)?.[1];
+  const g = f.gender.toUpperCase();
+  return {
+    version: v2 ? 'V2' : 'V1', last4: f.ref.slice(0, 4), name: f.name, dob: f.dob, birthYear: year ? Number(year) : null,
+    gender: g === 'M' || g === 'F' || g === 'T' ? g : null, careOf: f.careOf,
+    address: [f.house, f.street, f.landmark, f.location, f.vtc, f.postOffice, f.subDistrict, f.district, f.state, f.pincode].filter(Boolean)
+      .filter((p, i, all) => all.indexOf(p) === i).join(', ').slice(0, 200),
+    district: f.district || f.vtc, state: f.state, pincode: f.pincode,
+    signed: data.subarray(0, data.length - SIGNATURE_BYTES), signature: data.subarray(data.length - SIGNATURE_BYTES),
+  };
+}
+/** Bytes as they are, one character each, so the 255 delimiters split cleanly. */
+function latin1(b: Uint8Array): string {
+  let s = '';
+  for (const c of b) s += String.fromCharCode(c);
+  return s;
+}
+/** Fields are UTF-8 (Hindi names on new cards). Plain ES, so this runs in the browser, Node and the domain build alike. */
+function utf8(bytes: string): string {
+  try { return decodeURIComponent(escape(bytes)); } catch { return bytes; }
+}
+
+// ---- Passport machine-readable zone (ICAO 9303, TD3: two lines of 44) --------------------------------
+const mrzValue = (c: string) => (c === '<' ? 0 : /\d/.test(c) ? Number(c) : c.charCodeAt(0) - 55);
+export function mrzCheckDigit(s: string): number {
+  let sum = 0;
+  for (let i = 0; i < s.length; i++) sum += mrzValue(s[i]!) * [7, 3, 1][i % 3]!;
+  return sum % 10;
+}
+
+export interface PassportMrz {
+  number: string; country: string; nationality: string; surname: string; givenNames: string;
+  birthDate: string; sex: 'M' | 'F' | 'X'; expiry: string;
+  /** Every check digit passed. A failed one means a misread or a forged page: ask for the passport again. */
+  valid: boolean;
+}
+
+/** `today` (YYYY-MM-DD) decides the century of the birth year. Returns null if it is not a TD3 passport MRZ. */
+export function parsePassportMrz(input: string, today: string): PassportMrz | null {
+  const lines = input.toUpperCase().replace(/[^A-Z0-9<\n]/g, '').split('\n').filter(Boolean);
+  const joined = lines.join('');
+  if (joined.length !== 88 || joined[0] !== 'P') return null;
+  const l1 = joined.slice(0, 44), l2 = joined.slice(44);
+  const ok = (field: string, digit: string) => /\d/.test(digit) && mrzCheckDigit(field) === Number(digit);
+  const valid = ok(l2.slice(0, 9), l2[9]!) && ok(l2.slice(13, 19), l2[19]!) && ok(l2.slice(21, 27), l2[27]!)
+    && (l2.slice(28, 42).replace(/</g, '') === '' && (l2[42] === '<' || l2[42] === '0') || ok(l2.slice(28, 42), l2[42]!))
+    && ok(l2.slice(0, 10) + l2.slice(13, 20) + l2.slice(21, 43), l2[43]!);
+  const [surname = '', given = ''] = l1.slice(5).split('<<');
+  const yy = Number(today.slice(2, 4));
+  const date = (s: string, past: boolean) => {
+    const y = Number(s.slice(0, 2));
+    return `${past ? (y > yy ? 1900 : 2000) + y : 2000 + y}-${s.slice(2, 4)}-${s.slice(4, 6)}`;
+  };
+  const sex = l2[20] === 'M' || l2[20] === 'F' ? l2[20] : 'X';
+  return {
+    number: l2.slice(0, 9).replace(/</g, ''), country: l1.slice(2, 5).replace(/</g, ''), nationality: l2.slice(10, 13).replace(/</g, ''),
+    surname: surname.replace(/</g, ' ').trim(), givenNames: given.replace(/</g, ' ').trim(),
+    birthDate: date(l2.slice(13, 19), true), sex, expiry: date(l2.slice(21, 27), false), valid,
+  };
+}
+
+export const PASSPORT_NO_RE = /^[A-Z0-9]{6,12}$/;
+/** ISO 3166 alpha-3, as printed in passports (Germany is "D"). */
+export const COUNTRY_RE = /^(?:[A-Z]{3}|D)$/;
+
+/** The countries most guests in Uttarakhand come from, for the picker. Any other 3-letter code can be typed. */
+export const COUNTRIES: Record<string, { en: string; hi: string }> = {
+  IND: { en: 'India', hi: 'भारत' }, NPL: { en: 'Nepal', hi: 'नेपाल' }, BTN: { en: 'Bhutan', hi: 'भूटान' }, USA: { en: 'United States', hi: 'अमेरिका' },
+  GBR: { en: 'United Kingdom', hi: 'यूनाइटेड किंगडम' }, D: { en: 'Germany', hi: 'जर्मनी' }, FRA: { en: 'France', hi: 'फ़्रांस' }, ISR: { en: 'Israel', hi: 'इज़राइल' },
+  RUS: { en: 'Russia', hi: 'रूस' }, AUS: { en: 'Australia', hi: 'ऑस्ट्रेलिया' }, CAN: { en: 'Canada', hi: 'कनाडा' }, NLD: { en: 'Netherlands', hi: 'नीदरलैंड' },
+  ITA: { en: 'Italy', hi: 'इटली' }, ESP: { en: 'Spain', hi: 'स्पेन' }, CHE: { en: 'Switzerland', hi: 'स्विट्ज़रलैंड' }, JPN: { en: 'Japan', hi: 'जापान' },
+  KOR: { en: 'South Korea', hi: 'दक्षिण कोरिया' }, CHN: { en: 'China', hi: 'चीन' }, LKA: { en: 'Sri Lanka', hi: 'श्रीलंका' }, BGD: { en: 'Bangladesh', hi: 'बांग्लादेश' },
+  ARE: { en: 'UAE', hi: 'यूएई' }, SGP: { en: 'Singapore', hi: 'सिंगापुर' }, THA: { en: 'Thailand', hi: 'थाईलैंड' }, NZL: { en: 'New Zealand', hi: 'न्यूज़ीलैंड' },
+  SWE: { en: 'Sweden', hi: 'स्वीडन' }, IRL: { en: 'Ireland', hi: 'आयरलैंड' }, BEL: { en: 'Belgium', hi: 'बेल्जियम' }, AUT: { en: 'Austria', hi: 'ऑस्ट्रिया' },
+};
+export const countryName = (code: string, lang: 'en' | 'hi' = 'en') => COUNTRIES[code]?.[lang] ?? code;
+/** Nepal and Bhutan citizens need no visa for India; Form C is still filed for them. */
+export const needsVisa = (nationality: string) => nationality !== 'IND' && nationality !== 'NPL' && nationality !== 'BTN';
+
+// ---- Form C (Foreigners Act: the hotel reports every foreign guest to the FRRO within 24 hours) ----------
+export const VISA_TYPES = ['tourist', 'e_tourist', 'business', 'e_business', 'medical', 'e_medical', 'employment', 'student', 'conference', 'research', 'journalist', 'transit', 'oci', 'diplomatic', 'other'] as const;
+export type VisaType = (typeof VISA_TYPES)[number];
+
+/** Filled at check-in. Passport and visa numbers are stored encrypted, together with the rest of this record. */
+export interface FormCDetails {
+  passportIssuedAt: string; passportIssuedOn: string; passportExpires: string;
+  visaNumber: string; visaType: VisaType | ''; visaIssuedAt: string; visaIssuedOn: string; visaExpires: string;
+  arrivedIndiaOn: string; portOfArrival: string; arrivedFrom: string; nextDestination: string;
+  addressAbroad: string; contactIndia: string; employedInIndia: boolean;
+}
+
+/** The FRRO portal's fields in the portal's order, so staff can copy them one by one. */
+export const FORM_C_FIELDS = [
+  { key: 'surname', en: 'Surname', hi: 'उपनाम' }, { key: 'givenName', en: 'Given name', hi: 'नाम' }, { key: 'gender', en: 'Gender', hi: 'लिंग' },
+  { key: 'birthDate', en: 'Date of birth', hi: 'जन्म तिथि' }, { key: 'nationality', en: 'Nationality', hi: 'राष्ट्रीयता' },
+  { key: 'addressAbroad', en: 'Address in country of residence', hi: 'अपने देश का पता' },
+  { key: 'passportNumber', en: 'Passport number', hi: 'पासपोर्ट नंबर' }, { key: 'passportIssuedAt', en: 'Passport: place of issue', hi: 'पासपोर्ट: जारी करने का स्थान' },
+  { key: 'passportIssuedOn', en: 'Passport: date of issue', hi: 'पासपोर्ट: जारी करने की तिथि' }, { key: 'passportExpires', en: 'Passport: valid till', hi: 'पासपोर्ट: वैध तिथि' },
+  { key: 'visaNumber', en: 'Visa number', hi: 'वीज़ा नंबर' }, { key: 'visaType', en: 'Visa type', hi: 'वीज़ा प्रकार' },
+  { key: 'visaIssuedAt', en: 'Visa: place of issue', hi: 'वीज़ा: जारी करने का स्थान' }, { key: 'visaIssuedOn', en: 'Visa: date of issue', hi: 'वीज़ा: जारी करने की तिथि' },
+  { key: 'visaExpires', en: 'Visa: valid till', hi: 'वीज़ा: वैध तिथि' }, { key: 'arrivedIndiaOn', en: 'Date of arrival in India', hi: 'भारत आगमन की तिथि' },
+  { key: 'portOfArrival', en: 'Port of arrival in India', hi: 'भारत में आगमन का पोर्ट' }, { key: 'arrivedFrom', en: 'Arrived from (city, country)', hi: 'कहाँ से आए' },
+  { key: 'hotelArrival', en: 'Date and time of arrival at hotel', hi: 'होटल आगमन की तिथि व समय' }, { key: 'stayDays', en: 'Intended stay (days)', hi: 'ठहरने के दिन' },
+  { key: 'employedInIndia', en: 'Employed in India', hi: 'भारत में नौकरी' }, { key: 'purpose', en: 'Purpose of visit', hi: 'यात्रा का उद्देश्य' },
+  { key: 'nextDestination', en: 'Next destination', hi: 'अगला गंतव्य' }, { key: 'contactIndia', en: 'Contact number in India', hi: 'भारत में संपर्क नंबर' },
+  { key: 'roomNumber', en: 'Room number', hi: 'कमरा नंबर' },
+] as const;
+export type FormCKey = (typeof FORM_C_FIELDS)[number]['key'];
+/** Form C is due within 24 hours of the guest's arrival. */
+export const FORM_C_DUE_HOURS = 24;
+
+// ---- registers -------------------------------------------------------------------------------------------
+export const VISIT_PURPOSES = ['tourism', 'pilgrimage', 'business', 'family', 'medical', 'education', 'other'] as const;
+export type VisitPurpose = (typeof VISIT_PURPOSES)[number];
+
+/** One guest-stay as the registers see it (from the stay, the guest, the ID and the room). */
+export interface RegisterEntry {
+  serial: number; name: string; careOf: string; gender: string; birthYear: number | null; nationality: string; address: string; city: string; phone: string;
+  idType: string; idNumber: string; room: string; adults: number; children: number;
+  arrivedAt: string; departedAt: string | null; departure: string; comingFrom: string; goingTo: string; purpose: string;
+}
+
+/**
+ * Register layouts are data, not code: a column list per register. A police station that wants another layout gets a
+ * new template, not a code change. Values are already in the register's language (dates as DD-MM-YYYY, IST).
+ */
+export const REGISTER_TEMPLATES = {
+  guest: { en: 'Guest register', hi: 'अतिथि रजिस्टर', columns: [
+    ['serial', 'S. no.', 'क्र.'], ['arrivedOn', 'Arrival date', 'आगमन तिथि'], ['arrivedTime', 'Arrival time', 'आगमन समय'], ['name', 'Name', 'नाम'],
+    ['nationality', 'Nationality', 'राष्ट्रीयता'], ['address', 'Address', 'पता'], ['phone', 'Mobile', 'मोबाइल'], ['idType', 'ID', 'पहचान पत्र'],
+    ['idNumber', 'ID number', 'पहचान संख्या'], ['room', 'Room', 'कमरा'], ['persons', 'Persons', 'व्यक्ति'], ['comingFrom', 'Coming from', 'कहाँ से'],
+    ['goingTo', 'Going to', 'कहाँ जाएँगे'], ['purpose', 'Purpose', 'उद्देश्य'], ['departedOn', 'Departure date', 'प्रस्थान तिथि'], ['departedTime', 'Departure time', 'प्रस्थान समय'],
+  ] },
+  police: { en: 'Police register (daily guest list)', hi: 'पुलिस रजिस्टर (दैनिक अतिथि सूची)', columns: [
+    ['serial', 'S. no.', 'क्र.'], ['arrivedOn', 'Arrival', 'आगमन'], ['name', 'Name', 'नाम'], ['careOf', "Father's / husband's name", 'पिता / पति का नाम'],
+    ['age', 'Age', 'आयु'], ['gender', 'Gender', 'लिंग'], ['nationality', 'Nationality', 'राष्ट्रीयता'], ['address', 'Permanent address', 'स्थायी पता'],
+    ['phone', 'Mobile', 'मोबाइल'], ['idType', 'ID type', 'पहचान पत्र'], ['idNumber', 'ID number', 'पहचान संख्या'], ['persons', 'Persons with them', 'साथ में व्यक्ति'],
+    ['room', 'Room', 'कमरा'], ['comingFrom', 'Coming from', 'कहाँ से'], ['goingTo', 'Going to', 'कहाँ जाएँगे'], ['purpose', 'Purpose', 'उद्देश्य'], ['departedOn', 'Departure', 'प्रस्थान'],
+  ] },
+} as const satisfies Record<string, { en: string; hi: string; columns: readonly (readonly [string, string, string])[] }>;
+export type RegisterKind = keyof typeof REGISTER_TEMPLATES;
+
+const ID_NAMES: Record<string, { en: string; hi: string }> = {
+  aadhaar: { en: 'Aadhaar', hi: 'आधार' }, passport: { en: 'Passport', hi: 'पासपोर्ट' }, driving_licence: { en: 'Driving licence', hi: 'ड्राइविंग लाइसेंस' }, voter_id: { en: 'Voter ID', hi: 'वोटर आईडी' },
+};
+const PURPOSE_NAMES: Record<VisitPurpose, { en: string; hi: string }> = {
+  tourism: { en: 'Tourism', hi: 'पर्यटन' }, pilgrimage: { en: 'Pilgrimage', hi: 'तीर्थ यात्रा' }, business: { en: 'Business', hi: 'व्यापार' },
+  family: { en: 'Family / wedding', hi: 'परिवार / शादी' }, medical: { en: 'Medical', hi: 'इलाज' }, education: { en: 'Education', hi: 'शिक्षा' }, other: { en: 'Other', hi: 'अन्य' },
+};
+export const purposeName = (p: string, lang: 'en' | 'hi' = 'en') => PURPOSE_NAMES[p as VisitPurpose]?.[lang] ?? p;
+
+/** An ISO timestamp as DD-MM-YYYY and HH:MM in India. */
+function istParts(iso: string): { day: string; time: string } {
+  const d = new Date(new Date(iso).getTime() + 330 * 60_000).toISOString();
+  return { day: `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}`, time: d.slice(11, 16) };
+}
+const dmy = (day: string) => `${day.slice(8, 10)}-${day.slice(5, 7)}-${day.slice(0, 4)}`;
+
+export function registerRow(kind: RegisterKind, e: RegisterEntry, lang: 'en' | 'hi', today: string): string[] {
+  const a = istParts(e.arrivedAt), d = e.departedAt ? istParts(e.departedAt) : null;
+  const v: Record<string, string> = {
+    serial: String(e.serial), arrivedOn: kind === 'police' ? `${a.day} ${a.time}` : a.day, arrivedTime: a.time, name: e.name, careOf: e.careOf,
+    age: e.birthYear ? String(Number(today.slice(0, 4)) - e.birthYear) : '', gender: e.gender, nationality: countryName(e.nationality, lang),
+    address: [e.address, e.address.includes(e.city) ? '' : e.city].filter(Boolean).join(', '), phone: e.phone,
+    idType: ID_NAMES[e.idType]?.[lang] ?? e.idType, idNumber: e.idNumber, room: e.room,
+    persons: kind === 'police' ? String(Math.max(0, e.adults + e.children - 1)) : String(e.adults + e.children),
+    comingFrom: e.comingFrom, goingTo: e.goingTo, purpose: e.purpose ? purposeName(e.purpose, lang) : '',
+    departedOn: d ? (kind === 'police' ? `${d.day} ${d.time}` : d.day) : `(${dmy(e.departure)})`, departedTime: d?.time ?? '',
+  };
+  return REGISTER_TEMPLATES[kind].columns.map(([k]) => v[k] ?? '');
+}
+
+/**
+ * CSV that Excel opens with Hindi intact (UTF-8 BOM, CRLF). A cell starting with = + - @ is prefixed with ' so a
+ * guest named "=HYPERLINK(...)" can't become a formula on the owner's PC.
+ */
+export function toCsv(header: readonly string[], rows: readonly (readonly string[])[]): string {
+  const cell = (s: string) => {
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  return `﻿${[header, ...rows].map(r => r.map(cell).join(',')).join('\r\n')}\r\n`;
+}

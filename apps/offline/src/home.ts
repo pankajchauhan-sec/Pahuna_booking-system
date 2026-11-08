@@ -6,6 +6,7 @@
  *     licence.json                    signed by Cynatech; renewed on every sync
  *     clock.json                      latest time seen (the clock may not be set back)
  *     device.key                      this PC's private key; signs licence renewals (never leaves the PC)
+ *     id.key                          master key for guest IDs (passports, ID photos); a copy goes next to the backups
  *     reports.json                    tampering noticed while offline, sent to Cynatech with the next renewal
  *     db\                             PostgreSQL 16 data
  *     backups\                        nightly backups, newest 14 kept
@@ -30,7 +31,7 @@ export interface Settings {
 }
 
 export const paths = (home: string) => ({
-  home, settings: join(home, 'settings.json'), licence: join(home, 'licence.json'), clock: join(home, 'clock.json'), deviceKey: join(home, 'device.key'), reports: join(home, 'reports.json'),
+  home, settings: join(home, 'settings.json'), licence: join(home, 'licence.json'), clock: join(home, 'clock.json'), deviceKey: join(home, 'device.key'), idKey: join(home, 'id.key'), reports: join(home, 'reports.json'),
   db: join(home, 'db'), backups: join(home, 'backups'), logs: join(home, 'logs'),
 });
 
@@ -45,6 +46,18 @@ export function loadSettings(home: string, defaults: Partial<Settings> = {}): Se
   };
   writeFileSync(p.settings, JSON.stringify(s, null, 2), { mode: 0o600 });
   return s;
+}
+
+/**
+ * The master key for guest IDs, made once per PC. Without it, encrypted passport numbers and ID photos in a backup
+ * can't be read, so a copy is kept with the backups too (the owner copies that folder to a second disk).
+ */
+export function ensureIdKey(home: string): string {
+  const p = paths(home);
+  if (!existsSync(p.idKey)) writeFileSync(p.idKey, randomBytes(32).toString('base64'), { mode: 0o600 });
+  const copy = join(p.backups, 'id.key');
+  if (!existsSync(copy)) { mkdirSync(p.backups, { recursive: true }); writeFileSync(copy, readFileSync(p.idKey), { mode: 0o600 }); }
+  return p.idKey;
 }
 
 export function saveSettings(home: string, patch: Partial<Settings>): void {

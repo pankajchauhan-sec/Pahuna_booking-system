@@ -21,6 +21,9 @@ const Bookings = lazy(() => import('./bookings/Bookings').then(m => ({ default: 
 const HkBoard = lazy(() => import('./hk/HkBoard').then(m => ({ default: m.HkBoard })));
 const MyWork = lazy(() => import('./hk/MyWork').then(m => ({ default: m.MyWork })));
 const Rooms = lazy(() => import('./admin/Rooms').then(m => ({ default: m.Rooms })));
+const PrivacyPage = lazy(() => import('./admin/Privacy').then(m => ({ default: m.PrivacyPage })));
+const Guests = lazy(() => import('./guests/Guests').then(m => ({ default: m.Guests })));
+const Registers = lazy(() => import('./registers/Registers').then(m => ({ default: m.Registers })));
 
 export function App() {
   return (
@@ -64,9 +67,11 @@ function AreaRoutes({ me }: { me: Me }) {
       <Route path="/admin" element={<Navigate to="/admin/staff" replace />} />
       {me.areas.includes('admin') && <Route path="/admin/staff" element={<Staff me={me} />} />}
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/rooms" element={<Rooms me={me} />} />}
+      {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/privacy" element={<PrivacyPage me={me} />} />}
       {AREAS.filter(a => a.area !== 'admin').map(a => {
         const item = items.find(i => i.area === a.area);
-        const built = a.area === 'desk' ? <Desk me={me} /> : a.area === 'bookings' ? <Bookings me={me} /> : a.area === 'hk' ? <HkBoard me={me} /> : a.area === 'staffapp' ? <MyWork me={me} /> : a.area === 'billing' ? <Billing me={me} /> : <Soon item={item!} />;
+        const built = a.area === 'desk' ? <Desk me={me} /> : a.area === 'bookings' ? <Bookings me={me} /> : a.area === 'hk' ? <HkBoard me={me} /> : a.area === 'staffapp' ? <MyWork me={me} /> : a.area === 'billing' ? <Billing me={me} />
+          : a.area === 'guests' ? <Guests me={me} /> : a.area === 'registers' ? <Registers me={me} /> : <Soon item={item!} />;
         return item && <Route key={a.area} path={a.path} element={item.state === 'locked' ? <Locked item={item} /> : built} />;
       })}
       <Route path="*" element={<Navigate to={home} replace />} />

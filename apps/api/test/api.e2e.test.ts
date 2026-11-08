@@ -87,7 +87,7 @@ describe('sign-in', () => {
 describe('roles and plans', () => {
   it('the owner sees everything; the housekeeping supervisor only Housekeeping', async () => {
     const me = async (id: string) => (await call('pineridge', 'GET', '/auth/me', { cookie: await login('pineridge', id) })).body;
-    expect((await me('negi@pineridge.in')).areas).toEqual(['desk', 'bookings', 'hk', 'pos', 'kds', 'billing', 'admin']);
+    expect((await me('negi@pineridge.in')).areas).toEqual(['desk', 'bookings', 'hk', 'guests', 'registers', 'pos', 'kds', 'billing', 'admin']);
     expect((await me('9837010004')).areas).toEqual(['hk']);
     expect((await me('9837010015')).areas).toEqual(['staffapp']);
   });

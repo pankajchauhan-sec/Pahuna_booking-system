@@ -34,6 +34,13 @@ Then open **http://pineridge.localhost:5173**. Ctrl+C stops everything.
 
 **Windows can reserve the database port** (Hyper-V, WSL and Docker reserve port blocks, which can move at every reboot). When 54329 is unavailable, `pnpm dev` uses a free port and prints it.
 
+**Guest ID keys (S3).** `pnpm dev` makes two developer-only keys in `./secrets` (git ignores the folder): `dev-id.key`, the master key that encrypts passports and ID photos, and a stand-in for UIDAI's QR signing key. To try the Aadhaar scanner without a card, run `node apps/api/scripts/sample-aadhaar-qr.mjs` and paste the number into the check-in scan box (or show it as a QR to a USB scanner). Deleting `./secrets` makes earlier passports and photos in your dev database unreadable.
+
+| Setting | Where | What |
+|---|---|---|
+| `ID_KEY_FILE` (or `ID_KEY`) | cloud: a secret file mounted into the container; offline: `C:\ProgramData\Pahuna\id.key`, made on first start | 32 random bytes, base64. **Back it up separately**: without it, encrypted passports and photos can't be read. Without the setting, the desk works but passports and ID photos are refused (503). |
+| `AADHAAR_QR_CERT_FILE` | file path(s), `;` between several | UIDAI's certificate(s) for Secure QR signatures (D-57). Without it, a scan fills the form but shows "signature not checked". |
+
 **Doing it by hand** takes three terminals (commands are bash / Git Bash syntax; in PowerShell set variables with `$env:NAME="value"` first).
 
 ```bash
@@ -84,7 +91,7 @@ npx pnpm@10.34.9 -r test
 - `packages/db`: row-level security, people rules and the audit chain, on a throwaway PostgreSQL 16 (it starts in a temp folder and is deleted afterwards).
 - `apps/api`: end-to-end HTTP tests (sign-in, roles, plans, staff, PIN switch, trial view-only) against a throwaway PostgreSQL.
 
-## 4. API at a glance (S0, S1)
+## 4. API at a glance (S0–S3)
 
 All errors are `{ code, message }`. `code` is stable for the UI, and `message` is meant to be shown to people. Every write must send the header `x-pahuna: 1` (CSRF protection).
 
@@ -99,7 +106,7 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `POST /auth/logout` | signed in | works even when view-only |
 | `GET /staff`, `POST /staff`, `POST /staff/:id/remove`, `POST /staff/:id/restore` | owner | Staff & access |
 | `GET /desk/rack` | desk roles | every room, its state tonight, the guest and the balance |
-| `POST /desk/walk-in` | desk roles | guest, **masked** ID, consent, stay, advance; 409 `room_taken` if someone was quicker |
+| `POST /desk/walk-in` | desk roles | guest, **masked** ID (`qrToken` from a scan; `passport` details for a passport), `registration` (register details, Form C), consent, stay, advance; 409 `room_taken` if someone was quicker |
 | `GET /desk/stays/:id` | desk roles | the folio: lines, nights still to post, the bill as planned and if leaving today |
 | `POST /desk/stays/:id/charges`, `…/payments`, `…/extend` | desk roles | extras (GST picked by the system), payments, one more night |
 | `POST /desk/lines/:id/reverse` | owner, manager | `{ reason }`; a mirror line, never an edit |
@@ -113,7 +120,15 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `POST /staff/:id/pair`, `POST /auth/pair`, `POST /staff/:id/unpair`, `GET /staff/lan` | owner / the phone | one-time pairing code (10 min) → the phone's session (30 days); sign phones out; the PC's LAN addresses for the QR |
 | `GET /events` | signed in | live updates (Server-Sent Events): `data: {"t":"room.hk"}` when something changes at this property |
 | `POST /hk/rooms/:id/inspect` | housekeeping roles | `{ pass, note }` when inspection is on |
-| `POST /desk/stays/:id/check-in` | desk roles | a booked guest arrives: room, masked ID, consent, more advance |
+| `POST /desk/stays/:id/check-in` | desk roles | a booked guest arrives: room, ID (masked; passport encrypted), register details, Form C, consent, more advance |
+| `POST /guests/aadhaar-qr` | desk roles | `{ data }` = what the scanner typed → name, address, masked number, `signature: valid / not_checked`, and a receipt (`token`, 30 min) for check-in; 422 `qr_not_genuine` / `not_secure_qr` |
+| `GET /guests?q`, `GET /guests/:id` | desk roles | search; profile with stays, masked IDs, photos, consents |
+| `GET /guests/:id/ids/:docId/number` | desk roles | a passport's full number (logged) |
+| `POST /guests/stays/:id/id-image`, `GET /guests/images/:id`, `POST /guests/images/:id/erase` | desk roles; erase: owner, manager | ID photo (JPEG, base64) upload, view (logged), erase (crypto-shred) |
+| `POST /guests/:id/consent` | desk roles | `{ marketing }`; a new row each time |
+| `GET /registers/police`, `GET /registers/guest` | desk roles | `?from&to&lang=en/hi[&format=csv]` (CSV downloads are logged) |
+| `GET /registers/form-c`, `GET /registers/form-c/:id`, `POST /registers/form-c/:id/submitted` | desk roles | foreign guests; one Form C in portal order (logged); `{ frroRef }` |
+| `GET /admin/privacy`, `POST /admin/privacy`, `POST /admin/privacy/run` | owner | retention settings, access log, run retention now |
 | `GET /documents`, `GET /documents/:id`, `POST /documents/:id/printed` | billing roles | invoice list, one invoice as issued, print log (allowed when view-only) |
 | `GET /setup/rooms`, `POST /setup/room-types[/:id[/remove]]`, `POST /setup/rooms[/:id]`, `POST /setup/desk` | owner | Admin → Rooms & rates |
 

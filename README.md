@@ -38,7 +38,7 @@ Quick start (Windows, macOS or Linux; Node 22; no Docker needed). Details are in
 
 ```bash
 npx pnpm@10.34.9 install && npx pnpm@10.34.9 -r build
-npx pnpm@10.34.9 -r test          # 286 tests: GST table, real-Postgres isolation, API and offline edition end to end
+npx pnpm@10.34.9 -r test          # 307 tests: GST table, real-Postgres isolation, API and offline edition end to end
 npx pnpm@10.34.9 db:up            # PostgreSQL 16 on :54329 (leave running)
 ```
 

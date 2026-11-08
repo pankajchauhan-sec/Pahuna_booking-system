@@ -156,7 +156,7 @@ export function Desk({ me }: { me: Me }) {
       </div>
 
       {view?.kind === 'room' && <RoomDrawer rack={r} roomId={view.roomId} readOnly={readOnly} onClose={() => setView(null)} onGo={setView} onDone={after} />}
-      {view?.kind === 'checkin' && <CheckIn rack={r} roomId={view.roomId} arrival={view.arrival} onClose={() => { setView(null); void refresh(); }} onFolio={stayId => setView({ kind: 'folio', stayId })} />}
+      {view?.kind === 'checkin' && <CheckIn key={view.arrival?.id ?? view.roomId ?? 'walk-in'} rack={r} roomId={view.roomId} arrival={view.arrival} onClose={() => { setView(null); void refresh(); }} onFolio={stayId => setView({ kind: 'folio', stayId })} />}
       {view?.kind === 'folio' && <FolioView stayId={view.stayId} addCharge={view.addCharge} readOnly={readOnly} onClose={() => { setView(null); void refresh(); }} onCheckout={() => setView({ kind: 'checkout', stayId: view.stayId })} />}
       {view?.kind === 'checkout' && <Checkout stayId={view.stayId} onClose={() => setView(null)}
         onDone={(documentId, room) => { toast(t('checkout.done', { room })); void refresh(); setView({ kind: 'invoice', documentId }); }} />}

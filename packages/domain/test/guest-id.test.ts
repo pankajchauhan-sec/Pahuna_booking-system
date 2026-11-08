@@ -1,0 +1,96 @@
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import {
+  decodeSecureQr, decimalToBytes, foreignGuestProblem, mrzCheckDigit, parsePassportMrz, registerRow, RegistrationInput, toCsv, WalkInInput,
+  type RegisterEntry,
+} from '../src/index.js';
+
+/** Builds a Secure QR the way UIDAI does: fields + 255, photo, signature; gzip; big-endian bytes as one decimal number. */
+export function fakeSecureQr(fields: string[], opts: { v2?: boolean; signature?: Uint8Array } = {}) {
+  const enc = new TextEncoder();
+  const parts: number[] = [];
+  if (opts.v2) parts.push(0x56, 0x32, 255);
+  for (const f of fields) parts.push(...enc.encode(f), 255);
+  parts.push(...[0xff, 0x4f, 0xff, 0x51, 1, 2, 3]); // a few bytes standing in for the JPEG 2000 photo
+  const body = Uint8Array.from(parts);
+  const sig = opts.signature ?? new Uint8Array(256).fill(7);
+  const gz = gzipSync(Buffer.concat([body, sig]));
+  return { decimal: BigInt(`0x${gz.toString('hex')}`).toString(10), body };
+}
+const gunzip = (b: Uint8Array) => new Uint8Array(gunzipSync(b));
+const FIELDS = ['3', '123420191231120000123', 'Sunita Rawat', '12-04-1988', 'F', 'W/O Mohan Rawat', 'Chamoli', 'Near Temple', 'House 12', 'Gopeshwar',
+  '246401', 'Gopeshwar', 'Uttarakhand', 'Main Road', 'Chamoli', 'Gopeshwar'];
+
+describe('Aadhaar Secure QR', () => {
+  it('reads the fields, keeps only the last 4 digits, and splits off the signed part', () => {
+    const { decimal, body } = fakeSecureQr(FIELDS);
+    const q = decodeSecureQr(decimal, gunzip);
+    expect(q).toMatchObject({ version: 'V1', last4: '1234', name: 'Sunita Rawat', birthYear: 1988, gender: 'F', careOf: 'W/O Mohan Rawat', district: 'Chamoli', state: 'Uttarakhand', pincode: '246401' });
+    expect(q.address).toBe('House 12, Main Road, Near Temple, Gopeshwar, Chamoli, Uttarakhand, 246401');
+    expect(Buffer.from(q.signed).equals(Buffer.from(body))).toBe(true);
+    expect(q.signature).toHaveLength(256);
+    expect(JSON.stringify({ ...q, signed: undefined, signature: undefined })).not.toMatch(/123420191231/); // the reference ID is not kept
+  });
+  it('reads version 2 and Hindi names', () => {
+    const { decimal } = fakeSecureQr([...FIELDS.slice(0, 2), 'सुनीता रावत', ...FIELDS.slice(3), '9876'], { v2: true });
+    expect(decodeSecureQr(decimal, gunzip)).toMatchObject({ version: 'V2', name: 'सुनीता रावत', last4: '1234' });
+  });
+  it('refuses anything else', () => {
+    expect(() => decodeSecureQr('1234', gunzip)).toThrow('not_secure_qr');
+    expect(() => decodeSecureQr('9'.repeat(400), gunzip)).toThrow('not_secure_qr');
+    expect(() => decimalToBytes('<PrintLetterBarcodeData uid="1234"/>')).toThrow('not_secure_qr'); // the old XML QR
+  });
+});
+
+describe('passport MRZ', () => {
+  const icao = 'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\nL898902C36UTO7408122F1204159ZE184226B<<<<<10';
+  it('the ICAO specimen passes every check digit', () => {
+    expect(mrzCheckDigit('L898902C3')).toBe(6);
+    expect(parsePassportMrz(icao, '2026-11-08')).toEqual({ number: 'L898902C3', country: 'UTO', nationality: 'UTO', surname: 'ERIKSSON', givenNames: 'ANNA MARIA',
+      birthDate: '1974-08-12', sex: 'F', expiry: '2012-04-15', valid: true });
+  });
+  it('one misread character fails it', () => {
+    expect(parsePassportMrz(icao.replace('L898902C3', 'L898902C8'), '2026-11-08')?.valid).toBe(false);
+    expect(parsePassportMrz('not a passport', '2026-11-08')).toBeNull();
+  });
+});
+
+describe('registers', () => {
+  const e: RegisterEntry = { serial: 1, name: 'Sunita Rawat', careOf: 'W/O Mohan Rawat', gender: 'F', birthYear: 1988, nationality: 'IND', address: 'House 12, Gopeshwar', city: 'Gopeshwar',
+    phone: '9837012345', idType: 'aadhaar', idNumber: 'XXXX XXXX 1234', room: '204', adults: 2, children: 1, arrivedAt: '2026-11-08T08:15:00Z', departedAt: null,
+    departure: '2026-11-10', comingFrom: 'Delhi', goingTo: 'Badrinath', purpose: 'pilgrimage' };
+  it('the police register in Hindi: IST times, age, companions, the masked ID', () => {
+    const row = registerRow('police', e, 'hi', '2026-11-08');
+    expect(row.slice(0, 7)).toEqual(['1', '08-11-2026 13:45', 'Sunita Rawat', 'W/O Mohan Rawat', '38', 'F', 'भारत']);
+    expect(row).toContain('XXXX XXXX 1234');
+    expect(row).toContain('2'); // two people with her
+    expect(row).toContain('तीर्थ यात्रा');
+    expect(row.at(-1)).toBe('(10-11-2026)'); // still staying: the expected departure, in brackets
+  });
+  it('CSV opens in Excel with Hindi, and a formula is never a formula', () => {
+    const csv = toCsv(['नाम', 'Room'], [['=HYPERLINK("x")', '204'], ['a,b', '1']]);
+    expect(csv.startsWith('﻿')).toBe(true);
+    expect(csv).toContain(`"'=HYPERLINK(""x"")",204`);
+    expect(csv).toContain('"a,b",1');
+  });
+});
+
+describe('foreign guests', () => {
+  const passport = { type: 'passport' as const, masked: 'XXXXX1234', passport: { number: 'Z1231234', country: 'GBR', expires: '2030-01-01' } };
+  const formC = { birthDate: '1985-01-01', passportIssuedAt: 'London', passportIssuedOn: '2020-01-01', arrivedIndiaOn: '2026-11-01', portOfArrival: 'Delhi airport', addressAbroad: '12 High St, Leeds' };
+  it('need a passport and Form C, and a visa unless from Nepal or Bhutan', () => {
+    const reg = (r: object) => RegistrationInput.parse(r);
+    expect(foreignGuestProblem(reg({ nationality: 'GBR' }), passport)).toMatch(/Form C/);
+    expect(foreignGuestProblem(reg({ nationality: 'GBR', formC }), passport)).toMatch(/visa/);
+    expect(foreignGuestProblem(reg({ nationality: 'GBR', formC: { ...formC, visaNumber: 'v1', visaType: 'e_tourist', visaExpires: '2027-01-01' } }), passport)).toBeNull();
+    expect(foreignGuestProblem(reg({ nationality: 'NPL', formC }), passport)).toBeNull();
+    expect(foreignGuestProblem(reg({ nationality: 'GBR', formC }), { type: 'aadhaar', masked: 'XXXX XXXX 1234' })).toMatch(/passport/);
+    expect(foreignGuestProblem(reg({}), { type: 'aadhaar', masked: 'XXXX XXXX 1234' })).toBeNull();
+  });
+  it('the walk-in refuses a full number in the masked field and a passport without details', () => {
+    const base = { roomId: crypto.randomUUID(), guest: { name: 'Anna Eriksson', phone: '9837012345' }, nights: 1, adults: 1, children: 0, plan: 'EP', consent: { registration: true } };
+    expect(WalkInInput.safeParse({ ...base, idProof: { type: 'passport', masked: 'XXXXX1234' } }).success).toBe(false);
+    expect(WalkInInput.safeParse({ ...base, idProof: { type: 'aadhaar', masked: '234123412346' } }).success).toBe(false);
+    expect(WalkInInput.safeParse({ ...base, idProof: passport }).success).toBe(true);
+  });
+});

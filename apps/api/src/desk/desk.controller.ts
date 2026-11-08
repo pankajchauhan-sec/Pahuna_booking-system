@@ -9,11 +9,12 @@ import { sql } from 'drizzle-orm';
 import { freeNights, lockTypes } from '../bookings/inventory.js';
 import { finishRoom, logDirty } from '../hk/housekeeping.js';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
+import { recordRegistration } from '../guests/registration.js';
+import { Vault } from '../guests/vault.js';
 import { addLine, arrivingStays, inHouseStays, linesOf, pgConstraint, propertyOf, stayById, supplierOf, type LineRow, type Property, type StayRow } from './data.js';
 
 /** Who may undo money already on a folio (design: "reason + manager PIN" sheet; until that ships, the role decides). */
 const CAN_REVERSE: Role[] = ['owner', 'manager'];
-const CONSENT_TEXT_VERSION = '2026-11-v1';
 
 export const stayFacts = (s: StayRow, bill: Bill) => ({
   id: s.id, bookingId: s.bookingId, ref: s.ref, source: s.source, otaRef: s.otaRef, note: s.note, holdExpiresAt: s.holdExpiresAt,
@@ -30,7 +31,7 @@ export const billing = (s: StayRow) => ({ roomNumber: s.roomNumber ?? '—', roo
 /** Front desk: the rack, walk-in check-in, the folio, checkout to a GST invoice. */
 @Controller('desk') @RequiresArea('desk')
 export class DeskController {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(Vault) private readonly vault: Vault) {}
 
   private tx<T>(req: Req, fn: (tx: Tx) => Promise<T>) { return withTenant(this.db, req.tenant!.id, fn); }
   private who(req: Req) { return { actorId: req.user!.id, actorLabel: req.user!.name }; }
@@ -102,16 +103,17 @@ export class DeskController {
           return fail(409, 'sold_out', `Every ${room.name_en} room is booked for at least one of those nights. Pick another type or fewer nights.`);
 
         const guestId = await findOrAddGuest(tx, input.guest);
-        await recordIdAndConsent(tx, guestId, input.idProof, input.consent.marketing, u.id);
         const bookingId = ((await tx.execute(sql`insert into booking (property_id, guest_id, source, status, created_by, ref) values (current_property_id(), ${guestId}, 'walk_in', 'in_house', ${u.id}, ${await nextCounter(tx, 'booking')}) returning id`)).rows[0] as { id: string }).id;
         const stayId = ((await tx.execute(sql`insert into stay (property_id, booking_id, room_id, room_type_id, arrival, departure, status, plan, rate_paise, adults, children, checked_in_at, checked_in_by)
           values (current_property_id(), ${bookingId}, ${input.roomId}, ${room.room_type_id}, ${today}, ${addDays(today, input.nights)}, 'in_house', ${input.plan}, ${ratePaise},
             ${input.adults}, ${input.children}, now(), ${u.id}) returning id`)).rows[0] as { id: string }).id;
         const folioId = ((await tx.execute(sql`insert into folio (property_id, booking_id, stay_id) values (current_property_id(), ${bookingId}, ${stayId}) returning id`)).rows[0] as { id: string }).id;
+        await recordRegistration(tx, this.vault, { propertyId: req.tenant!.id, userId: u.id, today, guestId, guestName: input.guest.name, stayId,
+          id: input.idProof, reg: input.registration, marketing: input.consent.marketing });
         if (input.advance) await addLine(tx, { folioId, stayId, kind: 'payment', chargeCode: null, description: 'Advance at check-in', businessDate: today, quantity: 1,
           unitPaise: input.advance.amountPaise, amountPaise: input.advance.amountPaise, payMode: input.advance.mode, reversesId: null, source: 'check_in', userId: u.id });
         await audit(tx, { ...this.who(req), action: 'stay.check_in', entity: 'stay', entityId: stayId, data: {
-          room: room.number, nights: input.nights, plan: input.plan, ratePaise, idType: input.idProof.type, advancePaise: input.advance?.amountPaise ?? 0 } });
+          room: room.number, nights: input.nights, plan: input.plan, ratePaise, idType: input.idProof.type, foreign: input.registration.nationality !== 'IND', advancePaise: input.advance?.amountPaise ?? 0 } });
         // A dirty room may be sold (the guest is waiting); housekeeping hears it is now urgent.
         await emit(tx, 'room.changed', { roomId: input.roomId, state: 'occ', urgentClean: room.hk_status === 'dirty' });
         return { stayId };
@@ -144,10 +146,11 @@ export class DeskController {
         if (room.room_type_id !== s.typeId) return fail(422, 'wrong_type', `Room ${room.number} is a different type from the booking.`);
         if (room.ooo_reason) return fail(409, 'room_out_of_order', `Room ${room.number} is out of order: ${room.ooo_reason}`);
         await tx.execute(sql`update guest set name = ${input.guest.name}, city = ${input.guest.city} where id = ${s.guestId}`);
-        await recordIdAndConsent(tx, s.guestId, input.idProof, input.consent.marketing, u.id);
         await tx.execute(sql`update stay set room_id = ${room.id}, status = 'in_house', arrival = ${today}, adults = ${input.adults}, children = ${input.children},
           checked_in_at = now(), checked_in_by = ${u.id} where id = ${s.id}`);
         await tx.execute(sql`update booking set status = 'in_house' where id = ${s.bookingId}`);
+        await recordRegistration(tx, this.vault, { propertyId: req.tenant!.id, userId: u.id, today, guestId: s.guestId, guestName: input.guest.name, stayId: s.id,
+          id: input.idProof, reg: input.registration, marketing: input.consent.marketing });
         if (input.advance) await addLine(tx, { folioId: s.folioId, stayId: s.id, kind: 'payment', chargeCode: null, description: 'Advance at check-in', businessDate: today, quantity: 1,
           unitPaise: input.advance.amountPaise, amountPaise: input.advance.amountPaise, payMode: input.advance.mode, reversesId: null, source: 'check_in', userId: u.id });
         await audit(tx, { ...this.who(req), action: 'stay.check_in', entity: 'stay', entityId: s.id, data: {
@@ -362,13 +365,4 @@ export async function findOrAddGuest(tx: Tx, g: { name: string; phone: string; c
   const existing = (await tx.execute(sql`select id from guest where phone = ${g.phone} and lower(name) = lower(${g.name}) order by created_at desc limit 1`)).rows[0] as { id: string } | undefined;
   if (existing) { if (g.city) await tx.execute(sql`update guest set city = ${g.city} where id = ${existing.id}`); return existing.id; }
   return ((await tx.execute(sql`insert into guest (property_id, name, phone, city) values (current_property_id(), ${g.name}, ${g.phone}, ${g.city}) returning id`)).rows[0] as { id: string }).id;
-}
-
-/** The masked ID number and the two consents (registration: required; marketing: optional), with their text version. */
-async function recordIdAndConsent(tx: Tx, guestId: string, id: { type: string; masked: string }, marketing: boolean, userId: string) {
-  await tx.execute(sql`insert into id_document (property_id, guest_id, doc_type, masked_number, verified, created_by)
-    values (current_property_id(), ${guestId}, ${id.type}, ${id.masked}, ${id.type === 'aadhaar'}, ${userId})`);
-  await tx.execute(sql`insert into consent (property_id, guest_id, purpose, granted, text_version, method, recorded_by) values
-    (current_property_id(), ${guestId}, 'registration', true, ${CONSENT_TEXT_VERSION}, 'staff_attested', ${userId}),
-    (current_property_id(), ${guestId}, 'marketing', ${marketing}, ${CONSENT_TEXT_VERSION}, 'staff_attested', ${userId})`);
 }
