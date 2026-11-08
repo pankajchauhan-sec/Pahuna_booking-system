@@ -23,6 +23,13 @@ const Env = z.object({
   ID_KEY_FILE: z.string().optional(),
   /** UIDAI's certificate(s) for Aadhaar Secure QR signatures (PEM or DER; several separated by ";"). D-57. */
   AADHAAR_QR_CERT_FILE: z.string().optional(),
+  /** Day-end summary (S7). WhatsApp Cloud API (D-05); a template is needed for messages the owner didn't start. */
+  WHATSAPP_TOKEN: z.string().optional(),
+  WHATSAPP_PHONE_ID: z.string().optional(),
+  WHATSAPP_TEMPLATE: z.string().optional(),
+  /** Email: smtps://user:pass@host:465 (or smtp:// for a relay on the same network), and the From address. */
+  SMTP_URL: z.string().url().optional(),
+  SMTP_FROM: z.string().optional(),
 });
 export type Config = z.infer<typeof Env>;
 

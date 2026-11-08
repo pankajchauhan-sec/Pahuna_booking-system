@@ -6,6 +6,7 @@ import { api, type Me } from '../api';
 import { inr } from '../format';
 import { Button, errText, Field, Input, Note, useToast } from '../ui/kit';
 import { AdminTabs } from './AdminTabs';
+import { SummarySettings } from './SummarySettings';
 
 interface Controls { discountPctDesk: number; cashTolerancePaise: number; kotCancelApproval: boolean; recent: { action: string; reason: string; at: string; requestedBy: string; approvedBy: string }[] }
 
@@ -45,6 +46,7 @@ export function ControlsPage({ me }: { me: Me }) {
         </section>
       </div>}
       {q.data && <p className="mt-3 text-xs text-muted">{t('controls.toleranceNow', { amount: inr(q.data.cashTolerancePaise) })}</p>}
+      <div className="mt-4"><SummarySettings /></div>
     </div>
   );
 }

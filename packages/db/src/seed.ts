@@ -17,6 +17,28 @@ export const ARGON2 = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as con
  */
 export const DEMO_PLATFORM = { email: 'ops@cynatech.in', name: 'Cynatech Ops (demo)', totpSecret: 'KRSXG5CTMVRXEZLUKN2XAZLSKNSWG4TF' } as const;
 
+/**
+ * Demo only: 30 closed days for the owner's trends (Pine Ridge and Ganga View), so the charts aren't empty on day one.
+ * Weekends fuller, rates as in Rooms & rates. Marked 'demo data' as who closed them.
+ */
+async function seedKpis(c: pg.Client, now: Date): Promise<void> {
+  for (const [slug, rooms, rate, food] of [['pineridge', 22, 380_000, 1_100_000], ['gangaview', 6, 300_000, 0]] as const) {
+    const p = (await c.query<{ id: string }>('SELECT id FROM property WHERE slug = $1', [slug])).rows[0];
+    if (!p || (await c.query('SELECT 1 FROM day_kpi WHERE property_id = $1 LIMIT 1', [p.id])).rowCount) continue;
+    const today = new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+    for (let i = 30; i >= 2; i--) {
+      const d = new Date(Date.parse(today) - i * 86_400_000), date = d.toISOString().slice(0, 10), dow = d.getUTCDay();
+      const wave = (Math.sin(i * 1.7) + 1) / 2, fill = Math.min(0.97, (dow === 5 || dow === 6 ? 0.72 : 0.48) + wave * 0.22);
+      const sold = Math.round((rooms - 1) * fill), roomRev = sold * Math.round(rate * (0.92 + wave * 0.12) / 100) * 100;
+      const fnb = food ? Math.round(food * (0.6 + fill) / 100) * 100 : 0;
+      await c.query(`INSERT INTO day_kpi (property_id, business_date, rooms_total, rooms_ooo, rooms_sold, room_revenue, fnb_revenue, other_revenue, collections, arrivals, departures, no_shows, closed_by)
+        VALUES ($1, $2, $3, 1, $4, $5, $6, $7, $8, $9, $10, $11, 'demo data')`, [p.id, date, rooms, sold, roomRev, fnb, Math.round(sold * 4000),
+        JSON.stringify({ cash: Math.round((roomRev + fnb) * 0.3), upi: Math.round((roomRev + fnb) * 0.55), card: Math.round((roomRev + fnb) * 0.15) }), Math.round(sold / 2), Math.round(sold / 2), i % 9 === 0 ? 1 : 0]);
+    }
+    await c.query(`INSERT INTO property_setting (property_id, audited_through) VALUES ($1, $2::date - 2) ON CONFLICT (property_id) DO UPDATE SET audited_through = coalesce(property_setting.audited_through, excluded.audited_through)`, [p.id, today]);
+  }
+}
+
 async function seedPlatform(c: pg.Client): Promise<void> {
   await c.query(`INSERT INTO platform_user (email, name, password_hash, totp_secret) VALUES ($1, $2, $3, $4) ON CONFLICT (email) DO NOTHING`,
     [DEMO_PLATFORM.email, DEMO_PLATFORM.name, await hash(DEMO_PASSWORD, ARGON2), DEMO_PLATFORM.totpSecret]);
@@ -34,6 +56,7 @@ export async function seedDemo(ownerUrl: string, now = new Date()): Promise<Seed
       await seedBookings(c, now);
       await seedHousekeeping(c, now);
       await seedRestaurant(c);
+      await seedKpis(c, now);
       await seedPlatform(c);
       return { properties: Object.fromEntries(already.rows.map(r => [r.slug, r.id])), activationKeys: {} };
     }
@@ -81,6 +104,7 @@ export async function seedDemo(ownerUrl: string, now = new Date()): Promise<Seed
     await seedBookings(c, now);
     await seedHousekeeping(c, now);
     await seedRestaurant(c);
+    await seedKpis(c, now);
     await seedPlatform(c);
     return { properties: ids, activationKeys: keys };
   } catch (e) { await c.query('ROLLBACK'); throw e; } finally { await c.end(); }

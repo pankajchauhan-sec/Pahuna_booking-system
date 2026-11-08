@@ -8,6 +8,7 @@ import { api, type Me } from '../api';
 import { fmtDay, fmtTime, inr } from '../format';
 import { Icon } from '../ui/Icon';
 import { errText, Note } from '../ui/kit';
+import { Trends } from './Trends';
 
 interface OwnerDay {
   today: string; source: 'live' | 'synced_copy'; asOf: string | null; stale: boolean; appVersion: string | null; backupAt: string | null;
@@ -78,6 +79,7 @@ export function OwnerView({ me }: { me: Me }) {
             </li>)}
           </ul>)}
       </section>
+      <Trends me={me} />
       {copy && d.backupAt && <p className="text-center text-xs text-muted">{t('owner.backup', { time: fmtDay(new Date(Date.parse(d.backupAt) + 330 * 60_000).toISOString().slice(0, 10), lang) })}{d.appVersion ? ` · Pahuna ${d.appVersion}` : ''}</p>}
     </div>
   );

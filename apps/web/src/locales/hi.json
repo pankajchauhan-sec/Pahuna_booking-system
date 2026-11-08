@@ -448,7 +448,8 @@
       "invoices": "बिल",
       "shift": "कैश शिफ़्ट",
       "companies": "कंपनियाँ",
-      "leaks": "लीकेज रिपोर्ट"
+      "leaks": "लीकेज रिपोर्ट",
+      "tally": "टैली"
     }
   },
   "rooms": {
@@ -1231,5 +1232,71 @@
     "none": "None yet.",
     "by": "{{asked}} asked, {{approved}} approved",
     "toleranceNow": "Cash tolerance now: {{amount}}."
+  },
+  "trends": {
+    "title": "पिछले 30 दिन",
+    "share": "कल का सारांश WhatsApp पर भेजें",
+    "closeNow": "दिन अभी बंद करें",
+    "closed_one": "{{count}} day closed",
+    "closed_other": "{{count}} days closed",
+    "nothingDue": "Nothing to close yet: the day ends at the audit hour.",
+    "auditedThrough": "Night audit done up to {{date}} (the day ends at {{hour}}:00)",
+    "neverAudited": "The night audit hasn’t run yet. It closes yesterday after the audit hour.",
+    "note": {
+      "sent": "summary sent to {{to}}",
+      "queued": "summary waiting for internet",
+      "not_set_up": "summary not sent: {{to}}’s channel isn’t set up",
+      "failed": "summary to {{to}} failed"
+    },
+    "empty": "The numbers appear here after the first night audit.",
+    "occupancy": "ऑक्यूपेंसी",
+    "adr": "average room rate per room sold",
+    "revpar": "room revenue per available room",
+    "revenue": "आमदनी",
+    "perDay": "per night",
+    "rooms": "कमरे",
+    "food": "खाना",
+    "table": "Show as a table",
+    "col": {
+      "date": "Day",
+      "sold": "Rooms sold",
+      "occ": "Occupancy",
+      "adr": "ADR",
+      "rooms": "Rooms ₹",
+      "food": "Food ₹",
+      "noShows": "No-shows"
+    }
+  },
+  "tally": {
+    "export": "Export to Tally Prime",
+    "exportSub": "Every invoice and credit note for these dates, as vouchers with GST split.",
+    "download": "Download XML",
+    "how": "In Tally Prime: Gateway of Tally → Import → Vouchers → choose this file. Import a period once.",
+    "ledgers": "Ledger names in your Tally company",
+    "ledgersSub": "Set these once, exactly as in Tally (your accountant knows them). Companies on credit use their own name as the party ledger.",
+    "company": "Tally company name",
+    "l": {
+      "roomSales": "Room sales",
+      "foodSales": "Food sales",
+      "otherSales": "Other sales (laundry…)",
+      "cgst": "CGST output",
+      "sgst": "SGST output",
+      "igst": "IGST output",
+      "roundOff": "Round off",
+      "cashParty": "Party for walk-in guests"
+    }
+  },
+  "summary": {
+    "title": "नाइट ऑडिट और दिन का सारांश",
+    "sub": "Every night the day is closed by itself; the owner gets the day’s numbers on WhatsApp or email (queued until there is internet).",
+    "hour": "The business day ends at",
+    "hourHint": "A checkout before this hour belongs to the day before.",
+    "lang": "Summary language",
+    "phones": "WhatsApp numbers (up to 5)",
+    "emails": "Email addresses (up to 5)",
+    "ready": "Set up on this server.",
+    "waOff": "WhatsApp isn’t set up on this server yet (D-05). Use “Share on WhatsApp” on the owner summary.",
+    "mailOff": "Email isn’t set up on this server yet.",
+    "enabled": "Send the day-end summary"
   }
 }

@@ -13,15 +13,16 @@ import { fmtDay, inr, inr2 } from '../format';
 import { Icon } from '../ui/Icon';
 import { errText, Note, Seg } from '../ui/kit';
 import { CompaniesPanel, LeaksPanel, ShiftPanel } from './Money';
+import { TallyPanel } from './Tally';
 
 type Preset = 'today' | '7' | '30' | 'custom';
 
-type Tab = 'invoices' | 'shift' | 'companies' | 'leaks';
+type Tab = 'invoices' | 'shift' | 'companies' | 'leaks' | 'tally';
 /** Billing (S6): invoices, my cash shift, companies on credit, and the leak report for owners and managers. */
 export function Billing({ me }: { me: Me }) {
   const { t } = useTranslation();
   const boss = me.user.role === 'owner' || me.user.role === 'manager';
-  const tabs: Tab[] = ['invoices', 'shift', 'companies', ...(boss ? ['leaks' as const] : [])];
+  const tabs: Tab[] = ['invoices', 'shift', 'companies', ...(boss ? ['leaks' as const, 'tally' as const] : [])];
   const [tab, setTab] = useState<Tab>('invoices');
   return (
     <div className="mx-auto max-w-6xl">
@@ -29,7 +30,7 @@ export function Billing({ me }: { me: Me }) {
         {tabs.map(k => <button key={k} type="button" onClick={() => setTab(k)} aria-current={tab === k ? 'page' : undefined}
           className={`-mb-px min-h-11 border-b-2 px-4 pt-1 text-[15px] font-semibold ${tab === k ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{t(`billing.tab.${k}`)}</button>)}
       </nav>
-      {tab === 'invoices' ? <Invoices me={me} /> : tab === 'shift' ? <ShiftPanel me={me} /> : tab === 'companies' ? <CompaniesPanel /> : <LeaksPanel />}
+      {tab === 'invoices' ? <Invoices me={me} /> : tab === 'shift' ? <ShiftPanel me={me} /> : tab === 'companies' ? <CompaniesPanel /> : tab === 'tally' ? <TallyPanel /> : <LeaksPanel />}
     </div>
   );
 }
