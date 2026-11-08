@@ -4,18 +4,14 @@ import { formatKey, generateKey, keyBody, trialEnd } from '@pahuna/domain';
 import { createHash, randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { seedBookings, seedHousekeeping } from './seed-bookings.js';
+import { DEMO_PLATFORM } from './demo.js';
 import { seedFrontDesk } from './seed-desk.js';
 import { seedRestaurant } from './seed-restaurant.js';
 
 export const DEMO_PASSWORD = 'Pahuna@2026';
+export { DEMO_PLATFORM };
 export const ARGON2 = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const; // OWASP argon2id baseline
 
-/**
- * Developers only: Cynatech's console sign-in at admin.localhost (password + code from an authenticator app set up with
- * this secret, or from `node -e` with the API's totpAt). Never used in production, where `pnpm --filter @pahuna/db
- * platform add` makes real accounts with their own secrets.
- */
-export const DEMO_PLATFORM = { email: 'ops@cynatech.in', name: 'Cynatech Ops (demo)', totpSecret: 'KRSXG5CTMVRXEZLUKN2XAZLSKNSWG4TF' } as const;
 
 /**
  * Demo only: 30 closed days for the owner's trends (Pine Ridge and Ganga View), so the charts aren't empty on day one.
