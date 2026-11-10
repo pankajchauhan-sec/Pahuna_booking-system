@@ -40,7 +40,11 @@ export class SyncController {
     if (!ok) return fail(403, 'not_this_pc', 'This computer is not the activated PC of this hotel.');
     const acked = (await this.db.execute(sql`select replica_apply(${batch.propertyId}, ${batch.fingerprint.slice(0, 12)}, ${batch.to}, ${JSON.stringify(batch.rows)}::jsonb,
       ${JSON.stringify(batch.meta)}::jsonb) as a`)).rows[0] as { a: string };
-    return { ackedTo: Number(acked.a) };
+    // S9: the reply also says when Cynatech last changed this hotel's licence (plan, status, dates, identity, key), so
+    // the PC renews at once instead of within 6 hours, and carries Cynatech's announcements for the banner. A faked
+    // reply could at most make the PC renew early; the plan itself only ever comes from the signed licence.
+    const extra = ((await this.db.execute(sql`select sync_reply(${batch.propertyId}) as r`)).rows[0] as { r: { licenceChangedAt: string | null; notices: unknown[] } }).r;
+    return { ackedTo: Number(acked.a), licenceChangedAt: extra.licenceChangedAt ? new Date(extra.licenceChangedAt).toISOString() : null, notices: extra.notices };
   }
 }
 

@@ -7,7 +7,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseIntPipe, Post, Query, Req as R, Res } from '@nestjs/common';
 import { verify as argonVerify } from '@node-rs/argon2';
 import { type Db } from '@pahuna/db';
-import { SYNC_STALE_HOURS } from '@pahuna/domain';
+import { CONSOLE_ACTIONS, consoleCan, SYNC_STALE_HOURS, type ConsoleAction, type ConsoleRole } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -16,6 +16,7 @@ import { newToken, sha256 } from '../auth/sessions.js';
 import { CONFIG, DB, fail, NoTenant, parse, type Req } from '../common.js';
 import type { Config } from '../config.js';
 import { siteFromHost } from '../tenancy.js';
+import { consoleCall } from './console-call.js';
 
 export const ADMIN_COOKIE = 'pahuna_admin';
 const SESSION_HOURS = 8, MAX_TRIES = 5, LOCK_MINUTES = 15;
@@ -47,24 +48,31 @@ export function totpStep(secret: string, code: string, now = Date.now()): number
 
 const LoginInput = z.object({ email: z.string().trim().toLowerCase().email().max(120), password: z.string().min(1).max(128), code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app') });
 
+export interface ConsoleUser { id: string; name: string; email: string; role: ConsoleRole; sessionId: string; tokenHash: Buffer }
+
+/** Only at admin.<base domain>; never on a hotel's address, never on the offline PC. Writes need the x-pahuna header (CSRF). */
+export function consoleHere(cfg: Config, req: Req) {
+  if (cfg.FIXED_SITE || siteFromHost(req.headers.host, cfg.BASE_DOMAINS) !== 'admin') fail(404, 'not_found', 'Not found.');
+  if (req.method !== 'GET' && req.headers['x-pahuna'] !== '1') fail(403, 'csrf', 'Request blocked. Reload the page and try again.');
+}
+/** The signed-in console person, or 401. The database checks the same session again on every console action. */
+export async function consoleWho(db: Db, cfg: Config, req: Req): Promise<ConsoleUser> {
+  consoleHere(cfg, req);
+  const token = (req.cookies as Record<string, string | undefined> | undefined)?.[ADMIN_COOKIE];
+  if (!token) return fail(401, 'signed_out', 'Please sign in.');
+  const tokenHash = sha256(token);
+  const r = (await db.execute(sql`select s.id as session_id, u.id, u.name, u.email, u.role from platform_session s join platform_user u on u.id = s.user_id
+    where s.token_hash = ${tokenHash} and s.ended_at is null and s.expires_at > now() and u.active`)).rows[0] as { session_id: string; id: string; name: string; email: string; role: ConsoleRole } | undefined;
+  if (!r) return fail(401, 'signed_out', 'Please sign in.');
+  return { id: r.id, name: r.name, email: r.email, role: r.role, sessionId: r.session_id, tokenHash };
+}
+
 @Controller('platform') @NoTenant()
 export class PlatformController {
   constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
 
-  /** Only at admin.<base domain>; never on a hotel's address, never on the offline PC. */
-  private here(req: Req) {
-    if (this.cfg.FIXED_SITE || siteFromHost(req.headers.host, this.cfg.BASE_DOMAINS) !== 'admin') fail(404, 'not_found', 'Not found.');
-    if (req.method !== 'GET' && req.headers['x-pahuna'] !== '1') fail(403, 'csrf', 'Request blocked. Reload the page and try again.');
-  }
-  private async who(req: Req): Promise<{ id: string; name: string; email: string; sessionId: string }> {
-    this.here(req);
-    const token = (req.cookies as Record<string, string | undefined> | undefined)?.[ADMIN_COOKIE];
-    if (!token) return fail(401, 'signed_out', 'Please sign in.');
-    const r = (await this.db.execute(sql`select s.id as session_id, u.id, u.name, u.email from platform_session s join platform_user u on u.id = s.user_id
-      where s.token_hash = ${sha256(token)} and s.ended_at is null and s.expires_at > now() and u.active`)).rows[0] as { session_id: string; id: string; name: string; email: string } | undefined;
-    if (!r) return fail(401, 'signed_out', 'Please sign in.');
-    return { id: r.id, name: r.name, email: r.email, sessionId: r.session_id };
-  }
+  private here(req: Req) { consoleHere(this.cfg, req); }
+  private who(req: Req) { return consoleWho(this.db, this.cfg, req); }
 
   @Post('login') @HttpCode(200)
   async login(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
@@ -87,7 +95,10 @@ export class PlatformController {
   }
 
   @Get('me')
-  async me(@R() req: Req) { const u = await this.who(req); return { user: { name: u.name, email: u.email } }; }
+  async me(@R() req: Req) {
+    const u = await this.who(req);
+    return { user: { id: u.id, name: u.name, email: u.email, role: u.role }, can: (Object.keys(CONSOLE_ACTIONS) as ConsoleAction[]).filter(a => consoleCan(u.role, a)) };
+  }
 
   @Post('logout') @HttpCode(204)
   async logout(@R() req: Req, @Res({ passthrough: true }) reply: FastifyReply) {
@@ -102,21 +113,11 @@ export class PlatformController {
     await this.who(req);
     const rows = (await this.db.execute(sql`select * from platform_fleet()`)).rows as Record<string, unknown>[];
     const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
-    const hoursAgo = (v: unknown) => (v ? (Date.now() - new Date(v as string).getTime()) / 3_600_000 : null);
     return {
       staleHours: SYNC_STALE_HOURS,
       hotels: rows.map(r => {
-        const sync = hoursAgo(r.synced_at), backup = hoursAgo(r.backup_at);
-        const offline = r.mode === 'local';
-        const warnings = [
-          offline && !r.activated_at ? 'not_activated' : null,
-          offline && r.activated_at && (sync == null || sync > SYNC_STALE_HOURS) ? 'sync_stale' : null,
-          offline && r.activated_at && (backup == null || backup > 48) ? 'backup_old' : null,
-          offline && r.activated_at && !r.backup_copy_at ? 'no_second_copy' : null,
-          r.key_revoked ? 'key_revoked' : null,
-          Number(r.serious_alerts) > 0 ? 'serious_alerts' : null,
-          r.status === 'suspended' ? 'suspended' : null,
-        ].filter(Boolean);
+        const warnings = fleetWarnings({ mode: r.mode as string, activatedAt: r.activated_at, syncedAt: r.synced_at, backupAt: r.backup_at, backupCopyAt: r.backup_copy_at,
+          keyRevoked: !!r.key_revoked, seriousAlerts: Number(r.serious_alerts), status: r.status as string });
         return { id: r.id, slug: r.slug, name: r.name, city: r.city, mode: r.mode, plan: r.plan, status: r.status, trialEndsAt: iso(r.trial_ends_at), validUntil: iso(r.valid_until),
           device: r.device, activatedAt: iso(r.activated_at), renewedAt: iso(r.last_renewed_at), syncedAt: iso(r.synced_at), appVersion: r.app_version,
           backupAt: iso(r.backup_at), backupCopyAt: iso(r.backup_copy_at), openAlerts: Number(r.open_alerts), seriousAlerts: Number(r.serious_alerts), warnings };
@@ -135,8 +136,22 @@ export class PlatformController {
   @Post('alerts/:id/ack') @HttpCode(200)
   async ack(@R() req: Req, @Param('id', ParseIntPipe) id: number) {
     const u = await this.who(req);
-    const r = (await this.db.execute(sql`select platform_ack_alert(${id}, ${u.name}) as ok`)).rows[0] as { ok: boolean | null };
-    if (!r.ok) return fail(404, 'not_found', 'No open alert with that number.');
+    await consoleCall(this.db, u, 'ack_alert', { alertId: id }); // S9: through the audited entry point
     return { ok: true };
   }
+}
+
+/** What needs a call from Cynatech, per hotel (the fleet and the console's clients list). */
+export function fleetWarnings(r: { mode: string; activatedAt: unknown; syncedAt: unknown; backupAt: unknown; backupCopyAt: unknown; keyRevoked: boolean; seriousAlerts: number; status: string }): string[] {
+  const hoursAgo = (v: unknown) => (v ? (Date.now() - new Date(v as string).getTime()) / 3_600_000 : null);
+  const sync = hoursAgo(r.syncedAt), backup = hoursAgo(r.backupAt), offline = r.mode === 'local';
+  return [
+    offline && !r.activatedAt ? 'not_activated' : null,
+    offline && r.activatedAt && (sync == null || sync > SYNC_STALE_HOURS) ? 'sync_stale' : null,
+    offline && r.activatedAt && (backup == null || backup > 48) ? 'backup_old' : null,
+    offline && r.activatedAt && !r.backupCopyAt ? 'no_second_copy' : null,
+    r.keyRevoked ? 'key_revoked' : null,
+    r.seriousAlerts > 0 ? 'serious_alerts' : null,
+    r.status === 'suspended' ? 'suspended' : null,
+  ].filter((w): w is string => !!w);
 }

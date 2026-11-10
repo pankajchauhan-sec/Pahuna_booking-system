@@ -65,7 +65,7 @@ describe('sync from the offline PC', () => {
   it('stores the rows; the same batch three times changes nothing', async () => {
     for (let i = 0; i < 3; i++) {
       const r = await call('api.cynatech.in', 'POST', '/sync/push', '', batch(0, 6, rows));
-      expect(r.body).toEqual({ ackedTo: 6 });
+      expect(r.body).toMatchObject({ ackedTo: 6, notices: [] });
     }
     const n = (await owner.db.execute(sql`select count(*)::int as n from replica_row where property_id = ${gangaview}`)).rows[0] as { n: number };
     expect(n.n).toBe(6);

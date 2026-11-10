@@ -7,6 +7,7 @@ import { ApiError, type Me } from './api';
 import { AREAS, homePath, navFor } from './areas';
 import { Locked, Soon } from './pages/AreaPage';
 import { Invite } from './pages/Invite';
+import { SupportLanding } from './pages/SupportLanding';
 import { Pair } from './pages/Pair';
 import { SignIn } from './pages/SignIn';
 import { Staff } from './pages/Staff';
@@ -31,6 +32,7 @@ const Pos = lazy(() => import('./pos/Pos').then(m => ({ default: m.Pos })));
 const Kds = lazy(() => import('./pos/Kds').then(m => ({ default: m.Kds })));
 const ControlsPage = lazy(() => import('./admin/Controls').then(m => ({ default: m.ControlsPage })));
 const RestaurantSetup = lazy(() => import('./admin/Restaurant').then(m => ({ default: m.RestaurantSetup })));
+const BusinessDetails = lazy(() => import('./admin/BusinessDetails').then(m => ({ default: m.BusinessDetails })));
 const Console = lazy(() => import('./console/Console').then(m => ({ default: m.Console })));
 
 export function App() {
@@ -41,6 +43,8 @@ export function App() {
       <Routes>
         <Route path="/login" element={<SignedOutOnly><SignIn /></SignedOutOnly>} />
         <Route path="/invite" element={<Invite />} />
+        <Route path="/reset" element={<Invite mode="reset" />} />
+        <Route path="/support" element={<SupportLanding />} />
         <Route path="/pair" element={<Pair />} />
         <Route path="*" element={<SignedIn />} />
       </Routes>
@@ -79,6 +83,7 @@ function AreaRoutes({ me }: { me: Me }) {
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/rooms" element={<Rooms me={me} />} />}
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/privacy" element={<PrivacyPage me={me} />} />}
       {me.areas.includes('admin') && <Route path="/admin/controls" element={<ControlsPage me={me} />} />}
+      {me.areas.includes('admin') && <Route path="/admin/business" element={<BusinessDetails me={me} />} />}
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rest') && <Route path="/admin/restaurant" element={<RestaurantSetup me={me} />} />}
       {AREAS.filter(a => a.area !== 'admin').map(a => {
         const item = items.find(i => i.area === a.area);

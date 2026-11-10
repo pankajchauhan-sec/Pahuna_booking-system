@@ -4,6 +4,40 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S9 Cynatech console)
+- 2026-11-11: **Pahuna Admin has a left menu of sections:** Overview, Clients, Renewals due, Requests, Enquiries, Announcements, Plans & pricing, System health, Console users, Audit log. English by default, Hindi one click away.
+- 2026-11-11: **Clients and one client's page.** Search and filters (edition, plan, status, needs a call, trial ending, renewal due). A client's page shows identity, plan and subscription, licence and PC, sync, backups, version, people, support sessions, alerts, notes and the activity timeline.
+- 2026-11-11: **New client in three steps:**
+  - the GSTIN is checked (checksum) and the state is read from it;
+  - edition, plan, and a 7-day trial or a paid-until date;
+  - the owner's invite link is sent on WhatsApp or copied, and an offline hotel's activation key is shown once.
+
+  "Convert to client" from an enquiry fills it in.
+- 2026-11-11: **Subscription controls:**
+  - change the plan and extend a trial;
+  - record a payment (amount, mode, reference, period), which sets the paid-until date;
+  - suspend or resume, with a reason;
+  - a renewals-due list (next 15 days and lapsed).
+
+  Cynatech's own tax invoices stay in Tally (D-75).
+- 2026-11-11: **Identity only Cynatech sets.** Edits show before → after. Clients ask in the new Admin → Business details, and the request lands in the Requests inbox. On the offline PC, the request goes by WhatsApp or email instead.
+- 2026-11-11: **Offline licence controls:**
+  - revoke a key;
+  - move to a new PC (the old binding stops, and a fresh key is shown once);
+  - see the PC, its version and its keys.
+
+  Plan, status, dates and identity reach the PC inside its signed licence. The sync reply tells the PC to renew at once when Cynatech changed something, and an empty sync still brings the reply.
+- 2026-11-11: **Owner account help:**
+  - a password reset link for the owner (one use, 24 hours), sent on WhatsApp or copied;
+  - unlocking a locked sign-in;
+  - signing out one person or everyone.
+- 2026-11-11: **"Open as client".** It needs a reason, lasts 30 minutes by default (up to 60) and is read-only unless an admin allows changes. The link works once, on the hotel's own address. Everyone at the hotel sees a banner while it lasts, and the hotel's audit log records it under the agent's name. An offline hotel opens its synced cloud copy.
+- 2026-11-11: **Enquiries inbox:** new, called, demo, won or lost, with notes and WhatsApp.
+- 2026-11-11: **Announcements** to all or chosen hotels, shown as a banner each person can close. Cloud hotels see them at once; offline PCs get them with the next sync.
+- 2026-11-11: **Console users with roles:** admin, support and sales. A new person gets a one-time password and an authenticator QR code, shown once. People can be deactivated. Every console action goes into an append-only console audit log, which admins can read.
+- 2026-11-11: **Plans & pricing:** demo prices per plan (flat or per room per month), editable by admins (D-10).
+- 2026-11-11: Migration 0017. The console runs every action through one database entry point that checks the session and the role again and writes the audit log. The `licences` and `platform` command lines use the same functions (`platform add … [admin|support|sales]`). New tests: roles, the audit log, identity, support sessions, owner help, and console changes reaching a real offline PC.
+
 ### Added (S7: night audit, owner dashboard, day-end summary, Tally)
 - 2026-11-08: **The night audit runs by itself.** Once the business day is over (4 am by default, D-49), each property's day is closed:
   - the night's room charge is posted for every guest in house, once (the database refuses a second);

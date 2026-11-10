@@ -1,34 +1,43 @@
 /**
- * Pahuna Admin, Cynatech's console at admin.<base domain> (design: Overview / fleet). Sign-in needs the password and
- * the 6-digit code from an authenticator app. The fleet: every hotel, cloud or offline, with what needs a call today
- * (no sync for 3 days, old backups, no second backup copy, revoked keys, tampering alerts).
+ * Pahuna Admin, Cynatech's console at admin.<base domain> (D-25). Sign-in needs the password and the 6-digit code from
+ * an authenticator app. S9: a left menu of sections (Overview, Clients, Renewals, Requests, Enquiries, Announcements,
+ * Plans & pricing, System health, Console users, Audit log), each shown only to the roles that may use it.
+ * English by default here, whatever the hotel app last used on this computer; Hindi is one click away.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import type { ConsoleAction } from '@pahuna/domain';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
-import { api, ApiError } from '../api';
-import { Icon } from '../ui/Icon';
-import { Button, errText, Field, Input, Note, Seg, useToast } from '../ui/kit';
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
+import { api } from '../api';
+import i18n from '../i18n';
+import { applyTheme, currentTheme } from '../theme';
+import { Icon, type IconName } from '../ui/Icon';
+import { Button, errText, Field, Input, Note } from '../ui/kit';
+import { useConsoleMe, type ConsoleMe } from './data';
 
-interface Hotel {
-  id: string; slug: string; name: string; city: string; mode: 'cloud' | 'local'; plan: string; status: string; trialEndsAt: string | null; validUntil: string | null;
-  device: string | null; activatedAt: string | null; renewedAt: string | null; syncedAt: string | null; appVersion: string | null; backupAt: string | null; backupCopyAt: string | null;
-  openAlerts: number; seriousAlerts: number; warnings: string[];
-}
-interface Alert { id: number; at: string; kind: string; property: string | null; slug: string | null; detail: Record<string, unknown>; seenBy: string | null; seenAt: string | null }
+const Overview = lazy(() => import('./Overview').then(m => ({ default: m.Overview })));
+const Clients = lazy(() => import('./Clients').then(m => ({ default: m.Clients })));
+const ClientPage = lazy(() => import('./ClientPage').then(m => ({ default: m.ClientPage })));
+const NewClient = lazy(() => import('./NewClient').then(m => ({ default: m.NewClient })));
+const Renewals = lazy(() => import('./Renewals').then(m => ({ default: m.Renewals })));
+const Requests = lazy(() => import('./Requests').then(m => ({ default: m.Requests })));
+const Enquiries = lazy(() => import('./Enquiries').then(m => ({ default: m.Enquiries })));
+const Announcements = lazy(() => import('./Announcements').then(m => ({ default: m.Announcements })));
+const Pricing = lazy(() => import('./Pricing').then(m => ({ default: m.Pricing })));
+const Health = lazy(() => import('./Health').then(m => ({ default: m.Health })));
+const Users = lazy(() => import('./Users').then(m => ({ default: m.Users })));
+const AuditLog = lazy(() => import('./AuditLog').then(m => ({ default: m.AuditLog })));
 
-const ago = (iso: string | null, t: TFunction) => {
-  if (!iso) return t('console.never');
-  const h = (Date.now() - Date.parse(iso)) / 3_600_000;
-  return h < 1 ? t('console.minsAgo', { count: Math.max(1, Math.round(h * 60)) }) : h < 48 ? t('console.hoursAgo', { count: Math.round(h) }) : t('console.daysAgo', { count: Math.round(h / 24) });
-};
+const LANG_KEY = 'pahuna-console-lang';
+const consoleLang = () => { try { return localStorage.getItem(LANG_KEY) === 'hi' ? 'hi' : 'en'; } catch { return 'en'; } };
 
 export function Console() {
   const { t } = useTranslation();
-  const me = useQuery({ queryKey: ['platform-me'], queryFn: () => api<{ user: { name: string; email: string } }>('/platform/me').catch(e => (e instanceof ApiError && e.status === 401 ? null : Promise.reject(e))) });
+  useEffect(() => { if (i18n.language !== consoleLang()) void i18n.changeLanguage(consoleLang()); }, []);
+  const me = useConsoleMe();
   if (me.isPending) return <div className="grid h-full place-items-center bg-side text-[#C9CCE6]">{t('common.loading')}</div>;
-  return me.data ? <Fleet user={me.data.user} /> : <ConsoleSignIn />;
+  return me.data ? <ConsoleApp me={me.data} /> : <ConsoleSignIn />;
 }
 
 function ConsoleSignIn() {
@@ -56,74 +65,84 @@ function ConsoleSignIn() {
   );
 }
 
-function Fleet({ user }: { user: { name: string } }) {
+interface Overview { clients: number; offline: number; attention: number; trialsEnding: number; renewalsDue: number; newEnquiries: number | null; openRequests: number | null; openAlerts: number }
+interface NavItem { to: string; key: string; icon: IconName; need?: ConsoleAction; badge?: (o: Overview) => number | null }
+const NAV: NavItem[] = [
+  { to: '/', key: 'overview', icon: 'chart' },
+  { to: '/clients', key: 'clients', icon: 'building' },
+  { to: '/renewals', key: 'renewals', icon: 'calendar', badge: o => o.renewalsDue + o.trialsEnding },
+  { to: '/requests', key: 'requests', icon: 'edit', need: 'requests', badge: o => o.openRequests },
+  { to: '/enquiries', key: 'enquiries', icon: 'phone', need: 'enquiries', badge: o => o.newEnquiries },
+  { to: '/announcements', key: 'announcements', icon: 'chat', need: 'announcements' },
+  { to: '/pricing', key: 'pricing', icon: 'rupee', need: 'prices' },
+  { to: '/health', key: 'health', icon: 'shield', badge: o => o.openAlerts },
+  { to: '/users', key: 'users', icon: 'users', need: 'users' },
+  { to: '/audit', key: 'audit', icon: 'receipt', need: 'audit_log' },
+];
+
+function ConsoleApp({ me }: { me: ConsoleMe }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<'fleet' | 'alerts'>('fleet'), [filter, setFilter] = useState<'all' | 'attention' | 'local'>('attention');
-  const fleet = useQuery({ queryKey: ['fleet'], queryFn: () => api<{ hotels: Hotel[]; staleHours: number }>('/platform/fleet'), refetchInterval: 60_000 });
-  const alerts = useQuery({ queryKey: ['platform-alerts'], queryFn: () => api<{ alerts: Alert[] }>('/platform/alerts') });
-  const qc = useQueryClient(), toast = useToast();
+  const qc = useQueryClient(), loc = useLocation();
+  const [open, setOpen] = useState(false), [theme, setTheme] = useState(currentTheme());
+  const overview = useQuery({ queryKey: ['console', 'overview'], queryFn: () => api<Overview>('/platform/overview'), refetchInterval: 60_000 });
+  const items = NAV.filter(n => !n.need || me.can.includes(n.need));
   const signOut = async () => { await api('/platform/logout', { method: 'POST' }).catch(() => {}); qc.setQueryData(['platform-me'], null); };
-  const ack = async (id: number) => { try { await api(`/platform/alerts/${id}/ack`, { method: 'POST' }); void qc.invalidateQueries({ queryKey: ['platform-alerts'] }); void qc.invalidateQueries({ queryKey: ['fleet'] }); } catch (e) { toast(errText(e), 'error'); } };
-  const hotels = (fleet.data?.hotels ?? []).filter(h => filter === 'all' || (filter === 'local' ? h.mode === 'local' : h.warnings.length > 0));
-  const attention = fleet.data?.hotels.filter(h => h.warnings.length).length ?? 0;
+  const setLang = (l: 'en' | 'hi') => { try { localStorage.setItem(LANG_KEY, l); } catch { /* this visit only */ } void i18n.changeLanguage(l); };
+  useEffect(() => setOpen(false), [loc.pathname]);
+  const can = (a: ConsoleAction) => me.can.includes(a);
 
   return (
-    <div className="min-h-full bg-bg">
-      <header className="flex items-center gap-3 bg-side px-5 py-3 text-[#C9CCE6]">
-        <img src="/mark.svg" alt="" className="size-8" /><b className="text-white">Pahuna Admin</b><span className="text-sm">· Cynatech</span>
-        <span className="flex-1" /><span className="text-sm">{user.name}</span>
-        <button type="button" onClick={() => void signOut()} className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm hover:bg-white/10"><Icon name="logout" size={16} />{t('common.signOut')}</button>
+    <div className="flex h-full flex-col bg-bg">
+      <header className="flex items-center gap-3 bg-side px-4 py-2.5 text-[#C9CCE6]">
+        <button type="button" className="grid size-10 place-items-center rounded-lg hover:bg-white/10 lg:hidden" onClick={() => setOpen(o => !o)} aria-label={t('shell.menu')}><Icon name="menu" /></button>
+        <img src="/mark.svg" alt="" className="size-8" /><b className="text-white">Pahuna Admin</b><span className="hidden text-sm sm:inline">· Cynatech</span>
+        <span className="flex-1" />
+        <div className="flex rounded-lg bg-white/5 p-1" role="group" aria-label="Language">
+          {(['en', 'hi'] as const).map(l => <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={i18n.language === l}
+            className={`min-h-8 rounded-md px-2.5 text-sm font-semibold ${i18n.language === l ? 'bg-white text-[#11142B]' : 'hover:bg-white/10'}`}>{l === 'en' ? 'EN' : 'हिंदी'}</button>)}
+        </div>
+        <button type="button" onClick={() => { const n = theme === 'dark' ? 'light' : 'dark'; applyTheme(n); setTheme(n); }} className="grid size-9 place-items-center rounded-lg hover:bg-white/10"
+          aria-label={t(theme === 'dark' ? 'common.light' : 'common.dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} /></button>
+        <span className="hidden text-right text-sm leading-tight md:block"><span className="block text-white">{me.user.name}</span><span className="text-xs">{t(`cn.role.${me.user.role}`)}</span></span>
+        <button type="button" onClick={() => void signOut()} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm hover:bg-white/10"><Icon name="logout" size={16} /><span className="hidden sm:inline">{t('common.signOut')}</span></button>
       </header>
-      <main className="mx-auto max-w-7xl p-5">
-        <div className="mb-4 grid grid-cols-2 gap-2.5 md:grid-cols-4">
-          <Stat label={t('console.hotels')} value={fleet.data?.hotels.length ?? '—'} />
-          <Stat label={t('console.offline')} value={fleet.data?.hotels.filter(h => h.mode === 'local').length ?? '—'} />
-          <Stat label={t('console.attention')} value={attention} warn={attention > 0} />
-          <Stat label={t('console.openAlerts')} value={alerts.data?.alerts.length ?? '—'} warn={!!alerts.data?.alerts.length} />
-        </div>
-        <div className="mb-3 flex flex-wrap items-center gap-3">
-          <Seg label={t('console.view')} value={tab} onChange={setTab} options={[{ v: 'fleet', label: t('console.fleet') }, { v: 'alerts', label: `${t('console.alerts')}${alerts.data?.alerts.length ? ` (${alerts.data.alerts.length})` : ''}` }]} />
-          {tab === 'fleet' && <Seg label={t('console.show')} value={filter} onChange={setFilter} options={[{ v: 'attention', label: t('console.needsCall') }, { v: 'local', label: t('console.offlineOnly') }, { v: 'all', label: t('console.all') }]} />}
-        </div>
-        {fleet.isError && <Note tone="danger">{errText(fleet.error)}</Note>}
-        {tab === 'fleet' ? (
-          <div className="overflow-x-auto rounded-2xl border border-line bg-surface shadow-card">
-            <table className="w-full min-w-[980px] text-sm">
-              <thead><tr className="border-b border-line bg-surface-2 text-left">
-                {['hotel', 'edition', 'plan', 'pc', 'licence', 'sync', 'backup', 'needs'].map(h => <th key={h} className="px-3 py-2.5 font-semibold">{t(`console.col.${h}`)}</th>)}
-              </tr></thead>
-              <tbody>{hotels.map(h => (
-                <tr key={h.id} className="border-b border-line align-top last:border-0">
-                  <td className="px-3 py-2.5"><b>{h.name}</b><small className="block text-muted">{h.slug} · {h.city}</small></td>
-                  <td className="px-3 py-2.5">{t(h.mode === 'local' ? 'console.offlineEd' : 'console.cloudEd')}{h.appVersion && <small className="block text-muted">v{h.appVersion}</small>}</td>
-                  <td className="px-3 py-2.5">{h.plan}<small className="block text-muted">{h.status}{h.trialEndsAt ? ` · ${h.trialEndsAt.slice(0, 10)}` : ''}</small></td>
-                  <td className="px-3 py-2.5">{h.mode === 'local' ? (h.device ?? <span className="text-muted">—</span>) : <span className="text-muted">—</span>}</td>
-                  <td className="px-3 py-2.5">{h.mode === 'local' ? ago(h.renewedAt ?? h.activatedAt, t) : '—'}</td>
-                  <td className="px-3 py-2.5">{h.mode === 'local' ? ago(h.syncedAt, t) : t('console.live')}</td>
-                  <td className="px-3 py-2.5">{h.mode === 'local' ? <>{ago(h.backupAt, t)}<small className="block text-muted">{h.backupCopyAt ? t('console.copyOk') : t('console.noCopy')}</small></> : t('console.serverBackups')}</td>
-                  <td className="px-3 py-2.5"><div className="flex flex-wrap gap-1">{h.warnings.length === 0 ? <span className="flex items-center gap-1 text-vac"><Icon name="check" size={14} />OK</span>
-                    : h.warnings.map(w => <span key={w} className={`rounded-full px-2 py-0.5 text-xs font-bold ${['serious_alerts', 'key_revoked', 'sync_stale'].includes(w) ? 'bg-red-soft text-red' : 'bg-due-soft text-due'}`}>{t(`console.warn.${w}`)}</span>)}</div></td>
-                </tr>))}
-                {hotels.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-muted">{t('console.allGood')}</td></tr>}
-              </tbody>
-            </table>
+      <div className="flex min-h-0 flex-1">
+        {open && <div className="fixed inset-0 top-[60px] z-20 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
+        <nav aria-label={t('cn.sections')} className={`fixed bottom-0 left-0 top-[60px] z-30 w-[220px] overflow-y-auto border-r border-line bg-surface px-2.5 py-4 transition-transform lg:static lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+          {items.map(n => {
+            const b = overview.data && n.badge ? n.badge(overview.data) : null;
+            return (
+              <NavLink key={n.to} to={n.to} end={n.to === '/'}
+                className={({ isActive }) => `relative mb-0.5 flex min-h-10 items-center gap-3 rounded-lg px-2.5 text-[15px] font-medium ${isActive
+                  ? 'bg-brand-soft text-ink before:absolute before:-left-2.5 before:h-5 before:w-1 before:rounded-r before:bg-brand' : 'text-muted hover:bg-surface-2 hover:text-ink'}`}>
+                <Icon name={n.icon} size={18} /><span className="flex-1">{t(`cn.nav.${n.key}`)}</span>
+                {!!b && <span className="num min-w-6 rounded-full bg-due-soft px-1.5 text-center text-xs font-bold text-due">{b}</span>}
+              </NavLink>
+            );
+          })}
+        </nav>
+        <main className="min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+          <div className="mx-auto max-w-7xl">
+            <Suspense fallback={<p className="text-muted">{t('common.loading')}</p>}>
+              <Routes>
+                <Route path="/" element={<Overview me={me} />} />
+                <Route path="/clients" element={<Clients me={me} />} />
+                {can('create_client') && <Route path="/clients/new" element={<NewClient />} />}
+                <Route path="/clients/:id" element={<ClientPage me={me} />} />
+                <Route path="/renewals" element={<Renewals />} />
+                {can('requests') && <Route path="/requests" element={<Requests />} />}
+                {can('enquiries') && <Route path="/enquiries" element={<Enquiries me={me} />} />}
+                {can('announcements') && <Route path="/announcements" element={<Announcements />} />}
+                {can('prices') && <Route path="/pricing" element={<Pricing me={me} />} />}
+                <Route path="/health" element={<Health me={me} />} />
+                {can('users') && <Route path="/users" element={<Users me={me} />} />}
+                {can('audit_log') && <Route path="/audit" element={<AuditLog />} />}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
           </div>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {(alerts.data?.alerts ?? []).map(a => (
-              <li key={a.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3.5 shadow-card">
-                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${['reuse_attempt', 'revoked_key_used', 'renewal_rejected', 'tamper_reported'].includes(a.kind) ? 'bg-red-soft text-red' : 'bg-due-soft text-due'}`}>{t(`console.alert.${a.kind}`)}</span>
-                <b>{a.property ?? t('console.unknownKey')}</b><span className="num text-sm text-muted">{new Date(a.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
-                <code className="flex-1 truncate text-xs text-muted">{JSON.stringify(a.detail)}</code>
-                <Button className="!min-h-9" icon="check" onClick={() => void ack(a.id)}>{t('console.handled')}</Button>
-              </li>))}
-            {alerts.data?.alerts.length === 0 && <li className="rounded-xl border border-line bg-surface p-8 text-center text-muted">{t('console.noAlerts')}</li>}
-          </ul>
-        )}
-      </main>
+        </main>
+      </div>
     </div>
   );
 }
-const Stat = ({ label, value, warn }: { label: string; value: number | string; warn?: boolean }) => (
-  <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-card"><p className="text-sm text-muted">{label}</p><p className={`num text-2xl font-extrabold ${warn ? 'text-due' : ''}`}>{value}</p></div>
-);

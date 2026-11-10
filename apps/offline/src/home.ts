@@ -33,7 +33,7 @@ export interface Settings {
 }
 
 export const paths = (home: string) => ({
-  home, settings: join(home, 'settings.json'), licence: join(home, 'licence.json'), clock: join(home, 'clock.json'), deviceKey: join(home, 'device.key'), idKey: join(home, 'id.key'), reports: join(home, 'reports.json'),
+  home, settings: join(home, 'settings.json'), licence: join(home, 'licence.json'), clock: join(home, 'clock.json'), deviceKey: join(home, 'device.key'), idKey: join(home, 'id.key'), reports: join(home, 'reports.json'), notices: join(home, 'notices.json'),
   db: join(home, 'db'), backups: join(home, 'backups'), logs: join(home, 'logs'),
 });
 

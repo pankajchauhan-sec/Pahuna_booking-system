@@ -37,6 +37,15 @@ export interface LicencePayload {
   auditSeq?: number;
   /** Renewals only: echoes the PC's random nonce, so an old signed reply can't be replayed to wind the clock back. */
   nonce?: string;
+  /**
+   * Renewals only (S9): the business identity as Cynatech last set it in the console. The PC copies it into its own
+   * database, so a corrected GSTIN or address reaches the bills; signed, so it can't be faked locally.
+   */
+  identity?: LicenceIdentity;
+}
+export interface LicenceIdentity {
+  name: string; legalName: string; address: string; city: string; gstin: string | null;
+  regime: 'regular' | 'composition' | 'unregistered'; stateCode: string; invoicePrefix: string;
 }
 
 /** What the PC noticed while offline; sent with the next renewal and shown on the Cynatech dashboard. */

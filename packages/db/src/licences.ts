@@ -26,27 +26,30 @@ export const listAlerts = (ownerUrl: string, o: { all?: boolean; limit?: number 
 export const acknowledgeAlert = (ownerUrl: string, id: number, by: string) => withClient(ownerUrl, async c =>
   (await c.query('UPDATE licence_alert SET seen_at = now(), seen_by = $2 WHERE id = $1 AND seen_at IS NULL', [id, by])).rowCount === 1);
 
-/** Stops the key: no new activations, and the PC's next renewal makes it view-only ('suspended'). */
-export const revokeKey = (ownerUrl: string, slug: string, by: string) => withClient(ownerUrl, async c => {
-  const r = await c.query<{ property_id: string; id: string }>(`UPDATE licence_key k SET revoked_at = now() FROM property p
-    WHERE p.id = k.property_id AND p.slug = $1 AND k.revoked_at IS NULL RETURNING k.property_id, k.id`, [slug]);
-  for (const k of r.rows) await c.query(`INSERT INTO audit_event (property_id, actor_label, action, entity, entity_id) VALUES ($1, $2, 'licence.revoked', 'licence_key', $3)`, [k.property_id, by, k.id]);
-  return r.rowCount ?? 0;
-});
+/** A new activation key (shown once) and the only thing stored: the SHA-256 of its canonical form. */
+export function newActivationKey(): { key: string; hash: Buffer } {
+  const key = generateKey(n => randomBytes(n));
+  return { key, hash: activationKeyHash(key) };
+}
+export const activationKeyHash = (key: string) => createHash('sha256').update(formatKey(keyBody(key))).digest();
+
+const propertyBySlug = async (c: pg.Client, slug: string) => {
+  const p = (await c.query<{ id: string }>('SELECT id FROM property WHERE slug = $1', [slug])).rows[0];
+  if (!p) throw new Error(`No property at ${slug}.`);
+  return p.id;
+};
+
+/**
+ * Stops the key: no new activations, and the PC's next renewal makes it view-only ('suspended'). Same database function
+ * as the console's "Revoke key" (pc_key_revoke, migration 0017), so both log alike.
+ */
+export const revokeKey = (ownerUrl: string, slug: string, by: string) => withClient(ownerUrl, async c =>
+  (await c.query<{ n: number }>('SELECT pc_key_revoke($1, $2) AS n', [await propertyBySlug(c, slug), by])).rows[0]!.n);
 
 /** Moving a hotel to a new PC, or replacing a leaked key: the old key is revoked and a new one returned (shown once). */
 export const issueKey = (ownerUrl: string, slug: string, by: string) => withClient(ownerUrl, async c => {
-  await c.query('BEGIN');
-  try {
-    const p = (await c.query<{ id: string; mode: string }>('SELECT id, mode FROM property WHERE slug = $1', [slug])).rows[0];
-    if (!p) throw new Error(`No property at ${slug}.`);
-    if (p.mode !== 'local') throw new Error(`${slug} uses the online version; it has no activation key.`);
-    await c.query('UPDATE licence_key SET revoked_at = now() WHERE property_id = $1 AND revoked_at IS NULL', [p.id]);
-    const key = generateKey(n => randomBytes(n));
-    const id = (await c.query<{ id: string }>('INSERT INTO licence_key (property_id, key_hash) VALUES ($1, $2) RETURNING id',
-      [p.id, createHash('sha256').update(formatKey(keyBody(key))).digest()])).rows[0]!.id;
-    await c.query(`INSERT INTO audit_event (property_id, actor_label, action, entity, entity_id) VALUES ($1, $2, 'licence.key_issued', 'licence_key', $3)`, [p.id, by, id]);
-    await c.query('COMMIT');
-    return key;
-  } catch (e) { await c.query('ROLLBACK'); throw e; }
+  const { key, hash } = newActivationKey();
+  try { await c.query('SELECT pc_key_issue($1, $2, $3)', [await propertyBySlug(c, slug), hash, by]); }
+  catch (e) { throw new Error(String((e as Error).message).replace(/^[a-z_]+\|/, '')); }
+  return key;
 });
