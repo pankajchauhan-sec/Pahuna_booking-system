@@ -256,6 +256,8 @@ export interface InvoiceSnapshot {
   recipient: { name: string; gstin: string | null; address: string; stateCode: string | null; stateName: string | null };
   placeOfSupply: { code: string; name: string };
   stay: { room: string; roomType: string; guest: string; phone: string; arrival: LocalDate; departure: LocalDate; nights: number; adults: number; children: number; plan: MealPlan } | null;
+  /** Restaurant bills (S5): the outlet, table and order. */
+  pos?: { outlet: string; where: string; orderRef: number; covers: number };
   lines: InvoiceLine[];
   totals: TaxResult['totals'];
   notes: string[];

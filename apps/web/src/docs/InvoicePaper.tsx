@@ -36,6 +36,7 @@ function A4({ s }: { s: InvoiceSnapshot }) {
           {rec.gstin && <div>GSTIN {rec.gstin}{rec.stateName && <> · {rec.stateName} ({rec.stateCode})</>}</div>}
           {rec.address && <div className="muted">{rec.address}</div>}
           {gst && <div className="muted">Place of supply: {s.placeOfSupply.name} ({s.placeOfSupply.code})</div>}</div>
+        {s.pos && <div><div className="muted">Order</div><div>{s.pos.outlet} · {s.pos.where}</div><div className="muted">Order #{s.pos.orderRef} · {s.pos.covers} cover{s.pos.covers === 1 ? '' : 's'}</div></div>}
         {s.stay && <div><div className="muted">Stay</div>
           <div>Room {s.stay.room}, {s.stay.roomType}</div>
           <div>{fmtDoc(s.stay.arrival)} to {fmtDoc(s.stay.departure)} · {s.stay.nights} night{s.stay.nights === 1 ? '' : 's'}</div>
@@ -80,7 +81,7 @@ function A4({ s }: { s: InvoiceSnapshot }) {
       <div className="mt-12 flex items-end justify-between gap-5">
         <div className="muted max-w-[440px] space-y-1">
           {s.notes.map((n, i) => <p key={i}>{n}</p>)}
-          <p>This is a computer-generated {gst ? 'invoice' : 'bill'}. Issued by {s.issuedBy}. Thank you for staying with us.</p>
+          <p>This is a computer-generated {gst ? 'invoice' : 'bill'}. Issued by {s.issuedBy}. {s.pos ? 'Thank you for dining with us.' : 'Thank you for staying with us.'}</p>
         </div>
         <div className="text-center"><div className="h-10" /><div className="min-w-[180px] border-t border-[#141A17] pt-1">For {sup.legalName}</div></div>
       </div>

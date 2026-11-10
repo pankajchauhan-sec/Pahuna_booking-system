@@ -16,10 +16,10 @@ import { InvoicePaper } from './InvoicePaper';
 type Format = 'a4' | 'r80';
 const PAGE: Record<Format, string> = { a4: '@page { size: A4; margin: 12mm; }', r80: '@page { size: 80mm auto; margin: 3mm; }' };
 
-export function InvoiceView({ id, onClose }: { id: string; onClose: () => void }) {
+export function InvoiceView({ id, onClose, initialFormat = 'a4' }: { id: string; onClose: () => void; initialFormat?: Format }) {
   const { t, i18n } = useTranslation();
   const doc = useQuery({ queryKey: ['document', id], queryFn: () => api<InvoiceSnapshot & { id: string }>(`/documents/${id}`), staleTime: Infinity });
-  const [format, setFormat] = useState<Format>('a4');
+  const [format, setFormat] = useState<Format>(initialFormat);
   const box = useRef<HTMLDivElement>(null);
   const formatRef = useRef(format);
   formatRef.current = format;
@@ -47,7 +47,7 @@ export function InvoiceView({ id, onClose }: { id: string; onClose: () => void }
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3.5">
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-lg font-bold">{d ? <>{t(d.docType === 'tax_invoice' ? 'invoice.tax' : 'invoice.bos')} <span className="num">{d.number}</span></> : t('invoice.title')}</h2>
-            {d && <p className="truncate text-sm text-muted">{d.recipient.name} · {fmtDay(d.date, i18n.language)} · <b className="text-ink">{inr(d.totals.grandTotalPaise)}</b> · <span className="text-vac">{t('invoice.paid')}</span></p>}
+            {d && <p className="truncate text-sm text-muted">{d.recipient.name} · {fmtDay(d.date, i18n.language)} · <b className="text-ink">{inr(d.totals.grandTotalPaise)}</b>{!d.pos && <> · <span className="text-vac">{t('invoice.paid')}</span></>}</p>}
           </div>
           <Seg label={t('invoice.paper')} value={format} onChange={setFormat} options={[{ v: 'a4', label: 'A4' }, { v: 'r80', label: '80 mm' }]} />
           <button type="button" onClick={onClose} className="grid size-10 place-items-center rounded-lg hover:bg-surface-2" aria-label={t('common.close')}><Icon name="x" /></button>

@@ -26,6 +26,9 @@ import { RetentionJob } from './guests/retention.job.js';
 import { Vault } from './guests/vault.js';
 import { OwnerController, SyncController } from './sync.controller.js';
 import { PlatformController } from './platform/platform.controller.js';
+import { HubController, PosAdminController } from './pos/pos-admin.controller.js';
+import { KdsController, PosController } from './pos/pos.controller.js';
+import { Printing } from './pos/printing.js';
 import { rewriteForWeb, serveWeb } from './web.js';
 
 @Module({})
@@ -34,9 +37,10 @@ class AppModule {
     return {
       module: AppModule,
       controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController, HkController, MyWorkController, LiveController,
-        GuestsController, RegistersController, PrivacyController, SyncController, OwnerController, PlatformController],
+        GuestsController, RegistersController, PrivacyController, SyncController, OwnerController, PlatformController,
+        PosController, KdsController, PosAdminController, HubController],
       providers: [
-        { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions, LiveHub, Vault, RetentionJob,
+        { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions, LiveHub, Vault, RetentionJob, Printing,
         { provide: APP_GUARD, useClass: AccessGuard }, // deny by default: every route goes through it
       ],
     };

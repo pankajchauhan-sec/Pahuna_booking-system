@@ -1,0 +1,305 @@
+/**
+ * Taking and finishing an order (design R2/R3, Petpooja's billing screen). Desktop: categories | items | the order.
+ * Phone (captains): Menu and Order tabs. Tap an item to add it; quick notes ("no onion") under each new line; Send KOT
+ * puts them in the kitchen (one slip per station). Then Bill (GST invoice from the outlet's series), Settle (split
+ * across cash / UPI / card), or put it on a guest's room. Out-of-stock items are greyed out live.
+ */
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api, type Me } from '../api';
+import { InvoiceView } from '../docs/InvoiceView';
+import { inr } from '../format';
+import { Icon } from '../ui/Icon';
+import { Button, Chip, errText, Field, Input, Modal, Note, Stepper, useToast } from '../ui/kit';
+import { kotPicture } from './kotPicture';
+import { itemName, type Order, type PosItem, type PosSetup } from './types';
+
+interface Pending { key: number; itemId: string; qty: number; notes: string[]; text: string }
+const KOT_TONE: Record<string, string> = { new: 'bg-surface-2 text-muted', preparing: 'bg-due-soft text-due', ready: 'bg-vac-soft text-vac', served: 'bg-surface-2 text-muted' };
+
+export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: PosSetup; me: Me; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const q = useQuery({ queryKey: ['pos-order', id], queryFn: () => api<Order>(`/pos/orders/${id}`) });
+  const live = useQuery({ queryKey: ['pos-setup'], queryFn: () => api<PosSetup>('/pos/setup'), initialData: setup, staleTime: 30_000 });
+  const qc = useQueryClient(), toast = useToast();
+  const [cat, setCat] = useState<string | null>(null), [search, setSearch] = useState(''), [pending, setPending] = useState<Pending[]>([]), [tab, setTab] = useState<'menu' | 'order'>('menu');
+  const [busy, setBusy] = useState(''), [sheet, setSheet] = useState<null | 'settle' | 'room' | 'move' | 'merge' | 'bill'>(null), [splitting, setSplitting] = useState<string[] | null>(null);
+  const keyRef = useRef(1), searchRef = useRef<HTMLInputElement>(null);
+  const o = q.data, readOnly = me.access.mode === 'read_only';
+
+  const cats = live.data.categories.filter(c => c.outletId === o?.outletId);
+  const itemsById = useMemo(() => new Map(live.data.items.map(i => [i.id, i])), [live.data.items]);
+  const shown = live.data.items.filter(i => cats.some(c => c.id === i.categoryId)).filter(i => {
+    const s = search.trim().toLowerCase();
+    if (s) return i.nameEn.toLowerCase().includes(s) || i.nameHi.includes(search.trim()) || i.shortCode.toLowerCase() === s;
+    return !cat || i.categoryId === cat;
+  });
+
+  const add = (i: PosItem) => {
+    if (!i.available || o?.status !== 'open') return;
+    setPending(p => {
+      const same = p.find(x => x.itemId === i.id && !x.notes.length && !x.text);
+      return same ? p.map(x => (x === same ? { ...x, qty: Math.min(99, x.qty + 1) } : x)) : [...p, { key: keyRef.current++, itemId: i.id, qty: 1, notes: [], text: '' }];
+    });
+  };
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ['pos-order', id] }); void qc.invalidateQueries({ queryKey: ['pos-floor'] }); };
+  const act = async (key: string, url: string, body: unknown, msg?: string) => {
+    setBusy(key);
+    try { const r = await api<Record<string, unknown>>(url, { method: 'POST', body }); if (msg) toast(msg); refresh(); return r; }
+    catch (e) { toast(errText(e), 'error'); return null; } finally { setBusy(''); }
+  };
+  const sendKot = async () => {
+    if (!pending.length) return;
+    const sending = pending;
+    const r = await act('kot', `/pos/orders/${id}/lines`, { lines: sending.map(p => ({ itemId: p.itemId, qty: p.qty, notes: p.notes, text: p.text })), sendKot: true });
+    if (!r) return;
+    setPending([]);
+    const kots = r.kots as { id: string; number: number; station: string; hindi: boolean }[];
+    toast(t('pos.kotSent', { count: kots.length }));
+    // Stations that print in Hindi: draw each slip here (the browser has the fonts) and send it as a picture.
+    for (const k of kots.filter(x => x.hindi)) {
+      const st = live.data.stations.find(x => x.nameEn === k.station), pr = live.data.printers.find(x => x.id === st?.printerId);
+      const lines = sending.filter(p => itemsById.get(p.itemId)?.stationId === st?.id).map(p => {
+        const i = itemsById.get(p.itemId)!;
+        return { qty: p.qty, name: i.nameHi || i.nameEn, notes: [...i.notes.filter(n => p.notes.includes(n.en)).map(n => n.hi || n.en), ...(p.text ? [p.text] : [])] };
+      });
+      const pic = kotPicture({ where: o!.where, title: `KOT ${k.number} · ${st?.nameHi || k.station}`, lines, footer: `${me.user.name} · ${new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' })}` }, pr?.width ?? 80);
+      void api(`/pos/kots/${k.id}/raster`, { method: 'POST', body: pic }).catch(() => {}); // if this fails, the English slip prints by itself
+    }
+  };
+
+  if (!o) return <div className="fixed inset-0 z-40 grid place-items-center bg-bg">{q.isError ? <Note tone="danger">{errText(q.error)}</Note> : t('common.loading')}</div>;
+  const sent = o.lines.filter(l => l.kotId && !l.cancelled), unsent = o.lines.filter(l => !l.kotId && !l.cancelled);
+  const pendingTotal = pending.reduce((a, p) => { const i = itemsById.get(p.itemId); return a + (i ? p.qty * (i.pricePaise + i.notes.filter(n => p.notes.includes(n.en)).reduce((s, n) => s + n.pricePaise, 0)) : 0); }, 0);
+  const open = o.status === 'open', billed = o.status === 'billed';
+  const count = pending.reduce((a, p) => a + p.qty, 0);
+
+  const menu = (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <label className="mb-3 flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 focus-within:border-brand">
+        <Icon name="search" size={18} className="text-muted" />
+        <input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)} placeholder={t('pos.search')} aria-label={t('pos.search')} className="flex-1 bg-transparent outline-none"
+          onKeyDown={e => { if (e.key === 'Enter' && shown[0]) { add(shown[0]); setSearch(''); } }} />
+      </label>
+      <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
+        <Chip on={!cat} onClick={() => setCat(null)}>{t('pos.all')}</Chip>
+        {cats.map(c => <Chip key={c.id} on={cat === c.id} onClick={() => { setCat(c.id); setSearch(''); }}>{lang === 'hi' && c.nameHi ? c.nameHi : c.nameEn}</Chip>)}
+      </div>
+      <div className="grid flex-1 auto-rows-min grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 xl:grid-cols-4">
+        {shown.map(i => (
+          <button key={i.id} type="button" onClick={() => add(i)} disabled={!i.available || !open || readOnly}
+            className={`relative flex min-h-[76px] flex-col justify-between rounded-xl border bg-surface p-2.5 text-left shadow-card transition ${i.available ? 'border-line hover:border-brand active:scale-[.98]' : 'cursor-not-allowed border-line opacity-45'}`}>
+            <span className="flex items-start gap-1.5">
+              <span className={`mt-1 grid size-3.5 shrink-0 place-items-center rounded-sm border-2 ${i.veg ? 'border-vac' : 'border-red'}`} aria-label={t(i.veg ? 'pos.veg' : 'pos.nonVeg')}><span className={`size-1.5 rounded-full ${i.veg ? 'bg-vac' : 'bg-red'}`} /></span>
+              <span className="text-[15px] font-semibold leading-tight">{itemName(i, lang)}{lang === 'hi' && <small className="block font-normal text-muted">{i.nameEn}</small>}</span>
+            </span>
+            <span className="num mt-1 text-sm text-muted">{inr(i.pricePaise)}</span>
+            {!i.available && <span className="absolute right-2 top-2 rounded bg-red px-1.5 text-[10px] font-bold uppercase text-white">{t('pos.outOfStock')}</span>}
+            {pending.some(p => p.itemId === i.id) && <span className="num absolute bottom-2 right-2 grid size-6 place-items-center rounded-full bg-brand text-xs font-bold text-white">{pending.filter(p => p.itemId === i.id).reduce((a, p) => a + p.qty, 0)}</span>}
+          </button>
+        ))}
+        {shown.length === 0 && <p className="col-span-full p-6 text-center text-muted">{t('pos.noItems')}</p>}
+      </div>
+    </div>
+  );
+
+  const orderPanel = (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex-1 overflow-y-auto">
+        {pending.length > 0 && <section className="mb-3">
+          <h4 className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-brand"><Icon name="plus" size={13} />{t('pos.new')}</h4>
+          {pending.map(p => {
+            const i = itemsById.get(p.itemId)!;
+            return (
+              <div key={p.key} className="mb-2 rounded-xl border border-brand/40 bg-brand-soft/40 p-2.5">
+                <div className="flex items-center gap-2">
+                  <b className="flex-1 leading-tight">{itemName(i, lang)}</b>
+                  <Stepper label={itemName(i, lang)} value={p.qty} min={0} max={99} onChange={v => setPending(ps => v ? ps.map(x => (x.key === p.key ? { ...x, qty: v } : x)) : ps.filter(x => x.key !== p.key))} />
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {i.notes.map(n => { const on = p.notes.includes(n.en); return (
+                    <button key={n.en} type="button" onClick={() => setPending(ps => ps.map(x => (x.key === p.key ? { ...x, notes: on ? x.notes.filter(z => z !== n.en) : [...x.notes, n.en] } : x)))}
+                      className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${on ? 'border-red bg-red-soft text-red' : 'border-line bg-surface text-muted'}`}>
+                      {lang === 'hi' && n.hi ? n.hi : n.en}{n.pricePaise ? ` +${inr(n.pricePaise)}` : ''}</button>); })}
+                  <input value={p.text} onChange={e => setPending(ps => ps.map(x => (x.key === p.key ? { ...x, text: e.target.value.slice(0, 80) } : x)))} placeholder={t('pos.noteForKitchen')}
+                    className="min-h-8 min-w-0 flex-1 rounded-full border border-line bg-surface px-3 text-xs outline-none focus:border-brand" />
+                </div>
+              </div>
+            );
+          })}
+        </section>}
+
+        {o.kots.map(k => (
+          <section key={k.id} className="mb-2">
+            <h4 className="mb-1 flex items-center gap-2 text-xs font-semibold text-muted">
+              <span>KOT {k.number} · {k.station}</span><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${KOT_TONE[k.status]}`}>{t(`kds.status.${k.status}`)}</span>
+            </h4>
+            {o.lines.filter(l => l.kotId === k.id).map(l => (
+              <div key={l.id} className={`flex items-start gap-2 border-b border-line py-1.5 text-[15px] last:border-0 ${l.cancelled ? 'text-muted line-through' : ''}`}>
+                {splitting && !l.cancelled && <input type="checkbox" className="mt-1 size-4 accent-[var(--brand)]" checked={splitting.includes(l.id)} onChange={e => setSplitting(s => (e.target.checked ? [...(s ?? []), l.id] : (s ?? []).filter(x => x !== l.id)))} aria-label={l.name.en} />}
+                <span className="num w-6 font-semibold">{l.qty}×</span>
+                <span className="flex-1">{itemName(l.name, lang)}{l.notes.length > 0 && <small className="block text-red">{l.notes.map(n => (lang === 'hi' && n.hi ? n.hi : n.en)).join(' · ')}</small>}</span>
+                <span className="num">{inr(l.amountPaise)}</span>
+                {open && !l.cancelled && !readOnly && !splitting && <button type="button" className="grid size-7 place-items-center rounded text-muted hover:bg-red-soft hover:text-red" aria-label={t('pos.cancelItem')}
+                  onClick={() => { const reason = window.prompt(t('pos.whyCancel')); if (reason && reason.trim().length >= 3) void act(l.id, `/pos/lines/${l.id}/cancel`, { reason }, t('pos.cancelled')); }}><Icon name="x" size={14} /></button>}
+              </div>
+            ))}
+          </section>
+        ))}
+        {unsent.length > 0 && <Note tone="warn">{t('pos.unsent', { count: unsent.length })}</Note>}
+        {!pending.length && !sent.length && <p className="p-6 text-center text-sm text-muted">{t('pos.empty')}</p>}
+      </div>
+
+      <div className="border-t border-line pt-3">
+        {o.totals.grandTotalPaise > 0 && <>
+          <Row l={t('pos.foodValue')} v={inr(o.totals.taxablePaise)} />
+          {o.totals.cgstPaise > 0 && <Row l={t('pos.gst')} v={inr(o.totals.cgstPaise + o.totals.sgstPaise)} />}
+          <Row l={<b>{t('folio.total')}</b>} v={<b className="text-lg">{inr(o.totals.grandTotalPaise)}</b>} />
+        </>}
+        {pendingTotal > 0 && <p className="num pb-1 text-right text-sm font-semibold text-brand">+ {inr(pendingTotal)} {t('pos.notSent')}</p>}
+        {o.payments.length > 0 && <p className="text-sm text-vac">{t('pos.paidBy', { modes: o.payments.map(p => `${t(`pay.${p.mode}`)} ${inr(p.amountPaise)}`).join(' + ') })}</p>}
+        {!readOnly && (splitting ? (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Button onClick={() => setSplitting(null)}>{t('common.cancel')}</Button>
+            <Button kind="primary" disabled={!splitting.length} busy={busy === 'split'} onClick={async () => { const r = await act('split', `/pos/orders/${id}/split`, { lineIds: splitting }, t('pos.splitDone')); if (r) setSplitting(null); }}>{t('pos.billThese')}</Button>
+          </div>
+        ) : open ? (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Button kind="primary" icon="chef" className="col-span-2 !min-h-12 text-base" disabled={!pending.length} busy={busy === 'kot'} onClick={() => void sendKot()}>{t('pos.sendKot')}{count ? ` (${count})` : ''}</Button>
+            <Button icon="receipt" disabled={!sent.length || pending.length > 0 || unsent.length > 0} busy={busy === 'bill'} onClick={() => setSheet('bill')}>{t('pos.bill')}</Button>
+            <Button icon="bed" disabled={!sent.length || pending.length > 0 || unsent.length > 0 || !setup.inHouse.length} onClick={() => setSheet('room')}>{t('pos.toRoom')}</Button>
+          </div>
+        ) : billed ? (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Button icon="print" onClick={() => setSheet('bill')}>{t('pos.printBill')}</Button>
+            <Button kind="primary" icon="rupee" className="!min-h-12" onClick={() => setSheet('settle')}>{t('pos.settle')}</Button>
+          </div>
+        ) : null)}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col bg-bg" role="dialog" aria-modal="true" aria-label={o.where}
+      onKeyDown={e => { if (e.key === 'Escape' && !sheet) onClose(); if (e.key === '/' && (e.target as HTMLElement).tagName !== 'INPUT') { e.preventDefault(); searchRef.current?.focus(); } }}>
+      <header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5">
+        <button type="button" onClick={onClose} className="grid size-10 place-items-center rounded-lg hover:bg-surface-2" aria-label={t('common.back')}><Icon name="x" /></button>
+        <div className="flex-1"><h2 className="text-lg font-bold leading-tight">{o.where} <span className="text-sm font-medium text-muted">#{o.ref} · {o.outlet}</span></h2>
+          <p className="text-xs text-muted">{t('pos.coversBy', { count: o.covers, name: o.captain })}{o.status !== 'open' && <> · <b className={billed ? 'text-due' : 'text-vac'}>{t(`pos.status.${o.status}`)}</b></>}</p></div>
+        {open && !readOnly && <div className="flex gap-1.5 max-sm:hidden">
+          {o.kind === 'dine_in' && <Button className="!min-h-9" icon="swap" onClick={() => setSheet('move')}>{t('pos.move')}</Button>}
+          {o.kind === 'dine_in' && <Button className="!min-h-9" icon="plus" onClick={() => setSheet('merge')}>{t('pos.merge')}</Button>}
+          {sent.length > 1 && <Button className="!min-h-9" icon="copy" onClick={() => setSplitting([])}>{t('pos.split')}</Button>}
+          {!sent.length && <Button className="!min-h-9" icon="trash" onClick={async () => { if (window.confirm(t('pos.cancelOrderConfirm'))) { if (await act('cancel', `/pos/orders/${id}/cancel`, undefined, t('pos.orderCancelled'))) onClose(); } }}>{t('pos.cancelOrder')}</Button>}
+        </div>}
+      </header>
+
+      <div className="flex min-h-0 flex-1 gap-4 p-3 lg:p-4">
+        <nav className="hidden w-44 shrink-0 flex-col gap-1 overflow-y-auto lg:flex" aria-label={t('pos.categories')}>
+          <CatButton on={!cat && !search} onClick={() => { setCat(null); setSearch(''); }}>{t('pos.all')}</CatButton>
+          {cats.map(c => <CatButton key={c.id} on={cat === c.id && !search} onClick={() => { setCat(c.id); setSearch(''); }}>{lang === 'hi' && c.nameHi ? c.nameHi : c.nameEn}</CatButton>)}
+        </nav>
+        <div className={`min-h-0 flex-1 flex-col ${tab === 'menu' ? 'flex' : 'hidden'} md:flex`}>{menu}</div>
+        <aside className={`min-h-0 w-full flex-col rounded-2xl border border-line bg-surface p-3 shadow-card md:flex md:w-[360px] md:shrink-0 ${tab === 'order' ? 'flex' : 'hidden'}`}>{orderPanel}</aside>
+      </div>
+      <div className="grid grid-cols-2 border-t border-line bg-surface md:hidden">
+        <button type="button" onClick={() => setTab('menu')} className={`min-h-12 font-semibold ${tab === 'menu' ? 'text-brand' : 'text-muted'}`}>{t('pos.menu')}</button>
+        <button type="button" onClick={() => setTab('order')} className={`min-h-12 font-semibold ${tab === 'order' ? 'text-brand' : 'text-muted'}`}>{t('pos.order')}{count ? ` · ${count} ${t('pos.new')}` : ''}</button>
+      </div>
+
+      {sheet === 'bill' && (o.documentId ? <InvoiceView id={o.documentId} initialFormat="r80" onClose={() => setSheet(null)} />
+        : <BillSheet onClose={() => setSheet(null)} onBill={async customer => { const r = await act('bill', `/pos/orders/${id}/bill`, { customer }, t('pos.billed')); if (r) setSheet(null); }} busy={busy === 'bill'} />)}
+      {sheet === 'settle' && <SettleSheet total={o.totals.grandTotalPaise} onClose={() => setSheet(null)} busy={busy === 'settle'}
+        onSettle={async payments => { if (await act('settle', `/pos/orders/${id}/settle`, { payments }, t('pos.settled'))) { setSheet(null); onClose(); } }} />}
+      {sheet === 'room' && <PickSheet title={t('pos.toRoom')} options={setup.inHouse.map(s => ({ id: s.id, label: s.room, sub: s.guest }))} initial={o.stayId} onClose={() => setSheet(null)}
+        onPick={async stayId => { const r = await act('room', `/pos/orders/${id}/post-to-room`, { stayId }); if (r) { toast(t('pos.postedToRoom', { room: r.room })); setSheet(null); onClose(); } }} />}
+      {sheet === 'move' && <MoveSheet setup={setup} order={o} onClose={() => setSheet(null)} onDone={() => { setSheet(null); refresh(); }} />}
+      {sheet === 'merge' && <MergeSheet order={o} onClose={() => setSheet(null)} onDone={() => { setSheet(null); refresh(); }} />}
+    </div>
+  );
+}
+
+const CatButton = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) =>
+  <button type="button" onClick={onClick} className={`min-h-11 rounded-lg px-3 text-left text-[15px] font-semibold ${on ? 'bg-brand text-white' : 'hover:bg-surface-2'}`}>{children}</button>;
+const Row = ({ l, v }: { l: React.ReactNode; v: React.ReactNode }) => <div className="flex justify-between py-0.5 text-[15px]"><span>{l}</span><span className="num">{v}</span></div>;
+
+function BillSheet({ onClose, onBill, busy }: { onClose: () => void; onBill: (c: { name: string; gstin: string }) => void; busy: boolean }) {
+  const { t } = useTranslation();
+  const [name, setName] = useState(''), [gstin, setGstin] = useState('');
+  return (
+    <Modal title={t('pos.bill')} sub={t('pos.billSub')} onClose={onClose} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" icon="receipt" busy={busy} onClick={() => onBill({ name, gstin })}>{t('pos.makeBill')}</Button></>}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={t('pos.customerName')}>{id => <Input id={id} value={name} onChange={e => setName(e.target.value)} maxLength={60} />}</Field>
+        <Field label="GSTIN" hint={t('pos.gstinHint')}>{(id, d) => <Input id={id} aria-describedby={d} value={gstin} onChange={e => setGstin(e.target.value.toUpperCase())} maxLength={15} className="num" />}</Field>
+      </div>
+    </Modal>
+  );
+}
+
+function SettleSheet({ total, onClose, onSettle, busy }: { total: number; onClose: () => void; onSettle: (p: { mode: string; amountPaise: number }[]) => void; busy: boolean }) {
+  const { t } = useTranslation();
+  const [amt, setAmt] = useState<Record<string, string>>({ cash: String(total / 100), upi: '', card: '' });
+  const paise = (s: string) => Math.round(Number(s || 0) * 100);
+  const sum = Object.values(amt).reduce((a, v) => a + paise(v), 0);
+  const only = (mode: string) => setAmt({ cash: '', upi: '', card: '', [mode]: String(total / 100) });
+  return (
+    <Modal title={t('pos.settle')} sub={<span className="num text-lg font-bold text-ink">{inr(total)}</span>} onClose={onClose}
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" icon="check" busy={busy} disabled={sum !== total}
+        onClick={() => onSettle(Object.entries(amt).filter(([, v]) => paise(v) > 0).map(([mode, v]) => ({ mode, amountPaise: paise(v) })))}>{t('pos.settleNow')}</Button></>}>
+      <div className="flex flex-col gap-3">
+        {(['cash', 'upi', 'card'] as const).map(m => (
+          <div key={m} className="flex items-end gap-2">
+            <div className="flex-1"><Field label={t(`pay.${m}`)}>{id => <Input id={id} inputMode="decimal" value={amt[m]} onChange={e => setAmt(a => ({ ...a, [m]: e.target.value.replace(/[^\d.]/g, '') }))} className="num text-lg" />}</Field></div>
+            <Button className="!min-h-11" onClick={() => only(m)}>{t('pos.all')}</Button>
+          </div>
+        ))}
+        <p className={`text-sm font-semibold ${sum === total ? 'text-vac' : 'text-due'}`}>{sum === total ? t('pos.matches') : t('pos.diff', { amount: inr(Math.abs(total - sum)), dir: t(sum < total ? 'pos.short' : 'pos.over') })}</p>
+      </div>
+    </Modal>
+  );
+}
+
+function PickSheet({ title, options, initial, onClose, onPick }: { title: string; options: { id: string; label: string; sub: string }[]; initial: string | null; onClose: () => void; onPick: (id: string) => void }) {
+  const { t } = useTranslation();
+  const [v, setV] = useState(initial ?? '');
+  return (
+    <Modal title={title} onClose={onClose} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" disabled={!v} onClick={() => onPick(v)}>{t('pos.confirm')}</Button></>}>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{options.map(x => (
+        <button key={x.id} type="button" onClick={() => setV(x.id)} className={`rounded-xl border-2 p-2.5 text-left ${v === x.id ? 'border-brand bg-brand-soft' : 'border-line'}`}>
+          <b className="num block text-lg">{x.label}</b><small className="block truncate text-muted">{x.sub}</small></button>))}</div>
+      <p className="mt-3 text-sm text-muted">{t('pos.toRoomHint')}</p>
+    </Modal>
+  );
+}
+
+function MoveSheet({ setup, order, onClose, onDone }: { setup: PosSetup; order: Order; onClose: () => void; onDone: () => void }) {
+  const { t } = useTranslation();
+  const floor = useQuery({ queryKey: ['pos-floor', order.outletId], queryFn: () => api<{ orders: { tableId: string | null; status: string }[] }>(`/pos/floor?outletId=${order.outletId}`) });
+  const busyTables = new Set((floor.data?.orders ?? []).filter(o => o.status === 'open').map(o => o.tableId));
+  const free = setup.tables.filter(x => x.outletId === order.outletId && !busyTables.has(x.id));
+  const toast = useToast();
+  return (
+    <Modal title={t('pos.moveTo')} onClose={onClose} footer={<Button onClick={onClose}>{t('common.cancel')}</Button>}>
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">{free.map(x => (
+        <button key={x.id} type="button" className="num aspect-square rounded-xl border-2 border-line text-xl font-extrabold hover:border-brand"
+          onClick={async () => { try { await api(`/pos/orders/${order.id}/move`, { method: 'POST', body: { tableId: x.id } }); toast(t('pos.moved', { name: x.name })); onDone(); } catch (e) { toast(errText(e), 'error'); } }}>{x.name}</button>))}</div>
+    </Modal>
+  );
+}
+
+function MergeSheet({ order, onClose, onDone }: { order: Order; onClose: () => void; onDone: () => void }) {
+  const { t } = useTranslation();
+  const floor = useQuery({ queryKey: ['pos-floor', order.outletId], queryFn: () => api<{ orders: { id: string; where: string; status: string; amountPaise: number }[] }>(`/pos/floor?outletId=${order.outletId}`) });
+  const others = (floor.data?.orders ?? []).filter(o => o.id !== order.id && o.status === 'open');
+  const toast = useToast();
+  return (
+    <Modal title={t('pos.mergeInto', { where: order.where })} onClose={onClose} footer={<Button onClick={onClose}>{t('common.cancel')}</Button>}>
+      {others.length === 0 ? <p className="text-muted">{t('pos.nothingToMerge')}</p> : <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{others.map(x => (
+        <button key={x.id} type="button" className="rounded-xl border-2 border-line p-2.5 text-left hover:border-brand"
+          onClick={async () => { try { await api(`/pos/orders/${order.id}/merge`, { method: 'POST', body: { fromOrderId: x.id } }); toast(t('pos.merged', { where: x.where })); onDone(); } catch (e) { toast(errText(e), 'error'); } }}>
+          <b className="block">{x.where}</b><small className="num text-muted">{inr(x.amountPaise)}</small></button>))}</div>}
+    </Modal>
+  );
+}

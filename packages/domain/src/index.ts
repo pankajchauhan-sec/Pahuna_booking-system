@@ -12,3 +12,5 @@ export * from './bookings.js';
 export * from './housekeeping.js';
 export * from './guest-id.js';
 export * from './sync.js';
+export * from './escpos.js';
+export * from './pos.js';
