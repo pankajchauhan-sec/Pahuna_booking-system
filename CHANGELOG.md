@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed (product site)
+- 2026-11-11: Cynatech's sales number **+91 94111 34142** (call or WhatsApp) on pahuna.cynatech.in: beside "Cynatech will call you", in the thank-you message after an enquiry, and in the footer (D-39).
+
 ### Added (S2, part 3: live updates)
 - 2026-11-08: **Every screen updates on its own, in under a second.** Examples:
   - a housekeeper taps Done on her phone, and the front desk tile turns Ready (tested in a real browser and by an automated test with a < 1 s limit);
