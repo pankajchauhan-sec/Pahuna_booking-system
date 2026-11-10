@@ -85,6 +85,12 @@
 | O4 | **Trends** | 30-day occupancy/revenue, by source (walk-in vs OTA vs direct) |
 | O5 | **Day-end archive** | Each night's summary (same as WhatsApp) |
 
+## Reports (`/reports`, owners and managers; S8)
+
+| # | Screen | Notes |
+|---|---|---|
+| R1 | **Report list + report** | Sections Money, GST, Rooms, Restaurant, Staff on the left (a dropdown on phones); locked reports show a lock. Calendar date picker with presets; filters only where needed (person / action, outlet). Tables with a totals row; charts only for occupancy by day and sales by hour. Print = A4, only the report; CSV per table for Excel. |
+
 ## Admin panel (hotel back office, desktop-first, works on tablet)
 
 Home is a **task list**, not a menu: "Finish setup (3 steps left)", "Rates for next weekend", "2 staff without PIN", "Printer offline". Then:

@@ -147,6 +147,8 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `GET /audit`, `POST /audit/run`, `GET /owner/trends?days` | owner, manager | night-audit status; close due days now; the last N days' numbers |
 | `GET /admin/summary`, `POST /admin/summary` | owner | `{ auditHour, enabled, phones, emails, lang }` and which channels are set up |
 | `GET /admin/tally`, `POST /admin/tally`, `GET /exports/tally?from&to` | owner, manager | ledger names; the Tally Prime XML |
+| `GET /reports/options` | owner, manager | filters for reports: staff, action groups, outlets |
+| `GET /reports/:key?from&to` (or `?date` for `frontdesk`; none for `outstanding`, `advances`), `&lang=en\|hi` | owner, manager | S8 reports, each a list of tables with a totals row: `collection`, `outstanding`, `advances`, `exceptions`, `gst_register`, `gstr1`, `occupancy`, `frontdesk`, `bookings`, `guests`, `housekeeping` (rooms module), `items` (`&outlet`), `kot`, `captains` (restaurant module), `activity` (`&staff&action&page`, 200 a page). Range at most a year. Read-only (works in view-only mode). Not on the cloud copy of an offline hotel (open them on the hotel's PC). |
 | `GET /hub/jobs`, `POST /hub/jobs/:id/done` | the paired Hub (`Authorization: Bearer`) | print jobs for "hub" printers |
 | `POST /sync/push` | the activated offline PC | `{ batch, signature }` signed with the PC's device key → `{ ackedTo }`; replays are harmless |
 | `GET /owner/today` | owner, manager | the owner's day; for an activated offline hotel on the cloud: the synced copy with `asOf` and `stale` |

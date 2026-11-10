@@ -4,6 +4,15 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S8 reports)
+- 2026-11-11: **Reports** (menu: Money → Reports; owners and managers, on the cloud and the offline PC alike, English and Hindi). A list of reports by section on the left; each has a calendar date picker with Today, Yesterday, This month, Last month and This FY, plain tables with a totals row, **Print** (A4: only the report, with the hotel, the dates and when it was printed; Ctrl+P prints the same) and **CSV** per table that opens cleanly in Excel (₹ amounts as plain numbers, refunds negative). Reports outside the plan show a lock.
+  - **Money:** daily collection by mode and by person (rooms, restaurant and company receipts; refunds and undone payments as money out; balances put on a company's account listed apart); outstanding (guests in house, with GST, as if leaving today; companies aged 0–30, 31–60, 61–90, 90+ days); advances held (future bookings and guests in house); discounts, undone charges and payments, moved charges, credit notes, food cancelled after the KOT and cash shortages, with who did it, who approved and why (the leak report's own data).
+  - **GST:** the sales register (every invoice and credit note: number, date, customer, GSTIN, place of supply, taxable value, CGST / SGST / IGST, total) with a tax summary by rate; a **GSTR-1 helper** (B2B, B2CS, CDNR, HSN/SAC summary, documents issued) for the CA, not a portal file (D-71).
+  - **Rooms:** occupancy and revenue by day (closed days from the night audit, today worked out live) with ADR and RevPAR, and by room type; arrivals, departures and in-house lists for a day; bookings by source with cancellations, no-shows and the revenue lost; guests (Indian / foreign, nationality, city, repeat guests); housekeeping (rooms cleaned per person, average and longest time, failed inspections, rooms out of order).
+  - **Restaurant:** item-wise sales by item, category and outlet; sales by hour (a chart); settlement by mode, posted to room and unpaid; KOT cancellations with reason and approver; kitchen prep time by station and item (KOT to Ready); captain / waiter sales and table turnover.
+  - **Staff activity:** the audit log by person, action and date, read-only, 200 a page; secrets never shown and ID numbers masked.
+- 2026-11-11: Totals reconcile by construction and are tested against the database after a day of real work: collection = the payment lines, the GST register = the invoices, the tax summary and GSTR-1 = the register; one hotel never sees another's numbers. 393 tests (was 367). No migration. New open decisions D-70 to D-74.
+
 ### Added (S7: night audit, owner dashboard, day-end summary, Tally)
 - 2026-11-08: **The night audit runs by itself.** Once the business day is over (4 am by default, D-49), each property's day is closed:
   - the night's room charge is posted for every guest in house, once (the database refuses a second);

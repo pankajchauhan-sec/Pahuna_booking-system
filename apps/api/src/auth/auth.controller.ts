@@ -11,7 +11,7 @@ import { Sessions, sha256 } from './sessions.js';
 
 const MAX_TRIES = 5, LOCK_MINUTES = 15;
 const COUNTER_ROLES: Role[] = ['owner', 'manager', 'frontdesk', 'captain'];
-const AREAS: Area[] = ['desk', 'bookings', 'hk', 'guests', 'registers', 'pos', 'kds', 'billing', 'owner', 'admin', 'staffapp'];
+const AREAS: Area[] = ['desk', 'bookings', 'hk', 'guests', 'registers', 'pos', 'kds', 'billing', 'owner', 'reports', 'admin', 'staffapp'];
 // Verifying against a dummy hash when the account doesn't exist keeps response times the same (no account probing).
 const DUMMY = hash('not-a-real-password', ARGON2);
 
