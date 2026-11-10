@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, Inject, Post, Req as R } from '@nestjs/common';
 import type { Db } from '@pahuna/db';
-import { canonicalJson, formatKey, isValidKey, keyBody, LICENCE_DAYS, type LicencePayload, type RenewalRequest } from '@pahuna/domain';
+import { canonicalJson, formatKey, isValidKey, keyBody, LICENCE_DAYS, type LicenceIdentity, type LicencePayload, type RenewalRequest } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { createHash, createPrivateKey, createPublicKey, sign, verify, type KeyObject } from 'node:crypto';
 import { z } from 'zod';
@@ -74,17 +74,19 @@ export class LicenceController {
     const out = ((await this.db.execute(sql`select renew_licence(${dev.d.keyId}, ${request.fingerprint}, ${signedOk}, ${req.ip}, ${request.pcTime}, ${JSON.stringify(request.reports)}::jsonb) as r`))
       .rows[0] as { r: Record<string, any> }).r;
     if (out.error) return fail(403, 'renewal_rejected', 'This computer could not be verified. Cynatech has been notified; please call us.');
-    return { licence: this.signLicence(out.property, request.fingerprint, { auditSeq: request.auditSeq, nonce: request.nonce }) };
+    // S9: the identity as Cynatech last set it travels with every renewal, so a console edit reaches the PC.
+    const identity = ((await this.db.execute(sql`select licence_identity(${request.propertyId}) as i`)).rows[0] as { i: LicenceIdentity | null }).i;
+    return { licence: this.signLicence(out.property, request.fingerprint, { auditSeq: request.auditSeq, nonce: request.nonce, identity }) };
   }
 
   /** issuedAt is the server's real time: the PC also uses it to check its own clock. */
-  private signLicence(p: Record<string, any>, device: string, renewal?: { auditSeq: number | null; nonce: string }) {
+  private signLicence(p: Record<string, any>, device: string, renewal?: { auditSeq: number | null; nonce: string; identity: LicenceIdentity | null }) {
     const now = new Date();
     const payload: LicencePayload = {
       v: 1, propertyId: p.id, slug: p.slug, name: p.name, plan: p.plan, status: p.status,
       trialEndsAt: p.trial_ends_at ? new Date(p.trial_ends_at).toISOString() : null, validUntil: p.valid_until ? new Date(p.valid_until).toISOString() : null,
       device, issuedAt: now.toISOString(), expiresAt: new Date(now.getTime() + LICENCE_DAYS * 86_400_000).toISOString(),
-      ...(renewal ? { nonce: renewal.nonce, ...(renewal.auditSeq != null ? { auditSeq: renewal.auditSeq } : {}) } : {}),
+      ...(renewal ? { nonce: renewal.nonce, ...(renewal.auditSeq != null ? { auditSeq: renewal.auditSeq } : {}), ...(renewal.identity ? { identity: renewal.identity } : {}) } : {}),
     };
     return { payload, signature: sign(null, Buffer.from(canonicalJson(payload)), this.key!).toString('base64') };
   }

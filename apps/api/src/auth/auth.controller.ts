@@ -1,12 +1,12 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req as R, Res } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
 import { ARGON2, audit, withTenant, type Db } from '@pahuna/db';
-import { canOpen, LoginInput, NewPassword, PinInput, ROLES, type Area, type Role } from '@pahuna/domain';
+import { canOpen, LoginInput, NewPassword, PinInput, ROLES, type Area, type Notice, type Role } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { DB, fail, parse, Public, type Req } from '../common.js';
-import { AllowWhenReadOnly } from './access.guard.js';
+import { DB, fail, LICENCE_GATE, parse, Public, type LicenceGate, type Req } from '../common.js';
+import { AllowForSupport, AllowWhenReadOnly } from './access.guard.js';
 import { Sessions, sha256 } from './sessions.js';
 
 const MAX_TRIES = 5, LOCK_MINUTES = 15;
@@ -20,7 +20,7 @@ type Outcome = { ok: true; token: string; user: Pick<Row, 'id' | 'name' | 'role'
 
 @Controller('auth')
 export class AuthController {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(Sessions) private readonly sessions: Sessions) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(Sessions) private readonly sessions: Sessions, @Inject(LICENCE_GATE) private readonly gate: LicenceGate | null) {}
 
   /** Public facts for the sign-in page of this web address. */
   @Public() @Get('site')
@@ -64,7 +64,7 @@ export class AuthController {
     return this.describe(req, out.user);
   }
 
-  @Post('logout') @HttpCode(204) @AllowWhenReadOnly()
+  @Post('logout') @HttpCode(204) @AllowWhenReadOnly() @AllowForSupport()
   async logout(@R() req: Req, @Res({ passthrough: true }) reply: FastifyReply) {
     await withTenant(this.db, req.tenant!.id, async tx => {
       await this.sessions.revoke(tx, req.user!.sessionId);
@@ -73,8 +73,65 @@ export class AuthController {
     this.sessions.clearCookie(reply);
   }
 
+  /** Who is signed in. Also says when Cynatech support is looking at this account right now (a banner for everyone). */
   @Get('me')
-  me(@R() req: Req) { return this.describe(req, req.user!); }
+  async me(@R() req: Req) {
+    const s = await withTenant(this.db, req.tenant!.id, async tx => (await tx.execute(sql`select agent_name, reason, expires_at, read_only from support_session
+      where used_at is not null and ended_at is null and expires_at > now() order by created_at desc limit 1`)).rows[0] as { agent_name: string; reason: string; expires_at: string; read_only: boolean } | undefined);
+    return { ...this.describe(req, req.user!),
+      ...(req.user!.support ? { support: req.user!.support } : {}),
+      ...(s ? { supportActive: { agent: s.agent_name, reason: s.reason, until: new Date(s.expires_at).toISOString(), readOnly: s.read_only } } : {}) };
+  }
+
+  /** Cynatech's announcements for this hotel (S9): from the database on the cloud, from the last sync on an offline PC. */
+  @Get('notices') @AllowWhenReadOnly()
+  async notices(@R() req: Req): Promise<Notice[]> {
+    if (this.gate) return this.gate.notices?.() ?? [];
+    return ((await this.db.execute(sql`select announcements_for(${req.tenant!.id}) as n`)).rows[0] as { n: Notice[] }).n;
+  }
+
+  /**
+   * "Open as client" (S9): Cynatech's console made a one-time link (…/support#<token>, 30 minutes by default). It signs
+   * this browser in as the owner, labelled as the agent, read-only unless an admin chose otherwise; the hotel's own audit
+   * log records it, and the hotel's screens show a banner while it lasts.
+   */
+  @Public() @Post('support') @HttpCode(200)
+  async support(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
+    const { token } = parse(z.object({ token: z.string().min(20).max(100) }), body);
+    const out = await withTenant(this.db, req.tenant!.id, async tx => {
+      const s = (await tx.execute(sql`update support_session set used_at = now() where token_hash = ${sha256(token)} and used_at is null and ended_at is null and expires_at > now()
+        returning id, agent_name, reason, read_only, expires_at`)).rows[0] as { id: string; agent_name: string; reason: string; read_only: boolean; expires_at: string } | undefined;
+      if (!s) return null;
+      const o = (await tx.execute(sql`select id, name, role from app_user where role = 'owner' and status = 'active'`)).rows[0] as Pick<Row, 'id' | 'name' | 'role'> | undefined;
+      if (!o) return null;
+      const until = new Date(s.expires_at);
+      await audit(tx, { actorLabel: `Cynatech support: ${s.agent_name}`, action: 'support.started', entity: 'support_session', entityId: s.id,
+        data: { reason: s.reason, readOnly: s.read_only, until: until.toISOString() } });
+      return { user: o, until, session: await this.sessions.create(tx, o.id, req.headers['user-agent'], undefined, { id: s.id, until }),
+        support: { id: s.id, agent: s.agent_name, readOnly: s.read_only, until: until.toISOString() } };
+    });
+    if (!out) return fail(410, 'support_invalid', 'This support link has expired or was already used. Open the client again from the console.');
+    this.sessions.setCookie(reply, out.session, false, Math.max(60, Math.round((out.until.getTime() - Date.now()) / 1000)));
+    return { ...this.describe(req, { ...out.user, name: `Cynatech support: ${out.support.agent}` }), support: out.support };
+  }
+
+  /** The owner's password reset link that Cynatech sent (…/reset#<token>, 24 hours, one use). Every other session ends. */
+  @Public() @Post('reset-password') @HttpCode(200)
+  async resetPassword(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
+    const { token, password } = parse(z.object({ token: z.string().min(20).max(100), password: NewPassword }), body);
+    const pw = await hash(password, ARGON2);
+    const out = await withTenant(this.db, req.tenant!.id, async tx => {
+      const u = (await tx.execute(sql`update app_user set password_hash = ${pw}, reset_token_hash = null, reset_expires_at = null, failed_logins = 0, locked_until = null, last_active_at = now()
+        where reset_token_hash = ${sha256(token)} and reset_expires_at > now() and status = 'active' returning id, name, role`)).rows[0] as Pick<Row, 'id' | 'name' | 'role'> | undefined;
+      if (!u) return null;
+      await this.sessions.revokeAllFor(tx, u.id);
+      await audit(tx, { actorId: u.id, actorLabel: u.name, action: 'auth.password_reset', entity: 'app_user', entityId: u.id });
+      return { user: u, session: await this.sessions.create(tx, u.id, req.headers['user-agent']) };
+    });
+    if (!out) return fail(410, 'reset_invalid', 'This link has expired or was already used. Ask Cynatech for a new one.');
+    this.sessions.setCookie(reply, out.session);
+    return this.describe(req, out.user);
+  }
 
   /** The WhatsApp invite link lands here: set a password, become active, and you're signed in. */
   @Public() @Post('accept-invite') @HttpCode(200)
@@ -136,7 +193,7 @@ export class AuthController {
   @Post('switch') @HttpCode(200) @AllowWhenReadOnly()
   async switchUser(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
     const { userId, pin } = parse(z.object({ userId: z.string().uuid(), pin: PinInput }), body);
-    if (!COUNTER_ROLES.includes(req.user!.role)) fail(403, 'role_not_allowed', 'PIN switching is only for shared counters.');
+    if (!COUNTER_ROLES.includes(req.user!.role) || req.user!.support) fail(403, 'role_not_allowed', 'PIN switching is only for shared counters.');
     const out = await withTenant(this.db, req.tenant!.id, async (tx): Promise<Outcome> => {
       const t = (await tx.execute(sql`select id, name, role, pin_hash, pin_failed, coalesce(pin_locked_until > now(), false) as locked from app_user where id = ${userId} and status = 'active'`)).rows[0] as
         { id: string; name: string; role: Role; pin_hash: string | null; pin_failed: number; locked: boolean } | undefined;

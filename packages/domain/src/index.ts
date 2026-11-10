@@ -16,3 +16,4 @@ export * from './escpos.js';
 export * from './pos.js';
 export * from './controls.js';
 export * from './audit.js';
+export * from './console.js';

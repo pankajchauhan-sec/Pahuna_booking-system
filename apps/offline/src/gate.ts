@@ -9,7 +9,7 @@
  */
 import type { ClockStatus, LicenceGate } from '@pahuna/api';
 import {
-  CLOCK_TOLERANCE_MS, LICENCE_GRACE_DAYS, offlineAccess, trustedClock, type LicencePayload, type LicenceReportKind, type OfflineAccess, type TrustedClock,
+  CLOCK_TOLERANCE_MS, LICENCE_GRACE_DAYS, offlineAccess, trustedClock, type LicencePayload, type LicenceReportKind, type Notice, type OfflineAccess, type TrustedClock,
 } from '@pahuna/domain';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
@@ -29,6 +29,8 @@ export interface GateOptions {
   /** Monotonic milliseconds (unaffected by clock changes); for tests. */
   mono?: () => number;
   onReport?: (kind: LicenceReportKind) => void;
+  /** Cynatech's announcements from the last sync (S9). */
+  notices?: () => Notice[];
 }
 
 export class LocalLicenceGate implements LicenceGate {
@@ -64,6 +66,8 @@ export class LocalLicenceGate implements LicenceGate {
     if (r.access.mode === 'read_only' && r.access.reason === 'clock_behind' && !this.reportedBehind) { this.reportedBehind = true; this.o.onReport?.('clock_behind'); }
     return { ...r, clock: this.status(pc, c) };
   }
+
+  notices(): Notice[] { return this.o.notices?.() ?? []; }
 
   /** A renewed licence arrived: its issue time is the cloud's real time. */
   renewed(payload: LicencePayload): void {

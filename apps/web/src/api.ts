@@ -44,7 +44,13 @@ export interface Me {
   access: AccessMode; areas: Area[]; licence?: LicenceState; clock?: ClockStatus;
   /** On the cloud, a hotel that runs on its own PC: only the owner's synced summary opens here. */
   cloudCopy?: boolean;
+  /** This browser is Cynatech's "Open as client" session (S9). */
+  support?: { id: string; agent: string; readOnly: boolean; until: string };
+  /** Cynatech support is looking at this account right now: a banner for everyone. */
+  supportActive?: { agent: string; reason: string; until: string; readOnly: boolean };
 }
+/** A message from Cynatech, shown as a banner that can be dismissed. */
+export interface Notice { id: number; en: string; hi: string | null; tone: 'info' | 'warn'; at: string; endsAt: string }
 export interface CounterPerson { id: string; name: string; role: Role; current: boolean; roleName: Bilingual }
 export interface StaffMember {
   id: string; name: string; mobile: string; email: string | null; role: Role; status: 'invited' | 'active' | 'removed';

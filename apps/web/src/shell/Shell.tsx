@@ -13,6 +13,7 @@ import { applyTheme, currentTheme } from '../theme';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/kit';
 import { PinSwitch } from './PinSwitch';
+import { Banners } from './Banners';
 import { useLive } from '../live';
 
 const GROUPS = ['hotel', 'restaurant', 'money', 'settings'] as const;
@@ -60,11 +61,11 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             {(['en', 'hi'] as const).map(l => <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l}
               className={`min-h-8 flex-1 rounded-md text-sm font-semibold ${lang === l ? 'bg-white text-[#11142B]' : 'text-[#C9CCE6] hover:bg-white/10'}`}>{l === 'en' ? 'EN' : 'हिंदी'}</button>)}
           </div>
-          <button type="button" disabled={!COUNTER.includes(me.user.role)} onClick={() => setSwitching(true)}
+          <button type="button" disabled={!COUNTER.includes(me.user.role) || !!me.support} onClick={() => setSwitching(true)}
             className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-white/5 disabled:cursor-default disabled:hover:bg-transparent">
             <span className="grid size-9 place-items-center rounded-full bg-[#5046E4] text-sm font-bold text-white">{initials(me.user.name)}</span>
             <span className="min-w-0"><b className="block truncate text-sm text-white">{me.user.name}</b>
-              <small className="block truncate text-xs text-[#9DA2C4]">{COUNTER.includes(me.user.role) ? t('shell.switchHint', { role: me.user.roleName[lang] }) : me.user.roleName[lang]}</small></span>
+              <small className="block truncate text-xs text-[#9DA2C4]">{COUNTER.includes(me.user.role) && !me.support ? t('shell.switchHint', { role: me.user.roleName[lang] }) : me.user.roleName[lang]}</small></span>
           </button>
           <button type="button" onClick={() => void signOut()} className="mt-1 flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm hover:bg-white/5"><Icon name="logout" size={18} />{t('common.signOut')}</button>
         </div>
@@ -78,6 +79,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             className="grid size-10 place-items-center rounded-lg text-muted hover:bg-surface-2" aria-label={t(theme === 'dark' ? 'common.light' : 'common.dark')}>
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
         </header>
+        <Banners me={me} />
         {me.access.mode === 'read_only' && (
           <div className="flex items-center gap-2.5 border-b border-due/30 bg-due-soft px-4 py-2.5 text-sm text-ink" role="status">
             <Icon name="lock" size={18} className="text-due" />{t(`readOnly.${me.access.reason}`)}
