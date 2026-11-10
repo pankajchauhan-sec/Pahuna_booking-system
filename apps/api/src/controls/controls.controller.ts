@@ -208,41 +208,47 @@ export class ControlsController {
   leaks(@R() req: Req, @Query('from') from?: string, @Query('to') to?: string) {
     if (!['owner', 'manager'].includes(req.user!.role)) return fail(403, 'role_not_allowed', 'Only the owner or a manager sees this report.');
     const today = istDate(), r = parse(z.object({ from: Day, to: Day }), { from: from ?? addDays(today, -6), to: to ?? today });
-    const range = (col: string) => sql`(${sql.raw(col)} at time zone 'Asia/Kolkata')::date between ${r.from}::date and ${r.to}::date`;
-    return this.tx(req, async tx => {
-      const q = async (s: ReturnType<typeof sql>) => (await tx.execute(s)).rows as Row[];
-      const approvedBy = (entity: string) => sql`(select a.name from approval ap join app_user a on a.id = ap.approved_by where ap.entity = ${entity} and ap.entity_id = x.id::text order by ap.at desc limit 1)`;
-      const sections = {
-        cancelledFood: await q(sql`select x.id, x.cancelled_at as at, x.name_en as what, x.qty, x.qty * x.unit_paise as amount, x.cancel_reason as reason, u.name as by, ${approvedBy('pos_line')} as approved_by
-          from pos_line x join app_user u on u.id = x.cancelled_by where x.kot_id is not null and x.cancelled_at is not null and ${range('x.cancelled_at')} order by x.cancelled_at desc`),
-        droppedOrders: await q(sql`select x.id, x.closed_at as at, concat('Order #', x.ref) as what, u.name as by from pos_order x join app_user u on u.id = x.opened_by
-          where x.status = 'cancelled' and ${range('x.closed_at')} order by x.closed_at desc`),
-        reversals: await q(sql`select x.id, x.created_at as at, x.description as what, -x.amount_paise as amount, x.reason, u.name as by,
-            (select a.name from approval ap join app_user a on a.id = ap.approved_by where ap.entity = 'folio_line' and ap.entity_id = x.reverses_id::text order by ap.at desc limit 1) as approved_by
-          from folio_line x join app_user u on u.id = x.created_by where x.kind = 'reversal' and ${range('x.created_at')} order by x.created_at desc`),
-        discounts: await q(sql`select x.id, x.created_at as at, x.description as what, -x.amount_paise as amount, x.reason, u.name as by,
-            (select a.name from approval ap join app_user a on a.id = ap.approved_by where ap.action = 'folio.discount' and ap.entity_id = x.stay_id::text and abs(extract(epoch from ap.at - x.created_at)) < 60 order by ap.at desc limit 1) as approved_by
-          from folio_line x join app_user u on u.id = x.created_by where x.kind = 'discount' and ${range('x.created_at')}
-          union all select x.id, x.opened_at, concat('Restaurant order #', x.ref), x.discount_paise, x.discount_reason, u.name, ${approvedBy('pos_order')}
-          from pos_order x join app_user u on u.id = x.discount_by where x.discount_paise > 0 and ${range('x.opened_at')} order by 2 desc`),
-        creditNotes: await q(sql`select x.id, x.created_at as at, concat(x.number, ' against ', o.number) as what, -x.total_paise as amount, x.snapshot->'against'->>'reason' as reason, u.name as by
-          from document x join document o on o.id = x.original_id join app_user u on u.id = x.created_by where x.doc_type = 'credit_note' and ${range('x.created_at')} order by x.created_at desc`),
-        reprints: await q(sql`select x.entity_id as id, max(x.at) as at, max(x.data->>'number') as what, count(*) - 1 as times from audit_event x
-          where x.action = 'document.print' and ${range('x.at')} group by x.entity_id having count(*) > 1 order by 2 desc`),
-        cashShortages: await q(sql`select x.id, x.closed_at as at, concat('Shift ', to_char(x.opened_at at time zone 'Asia/Kolkata', 'DD Mon HH24:MI')) as what, x.variance_paise as amount, x.note as reason, u.name as by, a.name as approved_by
-          from shift x join app_user u on u.id = x.user_id left join app_user a on a.id = x.approved_by where x.variance_paise <> 0 and ${range('x.closed_at')} order by x.closed_at desc`),
-        emptyRoomsCleaned: await q(sql`select x.id, x.at, concat('Room ', r.number) as what, u.name as by from room_status_event x join room r on r.id = x.room_id left join app_user u on u.id = x.actor_id
-          where x.action in ('clean', 'service') and ${range('x.at')}
-            and not exists (select 1 from stay s where s.room_id = x.room_id and s.status in ('in_house', 'checked_out')
-              and s.arrival <= (x.at at time zone 'Asia/Kolkata')::date and coalesce((s.checked_out_at at time zone 'Asia/Kolkata')::date, s.departure) >= (x.at at time zone 'Asia/Kolkata')::date - 1)
-            and not exists (select 1 from room_status_event y where y.room_id = x.room_id and y.action in ('dirty', 'failed') and y.at between x.at - interval '3 days' and x.at)
-          order by x.at desc`),
-      };
-      const norm = (rows: Row[]) => rows.map(x => ({ id: String(x.id), at: iso(x.at), what: x.what, qty: x.qty ?? null, amountPaise: x.amount == null ? null : Number(x.amount),
-        reason: x.reason ?? null, by: x.by ?? null, approvedBy: x.approved_by ?? null, times: x.times == null ? null : Number(x.times) }));
-      return { from: r.from, to: r.to, sections: Object.fromEntries(Object.entries(sections).map(([k, v]) => [k, norm(v)])) };
-    });
+    return this.tx(req, async tx => ({ from: r.from, to: r.to, sections: await leakSections(tx, r.from, r.to) }));
   }
+}
+
+/**
+ * The leak report's sections for a range of days (IST calendar dates): shared by Billing → Leak report and
+ * Reports → Discounts, voids and credit notes (S8), so the two can never disagree.
+ */
+export async function leakSections(tx: Tx, from: string, to: string) {
+  const range = (col: string) => sql`(${sql.raw(col)} at time zone 'Asia/Kolkata')::date between ${from}::date and ${to}::date`;
+  const q = async (s: ReturnType<typeof sql>) => (await tx.execute(s)).rows as Row[];
+  const approvedBy = (entity: string) => sql`(select a.name from approval ap join app_user a on a.id = ap.approved_by where ap.entity = ${entity} and ap.entity_id = x.id::text order by ap.at desc limit 1)`;
+  const sections = {
+    cancelledFood: await q(sql`select x.id, x.cancelled_at as at, x.name_en as what, x.qty, x.qty * x.unit_paise as amount, x.cancel_reason as reason, u.name as by, ${approvedBy('pos_line')} as approved_by
+      from pos_line x join app_user u on u.id = x.cancelled_by where x.kot_id is not null and x.cancelled_at is not null and ${range('x.cancelled_at')} order by x.cancelled_at desc`),
+    droppedOrders: await q(sql`select x.id, x.closed_at as at, concat('Order #', x.ref) as what, u.name as by from pos_order x join app_user u on u.id = x.opened_by
+      where x.status = 'cancelled' and ${range('x.closed_at')} order by x.closed_at desc`),
+    reversals: await q(sql`select x.id, x.created_at as at, x.description as what, -x.amount_paise as amount, x.reason, u.name as by,
+        (select a.name from approval ap join app_user a on a.id = ap.approved_by where ap.entity = 'folio_line' and ap.entity_id = x.reverses_id::text order by ap.at desc limit 1) as approved_by
+      from folio_line x join app_user u on u.id = x.created_by where x.kind = 'reversal' and ${range('x.created_at')} order by x.created_at desc`),
+    discounts: await q(sql`select x.id, x.created_at as at, x.description as what, -x.amount_paise as amount, x.reason, u.name as by,
+        (select a.name from approval ap join app_user a on a.id = ap.approved_by where ap.action = 'folio.discount' and ap.entity_id = x.stay_id::text and abs(extract(epoch from ap.at - x.created_at)) < 60 order by ap.at desc limit 1) as approved_by
+      from folio_line x join app_user u on u.id = x.created_by where x.kind = 'discount' and ${range('x.created_at')}
+      union all select x.id, x.opened_at, concat('Restaurant order #', x.ref), x.discount_paise, x.discount_reason, u.name, ${approvedBy('pos_order')}
+      from pos_order x join app_user u on u.id = x.discount_by where x.discount_paise > 0 and ${range('x.opened_at')} order by 2 desc`),
+    creditNotes: await q(sql`select x.id, x.created_at as at, concat(x.number, ' against ', o.number) as what, -x.total_paise as amount, x.snapshot->'against'->>'reason' as reason, u.name as by
+      from document x join document o on o.id = x.original_id join app_user u on u.id = x.created_by where x.doc_type = 'credit_note' and ${range('x.created_at')} order by x.created_at desc`),
+    reprints: await q(sql`select x.entity_id as id, max(x.at) as at, max(x.data->>'number') as what, count(*) - 1 as times from audit_event x
+      where x.action = 'document.print' and ${range('x.at')} group by x.entity_id having count(*) > 1 order by 2 desc`),
+    cashShortages: await q(sql`select x.id, x.closed_at as at, concat('Shift ', to_char(x.opened_at at time zone 'Asia/Kolkata', 'DD Mon HH24:MI')) as what, x.variance_paise as amount, x.note as reason, u.name as by, a.name as approved_by
+      from shift x join app_user u on u.id = x.user_id left join app_user a on a.id = x.approved_by where x.variance_paise <> 0 and ${range('x.closed_at')} order by x.closed_at desc`),
+    emptyRoomsCleaned: await q(sql`select x.id, x.at, concat('Room ', r.number) as what, u.name as by from room_status_event x join room r on r.id = x.room_id left join app_user u on u.id = x.actor_id
+      where x.action in ('clean', 'service') and ${range('x.at')}
+        and not exists (select 1 from stay s where s.room_id = x.room_id and s.status in ('in_house', 'checked_out')
+          and s.arrival <= (x.at at time zone 'Asia/Kolkata')::date and coalesce((s.checked_out_at at time zone 'Asia/Kolkata')::date, s.departure) >= (x.at at time zone 'Asia/Kolkata')::date - 1)
+        and not exists (select 1 from room_status_event y where y.room_id = x.room_id and y.action in ('dirty', 'failed') and y.at between x.at - interval '3 days' and x.at)
+      order by x.at desc`),
+  };
+  const norm = (rows: Row[]) => rows.map(x => ({ id: String(x.id), at: iso(x.at), what: x.what, qty: x.qty ?? null, amountPaise: x.amount == null ? null : Number(x.amount),
+    reason: x.reason ?? null, by: x.by ?? null, approvedBy: x.approved_by ?? null, times: x.times == null ? null : Number(x.times) }));
+  return Object.fromEntries(Object.entries(sections).map(([k, v]) => [k, norm(v)])) as Record<keyof typeof sections, ReturnType<typeof norm>>;
 }
 
 /** Admin → Controls: the desk's discount limit, the cash tolerance, and whether cancelling cooked food needs a manager. */
