@@ -184,7 +184,8 @@
     "card": "कार्ड",
     "scan": "मेहमान किसी भी UPI ऐप से स्कैन करें। पक्का करने से पहले देख लें कि पैसा आ गया।",
     "qrLabel": "{{amount}} का UPI QR कोड",
-    "noUpi": "UPI आईडी नहीं डाली गई। मालिक इसे एडमिन → कमरे और रेट में डाल सकते हैं।"
+    "noUpi": "UPI आईडी नहीं डाली गई। मालिक इसे एडमिन → कमरे और रेट में डाल सकते हैं।",
+    "bank": "Bank transfer"
   },
   "desk": {
     "allRooms": "सभी कमरे",
@@ -373,7 +374,18 @@
     "undoNight": "यह रात माफ़ हो जाएगी: चेक-आउट पर नहीं जुड़ेगी। आपके कारण के साथ सुधार की लाइन जुड़ेगी।",
     "reason": "क्यों?",
     "reasonHint": "गलत रकम लिख दी थी",
-    "undone": "वापस लिया। कारण दर्ज है।"
+    "undone": "वापस लिया। कारण दर्ज है।",
+    "discount": "छूट",
+    "discounted": "Discount of {{amount}} given",
+    "giveDiscount": "Give {{amount}} off",
+    "onRoom": "Room",
+    "discountHow": "As",
+    "ofBase": "of {{amount}}",
+    "discountHint": "Repeat guest, long stay, complaint…",
+    "move": "दूसरे कमरे में भेजें",
+    "moveTitle": "Move “{{what}}” ({{amount}})",
+    "moveHint": "Their friend in that room is paying",
+    "moved": "Moved to room {{room}}"
   },
   "checkout": {
     "early": "{{date}} तक का ठहराव था। अभी चेक-आउट करने पर सिर्फ़ रुकी हुई रातों का बिल बनेगा।",
@@ -393,7 +405,12 @@
     "collect": "{{amount}} लें और चेक-आउट करें",
     "refund": "{{amount}} लौटाएँ और चेक-आउट करें",
     "go": "चेक-आउट करें",
-    "done": "कमरा {{room}} चेक-आउट, सफ़ाई के लिए भेजा गया।"
+    "done": "कमरा {{room}} चेक-आउट, सफ़ाई के लिए भेजा गया।",
+    "whoPays": "Who pays the balance",
+    "guestPays": "The guest, now",
+    "onAccount": "On {{name}}’s account",
+    "toAccount": "Check out · {{amount}} on account",
+    "accountNote": "The invoice goes in the company’s name with its GSTIN, and the balance is added to what it owes (Billing → Companies)."
   },
   "invoice": {
     "title": "इनवॉइस",
@@ -402,7 +419,11 @@
     "paid": "भुगतान हुआ",
     "paper": "काग़ज़ का साइज़",
     "print": "प्रिंट करें",
-    "logged": "हर प्रिंट और दोबारा प्रिंट दर्ज होता है। Ctrl+P सिर्फ़ यह बिल प्रिंट करता है। PDF के लिए प्रिंट विंडो में “Save as PDF” चुनें।"
+    "logged": "हर प्रिंट और दोबारा प्रिंट दर्ज होता है। Ctrl+P सिर्फ़ यह बिल प्रिंट करता है। PDF के लिए प्रिंट विंडो में “Save as PDF” चुनें।",
+    "cn": "क्रेडिट नोट",
+    "creditNote": "क्रेडिट नोट",
+    "cnWhy": "Why cancel this invoice? (it stays on record; a credit note cancels it)",
+    "cnDone": "Credit note {{number}} made"
   },
   "billing": {
     "period": "अवधि",
@@ -422,7 +443,13 @@
     "taxCol": "GST",
     "amount": "रकम",
     "none": "इन तारीख़ों में कोई इनवॉइस नहीं।",
-    "readOnly": "सिर्फ़ देखने के लिए: हर इनवॉइस खोल और प्रिंट कर सकते हैं।"
+    "readOnly": "सिर्फ़ देखने के लिए: हर इनवॉइस खोल और प्रिंट कर सकते हैं।",
+    "tab": {
+      "invoices": "बिल",
+      "shift": "कैश शिफ़्ट",
+      "companies": "कंपनियाँ",
+      "leaks": "लीकेज रिपोर्ट"
+    }
   },
   "rooms": {
     "title": "कमरे और रेट",
@@ -997,7 +1024,12 @@
     "moved": "Moved to table {{name}}",
     "mergeInto": "Merge another table into {{where}}",
     "nothingToMerge": "No other running tables.",
-    "merged": "{{where}} merged"
+    "merged": "{{where}} merged",
+    "discount": "छूट",
+    "discountSub": "Food value {{amount}}",
+    "removeDiscount": "Remove discount",
+    "discountHint": "Birthday, regular, complaint…",
+    "discountSaved": "Discount saved"
   },
   "kds": {
     "allStations": "सभी स्टेशन",
@@ -1089,5 +1121,115 @@
     "prefix": "Bill prefix",
     "prefixHint": "1–5 letters: bills are PREFIX/26-27/0001.",
     "billPrinter": "Bill printer"
+  },
+  "approval": {
+    "title": "मैनेजर की मंज़ूरी",
+    "approve": "मंज़ूर करें",
+    "who": "कौन मंज़ूर करेगा?",
+    "pin": "उनका PIN",
+    "nobody": "No manager with a PIN. The owner sets PINs in Staff & access.",
+    "action": {
+      "folio.reverse": "चार्ज या भुगतान वापस लेना",
+      "folio.discount": "डेस्क की सीमा से ज़्यादा छूट",
+      "folio.transfer": "चार्ज दूसरे कमरे में भेजना",
+      "pos.discount": "सीमा से ज़्यादा रेस्टोरेंट छूट",
+      "pos.cancel_sent": "किचन को भेजा खाना रद्द करना",
+      "document.credit_note": "बिल रद्द करना (क्रेडिट नोट)",
+      "shift.variance": "शिफ़्ट बंद करते समय नकद कम या ज़्यादा",
+      "pos.reprint": "बिल दोबारा छापना"
+    }
+  },
+  "shift": {
+    "openTitle": "Open your cash shift",
+    "openSub": "Count the float in the drawer before the first payment.",
+    "float": "Float (₹)",
+    "open": "Open shift",
+    "opened": "Shift opened",
+    "closeTitle": "Close your shift",
+    "since": "Open since {{time}}",
+    "floatWas": "float {{amount}}",
+    "expected": "Cash expected",
+    "counted": "Cash counted",
+    "difference": "Difference",
+    "needsManager": "More than {{amount}} out: a manager approves the close.",
+    "note": "Note (if the cash is off)",
+    "close": "Close shift",
+    "closedExact": "Shift closed. The cash matches.",
+    "closedVar": "Shift closed: {{amount}} {{dir}}.",
+    "short": "short",
+    "over": "over",
+    "recent": "Closed shifts",
+    "approvedBy": "approved by {{name}}"
+  },
+  "company": {
+    "totalOwed": "Companies owe {{amount}} in total.",
+    "add": "Add company",
+    "none": "No companies yet. Add one to bill stays to its account.",
+    "noGstin": "No GSTIN",
+    "limit": "limit {{amount}}",
+    "since": "owing since {{date}}",
+    "name": "Company name",
+    "contact": "Contact (name, phone)",
+    "creditLimit": "Credit limit (₹)",
+    "creditLimitHint": "0 = no limit",
+    "tds": "TDS it deducts (%)",
+    "tdsHint": "Usually 2% (section 194C) or 10% (194J).",
+    "edit": "Edit",
+    "owes": "Owes {{amount}}",
+    "receive": "Record a payment",
+    "amountReceived": "Amount received (₹)",
+    "tdsDeducted": "TDS deducted (₹)",
+    "tdsSuggest": "Suggested at {{pct}}% of the value before GST.",
+    "reference": "Reference",
+    "record": "Record",
+    "received": "Payment recorded",
+    "entry": "Entry",
+    "balance": "Balance",
+    "kind": {
+      "invoice": "Invoice",
+      "payment": "Payment",
+      "tds": "TDS deducted",
+      "credit_note": "Credit note"
+    }
+  },
+  "leaks": {
+    "sub": "Where money can quietly go missing. Each line says who did it, and who approved.",
+    "times_one": "printed {{count}} more time",
+    "times_other": "printed {{count}} more times",
+    "approvedBy": "approved by {{name}}",
+    "cancelledFood": "Food cancelled after the kitchen had it",
+    "droppedOrders": "Orders dropped",
+    "reversals": "Charges and payments undone",
+    "discounts": "Discounts",
+    "creditNotes": "Invoices cancelled",
+    "reprints": "Bills printed more than once",
+    "cashShortages": "Cash short or over",
+    "emptyRoomsCleaned": "Rooms cleaned while nobody was booked",
+    "why": {
+      "cancelledFood": "Cooked food that never reached a bill.",
+      "droppedOrders": "Orders opened and cancelled.",
+      "reversals": "Each needs a reason.",
+      "discounts": "Above the limit, a manager approved.",
+      "creditNotes": "A credit note cancels an issued invoice.",
+      "reprints": "A second copy can be given to a guest who then isn’t billed.",
+      "cashShortages": "Counted at shift close.",
+      "emptyRoomsCleaned": "A room used without a stay on record looks like this."
+    }
+  },
+  "controls": {
+    "tab": "नियंत्रण",
+    "title": "किसमें मैनेजर लगेगा",
+    "sub": "Staff do these alone up to these limits; beyond them, a manager approves with their PIN on the same screen.",
+    "discount": "Discount the desk may give alone (%)",
+    "discountHint": "Of what the discount is on. 0 = every discount needs a manager.",
+    "tolerance": "Cash difference allowed at shift close (₹)",
+    "toleranceHint": "More short or over than this needs a manager.",
+    "kot": "Cancelling food the kitchen already has needs a manager",
+    "kotHint": "Recommended: cooked food that is cancelled is the most common leak.",
+    "always": "Always: undoing a charge or payment, moving a charge to another room, and credit notes.",
+    "recent": "Approvals given lately",
+    "none": "None yet.",
+    "by": "{{asked}} asked, {{approved}} approved",
+    "toleranceNow": "Cash tolerance now: {{amount}}."
   }
 }

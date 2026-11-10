@@ -4,6 +4,35 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S6: controls and the advanced folio)
+- 2026-11-08: **A manager's PIN, on the same screen.** Some actions need a manager:
+  - undoing a charge or payment;
+  - a discount above the desk's limit;
+  - moving a charge to another room;
+  - cancelling food the kitchen already has;
+  - a credit note;
+  - a cash shortage at shift close.
+
+  When front-desk staff or a captain does one, a sheet asks a manager to pick their name and type their PIN; nobody signs out. Who asked, who approved and why is kept in a table that can't be changed. Five wrong PINs lock that approver for 10 minutes.
+- 2026-11-08: **Discounts** on the folio (room, food, laundry…, in ₹ or %) and on restaurant orders: their own line with a reason, never a changed price. The desk may give up to 10% alone (changeable in Admin → Controls). **A room discount is taxed on what the guest pays**: a ₹7,800 suite with ₹400 off is billed at 5%, not 18%.
+- 2026-11-08: **Move a charge to another room** (a friend pays for the dinner): a correction on one folio and the charge on the other, both with the reason.
+- 2026-11-08: **Credit notes**: an issued invoice is never edited.
+  - A credit note from its own series (e.g. `CPR/26-27/0001`, `CPRR/…` for the restaurant) cancels it and shows "against invoice … , reason …".
+  - An unpaid restaurant bill goes back to its order, to be corrected and billed again.
+  - A company's account is credited.
+- 2026-11-08: **Cash shifts** (Billing → Cash shift):
+  - open with the float;
+  - close by counting notes and coins;
+  - the screen shows expected (float + cash taken − cash given back, desk and restaurant) against counted;
+  - a difference beyond the tolerance (₹100 by default) needs a manager.
+- 2026-11-08: **Companies on credit, the city ledger** (Billing → Companies; D-50):
+  - at checkout, "on Himalaya Traders' account" puts the invoice in the company's name with its GSTIN, and the balance on its account (credit limit checked);
+  - payments are recorded with the TDS the company deducted (2% suggested on the value before GST);
+  - each company has a running statement.
+- 2026-11-08: **Leak report** (Billing, owner and manager): food cancelled after the kitchen had it, orders dropped, charges undone, discounts, invoices cancelled, bills printed more than once, cash short or over, and rooms cleaned while nobody was booked in them. Each line shows who did it, who approved, and why.
+- 2026-11-08: **Admin → Controls**: the desk's discount limit, the cash tolerance, whether cancelling cooked food needs a manager, and the approvals given lately.
+- 2026-11-08: Migration 0014. Undoing a folio line no longer needs the manager to sign in: their PIN on the desk's screen is enough (D-44).
+
 ### Added (S5: restaurant, KOT, kitchen display, printing)
 - 2026-11-08: **Restaurant floor** (Petpooja-style): tables by area, coloured free / running / bill printed, with the amount, minutes since opening, guests, and a "ready" badge when the kitchen has food waiting. Takeaway and room service sit beside it. Two captains can't open the same table (the database refuses the second).
 - 2026-11-08: **Order screen**, on the counter PC and on a captain's phone (Menu / Order tabs):

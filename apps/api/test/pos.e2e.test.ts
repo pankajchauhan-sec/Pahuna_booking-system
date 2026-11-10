@@ -106,13 +106,15 @@ describe('a table orders', () => {
     expect((await call('pineridge', 'POST', `/kds/kots/${dal.id}/status`, cook, { status: 'ready' })).status).toBe(200);
     expect((await call('pineridge', 'GET', '/pos/floor', captain)).body.orders.find((o: { id: string }) => o.id === order).readyKots).toBe(1);
   });
-  it('an item already in the kitchen can only be cancelled with a reason', async () => {
+  it('an item already in the kitchen can only be cancelled with a reason and a manager’s PIN', async () => {
     const o = (await call('pineridge', 'GET', `/pos/orders/${order}`, captain)).body;
     const chai = o.lines.find((l: { name: { en: string } }) => l.name.en === 'Masala chai');
     expect((await call('pineridge', 'POST', `/pos/lines/${chai.id}/cancel`, captain, {})).status).toBe(422);
-    expect((await call('pineridge', 'POST', `/pos/lines/${chai.id}/cancel`, captain, { reason: 'Guest changed mind' })).status).toBe(200);
-    const a = (await owner.db.execute(sql`select data from audit_event where action = 'pos.line_cancelled'`)).rows[0] as { data: { reason: string } };
-    expect(a.data.reason).toBe('Guest changed mind');
+    expect((await call('pineridge', 'POST', `/pos/lines/${chai.id}/cancel`, captain, { reason: 'Guest changed mind' })).body.code).toBe('approval_needed');
+    const pooja = (await call('pineridge', 'GET', '/approvers', captain)).body.approvers.find((x: { name: string }) => x.name === 'Pooja Negi');
+    expect((await call('pineridge', 'POST', `/pos/lines/${chai.id}/cancel`, captain, { reason: 'Guest changed mind', approval: { approverId: pooja.id, pin: '1234' } })).status).toBe(200);
+    const a = (await owner.db.execute(sql`select data from audit_event where action = 'pos.line_cancelled'`)).rows[0] as { data: { reason: string; approvedBy: string } };
+    expect(a.data).toMatchObject({ reason: 'Guest changed mind', approvedBy: 'Pooja Negi' });
   });
   it('move to table 3, merge table 5 into it, split two naans onto their own bill', async () => {
     expect((await call('pineridge', 'POST', `/pos/orders/${order}/move`, captain, { tableId: table('3') })).status).toBe(200);

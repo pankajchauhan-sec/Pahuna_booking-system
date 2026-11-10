@@ -184,7 +184,8 @@
     "card": "Card",
     "scan": "The guest scans with any UPI app. Check the money arrived before you confirm.",
     "qrLabel": "UPI QR code for {{amount}}",
-    "noUpi": "No UPI ID is set. The owner can add it in Admin → Rooms & rates."
+    "noUpi": "No UPI ID is set. The owner can add it in Admin → Rooms & rates.",
+    "bank": "Bank transfer"
   },
   "desk": {
     "allRooms": "All rooms",
@@ -373,7 +374,18 @@
     "undoNight": "This waives the night: it won’t be charged at checkout. A correcting line is added with your reason.",
     "reason": "Why?",
     "reasonHint": "Typed the wrong amount",
-    "undone": "Undone. The reason is recorded."
+    "undone": "Undone. The reason is recorded.",
+    "discount": "Discount",
+    "discounted": "Discount of {{amount}} given",
+    "giveDiscount": "Give {{amount}} off",
+    "onRoom": "Room",
+    "discountHow": "As",
+    "ofBase": "of {{amount}}",
+    "discountHint": "Repeat guest, long stay, complaint…",
+    "move": "Move to another room",
+    "moveTitle": "Move “{{what}}” ({{amount}})",
+    "moveHint": "Their friend in that room is paying",
+    "moved": "Moved to room {{room}}"
   },
   "checkout": {
     "early": "Planned till {{date}}. Checking out now bills only the nights stayed.",
@@ -393,7 +405,12 @@
     "collect": "Collect {{amount}} & check out",
     "refund": "Give back {{amount}} & check out",
     "go": "Check out",
-    "done": "Room {{room}} checked out and sent for cleaning."
+    "done": "Room {{room}} checked out and sent for cleaning.",
+    "whoPays": "Who pays the balance",
+    "guestPays": "The guest, now",
+    "onAccount": "On {{name}}’s account",
+    "toAccount": "Check out · {{amount}} on account",
+    "accountNote": "The invoice goes in the company’s name with its GSTIN, and the balance is added to what it owes (Billing → Companies)."
   },
   "invoice": {
     "title": "Invoice",
@@ -402,7 +419,11 @@
     "paid": "Paid",
     "paper": "Paper size",
     "print": "Print",
-    "logged": "Every print and reprint is recorded. Ctrl+P prints only this bill. To save a PDF, choose “Save as PDF” in the print window."
+    "logged": "Every print and reprint is recorded. Ctrl+P prints only this bill. To save a PDF, choose “Save as PDF” in the print window.",
+    "cn": "Credit note",
+    "creditNote": "Credit note",
+    "cnWhy": "Why cancel this invoice? (it stays on record; a credit note cancels it)",
+    "cnDone": "Credit note {{number}} made"
   },
   "billing": {
     "period": "Period",
@@ -422,7 +443,13 @@
     "taxCol": "GST",
     "amount": "Amount",
     "none": "No invoices in these dates.",
-    "readOnly": "View-only: you can open and print every invoice."
+    "readOnly": "View-only: you can open and print every invoice.",
+    "tab": {
+      "invoices": "Invoices",
+      "shift": "Cash shift",
+      "companies": "Companies",
+      "leaks": "Leak report"
+    }
   },
   "rooms": {
     "title": "Rooms & rates",
@@ -997,7 +1024,12 @@
     "moved": "Moved to table {{name}}",
     "mergeInto": "Merge another table into {{where}}",
     "nothingToMerge": "No other running tables.",
-    "merged": "{{where}} merged"
+    "merged": "{{where}} merged",
+    "discount": "Discount",
+    "discountSub": "Food value {{amount}}",
+    "removeDiscount": "Remove discount",
+    "discountHint": "Birthday, regular, complaint…",
+    "discountSaved": "Discount saved"
   },
   "kds": {
     "allStations": "All stations",
@@ -1089,5 +1121,115 @@
     "prefix": "Bill prefix",
     "prefixHint": "1–5 letters: bills are PREFIX/26-27/0001.",
     "billPrinter": "Bill printer"
+  },
+  "approval": {
+    "title": "Manager’s approval",
+    "approve": "Approve",
+    "who": "Who approves?",
+    "pin": "Their PIN",
+    "nobody": "No manager with a PIN. The owner sets PINs in Staff & access.",
+    "action": {
+      "folio.reverse": "Undo a charge or payment",
+      "folio.discount": "A discount above the desk’s limit",
+      "folio.transfer": "Move a charge to another room",
+      "pos.discount": "A restaurant discount above the limit",
+      "pos.cancel_sent": "Cancel food the kitchen already has",
+      "document.credit_note": "Cancel an invoice (credit note)",
+      "shift.variance": "Cash short or over at shift close",
+      "pos.reprint": "Reprint a bill"
+    }
+  },
+  "shift": {
+    "openTitle": "Open your cash shift",
+    "openSub": "Count the float in the drawer before the first payment.",
+    "float": "Float (₹)",
+    "open": "Open shift",
+    "opened": "Shift opened",
+    "closeTitle": "Close your shift",
+    "since": "Open since {{time}}",
+    "floatWas": "float {{amount}}",
+    "expected": "Cash expected",
+    "counted": "Cash counted",
+    "difference": "Difference",
+    "needsManager": "More than {{amount}} out: a manager approves the close.",
+    "note": "Note (if the cash is off)",
+    "close": "Close shift",
+    "closedExact": "Shift closed. The cash matches.",
+    "closedVar": "Shift closed: {{amount}} {{dir}}.",
+    "short": "short",
+    "over": "over",
+    "recent": "Closed shifts",
+    "approvedBy": "approved by {{name}}"
+  },
+  "company": {
+    "totalOwed": "Companies owe {{amount}} in total.",
+    "add": "Add company",
+    "none": "No companies yet. Add one to bill stays to its account.",
+    "noGstin": "No GSTIN",
+    "limit": "limit {{amount}}",
+    "since": "owing since {{date}}",
+    "name": "Company name",
+    "contact": "Contact (name, phone)",
+    "creditLimit": "Credit limit (₹)",
+    "creditLimitHint": "0 = no limit",
+    "tds": "TDS it deducts (%)",
+    "tdsHint": "Usually 2% (section 194C) or 10% (194J).",
+    "edit": "Edit",
+    "owes": "Owes {{amount}}",
+    "receive": "Record a payment",
+    "amountReceived": "Amount received (₹)",
+    "tdsDeducted": "TDS deducted (₹)",
+    "tdsSuggest": "Suggested at {{pct}}% of the value before GST.",
+    "reference": "Reference",
+    "record": "Record",
+    "received": "Payment recorded",
+    "entry": "Entry",
+    "balance": "Balance",
+    "kind": {
+      "invoice": "Invoice",
+      "payment": "Payment",
+      "tds": "TDS deducted",
+      "credit_note": "Credit note"
+    }
+  },
+  "leaks": {
+    "sub": "Where money can quietly go missing. Each line says who did it, and who approved.",
+    "times_one": "printed {{count}} more time",
+    "times_other": "printed {{count}} more times",
+    "approvedBy": "approved by {{name}}",
+    "cancelledFood": "Food cancelled after the kitchen had it",
+    "droppedOrders": "Orders dropped",
+    "reversals": "Charges and payments undone",
+    "discounts": "Discounts",
+    "creditNotes": "Invoices cancelled",
+    "reprints": "Bills printed more than once",
+    "cashShortages": "Cash short or over",
+    "emptyRoomsCleaned": "Rooms cleaned while nobody was booked",
+    "why": {
+      "cancelledFood": "Cooked food that never reached a bill.",
+      "droppedOrders": "Orders opened and cancelled.",
+      "reversals": "Each needs a reason.",
+      "discounts": "Above the limit, a manager approved.",
+      "creditNotes": "A credit note cancels an issued invoice.",
+      "reprints": "A second copy can be given to a guest who then isn’t billed.",
+      "cashShortages": "Counted at shift close.",
+      "emptyRoomsCleaned": "A room used without a stay on record looks like this."
+    }
+  },
+  "controls": {
+    "tab": "Controls",
+    "title": "What needs a manager",
+    "sub": "Staff do these alone up to these limits; beyond them, a manager approves with their PIN on the same screen.",
+    "discount": "Discount the desk may give alone (%)",
+    "discountHint": "Of what the discount is on. 0 = every discount needs a manager.",
+    "tolerance": "Cash difference allowed at shift close (₹)",
+    "toleranceHint": "More short or over than this needs a manager.",
+    "kot": "Cancelling food the kitchen already has needs a manager",
+    "kotHint": "Recommended: cooked food that is cancelled is the most common leak.",
+    "always": "Always: undoing a charge or payment, moving a charge to another room, and credit notes.",
+    "recent": "Approvals given lately",
+    "none": "None yet.",
+    "by": "{{asked}} asked, {{approved}} approved",
+    "toleranceNow": "Cash tolerance now: {{amount}}."
   }
 }
