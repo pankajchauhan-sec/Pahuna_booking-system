@@ -21,7 +21,7 @@ export interface SyncOptions {
 export interface SyncResult { sent: number; batches: number; ackedTo: number; upToDate: boolean }
 
 const tables = Object.keys(REPLICATED);
-const keyCol = (t: string) => (t === 'property_setting' ? 'property_id' : 'id');
+const keyCol = (t: string) => (t === 'property_setting' ? 'property_id' : t === 'day_kpi' ? 'business_date' : 'id');
 
 /** The first sync after install or upgrade: every existing row is "changed" once. */
 async function ensureStarted(c: pg.Client, propertyId: string): Promise<void> {

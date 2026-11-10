@@ -4,6 +4,30 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S7: night audit, owner dashboard, day-end summary, Tally)
+- 2026-11-08: **The night audit runs by itself.** Once the business day is over (4 am by default, D-49), each property's day is closed:
+  - the night's room charge is posted for every guest in house, once (the database refuses a second);
+  - guests who never came are marked no-show when nothing was paid; those with an advance are listed for the desk to decide (D-52);
+  - the day's numbers are kept: rooms sold, occupancy, ADR, RevPAR, room / food / other revenue, money collected by mode, arrivals, departures, no-shows.
+
+  An offline PC that was switched off closes the missed days in order when it starts (D-61). "Close the day now" in the owner summary does it on demand.
+- 2026-11-08: **Owner summary → Last 30 days**:
+  - occupancy (a line) and revenue (rooms and food, stacked), each with a hover readout, and ADR, RevPAR and total revenue;
+  - "Show as a table" lists the same days;
+  - the charts use a palette checked for colour-blind readers in light and dark mode.
+
+  For offline hotels the daily numbers come through the sync, so the owner's phone shows them too.
+- 2026-11-08: **The day-end summary to the owner** (Admin → Controls → Night audit and the day-end summary: up to 5 WhatsApp numbers and 5 emails, English or Hindi):
+  - queued at the night audit, sent when there is internet;
+  - WhatsApp through Meta's Cloud API once Cynatech's account is set up (D-05), email through SMTP;
+  - a channel that isn't set up says so, and "Share yesterday on WhatsApp" opens WhatsApp with the text ready.
+- 2026-11-08: **Tally Prime export** (Billing → Tally, owner and manager):
+  - every invoice and credit note for any dates, as Sales / Credit Note vouchers with rooms, food and other sales and CGST / SGST / IGST on their own ledgers, plus round off;
+  - companies on credit post to their own party ledger, walk-ins to "Cash Sales";
+  - the ledger names are set once to match the client's Tally company;
+  - a voucher that doesn't balance is never exported.
+- 2026-11-08: Migration 0015. New settings `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE`, `SMTP_URL`, `SMTP_FROM` (runbook). Demo hotels get 30 days of sample numbers (marked "demo data").
+
 ### Added (S6: controls and the advanced folio)
 - 2026-11-08: **A manager's PIN, on the same screen.** Some actions need a manager:
   - undoing a charge or payment;

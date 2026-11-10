@@ -91,7 +91,7 @@ npx pnpm@10.34.9 -r test
 - `packages/db`: row-level security, people rules and the audit chain, on a throwaway PostgreSQL 16 (it starts in a temp folder and is deleted afterwards).
 - `apps/api`: end-to-end HTTP tests (sign-in, roles, plans, staff, PIN switch, trial view-only) against a throwaway PostgreSQL.
 
-## 4. API at a glance (S0–S6)
+## 4. API at a glance (S0–S7)
 
 All errors are `{ code, message }`. `code` is stable for the UI, and `message` is meant to be shown to people. Every write must send the header `x-pahuna: 1` (CSRF protection).
 
@@ -144,6 +144,9 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `GET /companies`, `POST /companies[/:id]`, `GET /companies/:id`, `POST /companies/:id/payments` | billing roles | city ledger; `{ amountPaise, tdsPaise, mode, reference }` |
 | `GET /reports/leaks?from&to` | owner, manager | the leak report |
 | `GET /admin/controls`, `POST /admin/controls` | owner | `{ discountPctDesk, cashTolerancePaise, kotCancelApproval }` |
+| `GET /audit`, `POST /audit/run`, `GET /owner/trends?days` | owner, manager | night-audit status; close due days now; the last N days' numbers |
+| `GET /admin/summary`, `POST /admin/summary` | owner | `{ auditHour, enabled, phones, emails, lang }` and which channels are set up |
+| `GET /admin/tally`, `POST /admin/tally`, `GET /exports/tally?from&to` | owner, manager | ledger names; the Tally Prime XML |
 | `GET /hub/jobs`, `POST /hub/jobs/:id/done` | the paired Hub (`Authorization: Bearer`) | print jobs for "hub" printers |
 | `POST /sync/push` | the activated offline PC | `{ batch, signature }` signed with the PC's device key → `{ ackedTo }`; replays are harmless |
 | `GET /owner/today` | owner, manager | the owner's day; for an activated offline hotel on the cloud: the synced copy with `asOf` and `stale` |
@@ -164,6 +167,13 @@ Status codes: 401 signed out · 402 view-only (trial ended or account paused) ·
 | `pahuna-local update E:\` | install an update from a USB drive; refuses anything not signed by Cynatech or not newer |
 
 Cynatech's console: http://admin.localhost:5173 in development (`ops@cynatech.in`, the demo password, and the code from `node apps/api/scripts/console-code.mjs`). In production, make accounts with `DATABASE_OWNER_URL=… pnpm --filter @pahuna/db platform add <email> <name>`.
+
+## 4d. Night audit and the day-end summary (S7)
+
+- The audit runs in the API process, checked every hour (first check 5 minutes after start); nothing to schedule. Each property closes its day after its audit hour.
+- WhatsApp: `WHATSAPP_TOKEN` (a permanent system-user token), `WHATSAPP_PHONE_ID` (the sender number's id), and `WHATSAPP_TEMPLATE` (an approved template with one body parameter, D-68).
+- Email: `SMTP_URL=smtps://user:password@smtp.example.com:465` and `SMTP_FROM="Pahuna <noreply@cynatech.in>"`. Plain `smtp://` is only for a relay on the same network.
+- On the offline PC these come from the same settings. Without internet, messages stay queued.
 
 ## 4c. Restaurant printers (S5)
 
