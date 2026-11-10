@@ -1,0 +1,11 @@
+{
+  "name": "@pahuna/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pahuna for Android and iOS: a Capacitor shell that connects to the hotel's own Pahuna (offline PC or cloud). See README.md.",
+  "scripts": {
+    "android": "npx @capacitor/cli@7.4.3 add android",
+    "ios": "npx @capacitor/cli@7.4.3 add ios",
+    "sync": "npx @capacitor/cli@7.4.3 sync"
+  }
+}

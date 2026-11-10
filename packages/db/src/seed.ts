@@ -4,10 +4,18 @@ import { formatKey, generateKey, keyBody, trialEnd } from '@pahuna/domain';
 import { createHash, randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { seedBookings, seedHousekeeping } from './seed-bookings.js';
+import { DEMO_PLATFORM } from './demo.js';
 import { seedFrontDesk } from './seed-desk.js';
 
 export const DEMO_PASSWORD = 'Pahuna@2026';
+export { DEMO_PLATFORM };
 export const ARGON2 = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const; // OWASP argon2id baseline
+
+
+async function seedPlatform(c: pg.Client): Promise<void> {
+  await c.query(`INSERT INTO platform_user (email, name, password_hash, totp_secret) VALUES ($1, $2, $3, $4) ON CONFLICT (email) DO NOTHING`,
+    [DEMO_PLATFORM.email, DEMO_PLATFORM.name, await hash(DEMO_PASSWORD, ARGON2), DEMO_PLATFORM.totpSecret]);
+}
 
 export interface SeedResult { properties: Record<string, string>; activationKeys: Record<string, string> }
 
@@ -20,6 +28,7 @@ export async function seedDemo(ownerUrl: string, now = new Date()): Promise<Seed
       await seedFrontDesk(c, now);
       await seedBookings(c, now);
       await seedHousekeeping(c, now);
+      await seedPlatform(c);
       return { properties: Object.fromEntries(already.rows.map(r => [r.slug, r.id])), activationKeys: {} };
     }
     await c.query('BEGIN');
@@ -65,6 +74,7 @@ export async function seedDemo(ownerUrl: string, now = new Date()): Promise<Seed
     await seedFrontDesk(c, now);
     await seedBookings(c, now);
     await seedHousekeeping(c, now);
+    await seedPlatform(c);
     return { properties: ids, activationKeys: keys };
   } catch (e) { await c.query('ROLLBACK'); throw e; } finally { await c.end(); }
 }

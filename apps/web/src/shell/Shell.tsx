@@ -24,7 +24,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const [open, setOpen] = useState(false), [switching, setSwitching] = useState(false), [theme, setTheme] = useState(currentTheme());
   const qc = useQueryClient(), nav = useNavigate(), toast = useToast(), loc = useLocation();
   const items = navFor(me), here = areaOfPath(loc.pathname), live = useLive();
-  const lang = i18n.language as 'en' | 'hi', local = me.property.mode === 'local';
+  const lang = i18n.language as 'en' | 'hi', local = me.property.mode === 'local' && !me.cloudCopy;
   const title = here ? t(`nav.${here.area}`) : '';
 
   const signOut = async () => {

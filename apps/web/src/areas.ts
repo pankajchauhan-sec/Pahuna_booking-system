@@ -16,15 +16,18 @@ export const AREAS: AreaInfo[] = [
   { area: 'staffapp', path: '/my-work', icon: 'phone', group: 'hotel' },
   { area: 'pos', path: '/pos', icon: 'utensils', group: 'restaurant' },
   { area: 'kds', path: '/kds', icon: 'chef', group: 'restaurant' },
-  { area: 'billing', path: '/billing', icon: 'chart', group: 'money' },
+  { area: 'billing', path: '/billing', icon: 'receipt', group: 'money' },
+  { area: 'owner', path: '/owner', icon: 'chart', group: 'money' },
   { area: 'admin', path: '/admin/staff', icon: 'gear', group: 'settings' },
 ];
 
 export type NavItem = AreaInfo & { state: 'open' | 'locked'; module?: Module };
 
-export function navFor(me: Pick<Me, 'areas' | 'user'>): NavItem[] {
+export function navFor(me: Pick<Me, 'areas' | 'user'> & { cloudCopy?: boolean }): NavItem[] {
   return AREAS.flatMap((a): NavItem[] => {
     if (me.areas.includes(a.area)) return [{ ...a, state: 'open' }];
+    // The cloud's view of a hotel on the offline edition: the rest is on the hotel's PC, not missing from the plan.
+    if (me.cloudCopy) return [];
     const module = AREA_MODULE[a.area];
     // In this person's role, but the property's plan doesn't have the module: show it with a lock (design: "ask Cynatech").
     if (module && a.area !== 'staffapp' && roleCanOpen(me.user.role, a.area)) return [{ ...a, state: 'locked', module }];

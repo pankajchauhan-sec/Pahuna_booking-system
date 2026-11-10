@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pahuna</title>
+<!--
+  The Pahuna app for Android and iOS (Capacitor). It holds no hotel data of its own: it finds the hotel's Pahuna
+  (the offline PC on the hotel Wi-Fi, or <hotel>.cynatech.in) and opens it. The easiest way is the pairing QR the
+  owner shows in Staff & access → Pair phone: it carries the address and signs the person in at once.
+  The address is remembered; next time the app opens the hotel straight away.
+-->
+<style>
+  :root { --bg: #0E1030; --card: #fff; --ink: #14162E; --muted: #5F6480; --brand: #5046E4; --line: #E3E5F0; --red: #B3261E; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink);
+    background: radial-gradient(600px 400px at 0% 0%, rgba(80, 70, 228, .35), transparent 60%), var(--bg); display: grid; place-items: center; padding: 16px; }
+  .card { width: 100%; max-width: 380px; background: var(--card); border-radius: 20px; padding: 24px; box-shadow: 0 20px 60px rgba(0, 0, 0, .3); }
+  h1 { margin: 0 0 4px; font-size: 22px; } p { margin: 0 0 16px; color: var(--muted); }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 16px 0 6px; }
+  input { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; font-size: 16px; }
+  button { width: 100%; min-height: 52px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 700; margin-top: 12px; cursor: pointer; }
+  .primary { background: linear-gradient(135deg, #5046E4, #7C3AED 55%, #0891B2); color: #fff; }
+  .secondary { background: #F1F2F8; color: var(--ink); }
+  .err { color: var(--red); font-size: 14px; margin-top: 10px; min-height: 20px; }
+  video { width: 100%; border-radius: 12px; background: #000; margin-top: 12px; display: none; }
+  .mark { width: 44px; height: 44px; border-radius: 12px; background: #E9E6FF; color: #3B32B8; display: grid; place-items: center; font-weight: 800; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="mark">P</div>
+  <h1 data-i18n="title">Connect to your hotel</h1>
+  <p data-i18n="sub">Scan the pairing QR the owner shows you, or type the hotel's Pahuna address.</p>
+  <button class="primary" id="scan" data-i18n="scan">Scan pairing QR</button>
+  <video id="cam" playsinline muted></video>
+  <label for="addr" data-i18n="addr">Hotel address</label>
+  <input id="addr" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="192.168.1.20:8080  or  pineridge.cynatech.in">
+  <button class="secondary" id="go" data-i18n="open">Open</button>
+  <div class="err" id="err" role="alert"></div>
+</main>
+<script>
+  const T = {
+    en: { title: 'Connect to your hotel', sub: "Scan the pairing QR the owner shows you, or type the hotel's Pahuna address.", scan: 'Scan pairing QR', addr: 'Hotel address', open: 'Open',
+      noHotel: 'No Pahuna at this address. Check the address, and that this phone is on the hotel Wi-Fi.', noCam: 'This phone cannot scan here. Type the address instead.', checking: 'Checking…' },
+    hi: { title: 'अपने होटल से जुड़ें', sub: 'मालिक का दिखाया पेयरिंग QR स्कैन करें, या होटल का Pahuna पता लिखें।', scan: 'पेयरिंग QR स्कैन करें', addr: 'होटल का पता', open: 'खोलें',
+      noHotel: 'इस पते पर Pahuna नहीं मिला। पता देखें, और फ़ोन होटल के Wi-Fi पर हो।', noCam: 'यह फ़ोन यहाँ स्कैन नहीं कर सकता। पता लिखें।', checking: 'जाँच रहे हैं…' },
+  };
+  const lang = (localStorage.getItem('pahuna-lang') || navigator.language || 'en').startsWith('hi') ? 'hi' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = T[lang][el.dataset.i18n]; });
+  const $ = id => document.getElementById(id), err = m => { $('err').textContent = m || ''; };
+
+  /** "192.168.1.20:8080" → http (LAN, the offline PC); a domain → https. Only http(s) addresses are accepted. */
+  function normalise(input) {
+    const s = input.trim();
+    if (!s) return null;
+    try {
+      const u = new URL(/^https?:\/\//i.test(s) ? s : (/^(\d{1,3}\.){3}\d{1,3}(:\d+)?/.test(s) || /^localhost/.test(s) ? `http://${s}` : `https://${s}`));
+      return u.protocol === 'http:' || u.protocol === 'https:' ? u : null;
+    } catch { return null; }
+  }
+  /** Is there a Pahuna hotel at this address? (/api/auth/site is public: name and city only.) */
+  async function check(origin) {
+    const r = await fetch(`${origin}/api/auth/site`, { signal: AbortSignal.timeout(6000) });
+    if (!r.ok) throw new Error('no');
+    const site = await r.json();
+    if (!site || !site.name) throw new Error('no');
+    return site;
+  }
+  async function open(url) {
+    err(T[lang].checking);
+    try {
+      await check(url.origin);
+      localStorage.setItem('pahuna-server', url.origin);
+      location.href = url.pathname === '/pair' ? url.href : `${url.origin}/`;
+    } catch { err(T[lang].noHotel); }
+  }
+
+  $('go').onclick = () => { const u = normalise($('addr').value); u ? open(u) : err(T[lang].noHotel); };
+  $('addr').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
+
+  // The pairing QR is a link like http://192.168.1.20:8080/pair#<one-time code>.
+  $('scan').onclick = async () => {
+    if (!('BarcodeDetector' in window) || !navigator.mediaDevices) { err(T[lang].noCam); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      const v = $('cam'); v.srcObject = stream; v.style.display = 'block'; await v.play();
+      const det = new BarcodeDetector({ formats: ['qr_code'] });
+      const timer = setInterval(async () => {
+        const codes = await det.detect(v).catch(() => []);
+        const u = codes[0] && normalise(codes[0].rawValue);
+        if (u) { clearInterval(timer); stream.getTracks().forEach(t => t.stop()); v.style.display = 'none'; open(u); }
+      }, 300);
+    } catch { err(T[lang].noCam); }
+  };
+
+  // Next time: straight to the remembered hotel, if it answers.
+  const saved = localStorage.getItem('pahuna-server');
+  if (saved && !location.hash.includes('change')) check(saved).then(() => { location.href = `${saved}/`; }, () => { $('addr').value = saved.replace(/^https?:\/\//, ''); });
+</script>
+</body>
+</html>

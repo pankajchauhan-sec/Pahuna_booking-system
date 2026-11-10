@@ -7,6 +7,9 @@
  *   pahuna-local renew                                 renew the licence now (also automatic whenever online)
  *   pahuna-local restore <file.json.gz>                into a fresh install only
  *   pahuna-local verify                                check the installed program files against Cynatech's signed list
+ *   pahuna-local sync                                  send the hotel's changes to the cloud now (also automatic)
+ *   pahuna-local backup-copy <folder> | off            also copy every nightly backup to a second disk / USB drive
+ *   pahuna-local update <drive or folder>              install an update from a USB drive (signed by Cynatech)
  *   pahuna-local make-keys <private-key-path>          Cynatech only: create a signing key pair (licence or release)
  */
 import { startEmbedded } from '@pahuna/db/embedded';
@@ -17,12 +20,14 @@ import { fileURLToPath } from 'node:url';
 import { activate } from './activate.js';
 import { backup, newestBackup, restore } from './backup.js';
 import { OfflineError } from './errors.js';
-import { defaultHome, loadSettings, paths, withUsableDbPort } from './home.js';
+import { defaultHome, loadSettings, paths, saveSettings, withUsableDbPort } from './home.js';
 import { checkInstall, isPackaged, RELEASE_PUBLIC_KEY, type InstallCheck } from './integrity.js';
 import { checkLicence, deviceFingerprint, publicKey } from './licence.js';
 import { renew } from './renew.js';
 import { addReport } from './reports.js';
 import { startLocalServer } from './server.js';
+import { syncNow, syncStatus } from './sync.js';
+import { checkUpdate, runInstaller } from './update.js';
 
 const [cmd, arg] = process.argv.slice(2);
 const home = defaultHome();
@@ -66,7 +71,7 @@ async function main(): Promise<void> {
     }
     case 'start': {
       const web = await webRoot();
-      const s = await startLocalServer({ home, publicKeyPem: publicKey(), ...(web ? { webRoot: web } : {}) });
+      const s = await startLocalServer({ home, publicKeyPem: publicKey(), ...(web ? { webRoot: web } : {}), appVersion: install?.ok ? install.version : 'dev' });
       console.log(`${s.licence.name} is running at ${s.url} (licence: ${s.licenceState.state}). Phones on this Wi-Fi use this PC's IP address. Ctrl+C stops it.`);
       if (s.access.mode === 'read_only' && s.access.reason === 'clock_behind') console.warn("WARNING: this PC's date and time are set in the past. Pahuna is view-only until the clock is corrected.");
       else if (s.access.mode === 'read_only' && s.access.reason === 'clock_ahead') console.warn("WARNING: this PC's date and time are ahead of the real time. Pahuna is view-only until the clock is corrected.");
@@ -88,8 +93,31 @@ async function main(): Promise<void> {
       break;
     }
     case 'status': {
-      const chk = checkLicence(paths(home).licence, publicKey(), deviceFingerprint()), last = newestBackup(paths(home).backups);
-      console.log({ home, licence: chk.ok ? { property: chk.payload.name, ...chk.state, expiresAt: chk.payload.expiresAt } : chk.reason, lastBackup: last?.at.toISOString() ?? 'never' });
+      const chk = checkLicence(paths(home).licence, publicKey(), deviceFingerprint()), last = newestBackup(paths(home).backups), st = loadSettings(home);
+      const sync = await withDb(url => syncStatus(url)).catch(() => null);
+      console.log({ home, licence: chk.ok ? { property: chk.payload.name, ...chk.state, expiresAt: chk.payload.expiresAt } : chk.reason, lastBackup: last?.at.toISOString() ?? 'never',
+        backupCopy: st.backupCopyDir ? { folder: st.backupCopyDir, last: st.backupCopiedAt ?? 'not yet' } : 'off (pahuna-local backup-copy <folder>)',
+        sync: sync ? { lastSynced: sync.pushedAt?.toISOString() ?? 'never', waiting: sync.waiting, lastError: sync.lastError } : 'unknown' });
+      break;
+    }
+    case 'sync': {
+      const r = await withDb(url => syncNow({ ownerUrl: url, home, fingerprint: deviceFingerprint(), meta: { appVersion: install?.ok ? install.version : 'dev',
+        backupAt: newestBackup(paths(home).backups)?.at.toISOString() ?? null, backupCopyAt: loadSettings(home).backupCopiedAt ?? null } }));
+      console.log(`Synced: ${r.sent} rows in ${r.batches} batch(es). The cloud is up to date.`);
+      break;
+    }
+    case 'backup-copy': {
+      if (!arg) throw new OfflineError('usage', 'Usage: pahuna-local backup-copy <folder on another disk or a USB drive> | off');
+      if (arg === 'off') { saveSettings(home, { backupCopyDir: undefined }); console.log('Second backup copy turned off.'); break; }
+      saveSettings(home, { backupCopyDir: arg });
+      console.log(`Every nightly backup will also be copied to ${arg}, with the key for guest IDs. Keep that drive safe.`);
+      break;
+    }
+    case 'update': {
+      if (!arg) throw new OfflineError('usage', 'Usage: pahuna-local update <USB drive or folder, e.g. E:\\>');
+      const u = await checkUpdate(arg, RELEASE_PUBLIC_KEY, install?.ok ? install.version : '0.0.0');
+      console.log(`Installing Pahuna ${u.version}. Pahuna stops for a minute and starts again by itself; the hotel's data is kept.`);
+      runInstaller(u.installer);
       break;
     }
     case 'verify': {
@@ -108,7 +136,7 @@ async function main(): Promise<void> {
         + '  release key: ONLY on the build PC. Packaging signs the list of program files with it (PAHUNA_RELEASE_KEY_FILE).');
       break;
     }
-    default: console.log('Commands: activate <key> | start | renew | backup | restore <file> | status | verify | make-keys <path>');
+    default: console.log('Commands: activate <key> | start | renew | sync | backup | backup-copy <folder>|off | restore <file> | status | verify | update <drive> | make-keys <path>');
   }
 }
 

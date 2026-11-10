@@ -24,6 +24,8 @@ import { PrivacyController } from './guests/privacy.controller.js';
 import { RegistersController } from './guests/registers.controller.js';
 import { RetentionJob } from './guests/retention.job.js';
 import { Vault } from './guests/vault.js';
+import { OwnerController, SyncController } from './sync.controller.js';
+import { PlatformController } from './platform/platform.controller.js';
 import { rewriteForWeb, serveWeb } from './web.js';
 
 @Module({})
@@ -32,7 +34,7 @@ class AppModule {
     return {
       module: AppModule,
       controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController, HkController, MyWorkController, LiveController,
-        GuestsController, RegistersController, PrivacyController],
+        GuestsController, RegistersController, PrivacyController, SyncController, OwnerController, PlatformController],
       providers: [
         { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions, LiveHub, Vault, RetentionJob,
         { provide: APP_GUARD, useClass: AccessGuard }, // deny by default: every route goes through it

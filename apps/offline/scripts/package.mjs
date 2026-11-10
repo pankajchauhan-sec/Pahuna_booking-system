@@ -25,6 +25,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signManifest } from '../dist/integrity.js';
+import { signUpdate } from '../dist/update.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), app = join(here, '..');
 const out = join(app, 'release'), dir = join(out, 'Pahuna'), work = join(app, 'build', 'package');
@@ -110,6 +111,10 @@ const iscc = [process.env.ISCC, 'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe
 if (iscc) {
   execFileSync(iscc, [`/DVersion=${version}`, `/DSource=${dir}`, `/O${out}`, join(app, 'installer', 'pahuna.iss')], { stdio: 'inherit' });
   codeSign(join(out, `Pahuna-Setup-${version}.exe`));
+  // 6. The USB update: the same installer plus a signed description (pahuna-local update E:\ checks it before running).
+  const update = await signUpdate(join(out, `Pahuna-Setup-${version}.exe`), version, releaseKey);
+  writeFileSync(join(out, 'pahuna-update.json'), JSON.stringify(update, null, 1));
+  console.log(`USB update: copy Pahuna-Setup-${version}.exe and pahuna-update.json to the root of a USB drive.`);
 } else console.log('Inno Setup not found, so no Setup.exe this time (https://jrsoftware.org/isinfo.php, or set ISCC).');
 if (!process.env.PAHUNA_SIGN_PFX) console.log('Not code-signed (D-32): Windows will say "unknown publisher".');
 
