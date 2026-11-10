@@ -191,7 +191,7 @@ describe('rooms', () => {
     expect(t.sold).toBe(inHouse.n);
     expect(days.rows[0]).toMatchObject({ state: 'closed' }); // seeded closed days
     const sold = sumOf(days, 'sold'), avail = sumOf(days, 'available'), rev = sumOf(days, 'revenue');
-    expect(days.totals).toMatchObject({ sold, available: avail, revenue: rev, occupancy: Math.round((sold / avail) * 1000) / 10, adr: Math.round(rev / sold) });
+    expect(days.totals).toMatchObject({ sold, available: avail, revenue: rev, occupancy: Math.round((sold / avail) * 1000) / 10, adr: Math.round(rev / sold / 100) * 100, revpar: Math.round(rev / avail / 100) * 100 }); // averages to the whole rupee
     const types = tbl(r, 'by_type');
     expect(types.rows.map(x => x.type)).toEqual(['Standard', 'Deluxe', 'Premium valley view', 'Suite']);
     expect(types.totals!.rooms).toBe(22);

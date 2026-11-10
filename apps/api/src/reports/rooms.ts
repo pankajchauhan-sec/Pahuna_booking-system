@@ -8,6 +8,9 @@ import { inHouseStays, linesOf, propertyOf, supplierOf } from '../desk/data.js';
 import { billing } from '../desk/desk.controller.js';
 import { bizDay, cols, inRange, iso, num, rows, table, type Ctx } from './kit.js';
 
+/** ADR and RevPAR are averages: shown to the whole rupee, like the owner summary. */
+const rupee = (paise: number | null) => (paise == null ? paise : Math.round(paise / 100) * 100);
+
 const ROOM_CODES = sql`('ROOM', 'ROOM_CP', 'ROOM_MAP')`;
 /** What the guest has paid on a folio (net of refunds and undone payments). */
 const PAID = sql`(select coalesce(sum(case l.kind when 'payment' then l.amount_paise when 'refund' then -l.amount_paise
@@ -37,7 +40,7 @@ export async function occupancy(c: Ctx): Promise<ReportTable[]> {
     const total = closed ? num(d.rooms_total) : num(d.live_rooms), ooo = closed ? num(d.rooms_ooo) : num(d.live_ooo), sold = closed ? num(d.rooms_sold) : num(d.live_sold);
     const revenue = closed ? num(d.room_revenue) : num(d.live_posted) + num(d.live_pending);
     const k = kpiRates({ roomsTotal: total, roomsOoo: ooo, roomsSold: sold, roomRevenue: revenue });
-    return { date: d.date as string, state: closed ? 'closed' : 'open', available: Math.max(0, total - ooo), ooo, sold, occupancy: k.occupancyPct, revenue, adr: k.adrPaise, revpar: k.revparPaise };
+    return { date: d.date as string, state: closed ? 'closed' : 'open', available: Math.max(0, total - ooo), ooo, sold, occupancy: k.occupancyPct, revenue, adr: rupee(k.adrPaise), revpar: rupee(k.revparPaise) };
   });
   const avail = byDay.reduce((a, d) => a + d.available, 0), sold = byDay.reduce((a, d) => a + d.sold, 0), rev = byDay.reduce((a, d) => a + d.revenue, 0);
   const types = await rows(c.tx, sql`select rt.name_en, rt.name_hi, (select count(*) from room r where r.room_type_id = rt.id and r.active)::int as rooms,
@@ -48,14 +51,14 @@ export async function occupancy(c: Ctx): Promise<ReportTable[]> {
   const span = c.from > to ? 0 : daysBetween(c.from, to) + 1, typeRev = types.reduce((a, t) => a + num(t.revenue), 0);
   const byType = types.map(t => {
     const available = num(t.rooms) * span, nights = num(t.nights), revenue = num(t.revenue);
-    return { type: (c.q.lang === 'hi' && t.name_hi) ? t.name_hi as string : t.name_en as string, rooms: num(t.rooms), available, nights, occupancy: pct(nights, available), revenue, adr: per(revenue, nights), revpar: per(revenue, available), share: pct(revenue, typeRev) };
+    return { type: (c.q.lang === 'hi' && t.name_hi) ? t.name_hi as string : t.name_en as string, rooms: num(t.rooms), available, nights, occupancy: pct(nights, available), revenue, adr: rupee(per(revenue, nights)), revpar: rupee(per(revenue, available)), share: pct(revenue, typeRev) };
   });
   const tAvail = byType.reduce((a, t) => a + t.available, 0), tNights = byType.reduce((a, t) => a + t.nights, 0);
   return [
     table('by_day', cols('date:date state:enum available:int ooo:int sold:int occupancy:pct revenue:money adr:money revpar:money'), byDay,
-      { totals: { state: null, occupancy: pct(sold, avail), adr: per(rev, sold), revpar: per(rev, avail) } }),
+      { totals: { state: null, occupancy: pct(sold, avail), adr: rupee(per(rev, sold)), revpar: rupee(per(rev, avail)) } }),
     table('by_type', cols('type:text rooms:int available:int nights:int occupancy:pct revenue:money adr:money revpar:money share:pct'), byType,
-      { totals: { occupancy: pct(tNights, tAvail), adr: per(typeRev, tNights), revpar: per(typeRev, tAvail), share: byType.length ? 100 : 0 }, note: 'type_posted_nights' }),
+      { totals: { occupancy: pct(tNights, tAvail), adr: rupee(per(typeRev, tNights)), revpar: rupee(per(typeRev, tAvail)), share: byType.length ? 100 : 0 }, note: 'type_posted_nights' }),
   ];
 }
 
