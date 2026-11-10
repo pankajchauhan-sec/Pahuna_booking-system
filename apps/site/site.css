@@ -251,7 +251,7 @@ details p{margin:0 0 18px;color:var(--muted)}
 .foot p{margin:0;font-size:14px}
 .foot a{color:#C9C6F5}
 .foot-in > a{margin-left:auto;font-size:14px}
-.foot-contact{white-space:nowrap}
+.foot-contact a{white-space:nowrap}
 .direct{margin:14px 0 0;font-size:15px}
 .direct a{font-weight:700;white-space:nowrap}
 .sec.dark .direct a{color:#FFC567}

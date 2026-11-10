@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Changed (product site)
 - 2026-11-11: Cynatech's sales number **+91 94111 34142** (call or WhatsApp) on pahuna.cynatech.in: beside "Cynatech will call you", in the thank-you message after an enquiry, and in the footer (D-39).
+- 2026-11-11: Email **support@cynatech.in** beside the number in the enquiry section and the footer.
 
 ### Added (S2, part 3: live updates)
 - 2026-11-08: **Every screen updates on its own, in under a second.** Examples:
