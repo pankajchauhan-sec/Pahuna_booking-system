@@ -338,7 +338,8 @@
       "take_back": "Photo: back",
       "optional": "Optional. Encrypted, erased after the retention period.",
       "failed": "The ID photo did not upload"
-    }
+    },
+    "consentTextAll": "Everyone in the room agrees to their details being kept for the guest and police registers (the law requires it). A parent or guardian agrees for a child."
   },
   "folio": {
     "title": "Folio",
@@ -819,7 +820,8 @@
     "photoLogged": "This view is logged.",
     "photoGone": "This photo is no longer available.",
     "staysCount_one": "{{count}} stay",
-    "staysCount_other": "{{count}} stays"
+    "staysCount_other": "{{count}} stays",
+    "withGuest": "with {{name}}"
   },
   "privacy": {
     "title": "Data & privacy",
@@ -1042,7 +1044,38 @@
     "discountSub": "Food value {{amount}}",
     "removeDiscount": "Remove discount",
     "discountHint": "Birthday, regular, complaint…",
-    "discountSaved": "Discount saved"
+    "discountSaved": "Discount saved",
+    "sc": {
+      "line": "Service charge {{pct}}%",
+      "remove": "Remove",
+      "removed": "Service charge removed",
+      "restored": "Service charge added back",
+      "removedLine": "Service charge removed at the guest's request",
+      "addBack": "Add back",
+      "removedRebilled": "Bill cancelled by credit note {{cn}}; new bill {{number}} without service charge",
+      "optional": "optional · removed if the guest asks"
+    },
+    "refund": {
+      "btn": "Refund",
+      "title": "Refund items",
+      "sub": "A manager approves. A credit note records it.",
+      "items": "What goes back",
+      "all": "Everything",
+      "already": "{{count}} refunded",
+      "how": "Money back by",
+      "why": "e.g. dish was cold, guest left",
+      "go": "Refund",
+      "value": "Items worth {{amount}}, with their GST and service charge",
+      "toast": "Refunded {{amount}} · credit note {{number}}",
+      "done": "Refund {{number}} · {{mode}}"
+    },
+    "bills": {
+      "btn": "Today's bills",
+      "title": "Today's bills",
+      "sub": "Reprint, email or refund a bill after the table has gone.",
+      "none": "No bills yet today.",
+      "refunded": "Refunded {{amount}}"
+    }
   },
   "kds": {
     "allStations": "All stations",
@@ -1137,7 +1170,13 @@
     "noStations": "No kitchen stations yet. Add one for each place that cooks: Main kitchen, Tandoor, Bar…",
     "newStation": "New station",
     "newStationHint": "Main kitchen",
-    "addStation": "Add station"
+    "addStation": "Add station",
+    "sc": {
+      "label": "Service charge (optional)",
+      "off": "Off",
+      "bad": "0 to 10%",
+      "hint": "Off unless you set it. It shows as its own line on every bill, marked optional, with GST like the food. Staff remove it with one tap if the guest asks (consumer guidelines: it can never be compulsory)."
+    }
   },
   "approval": {
     "title": "Manager’s approval",
@@ -1153,7 +1192,8 @@
       "pos.cancel_sent": "Cancel food the kitchen already has",
       "document.credit_note": "Cancel an invoice (credit note)",
       "shift.variance": "Cash short or over at shift close",
-      "pos.reprint": "Reprint a bill"
+      "pos.reprint": "Reprint a bill",
+      "pos.refund": "Refund a paid restaurant bill"
     }
   },
   "shift": {
@@ -1230,8 +1270,12 @@
       "creditNotes": "A credit note cancels an issued invoice.",
       "reprints": "A second copy can be given to a guest who then isn’t billed.",
       "cashShortages": "Counted at shift close.",
-      "emptyRoomsCleaned": "A room used without a stay on record looks like this."
-    }
+      "emptyRoomsCleaned": "A room used without a stay on record looks like this.",
+      "restaurantRefunds": "Money given back on a paid bill; a manager approved.",
+      "serviceChargeRemoved": "The guest asked; their right, but worth watching."
+    },
+    "restaurantRefunds": "Restaurant refunds",
+    "serviceChargeRemoved": "Service charge removed"
   },
   "controls": {
     "tab": "Controls",
@@ -1299,7 +1343,8 @@
       "sgst": "SGST output",
       "igst": "IGST output",
       "roundOff": "Round off",
-      "cashParty": "Party for walk-in guests"
+      "cashParty": "Party for walk-in guests",
+      "serviceCharge": "Service charge (optional)"
     }
   },
   "summary": {
@@ -1467,7 +1512,9 @@
       "prep_item": "Prep time by item",
       "by_captain": "By captain / waiter",
       "tables": "Table turnover",
-      "log": "Activity"
+      "log": "Activity",
+      "restaurant_refunds": "Restaurant refunds",
+      "service_charge_removed": "Service charge removed"
     },
     "col": {
       "mode": "Mode",
@@ -1589,7 +1636,8 @@
       "action": "Action",
       "entity": "On",
       "details": "Details",
-      "items": "Items"
+      "items": "Items",
+      "serviceCharge": "Service charge"
     },
     "enum": {
       "cash": "Cash",
@@ -1623,7 +1671,10 @@
       "foreign": "Foreign",
       "room": "Posted to room",
       "unpaid": "Billed, not paid yet",
-      "total": "Total"
+      "total": "Total",
+      "refund_cash": "Refund (cash)",
+      "refund_upi": "Refund (UPI)",
+      "refund_card": "Refund (card)"
     },
     "note": {
       "credit_not_cash": "Balances moved to a company’s account at checkout. Not money received; it is collected later from the company.",
@@ -2372,5 +2423,61 @@
     "button": "Download (.zip)",
     "note": "Owner only, once an hour. ID photos, full passport numbers, passwords and PINs are never included.",
     "done": "Your data is downloading"
+  },
+  "send": {
+    "title": "Send",
+    "email": "Email to",
+    "emailHint": "The invoice as it is printed, in the screen's language. It waits if there is no internet.",
+    "emailBtn": "Email invoice",
+    "whatsapp": "Share on WhatsApp",
+    "queued": "Invoice queued for {{to}}",
+    "status": {
+      "queued": "Waiting to send",
+      "sent": "Sent",
+      "failed": "Failed",
+      "not_set_up": "Email not set up"
+    }
+  },
+  "companions": {
+    "title": "Others in the room",
+    "why": "Every adult needs their own ID. Children can come without one; a foreign child needs a passport and Form C.",
+    "none": "Nobody else added yet.",
+    "add": "Add a person",
+    "addTitle": "Add a person",
+    "edit": "Edit person",
+    "sub": "Same ID rules as the main guest",
+    "save": "Save person",
+    "remove": "Remove",
+    "ageGroup": "Adult or child",
+    "adult": "Adult",
+    "child": "Child",
+    "age": "Age",
+    "childAge": "A child is under 18",
+    "adultAge": "An adult is 18 or older",
+    "relation": "Relation to the main guest",
+    "rel": {
+      "spouse": "Spouse",
+      "child": "Child",
+      "parent": "Parent",
+      "sibling": "Brother / sister",
+      "relative": "Relative",
+      "friend": "Friend",
+      "colleague": "Colleague",
+      "other": "Other"
+    },
+    "noId": "No ID (Indian child)",
+    "noIdShort": "no ID",
+    "formCToo": "Foreign: their own Form C",
+    "countGrows": "{{count}} people listed: the head count will be updated to fit.",
+    "main": "Main guest",
+    "formCPending": "Form C to file",
+    "inRoom_one": "In this room · {{count}} person",
+    "inRoom_other": "In this room · {{count}} people",
+    "added": "Person added to the room",
+    "p": {
+      "id": "their ID",
+      "relation": "how they are related"
+    },
+    "years": "{{age}} yrs"
   }
 }

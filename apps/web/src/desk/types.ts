@@ -35,7 +35,11 @@ export interface Folio {
   pending: Omit<Line, 'id' | 'reason' | 'source' | 'createdAt' | 'by' | 'reversed'>[];
   bill: { lines: InvoiceLine[]; totals: TaxResult['totals']; notes: string[]; document: 'tax_invoice' | 'bill_of_supply' };
   checkout: { nights: number; lines: InvoiceLine[]; totals: TaxResult['totals']; paidPaise: number; balancePaise: number };
+  /** D-60: the others in the room. */
+  companions: Companion[];
 }
+export interface Companion { id: string; guestId: string; name: string; nationality: string; ageGroup: 'adult' | 'child'; age: number | null; relation: string;
+  idProof: { type: string; masked: string; verified: boolean } | null; formC: 'pending' | 'submitted' | null }
 
 export interface DocListItem { id: string; docType: 'tax_invoice' | 'bill_of_supply'; number: string; date: LocalDate; recipient: string; gstin: string | null; room: string | null; totalPaise: number; taxPaise: number; issuedBy: string; createdAt: string }
 

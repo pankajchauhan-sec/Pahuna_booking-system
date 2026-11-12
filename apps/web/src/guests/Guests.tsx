@@ -14,7 +14,8 @@ import { Button, errText, Input, Modal, Note, useToast } from '../ui/kit';
 interface GuestRow { id: string; name: string; phone: string | null; city: string; nationality: string; stays: number; lastStay: string | null; inHouse: boolean }
 interface Profile {
   id: string; name: string; phone: string | null; city: string; nationality: string; gender: string | null; birthYear: number | null; careOf: string; address: string; purgedAt: string | null;
-  stays: { id: string; status: string; ref: number; room: string | null; arrival: string; departure: string; comingFrom: string; goingTo: string; purpose: string | null }[];
+  stays: { id: string; status: string; ref: number; room: string | null; arrival: string; departure: string; comingFrom: string; goingTo: string; purpose: string | null; withGuest: string | null }[];
+  email: string | null;
   ids: { id: string; type: string; masked: string; verified: boolean; verifier: string; country: string | null; expires: string | null; hasFullNumber: boolean; at: string;
     images: { id: string; side: string; purgedAt: string | null; purgeReason: string | null }[] }[];
   marketing: boolean;
@@ -77,7 +78,7 @@ function GuestProfile({ id, me, onClose }: { id: string; me: Me; onClose: () => 
 
   const g = q.data;
   return (
-    <Modal wide title={g?.name ?? t('common.loading')} sub={g ? [g.phone, g.city, countryName(g.nationality, lang)].filter(Boolean).join(' · ') : undefined} onClose={onClose}
+    <Modal wide title={g?.name ?? t('common.loading')} sub={g ? [g.phone, g.email, g.city, countryName(g.nationality, lang)].filter(Boolean).join(' · ') : undefined} onClose={onClose}
       footer={<Button onClick={onClose}>{t('common.close')}</Button>}>
       {q.isError && <Note tone="danger">{errText(q.error)}</Note>}
       {g && <div className="flex flex-col gap-5">
@@ -120,6 +121,7 @@ function GuestProfile({ id, me, onClose }: { id: string; me: Me; onClose: () => 
             {g.stays.map(s => (
               <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
                 <b className="num">#{s.ref}</b><span>{fmtDay(s.arrival, lang)} – {fmtDay(s.departure, lang)}</span>{s.room && <span className="text-muted">{t('desk.room', { room: s.room })}</span>}
+                {s.withGuest && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand">{t('guests.withGuest', { name: s.withGuest })}</span>}
                 <span className="text-muted">{[s.comingFrom && `${s.comingFrom} →`, s.goingTo, s.purpose && purposeName(s.purpose, lang)].filter(Boolean).join(' ')}</span>
                 <span className="flex-1" /><span className="text-xs font-semibold text-muted">{t(`guests.status.${s.status}`)}</span>
               </li>

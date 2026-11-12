@@ -42,7 +42,8 @@ export function CountrySelect({ id, value, onChange, lang, describedBy }: { id: 
   );
 }
 
-export function IdCapture({ value, onChange, onFill, today }: { value: IdValue; onChange: (v: IdValue) => void; onFill: (f: IdFill) => void; today: string }) {
+/** `photos`: false where photos can't be uploaded with the ID (others in the room, D-60). */
+export function IdCapture({ value, onChange, onFill, today, photos = true }: { value: IdValue; onChange: (v: IdValue) => void; onFill: (f: IdFill) => void; today: string; photos?: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'en' | 'hi';
   const [raw, setRaw] = useState(''), [bad, setBad] = useState(false);
@@ -146,7 +147,7 @@ export function IdCapture({ value, onChange, onFill, today }: { value: IdValue; 
         </div>
       )}
 
-      {value.type !== 'aadhaar' && (
+      {value.type !== 'aadhaar' && photos && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {(['front', 'back'] as const).map(side => {
             const p = value.photos.find(x => x.side === side);

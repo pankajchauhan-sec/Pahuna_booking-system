@@ -338,7 +338,8 @@
       "take_back": "फ़ोटो: पीछे",
       "optional": "वैकल्पिक। एन्क्रिप्टेड, तय समय के बाद मिटा दी जाती है।",
       "failed": "ID फ़ोटो अपलोड नहीं हुई"
-    }
+    },
+    "consentTextAll": "कमरे में सभी लोग अतिथि और पुलिस रजिस्टर के लिए अपनी जानकारी रखने की सहमति देते हैं (क़ानूनन ज़रूरी)। बच्चे के लिए माता-पिता या अभिभावक सहमति देते हैं।"
   },
   "folio": {
     "title": "फ़ोलियो",
@@ -819,7 +820,8 @@
     "photoLogged": "यह देखना लॉग होता है।",
     "photoGone": "यह फ़ोटो अब उपलब्ध नहीं।",
     "staysCount_one": "{{count}} ठहराव",
-    "staysCount_other": "{{count}} ठहराव"
+    "staysCount_other": "{{count}} ठहराव",
+    "withGuest": "{{name}} के साथ"
   },
   "privacy": {
     "title": "डेटा और गोपनीयता",
@@ -991,7 +993,7 @@
     "foodValue": "खाने की कीमत",
     "gst": "GST",
     "notSent": "अभी नहीं भेजा",
-    "paidBy": "Paid: {{modes}}",
+    "paidBy": "भुगतान: {{modes}}",
     "billThese": "Bill these separately",
     "splitDone": "Separate bill made",
     "sendKot": "KOT भेजें",
@@ -1042,7 +1044,38 @@
     "discountSub": "Food value {{amount}}",
     "removeDiscount": "Remove discount",
     "discountHint": "Birthday, regular, complaint…",
-    "discountSaved": "Discount saved"
+    "discountSaved": "Discount saved",
+    "sc": {
+      "line": "सर्विस चार्ज {{pct}}%",
+      "remove": "हटाएँ",
+      "removed": "सर्विस चार्ज हटा दिया",
+      "restored": "सर्विस चार्ज वापस जोड़ा",
+      "removedLine": "अतिथि के कहने पर सर्विस चार्ज हटाया",
+      "addBack": "वापस जोड़ें",
+      "removedRebilled": "बिल क्रेडिट नोट {{cn}} से रद्द; नया बिल {{number}} बिना सर्विस चार्ज",
+      "optional": "वैकल्पिक · अतिथि कहें तो हटेगा"
+    },
+    "refund": {
+      "btn": "रिफ़ंड",
+      "title": "आइटम का रिफ़ंड",
+      "sub": "मैनेजर मंज़ूरी देंगे। क्रेडिट नोट बनेगा।",
+      "items": "क्या लौटाना है",
+      "all": "सब कुछ",
+      "already": "{{count}} लौटाए जा चुके",
+      "how": "पैसे किस तरह लौटाएँ",
+      "why": "जैसे: खाना ठंडा था, अतिथि चले गए",
+      "go": "रिफ़ंड करें",
+      "value": "{{amount}} के आइटम, उनके GST और सर्विस चार्ज के साथ",
+      "toast": "{{amount}} लौटाए · क्रेडिट नोट {{number}}",
+      "done": "रिफ़ंड {{number}} · {{mode}}"
+    },
+    "bills": {
+      "btn": "आज के बिल",
+      "title": "आज के बिल",
+      "sub": "टेबल खाली होने के बाद भी बिल दोबारा छापें, ईमेल करें या रिफ़ंड करें।",
+      "none": "आज अभी कोई बिल नहीं।",
+      "refunded": "{{amount}} लौटाए"
+    }
   },
   "kds": {
     "allStations": "सभी स्टेशन",
@@ -1137,7 +1170,13 @@
     "noStations": "अभी कोई किचन स्टेशन नहीं। जहाँ-जहाँ खाना बनता है, हर एक के लिए जोड़ें: मेन किचन, तंदूर, बार…",
     "newStation": "नया स्टेशन",
     "newStationHint": "मेन किचन",
-    "addStation": "स्टेशन जोड़ें"
+    "addStation": "स्टेशन जोड़ें",
+    "sc": {
+      "label": "सर्विस चार्ज (वैकल्पिक)",
+      "off": "बंद",
+      "bad": "0 से 10%",
+      "hint": "जब तक आप न लगाएँ, बंद रहता है। हर बिल पर अलग लाइन में, 'वैकल्पिक' लिखा, खाने जैसे GST के साथ। अतिथि कहें तो स्टाफ़ एक टैप में हटा देता है (उपभोक्ता दिशानिर्देश: यह कभी अनिवार्य नहीं हो सकता)।"
+    }
   },
   "approval": {
     "title": "मैनेजर की मंज़ूरी",
@@ -1153,7 +1192,8 @@
       "pos.cancel_sent": "किचन को भेजा खाना रद्द करना",
       "document.credit_note": "बिल रद्द करना (क्रेडिट नोट)",
       "shift.variance": "शिफ़्ट बंद करते समय नकद कम या ज़्यादा",
-      "pos.reprint": "बिल दोबारा छापना"
+      "pos.reprint": "बिल दोबारा छापना",
+      "pos.refund": "भुगतान हो चुके रेस्टोरेंट बिल का रिफ़ंड"
     }
   },
   "shift": {
@@ -1230,8 +1270,12 @@
       "creditNotes": "A credit note cancels an issued invoice.",
       "reprints": "A second copy can be given to a guest who then isn’t billed.",
       "cashShortages": "Counted at shift close.",
-      "emptyRoomsCleaned": "A room used without a stay on record looks like this."
-    }
+      "emptyRoomsCleaned": "A room used without a stay on record looks like this.",
+      "restaurantRefunds": "भुगतान हुए बिल पर पैसे लौटाए; मैनेजर ने मंज़ूरी दी।",
+      "serviceChargeRemoved": "अतिथि ने कहा; उनका अधिकार है, फिर भी नज़र रखें।"
+    },
+    "restaurantRefunds": "रेस्टोरेंट रिफ़ंड",
+    "serviceChargeRemoved": "सर्विस चार्ज हटाया"
   },
   "controls": {
     "tab": "नियंत्रण",
@@ -1299,7 +1343,8 @@
       "sgst": "SGST output",
       "igst": "IGST output",
       "roundOff": "Round off",
-      "cashParty": "Party for walk-in guests"
+      "cashParty": "Party for walk-in guests",
+      "serviceCharge": "सर्विस चार्ज (वैकल्पिक)"
     }
   },
   "summary": {
@@ -1467,7 +1512,9 @@
       "prep_item": "आइटम के हिसाब से बनने का समय",
       "by_captain": "कैप्टन / वेटर के हिसाब से",
       "tables": "टेबल टर्नओवर",
-      "log": "गतिविधि"
+      "log": "गतिविधि",
+      "restaurant_refunds": "रेस्टोरेंट रिफ़ंड",
+      "service_charge_removed": "सर्विस चार्ज हटाया"
     },
     "col": {
       "mode": "मोड",
@@ -1589,7 +1636,8 @@
       "action": "काम",
       "entity": "किस पर",
       "details": "विवरण",
-      "items": "आइटम"
+      "items": "आइटम",
+      "serviceCharge": "सर्विस चार्ज"
     },
     "enum": {
       "cash": "नकद",
@@ -1623,7 +1671,10 @@
       "foreign": "विदेशी",
       "room": "कमरे के बिल में",
       "unpaid": "बिल बना, भुगतान बाक़ी",
-      "total": "कुल"
+      "total": "कुल",
+      "refund_cash": "रिफ़ंड (नकद)",
+      "refund_upi": "रिफ़ंड (UPI)",
+      "refund_card": "रिफ़ंड (कार्ड)"
     },
     "note": {
       "credit_not_cash": "चेकआउट पर कंपनी के खाते में डाला बकाया। यह आया पैसा नहीं; कंपनी से बाद में मिलेगा।",
@@ -2372,5 +2423,61 @@
     "button": "डाउनलोड (.zip)",
     "note": "सिर्फ़ मालिक, घंटे में एक बार। ID फ़ोटो, पूरे पासपोर्ट नंबर, पासवर्ड और PIN कभी शामिल नहीं होते।",
     "done": "आपका डेटा डाउनलोड हो रहा है"
+  },
+  "send": {
+    "title": "भेजें",
+    "email": "ईमेल पता",
+    "emailHint": "छपे बिल जैसा ही, स्क्रीन की भाषा में। इंटरनेट न हो तो बाद में चला जाएगा।",
+    "emailBtn": "बिल ईमेल करें",
+    "whatsapp": "WhatsApp पर भेजें",
+    "queued": "{{to}} के लिए बिल कतार में",
+    "status": {
+      "queued": "भेजना बाकी",
+      "sent": "भेज दिया",
+      "failed": "नहीं गया",
+      "not_set_up": "ईमेल सेट नहीं है"
+    }
+  },
+  "companions": {
+    "title": "कमरे में और लोग",
+    "why": "हर वयस्क का अपना पहचान पत्र चाहिए। बच्चे बिना पहचान पत्र आ सकते हैं; विदेशी बच्चे का पासपोर्ट और फ़ॉर्म C चाहिए।",
+    "none": "अभी कोई और नहीं जोड़ा।",
+    "add": "व्यक्ति जोड़ें",
+    "addTitle": "व्यक्ति जोड़ें",
+    "edit": "व्यक्ति बदलें",
+    "sub": "मुख्य अतिथि जैसे ही पहचान नियम",
+    "save": "व्यक्ति सहेजें",
+    "remove": "हटाएँ",
+    "ageGroup": "वयस्क या बच्चा",
+    "adult": "वयस्क",
+    "child": "बच्चा",
+    "age": "आयु",
+    "childAge": "बच्चे की आयु 18 से कम हो",
+    "adultAge": "वयस्क की आयु 18 या अधिक हो",
+    "relation": "मुख्य अतिथि से रिश्ता",
+    "rel": {
+      "spouse": "पति / पत्नी",
+      "child": "संतान",
+      "parent": "माता / पिता",
+      "sibling": "भाई / बहन",
+      "relative": "रिश्तेदार",
+      "friend": "मित्र",
+      "colleague": "सहकर्मी",
+      "other": "अन्य"
+    },
+    "noId": "पहचान पत्र नहीं (भारतीय बच्चा)",
+    "noIdShort": "पहचान पत्र नहीं",
+    "formCToo": "विदेशी: अपना फ़ॉर्म C",
+    "countGrows": "{{count}} लोग लिखे गए: गिनती अपने आप बढ़ जाएगी।",
+    "main": "मुख्य अतिथि",
+    "formCPending": "फ़ॉर्म C भरना बाकी",
+    "inRoom_one": "इस कमरे में · {{count}} व्यक्ति",
+    "inRoom_other": "इस कमरे में · {{count}} लोग",
+    "added": "व्यक्ति कमरे में जोड़ा गया",
+    "p": {
+      "id": "उनका पहचान पत्र",
+      "relation": "रिश्ता"
+    },
+    "years": "{{age}} वर्ष"
   }
 }

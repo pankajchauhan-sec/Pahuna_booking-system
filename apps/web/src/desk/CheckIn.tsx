@@ -18,6 +18,7 @@ import { Button, Chip, errText, Field, Input, Note, Seg, Stepper, useToast } fro
 import { Qr } from '../ui/Qr';
 import { emptyId, IdCapture, type IdFill, type IdValue } from './IdCapture';
 import { emptyFormC, emptyReg, RegisterDetails, registrationBody, type FormCDraft, type RegDraft } from './Registration';
+import { CompanionList, CompanionSheet, companionSub, type CompanionDraft } from './Companions';
 import { typeName, type Rack, type StayFacts } from './types';
 
 type Advance = 'full' | 'half' | 'none';
@@ -44,6 +45,8 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
   const [plan, setPlan] = useState<MealPlan>(arrival?.plan ?? (plans.includes('CP') ? 'CP' : 'EP'));
   const [advance, setAdvance] = useState<Advance>(arrival ? 'none' : 'half'), [mode, setMode] = useState<PayMode>('upi');
   const [consent, setConsent] = useState(false), [marketing, setMarketing] = useState(false);
+  // D-60: everyone else in the room, each with their own details (sent with the check-in, one transaction).
+  const [people, setPeople] = useState<{ draft: CompanionDraft; body: unknown }[]>([]), [editing, setEditing] = useState<CompanionDraft | 'new' | null>(null);
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState<{ stayId: string; secs: number } | null>(null);
   const t0 = useRef(Date.now()), [now, setNow] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(i); }, []);
@@ -98,10 +101,10 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
       const idProof = { type: idv.type, masked: idMasked, ...(idv.qrToken ? { qrToken: idv.qrToken } : {}), ...(idv.passport ? { passport: idv.passport } : {}) };
       const r = arrival
         ? await api<{ stayId: string }>(`/desk/stays/${arrival.id}/check-in`, { method: 'POST', body: {
-          roomId: x.id, guest: { name: name.trim(), city: city.trim() }, idProof, registration: regOut.body, adults, children, advance: pay, consent: consentBody } })
+          roomId: x.id, guest: { name: name.trim(), city: city.trim() }, idProof, registration: regOut.body, adults, children, advance: pay, consent: consentBody, companions: people.map(p => p.body) } })
         : await api<{ stayId: string }>('/desk/walk-in', { method: 'POST', body: {
           roomId: x.id, guest: { name: name.trim(), phone: mobile, city: city.trim() }, idProof, registration: regOut.body,
-          nights, adults, children, plan, advance: pay, consent: consentBody } });
+          nights, adults, children, plan, advance: pay, consent: consentBody, companions: people.map(p => p.body) } });
       setDone({ stayId: r.stayId, secs: Math.round((Date.now() - t0.current) / 1000) });
       // ID photos go up after the guest is in: the check-in never waits for a slow upload.
       for (const p of idv.photos) {
@@ -117,13 +120,16 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-bg" role="dialog" aria-modal="true" aria-label={t('checkin.title')}
-      onKeyDown={e => { if (e.key === 'Escape') onClose(); if (e.key === 'Enter' && !done && (e.target as HTMLElement).tagName !== 'BUTTON') { e.preventDefault(); void submit(); } }}>
+      onKeyDown={e => { if ((e.target as HTMLElement).closest('[role=dialog]') !== e.currentTarget) return; // a sheet on top handles its own keys
+        if (e.key === 'Escape') onClose(); if (e.key === 'Enter' && !done && (e.target as HTMLElement).tagName !== 'BUTTON') { e.preventDefault(); void submit(); } }}>
       <div className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3">
         <button type="button" onClick={onClose} className="grid size-10 place-items-center rounded-lg hover:bg-surface-2" aria-label={t('common.cancel')}><Icon name="x" /></button>
         <h2 className="flex-1 truncate text-lg font-bold">{arrival ? t('checkin.titleArrival', { ref: arrival.ref }) : t('checkin.title')}{x && <> · {t('desk.room', { room: x.number })} <span className="text-sm font-medium text-muted">{type && typeName(type, lang)}</span></>}</h2>
         <span className="text-sm text-muted max-sm:hidden">{t('checkin.target')}</span>{timer}
       </div>
 
+      {editing && <CompanionSheet initial={editing === 'new' ? undefined : editing} today={rack.today} onClose={() => setEditing(null)}
+        onSave={(d, body) => { setPeople(ps => (ps.some(p => p.draft.key === d.key) ? ps.map(p => (p.draft.key === d.key ? { draft: d, body } : p)) : [...ps, { draft: d, body }])); setEditing(null); }} />}
       {done ? (
         <div className="grid flex-1 place-items-center p-6">
           <div className="max-w-md rounded-2xl border border-line bg-surface p-8 text-center shadow-card">
@@ -160,7 +166,15 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
                 <RegisterDetails reg={reg} onReg={setReg} formC={formC} onFormC={setFormC} cityHint={city.trim()} />
               </Section>
 
-              <Section n={4} done title={t('desk.stay')}>
+              <Section n={4} done={people.length > 0} title={t('companions.title')}>
+                <p className="mb-3 text-sm text-muted">{t('companions.why')}</p>
+                <CompanionList people={people.map(p => ({ key: p.draft.key, name: p.draft.name, sub: companionSub({ relation: p.draft.relation, ageGroup: p.draft.ageGroup, age: p.draft.age,
+                    idLabel: p.draft.id.masked ? `${t(`id.${p.draft.id.type}`)} ${p.draft.id.masked}` : null }, t), warn: p.draft.nationality !== 'IND' ? t('companions.formCToo') : null }))}
+                  onAdd={() => setEditing('new')} onRemove={k => setPeople(ps => ps.filter(p => p.draft.key !== k))} onEdit={k => setEditing(people.find(p => p.draft.key === k)!.draft)} />
+                {adults + children < people.length + 1 && <div className="mt-3"><Note>{t('companions.countGrows', { count: people.length + 1 })}</Note></div>}
+              </Section>
+
+              <Section n={5} done title={t('desk.stay')}>
                 <div className="flex flex-wrap items-end gap-5">
                   {free.length > 1 && <Field label={t('checkin.room')}>{id => (
                     <select id={id} value={room} onChange={e => setRoom(e.target.value)} className="min-h-11 rounded-lg border border-line bg-surface px-3">
@@ -179,7 +193,7 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
                   <span>{arrival && <>{PLAN_NAMES[plan][lang]} · </>}{t('checkin.price')}: <b className="num text-ink">{inr(listRate)}</b> · {t(arrival ? 'checkin.asBooked' : 'checkin.priceFixed')}</span></p>}
               </Section>
 
-              <Section n={5} done title={t('checkin.advance')}>
+              <Section n={6} done title={t('checkin.advance')}>
                 <div className="flex flex-wrap gap-3">
                   <Seg label={t('checkin.advance')} value={advance} onChange={setAdvance} options={[{ v: 'full', label: t('checkin.advFull') }, { v: 'half', label: '50%' }, { v: 'none', label: t('checkin.advNone') }]} />
                   {advancePaise > 0 && <Seg label={t('pay.mode')} value={mode} onChange={setMode} options={PAY_MODES.map(v => ({ v, label: t(`pay.${v}`) }))} />}
@@ -187,8 +201,8 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
                 {advancePaise > 0 && mode === 'upi' && <UpiBox rack={rack} amount={advancePaise} note={`Room ${x?.number ?? ''} advance`} />}
               </Section>
 
-              <Section n={6} done={consent} title={t('checkin.consent')}>
-                <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-1 size-5 accent-[var(--brand)]" /><span>{t('checkin.consentText')}</span></label>
+              <Section n={7} done={consent} title={t('checkin.consent')}>
+                <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-1 size-5 accent-[var(--brand)]" /><span>{t(people.length ? 'checkin.consentTextAll' : 'checkin.consentText')}</span></label>
                 <label className="mt-3 flex cursor-pointer items-start gap-3 text-muted"><input type="checkbox" checked={marketing} onChange={e => setMarketing(e.target.checked)} className="mt-1 size-5 accent-[var(--brand)]" /><span>{t('checkin.marketing')}</span></label>
               </Section>
             </div>

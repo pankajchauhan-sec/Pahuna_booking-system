@@ -65,6 +65,9 @@ export function Modal({ title, sub, onClose, children, footer, wide }: { title: 
     (b?.querySelector<HTMLElement>('[autofocus], [data-autofocus]') ?? b?.querySelector<HTMLElement>('input:not([type=checkbox]), select, textarea')
       ?? [...(b?.querySelectorAll<HTMLElement>('[data-footer] button:not(:disabled)') ?? [])].at(-1) ?? b?.querySelector<HTMLElement>('button:not([data-close])'))?.focus();
     const key = (e: KeyboardEvent) => {
+      // A sheet opened on top of this one (e.g. adding a person from the folio) handles its own keys.
+      const top = e.target instanceof Element ? e.target.closest('[role=dialog]') : null;
+      if (top && top !== box.current) return;
       if (e.key === 'Escape') onClose();
       if (e.key !== 'Tab' || !box.current) return;
       const f = [...box.current.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href]')].filter(el => !el.hasAttribute('disabled'));

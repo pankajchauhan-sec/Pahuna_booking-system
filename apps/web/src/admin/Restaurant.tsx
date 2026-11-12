@@ -13,7 +13,7 @@ import { Button, Chip, errText, Field, Input, Modal, Note, Seg, useToast } from 
 import { AdminTabs } from './AdminTabs';
 
 export interface AdminData {
-  outlets: { id: string; nameEn: string; nameHi: string; prefix: string; billPrinterId: string | null }[];
+  outlets: { id: string; nameEn: string; nameHi: string; prefix: string; billPrinterId: string | null; serviceChargeBp: number }[];
   stations: { id: string; nameEn: string; nameHi: string; printerId: string | null; kotLanguage: 'en' | 'hi' }[];
   printers: { id: string; name: string; kind: 'network' | 'hub' | 'browser'; address: string; width: 58 | 80; waiting: number; last_printed: string | null }[];
   hubs: { id: string; name: string; created_at: string; last_seen_at: string | null }[];
@@ -201,6 +201,8 @@ export function StationsCard({ a, save }: { a: AdminData; save: Save }) {
 export function OutletForm({ a, outlet, onSave }: { a: AdminData; outlet?: AdminData['outlets'][number]; onSave: (b: unknown) => void }) {
   const { t } = useTranslation();
   const [v, setV] = useState({ nameEn: outlet?.nameEn ?? '', nameHi: outlet?.nameHi ?? '', prefix: outlet?.prefix ?? '', billPrinterId: outlet?.billPrinterId ?? '' });
+  const [sc, setSc] = useState(outlet?.serviceChargeBp ? String(outlet.serviceChargeBp / 100) : '0');
+  const scBp = Math.round(Number(sc || 0) * 100), scBad = !/^\d{0,2}(\.\d{1,2})?$/.test(sc) || scBp > 1000;
   return (
     <Card title={t('rest.outlet')} sub={t('rest.outletSub')}>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -210,7 +212,15 @@ export function OutletForm({ a, outlet, onSave }: { a: AdminData; outlet?: Admin
         <Field label={t('rest.billPrinter')}>{id => <select id={id} className="min-h-11 w-full rounded-lg border border-line bg-surface px-3" value={v.billPrinterId} onChange={e => setV({ ...v, billPrinterId: e.target.value })}>
           <option value="">{t('rest.screenOnly')}</option>{a.printers.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</Field>
       </div>
-      <div className="mt-4"><Button kind="primary" onClick={() => onSave({ ...v, billPrinterId: v.billPrinterId || null })}>{t('common.save')}</Button></div>
+      <div className="mt-5 rounded-xl border border-line bg-surface-2 p-4">
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="w-40"><Field label={t('rest.sc.label')} error={scBad ? t('rest.sc.bad') : null}>{(id, d) => (
+            <div className="flex items-center gap-2"><Input id={id} aria-describedby={d} value={sc} onChange={e => setSc(e.target.value.replace(/[^\d.]/g, '').slice(0, 5))} inputMode="decimal" className="num w-24" invalid={scBad} /><b>%</b></div>)}</Field></div>
+          <div className="flex flex-wrap gap-2 pt-7">{[0, 5, 7.5, 10].map(p => <Chip key={p} on={scBp === p * 100} onClick={() => setSc(String(p))}>{p === 0 ? t('rest.sc.off') : `${p}%`}</Chip>)}</div>
+        </div>
+        <p className="mt-2 text-sm text-muted">{t('rest.sc.hint')}</p>
+      </div>
+      <div className="mt-4"><Button kind="primary" disabled={scBad} onClick={() => onSave({ ...v, billPrinterId: v.billPrinterId || null, serviceChargeBp: scBp })}>{t('common.save')}</Button></div>
     </Card>
   );
 }

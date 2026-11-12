@@ -1,14 +1,19 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
 import { audit, emit, nextCounter, nextDocSeq, withTenant, type Db, type Tx } from '@pahuna/db';
 import {
-  AddLinesInput, AvailabilityInput, billEscPos, CancelSentInput, EscPos, PosDiscountInput, billFor, financialYear, formatInvoiceNo, gstinStateCode, isValidGstin, kotEscPos, lineAmount, MergeInput,
+  AddLinesInput, AvailabilityInput, billEscPos, CancelSentInput, serviceChargeLabel, EscPos, PosDiscountInput, PosRefundInput, refundBill, restaurantBill, ServiceChargeInput, financialYear, formatInvoiceNo, gstinStateCode, isValidGstin, kotEscPos, lineAmount, MergeInput,
   MoveTableInput, NewOrderInput, PostToRoomInput, posDay, routeKots, rupeesInWords, SettleInput, SplitInput, STATE_NAMES, tableLabel,
   type InvoiceSnapshot, type KotSlip, type OrderKind, type QuickNote, type Recipient,
 } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
+import { CONFIG, DB, fail, parse, RequiresArea, type Req } from '../common.js';
+import { AllowWhenReadOnly } from '../auth/access.guard.js';
 import { approve } from '../controls/approvals.js';
+import { DOC_ROW, issueCreditNote, type DocRow } from '../controls/credit.js';
+import type { Config } from '../config.js';
+import { kickMail } from '../billing/documents.controller.js';
+import { EmailInvoiceInput, emailsOf, queueInvoiceEmail } from '../billing/mail.js';
 import { pgConstraint, propertyOf, supplierOf, type Property } from '../desk/data.js';
 import { Printing } from './printing.js';
 
@@ -19,10 +24,11 @@ const RasterInput = z.object({ width: z.number().int().min(8).max(576), height: 
 interface LineRow { id: string; item_id: string; station_id: string; name_en: string; name_hi: string; qty: number; unit_paise: string; notes: QuickNote[]; text: string; kot_id: string | null; cancelled_at: string | null; created_at: string }
 interface OrderRow { id: string; outlet_id: string; ref: number; kind: OrderKind; table_id: string | null; table_name: string | null; stay_id: string | null; room: string | null; covers: number; guest_name: string; phone: string;
   status: string; document_id: string | null; opened_at: string; opened_by: string; captain: string; outlet: string; prefix: string; bill_printer_id: string | null; business_date: string;
-  discount_paise: string; discount_reason: string | null }
+  discount_paise: string; discount_reason: string | null; sc_bp: number; sc_waived_at: string | null; sc_waive_reason: string | null }
 
 const ORDER_SQL = sql`select o.id, o.outlet_id, o.ref, o.kind, o.table_id, t.name as table_name, o.stay_id, r.number as room, o.covers, o.guest_name, o.phone, o.status, o.document_id,
-    o.opened_at, o.opened_by, u.name as captain, ou.name_en as outlet, ou.prefix, ou.bill_printer_id, o.business_date::text as business_date, o.discount_paise::text, o.discount_reason
+    o.opened_at, o.opened_by, u.name as captain, ou.name_en as outlet, ou.prefix, ou.bill_printer_id, o.business_date::text as business_date, o.discount_paise::text, o.discount_reason,
+    ou.service_charge_bp as sc_bp, o.sc_waived_at, o.sc_waive_reason
   from pos_order o join outlet ou on ou.id = o.outlet_id join app_user u on u.id = o.opened_by
   left join dining_table t on t.id = o.table_id left join stay s on s.id = o.stay_id left join room r on r.id = s.room_id`;
 const orderById = async (tx: Tx, id: string, lock = false) =>
@@ -35,13 +41,12 @@ const live = (lines: LineRow[]) => lines.filter(l => !l.cancelled_at);
 const whereOf = (o: OrderRow) => tableLabel(o.kind, o.table_name, o.room, o.ref);
 const lineText = (l: LineRow) => [l.name_en, ...l.notes.map(n => n.en)].join(', ');
 
-/** The bill: each live line as an F&B charge, through the same GST engine as rooms. */
-function billOf(p: Property, lines: LineRow[], date: string, recipient?: Recipient, discountPaise = 0) {
-  const discount = discountPaise > 0 ? [{ kind: 'discount' as const, chargeCode: 'FNB' as const, description: 'Discount', businessDate: date, quantity: 1,
-    unitPaise: -discountPaise, amountPaise: -discountPaise, payMode: null, reversesId: null }] : [];
-  return billFor([...discount, ...live(lines).map(l => ({ kind: 'charge' as const, chargeCode: 'FNB' as const, description: lineText(l), businessDate: date, quantity: l.qty,
-    unitPaise: lineAmount({ qty: 1, unitPaise: Number(l.unit_paise), notes: l.notes }), amountPaise: lineAmount({ qty: l.qty, unitPaise: Number(l.unit_paise), notes: l.notes }),
-    payMode: null, reversesId: null }))], supplierOf(p), recipient);
+const itemOf = (l: LineRow, qty = l.qty) => ({ description: lineText(l), qty, unitPaise: lineAmount({ qty: 1, unitPaise: Number(l.unit_paise), notes: l.notes }) });
+/** The service charge this order carries now: the outlet's rate, unless the guest asked to remove it (D-13). */
+const scBp = (o: OrderRow) => (o.sc_waived_at ? 0 : o.sc_bp);
+/** The bill: each live line as a food charge, the discount and the optional service charge as their own lines (domain: restaurantBill). */
+function billOf(p: Property, lines: LineRow[], date: string, recipient?: Recipient, discountPaise = 0, serviceChargeBp = 0) {
+  return restaurantBill(live(lines).map(l => itemOf(l)), date, supplierOf(p), { recipient, discountPaise, serviceChargeBp });
 }
 
 /**
@@ -52,7 +57,7 @@ function billOf(p: Property, lines: LineRow[], date: string, recipient?: Recipie
 export class PosController {
   /** Hindi KOTs waiting for their picture: the English fallback, ready to queue. */
   private readonly hindi = new Map<string, { timer: ReturnType<typeof setTimeout>; propertyId: string; printerId: string; userId: string; text: Uint8Array }>();
-  constructor(@Inject(DB) private readonly db: Db, @Inject(Printing) private readonly printing: Printing) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(Printing) private readonly printing: Printing, @Inject(CONFIG) private readonly cfg: Config) {}
 
   private tx<T>(req: Req, fn: (tx: Tx) => Promise<T>) { return withTenant(this.db, req.tenant!.id, fn); }
   private who(req: Req) { return { actorId: req.user!.id, actorLabel: req.user!.name }; }
@@ -83,7 +88,7 @@ export class PosController {
     return this.tx(req, async tx => {
       const q = async (s: ReturnType<typeof sql>) => (await tx.execute(s)).rows as Row[];
       return {
-        outlets: await q(sql`select id, name_en as "nameEn", name_hi as "nameHi", prefix, bill_printer_id as "billPrinterId" from outlet where active order by created_at`),
+        outlets: await q(sql`select id, name_en as "nameEn", name_hi as "nameHi", prefix, bill_printer_id as "billPrinterId", service_charge_bp as "serviceChargeBp" from outlet where active order by created_at`),
         stations: await q(sql`select id, name_en as "nameEn", name_hi as "nameHi", printer_id as "printerId", kot_language as "kotLanguage" from station where active order by name_en`),
         categories: await q(sql`select id, outlet_id as "outletId", name_en as "nameEn", name_hi as "nameHi", sort from menu_category where active order by sort, name_en`),
         items: (await q(sql`select id, category_id as "categoryId", station_id as "stationId", name_en as "nameEn", name_hi as "nameHi", short_code as "shortCode",
@@ -142,15 +147,24 @@ export class PosController {
       const lines = await linesOf(tx, id), p = await propertyOf(tx);
       const kots = (await tx.execute(sql`select k.id, k.number, k.status, k.created_at, s.name_en as station from kot k join station s on s.id = k.station_id where k.order_id = ${id} order by k.number`)).rows as Row[];
       const pays = (await tx.execute(sql`select mode, amount_paise::text as amount from pos_payment where order_id = ${id} order by created_at`)).rows as Row[];
-      const bill = billOf(p, lines, o.business_date, undefined, Number(o.discount_paise));
+      const doc = o.document_id ? (await tx.execute(sql`select snapshot from document where id = ${o.document_id}`)).rows[0] as { snapshot: InvoiceSnapshot } | undefined : undefined;
+      // Once billed, the totals are the bill's own (frozen); before that, worked out live.
+      const bill = billOf(p, lines, o.business_date, undefined, Number(o.discount_paise), doc ? doc.snapshot.pos?.serviceChargeBp ?? 0 : scBp(o));
+      const refunds = (await tx.execute(sql`select r.id, r.mode, r.amount_paise::text as amount, r.reason, r.items, r.created_at, d.id as document_id, d.number, u.name as by
+        from pos_refund r join document d on d.id = r.document_id join app_user u on u.id = r.created_by where r.order_id = ${id} order by r.created_at`)).rows as Row[];
+      const refundedQty = new Map<string, number>();
+      for (const r of refunds) for (const it of r.items as { lineId: string; qty: number }[]) refundedQty.set(it.lineId, (refundedQty.get(it.lineId) ?? 0) + it.qty);
       return {
         id: o.id, ref: o.ref, kind: o.kind, status: o.status, outletId: o.outlet_id, outlet: o.outlet, where: whereOf(o), tableId: o.table_id, stayId: o.stay_id, room: o.room,
         covers: o.covers, guestName: o.guest_name, captain: o.captain, openedAt: new Date(o.opened_at).toISOString(), documentId: o.document_id,
         lines: lines.map(l => ({ id: l.id, itemId: l.item_id, name: { en: l.name_en, hi: l.name_hi }, qty: l.qty, unitPaise: Number(l.unit_paise), notes: l.notes, text: l.text,
-          amountPaise: lineAmount({ qty: l.qty, unitPaise: Number(l.unit_paise), notes: l.notes }), kotId: l.kot_id, cancelled: !!l.cancelled_at })),
+          amountPaise: lineAmount({ qty: l.qty, unitPaise: Number(l.unit_paise), notes: l.notes }), kotId: l.kot_id, cancelled: !!l.cancelled_at, refundedQty: refundedQty.get(l.id) ?? 0 })),
         kots: kots.map(k => ({ id: k.id, number: k.number, status: k.status, station: k.station, at: new Date(k.created_at as string).toISOString() })),
         discountPaise: Number(o.discount_paise), discountReason: o.discount_reason,
-        totals: bill.tax.totals, regime: p.regime, payments: pays.map(x => ({ mode: x.mode, amountPaise: Number(x.amount) })),
+        totals: doc ? doc.snapshot.totals : bill.tax.totals, regime: p.regime, payments: pays.map(x => ({ mode: x.mode, amountPaise: Number(x.amount) })),
+        serviceCharge: { outletBp: o.sc_bp, bp: doc ? doc.snapshot.pos?.serviceChargeBp ?? 0 : scBp(o), paise: doc ? doc.snapshot.lines.filter(l => l.chargeCode === 'SERVICE_CHARGE').reduce((a, l) => a + l.taxablePaise, 0) : bill.serviceChargePaise,
+          removed: !!o.sc_waived_at, reason: o.sc_waive_reason },
+        refunds: refunds.map(r => ({ id: r.id, mode: r.mode, amountPaise: Number(r.amount), reason: r.reason, at: new Date(r.created_at as string).toISOString(), documentId: r.document_id, number: r.number, by: r.by })),
       };
     });
   }
@@ -337,7 +351,7 @@ export class PosController {
     const gstin = customer.gstin ? customer.gstin : null;
     if (gstin && !isValidGstin(gstin)) return fail(422, 'bad_gstin', 'This GSTIN is not valid. Check it, or leave it empty.');
     const recipient: Recipient | undefined = gstin ? { name: customer.name || o.guest_name || 'Customer', gstin, stateCode: gstinStateCode(gstin) } : undefined;
-    const bill = billOf(p, lines, today, recipient, Number(o.discount_paise));
+    const bill = billOf(p, lines, today, recipient, Number(o.discount_paise), scBp(o));
     const docType = bill.tax.document, fy = financialYear(today), seq = await nextDocSeq(tx, docType, fy, `outlet:${o.outlet_id}`);
     const number = formatInvoiceNo(o.prefix, today, seq);
     const rState = recipient?.stateCode ?? null;
@@ -346,7 +360,7 @@ export class PosController {
       supplier: { name: `${p.name} · ${o.outlet}`, legalName: p.legalName, address: p.address, gstin: p.gstin, phone: p.phone, stateCode: p.stateCode, stateName: STATE_NAMES[p.stateCode] ?? '', logoUrl: p.logoUrl, regime: p.regime },
       recipient: { name: customer.name || o.guest_name || 'Walk-in guest', gstin, address: '', stateCode: rState, stateName: rState ? STATE_NAMES[rState] ?? null : null },
       placeOfSupply: { code: bill.tax.placeOfSupply, name: STATE_NAMES[bill.tax.placeOfSupply] ?? '' },
-      stay: null, pos: { outlet: o.outlet, where: whereOf(o), orderRef: o.ref, covers: o.covers },
+      stay: null, pos: { outlet: o.outlet, where: whereOf(o), orderRef: o.ref, covers: o.covers, serviceChargeBp: scBp(o) },
       lines: bill.lines, totals: bill.tax.totals, notes: bill.tax.notes, payments: [], amountInWords: rupeesInWords(bill.tax.totals.grandTotalPaise), issuedBy: req.user!.name,
     };
     const t = bill.tax.totals;
@@ -357,7 +371,7 @@ export class PosController {
     await tx.execute(sql`update pos_order set status = 'billed', document_id = ${doc.id} where id = ${o.id}`);
     const pr = (await tx.execute(sql`select width from printer where id = ${o.bill_printer_id}`)).rows[0] as { width: 58 | 80 } | undefined;
     await this.printing.queue(tx, { printerId: o.bill_printer_id, kind: 'bill', refId: doc.id, bytes: billEscPos(snapshot, pr?.width ?? 80), userId: req.user!.id });
-    await audit(tx, { ...this.who(req), action: 'pos.billed', entity: 'document', entityId: doc.id, data: { number, totalPaise: t.grandTotalPaise, order: o.ref } });
+    await audit(tx, { ...this.who(req), action: 'pos.billed', entity: 'document', entityId: doc.id, data: { number, totalPaise: t.grandTotalPaise, order: o.ref, serviceChargePaise: bill.serviceChargePaise } });
     await emit(tx, 'pos.changed', { orderId: o.id });
     return { documentId: doc.id, number, totalPaise: t.grandTotalPaise };
   }
@@ -403,11 +417,17 @@ export class PosController {
       await tx.execute(sql`insert into folio_line (property_id, folio_id, stay_id, kind, charge_code, description, business_date, quantity, unit_paise, amount_paise, source, pos_order_id, created_by)
         values (current_property_id(), ${s.folio_id}, ${s.id}, 'charge', ${o.kind === 'room_service' ? 'FNB_ROOMSVC' : 'FNB'}, ${`${o.outlet} #${o.ref} (${lines.length} items)`},
           ${o.business_date}, 1, ${amount}, ${amount}, 'pos', ${id}, ${req.user!.id})`);
+      // The optional service charge (D-13) is its own folio line, taxed with the food on the checkout invoice; the guest
+      // can still have it undone at the desk (a reversal with a reason).
+      const sc = billOf(await propertyOf(tx), lines, o.business_date, undefined, 0, scBp(o)).serviceChargePaise;
+      if (sc > 0) await tx.execute(sql`insert into folio_line (property_id, folio_id, stay_id, kind, charge_code, description, business_date, quantity, unit_paise, amount_paise, source, pos_order_id, created_by)
+        values (current_property_id(), ${s.folio_id}, ${s.id}, 'charge', 'SERVICE_CHARGE', ${`${serviceChargeLabel(scBp(o))} · ${o.outlet} #${o.ref}`},
+          ${o.business_date}, 1, ${sc}, ${sc}, 'pos', ${id}, ${req.user!.id})`);
       await tx.execute(sql`update pos_order set status = 'posted_to_room', stay_id = ${s.id}, closed_at = now() where id = ${id}`);
-      await audit(tx, { ...this.who(req), action: 'pos.posted_to_room', entity: 'pos_order', entityId: id, data: { room: s.number, amountPaise: amount, order: o.ref } });
+      await audit(tx, { ...this.who(req), action: 'pos.posted_to_room', entity: 'pos_order', entityId: id, data: { room: s.number, amountPaise: amount, serviceChargePaise: sc, order: o.ref } });
       await emit(tx, 'pos.changed', { orderId: id });
       await emit(tx, 'folio.changed', { stayId: s.id });
-      return { ok: true, room: s.number, amountPaise: amount };
+      return { ok: true, room: s.number, amountPaise: amount, serviceChargePaise: sc };
     });
   }
 
@@ -422,6 +442,148 @@ export class PosController {
       await tx.execute(sql`update pos_order set status = 'cancelled', closed_at = now() where id = ${id}`);
       await emit(tx, 'pos.changed', { orderId: id });
       return { ok: true };
+    });
+  }
+
+  /**
+   * The optional service charge (D-13, CCPA guidelines 2022): the guest asks, staff remove it with one tap, no manager
+   * needed (it is the guest's right), and it is recorded (who, when, why). On a running order it simply goes. On a bill
+   * already made but not yet paid, the bill can't be edited: a credit note cancels it and a new bill without the
+   * service charge is made in the same step. A paid bill is refunded instead.
+   */
+  @Post('orders/:id/service-charge') @HttpCode(200)
+  async serviceCharge(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const { on, reason } = parse(ServiceChargeInput, body);
+    const why = reason || 'Guest asked to remove it';
+    const out = await this.tx(req, async tx => {
+      const o = await orderById(tx, id, true);
+      if (!o) return fail(404, 'not_found', 'No such order.');
+      if (o.status === 'open') {
+        if (!on && !o.sc_bp) return fail(409, 'no_service_charge', 'This outlet charges no service charge.');
+        if (on === !o.sc_waived_at) return { ok: true, documentId: null };
+        await tx.execute(sql`update pos_order set sc_waived_at = ${on ? null : sql`now()`}, sc_waived_by = ${on ? null : req.user!.id}, sc_waive_reason = ${on ? null : why} where id = ${id}`);
+        await audit(tx, { ...this.who(req), action: on ? 'pos.service_charge_restored' : 'pos.service_charge_removed', entity: 'pos_order', entityId: id, data: { order: o.ref, bp: o.sc_bp, reason: on ? null : why } });
+        await emit(tx, 'pos.changed', { orderId: id });
+        return { ok: true, documentId: null };
+      }
+      if (o.status !== 'billed') return fail(409, 'already_settled', 'This bill is paid. Refund the service charge with Refund instead.');
+      if (on) return fail(409, 'already_billed', 'The bill is already made without it.');
+      const d = (await tx.execute(sql`${DOC_ROW} where id = ${o.document_id}`)).rows[0] as unknown as DocRow;
+      const sc = d.snapshot.lines.filter(l => l.chargeCode === 'SERVICE_CHARGE').reduce((a, l) => a + l.taxablePaise, 0);
+      if (!sc) return fail(409, 'no_service_charge', 'This bill has no service charge.');
+      if ((await tx.execute(sql`select 1 from document where original_id = ${d.id}`)).rows.length) return fail(409, 'already_credited', 'This bill already has a credit note.');
+      const cn = await issueCreditNote(tx, d, `Service charge removed at the guest's request (${why})`, req.user!.name, req.user!.id);
+      await tx.execute(sql`update pos_order set status = 'open', document_id = null, sc_waived_at = now(), sc_waived_by = ${req.user!.id}, sc_waive_reason = ${why} where id = ${id}`);
+      await audit(tx, { ...this.who(req), action: 'pos.service_charge_removed', entity: 'pos_order', entityId: id, data: { order: o.ref, bp: o.sc_bp, amountPaise: sc, reason: why, creditNote: cn.number, against: d.number } });
+      const r = d.snapshot.recipient;
+      const bill = await this.issueBill(tx, req, (await orderById(tx, id, true))!, { name: r.gstin || r.name !== 'Walk-in guest' ? r.name : '', gstin: r.gstin ?? '' });
+      return { ok: true, ...bill, creditNote: { documentId: cn.id, number: cn.number } };
+    });
+    if (out.documentId) this.printing.kick(req.tenant!.id);
+    return out;
+  }
+
+  /**
+   * Refund of a settled bill (D-66): some or all of its items, by quantity. A manager approves with their PIN; a credit
+   * note from the credit-note series records it (tax at the bill's own rate, the items' share of the discount and the
+   * service charge); the money goes back by cash, UPI or card and shows as money out in the collection report, the
+   * cashier's shift and the leak report.
+   */
+  @Post('orders/:id/refund') @HttpCode(201)
+  refund(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const input = parse(PosRefundInput, body);
+    return this.tx(req, async tx => {
+      const o = await orderById(tx, id, true);
+      if (!o) return fail(404, 'not_found', 'No such order.');
+      if (o.status !== 'settled' || !o.document_id) return fail(409, 'not_settled', o.status === 'billed' ? 'This bill is not paid yet. Make a credit note instead.' : 'Only a paid bill can be refunded.');
+      const d = (await tx.execute(sql`${DOC_ROW} where id = ${o.document_id}`)).rows[0] as unknown as DocRow;
+      const before = (await tx.execute(sql`select items, amount_paise::text as amount from pos_refund where order_id = ${id}`)).rows as { items: { lineId: string; qty: number }[]; amount: string }[];
+      if ((await tx.execute(sql`select 1 from document where original_id = ${d.id} and not partial`)).rows.length) return fail(409, 'already_credited', 'This bill was already refunded in full.');
+      const lines = live(await linesOf(tx, id)), done = new Map<string, number>();
+      for (const r of before) for (const it of r.items) done.set(it.lineId, (done.get(it.lineId) ?? 0) + it.qty);
+      const want = new Map<string, number>();
+      for (const it of input.items) want.set(it.lineId, (want.get(it.lineId) ?? 0) + it.qty);
+      for (const [lineId, qty] of want) {
+        const l = lines.find(x => x.id === lineId);
+        if (!l) return fail(422, 'not_on_bill', 'An item is not on this bill.');
+        if (qty > l.qty - (done.get(lineId) ?? 0)) return fail(422, 'too_many', `Only ${l.qty - (done.get(lineId) ?? 0)} × ${l.name_en} can still be refunded.`);
+      }
+      const all = lines.every(l => (done.get(l.id) ?? 0) + (want.get(l.id) ?? 0) === l.qty);
+      const foodGross = lines.reduce((a, l) => a + lineAmount({ qty: l.qty, unitPaise: Number(l.unit_paise), notes: l.notes }), 0);
+      const part = refundBill(d.snapshot, [...want].map(([lineId, qty]) => itemOf(lines.find(x => x.id === lineId)!, qty)), { foodGrossPaise: foodGross, discountPaise: Number(d.snapshot.lines.reduce((a, l) => a + (l.discountPaise ?? 0), 0)) });
+      const refunded = before.reduce((a, r) => a + Number(r.amount), 0), left = Number(d.tot) - refunded;
+      const totals = { ...part.tax.totals };
+      // Rounding each refund to the rupee can't give back more than the bill: the last one takes what is left.
+      if (all || totals.grandTotalPaise > left) { totals.roundOffPaise += left - totals.grandTotalPaise; totals.grandTotalPaise = left; }
+      if (totals.grandTotalPaise <= 0) return fail(422, 'nothing_to_refund', 'There is nothing left to refund on this bill.');
+      const approvedBy = await approve(tx, req, 'pos.refund', input.approval, { reason: input.reason, entity: 'pos_order', entityId: id,
+        data: { number: d.number, amountPaise: totals.grandTotalPaise, mode: input.mode } });
+      const full = all && !before.length;
+      const cn = await issueCreditNote(tx, d, input.reason, req.user!.name, req.user!.id, full ? undefined : { lines: part.lines, totals });
+      await tx.execute(sql`insert into pos_refund (property_id, order_id, document_id, mode, amount_paise, reason, items, created_by, approved_by)
+        values (current_property_id(), ${id}, ${cn.id}, ${input.mode}, ${cn.totalPaise}, ${input.reason}, ${JSON.stringify([...want].map(([lineId, qty]) => ({ lineId, qty })))}::jsonb, ${req.user!.id}, ${approvedBy.id})`);
+      await audit(tx, { ...this.who(req), action: 'pos.refund', entity: 'pos_order', entityId: id, data: {
+        order: o.ref, against: d.number, creditNote: cn.number, amountPaise: cn.totalPaise, mode: input.mode, items: [...want].map(([lineId, qty]) => ({ item: lines.find(x => x.id === lineId)!.name_en, qty })),
+        reason: input.reason, approvedBy: approvedBy.name } });
+      await emit(tx, 'pos.changed', { orderId: id });
+      return { documentId: cn.id, number: cn.number, amountPaise: cn.totalPaise, mode: input.mode, full };
+    });
+  }
+
+  /** Email the bill (D-48): the guest's address typed in; queued, and sent when there is internet. */
+  @Post('orders/:id/email') @HttpCode(202)
+  async email(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const input = parse(EmailInvoiceInput, body ?? {});
+    const r = await this.tx(req, async tx => {
+      const o = await orderById(tx, id);
+      if (!o?.document_id) return fail(409, 'not_billed', 'There is no bill yet.');
+      return queueInvoiceEmail(tx, req.user!, o.document_id, input);
+    });
+    kickMail(this.db, req.tenant!.id, this.cfg);
+    return r;
+  }
+
+  @Get('orders/:id/emails')
+  emails(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.tx(req, async tx => {
+      const o = await orderById(tx, id);
+      if (!o?.document_id) return { guestEmail: null, emails: [] };
+      return emailsOf(tx, o.document_id);
+    });
+  }
+
+  /** The day's bills (restaurant business day): to reprint, email or refund one after the table has gone. */
+  @Get('bills')
+  bills(@R() req: Req, @Query('date') date?: string, @Query('outletId') outletId?: string) {
+    const day = parse(z.string().regex(/^\d{4}-\d{2}-\d{2}$/).default(posDay()), date);
+    return this.tx(req, async tx => {
+      const rows = (await tx.execute(sql`select o.id, o.ref, o.status, d.id as document_id, d.number, d.total_paise::text as total, d.recipient_name, d.created_at,
+          coalesce((select sum(r.amount_paise) from pos_refund r where r.order_id = o.id), 0)::text as refunded,
+          exists (select 1 from document x where x.original_id = d.id and not x.partial) as credited,
+          (select string_agg(p.mode, ' + ' order by p.created_at) from pos_payment p where p.order_id = o.id) as modes
+        from pos_order o join document d on d.id = o.document_id
+        where o.business_date = ${day}::date and o.status in ('billed', 'settled') ${outletId ? sql`and o.outlet_id = ${outletId}` : sql``} order by d.created_at desc`)).rows as Row[];
+      const orders = new Map(((await tx.execute(sql`${ORDER_SQL} where o.id in (${ids(rows.map(r => r.id as string))})`)).rows as unknown as OrderRow[]).map(o => [o.id, o]));
+      return { date: day, bills: rows.map(r => ({ orderId: r.id, ref: r.ref, status: r.status, documentId: r.document_id, number: r.number, totalPaise: Number(r.total), refundedPaise: Number(r.refunded),
+        credited: !!r.credited, recipient: r.recipient_name, modes: r.modes ?? '', at: new Date(r.created_at as string).toISOString(), where: orders.get(r.id as string) ? whereOf(orders.get(r.id as string)!) : '' })) };
+    });
+  }
+
+  /** A restaurant bill or its credit note as issued, for the POS screen (captains have no Billing area). */
+  @Get('documents/:id')
+  async document(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string) {
+    const r = await this.tx(req, async tx => (await tx.execute(sql`select d.id, d.snapshot from document d left join document o on o.id = d.original_id
+      where d.id = ${id} and coalesce(d.pos_order_id, o.pos_order_id) is not null`)).rows[0] as { id: string; snapshot: object } | undefined);
+    if (!r) return fail(404, 'not_found', 'No such bill.');
+    return { id: r.id, ...r.snapshot };
+  }
+  @Post('documents/:id/printed') @HttpCode(204) @AllowWhenReadOnly()
+  async printedBill(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const { format } = parse(z.object({ format: z.enum(['a4', 'r80']) }), body ?? {});
+    await this.tx(req, async tx => {
+      const d = (await tx.execute(sql`select d.number from document d left join document o on o.id = d.original_id where d.id = ${id} and coalesce(d.pos_order_id, o.pos_order_id) is not null`)).rows[0] as { number: string } | undefined;
+      if (!d) return fail(404, 'not_found', 'No such bill.');
+      await audit(tx, { ...this.who(req), action: 'document.print', entity: 'document', entityId: id, data: { number: d.number, format } });
     });
   }
 

@@ -41,7 +41,7 @@ export class PosAdminController {
   @Get()
   all(@R() req: Req) {
     return this.tx(req, async tx => ({
-      outlets: (await tx.execute(sql`select id, name_en as "nameEn", name_hi as "nameHi", prefix, bill_printer_id as "billPrinterId", active from outlet order by created_at`)).rows,
+      outlets: (await tx.execute(sql`select id, name_en as "nameEn", name_hi as "nameHi", prefix, bill_printer_id as "billPrinterId", service_charge_bp as "serviceChargeBp", active from outlet order by created_at`)).rows,
       stations: (await tx.execute(sql`select id, name_en as "nameEn", name_hi as "nameHi", printer_id as "printerId", kot_language as "kotLanguage", active from station order by name_en`)).rows,
       printers: (await tx.execute(sql`select p.id, p.name, p.kind, p.address, p.width, p.active,
           (select count(*)::int from print_job j where j.printer_id = p.id and j.status in ('queued', 'failed')) as waiting,
@@ -56,8 +56,10 @@ export class PosAdminController {
   private outletSave(req: Req, id: string | undefined, body: unknown) {
     const i = parse(OutletSettingsInput, body);
     return this.upsert(req, 'outlet', id,
-      async tx => (await PosAdminController.rows(tx, sql`insert into outlet (property_id, name_en, name_hi, prefix, bill_printer_id) values (current_property_id(), ${i.nameEn}, ${i.nameHi}, ${i.prefix}, ${i.billPrinterId}) returning id`))[0]!.id,
-      (tx, x) => PosAdminController.rows(tx, sql`update outlet set name_en = ${i.nameEn}, name_hi = ${i.nameHi}, prefix = ${i.prefix}, bill_printer_id = ${i.billPrinterId} where id = ${x} returning id`), i);
+      async tx => (await PosAdminController.rows(tx, sql`insert into outlet (property_id, name_en, name_hi, prefix, bill_printer_id, service_charge_bp)
+        values (current_property_id(), ${i.nameEn}, ${i.nameHi}, ${i.prefix}, ${i.billPrinterId}, ${i.serviceChargeBp}) returning id`))[0]!.id,
+      (tx, x) => PosAdminController.rows(tx, sql`update outlet set name_en = ${i.nameEn}, name_hi = ${i.nameHi}, prefix = ${i.prefix}, bill_printer_id = ${i.billPrinterId},
+        service_charge_bp = ${i.serviceChargeBp} where id = ${x} returning id`), i);
   }
 
   @Post('stations') @HttpCode(200) station(@R() req: Req, @Body() b: unknown) { return this.stationSave(req, undefined, b); }

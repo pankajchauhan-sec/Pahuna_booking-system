@@ -13,6 +13,7 @@ import { Icon } from '../ui/Icon';
 import { shown, useApproved } from '../ui/Approval';
 import { Button, Chip, errText, Field, Input, Modal, Note, Seg, useToast } from '../ui/kit';
 import { UpiBox } from './CheckIn';
+import { CompanionList, CompanionSheet, companionSub } from './Companions';
 import { typeName, type Folio, type Line, type Rack } from './types';
 
 type Panel = 'charge' | 'payment' | 'discount' | { reverse: Line } | { move: Line } | null;
@@ -47,6 +48,8 @@ export function FolioView({ stayId, addCharge, readOnly, onClose, onCheckout }: 
           {panel === 'discount' && <DiscountForm f={f} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
           {panel && typeof panel === 'object' && 'reverse' in panel && <ReverseForm line={panel.reverse} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
           {panel && typeof panel === 'object' && 'move' in panel && <MoveForm line={panel.move} from={s.id} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
+
+          <People f={f} canAdd={open} onAdded={msg => { toast(msg); reload(); }} />
 
           <div className="overflow-x-auto rounded-xl border border-line">
             <table className="w-full text-left text-[15px]">
@@ -222,5 +225,28 @@ function Panel({ title, children, onCancel, onGo, go, busy, disabled, danger, er
       <div className="flex justify-end gap-2"><Button onClick={onCancel}>{t('common.cancel')}</Button>
         <Button kind={danger ? 'danger' : 'primary'} busy={busy} disabled={disabled} type="submit">{go}</Button></div>
     </form>
+  );
+}
+
+/** Who is in the room (D-60): the main guest and everyone with them; add someone who arrived later. */
+function People({ f, canAdd, onAdded }: { f: Folio; canAdd: boolean; onAdded: (msg: string) => void }) {
+  const { t } = useTranslation();
+  const [adding, setAdding] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const s = f.stay;
+  const people = [
+    { key: 'main', name: s.guest.name, sub: [t('companions.main'), s.guest.idType && s.guest.idMasked ? `${t(`id.${s.guest.idType}`)} ${s.guest.idMasked}` : null].filter(Boolean).join(' · ') },
+    ...f.companions.map(c => ({ key: c.id, name: c.name, sub: companionSub({ relation: c.relation, ageGroup: c.ageGroup, age: c.age, idLabel: c.idProof ? `${t(`id.${c.idProof.type}`)} ${c.idProof.masked}` : null }, t),
+      warn: c.formC === 'pending' ? t('companions.formCPending') : null })),
+  ];
+  return (
+    <section className="rounded-xl border border-line p-3">
+      <h3 className="mb-2 flex items-center gap-2 font-bold"><Icon name="users" size={17} className="text-brand" />{t('companions.inRoom', { count: people.length })}</h3>
+      <CompanionList people={people} onAdd={canAdd ? () => { setErr(''); setAdding(true); } : undefined} />
+      {adding && <CompanionSheet today={f.today} busy={busy} error={err} onClose={() => setAdding(false)} onSave={async (_d, body) => {
+        setBusy(true); setErr('');
+        try { await api(`/desk/stays/${s.id}/companions`, { method: 'POST', body: { companions: [body] } }); setAdding(false); onAdded(t('companions.added')); }
+        catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+      }} />}
+    </section>
   );
 }

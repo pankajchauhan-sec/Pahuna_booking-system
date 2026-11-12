@@ -3,14 +3,15 @@ import { audit, emit, nextCounter, nextDocSeq, withTenant, type Db, type Tx } fr
 import {
   addDays, billFor, CHARGE_NAMES, ChargeInput, CheckoutInput, ExtendInput, financialYear, formatInvoiceNo, gstinStateCode, istDate, liveLines,
   normaliseMobile, nightsToBill, OutOfOrderInput, PaymentInput, pendingRoomNights, ReverseWithApproval, roomState, rupeesInWords, STATE_NAMES, DiscountInput, TransferInput, isRoomCharge, APPROVERS,
-  WalkInInput, ArrivalCheckInInput, freeForStay, nightsOf, type Bill, type InvoiceSnapshot, type MealPlan, type Recipient, type Role,
+  WalkInInput, ArrivalCheckInInput, Companions, freeForStay, relationName, nightsOf, type Bill, type InvoiceSnapshot, type MealPlan, type Recipient, type Role,
 } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { freeNights, lockTypes } from '../bookings/inventory.js';
 import { finishRoom, logDirty } from '../hk/housekeeping.js';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
 import { approve } from '../controls/approvals.js';
-import { recordRegistration } from '../guests/registration.js';
+import { addCompanions, recordRegistration } from '../guests/registration.js';
 import { Vault } from '../guests/vault.js';
 import { addLine, arrivingStays, inHouseStays, linesOf, pgConstraint, propertyOf, stayById, supplierOf, type LineRow, type Property, type StayRow } from './data.js';
 
@@ -109,10 +110,12 @@ export class DeskController {
         const folioId = ((await tx.execute(sql`insert into folio (property_id, booking_id, stay_id) values (current_property_id(), ${bookingId}, ${stayId}) returning id`)).rows[0] as { id: string }).id;
         await recordRegistration(tx, this.vault, { propertyId: req.tenant!.id, userId: u.id, today, guestId, guestName: input.guest.name, stayId,
           id: input.idProof, reg: input.registration, marketing: input.consent.marketing });
+        await addCompanions(tx, this.vault, { propertyId: req.tenant!.id, userId: u.id, today, stayId, companions: input.companions });
         if (input.advance) await addLine(tx, { folioId, stayId, kind: 'payment', chargeCode: null, description: 'Advance at check-in', businessDate: today, quantity: 1,
           unitPaise: input.advance.amountPaise, amountPaise: input.advance.amountPaise, payMode: input.advance.mode, reversesId: null, source: 'check_in', userId: u.id });
         await audit(tx, { ...this.who(req), action: 'stay.check_in', entity: 'stay', entityId: stayId, data: {
-          room: room.number, nights: input.nights, plan: input.plan, ratePaise, idType: input.idProof.type, foreign: input.registration.nationality !== 'IND', advancePaise: input.advance?.amountPaise ?? 0 } });
+          room: room.number, nights: input.nights, plan: input.plan, ratePaise, idType: input.idProof.type, foreign: input.registration.nationality !== 'IND', advancePaise: input.advance?.amountPaise ?? 0,
+          companions: input.companions.length } });
         // A dirty room may be sold (the guest is waiting); housekeeping hears it is now urgent.
         await emit(tx, 'room.changed', { roomId: input.roomId, state: 'occ', urgentClean: room.hk_status === 'dirty' });
         return { stayId };
@@ -150,10 +153,12 @@ export class DeskController {
         await tx.execute(sql`update booking set status = 'in_house' where id = ${s.bookingId}`);
         await recordRegistration(tx, this.vault, { propertyId: req.tenant!.id, userId: u.id, today, guestId: s.guestId, guestName: input.guest.name, stayId: s.id,
           id: input.idProof, reg: input.registration, marketing: input.consent.marketing });
+        await addCompanions(tx, this.vault, { propertyId: req.tenant!.id, userId: u.id, today, stayId: s.id, companions: input.companions });
         if (input.advance) await addLine(tx, { folioId: s.folioId, stayId: s.id, kind: 'payment', chargeCode: null, description: 'Advance at check-in', businessDate: today, quantity: 1,
           unitPaise: input.advance.amountPaise, amountPaise: input.advance.amountPaise, payMode: input.advance.mode, reversesId: null, source: 'check_in', userId: u.id });
         await audit(tx, { ...this.who(req), action: 'stay.check_in', entity: 'stay', entityId: s.id, data: {
-          room: room.number, booking: s.ref, lateBy: s.arrival < today ? s.arrival : null, idType: input.idProof.type, advancePaise: input.advance?.amountPaise ?? 0 } });
+          room: room.number, booking: s.ref, lateBy: s.arrival < today ? s.arrival : null, idType: input.idProof.type, advancePaise: input.advance?.amountPaise ?? 0,
+          companions: input.companions.length } });
         await emit(tx, 'room.changed', { roomId: room.id, state: 'occ', urgentClean: room.hk_status === 'dirty' });
         return { stayId: s.id };
       });
@@ -185,7 +190,27 @@ export class DeskController {
         bill: { lines: planned.lines, totals: planned.tax.totals, notes: planned.tax.notes, document: planned.tax.document },
         checkout: { nights: open ? nightsToBill(s.arrival, today).length : 0, lines: leavingToday.lines, totals: leavingToday.tax.totals,
           paidPaise: leavingToday.paidPaise - leavingToday.refundedPaise, balancePaise: leavingToday.balancePaise },
+        companions: await companionsOf(tx, s.id),
       };
+    });
+  }
+
+  /**
+   * Others in the room, added after check-in (D-60): someone arrives later, or the desk fills them in once the guest is
+   * settled. Same rules as at check-in; each foreign person gets their own Form C (due 24 hours from the stay's arrival).
+   */
+  @Post('stays/:id/companions') @HttpCode(201)
+  companions(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const { companions } = parse(z.object({ companions: Companions.refine(c => c.length > 0, 'Add at least one person') }), body);
+    return this.tx(req, async tx => {
+      const s = await this.openStay(tx, id);
+      const already = Number(((await tx.execute(sql`select count(*)::int as n from stay_guest where stay_id = ${id}`)).rows[0] as { n: number }).n);
+      if (already + companions.length > 11) return fail(422, 'too_many_people', 'At most 12 people can be registered in one room.');
+      const ids = await addCompanions(tx, this.vault, { propertyId: req.tenant!.id, userId: req.user!.id, today: istDate(), stayId: id, companions });
+      await audit(tx, { ...this.who(req), action: 'stay.companions_added', entity: 'stay', entityId: id, data: {
+        room: s.roomNumber, people: companions.map(c => ({ ageGroup: c.ageGroup, relation: c.relation, idType: c.idProof?.type ?? null, foreign: c.nationality !== 'IND' })) } });
+      await emit(tx, 'room.changed', { roomId: s.roomId, state: 'occ' });
+      return { ids };
     });
   }
 
@@ -427,6 +452,16 @@ export class DeskController {
   }
 }
 
+
+/** The people with the main guest, for the folio and the stay drawer: masked IDs only. */
+export async function companionsOf(tx: Tx, stayId: string) {
+  const rows = (await tx.execute(sql`select sg.id, g.id as guest_id, g.name, g.nationality, sg.age_group, sg.age, sg.relation, d.doc_type, d.masked_number, d.verified,
+      (select f.status from form_c f where f.stay_id = sg.stay_id and f.guest_id = g.id) as form_c
+    from stay_guest sg join guest g on g.id = sg.guest_id left join id_document d on d.id = sg.id_document_id where sg.stay_id = ${stayId} order by sg.created_at`)).rows as Record<string, unknown>[];
+  return rows.map(r => ({ id: r.id as string, guestId: r.guest_id as string, name: r.name as string, nationality: r.nationality as string, ageGroup: r.age_group as 'adult' | 'child',
+    age: r.age as number | null, relation: r.relation as string, relationName: { en: relationName(r.relation as string, 'en'), hi: relationName(r.relation as string, 'hi') },
+    idProof: r.doc_type ? { type: r.doc_type as string, masked: r.masked_number as string, verified: !!r.verified } : null, formC: (r.form_c as string | null) ?? null }));
+}
 
 /** The returning guest with this phone and name, or a new one. */
 export async function findOrAddGuest(tx: Tx, g: { name: string; phone: string; city: string }): Promise<string> {

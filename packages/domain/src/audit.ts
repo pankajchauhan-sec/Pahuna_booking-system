@@ -52,17 +52,22 @@ export function daySummaryText(hotel: string, k: DayKpi, lang: 'en' | 'hi' = 'en
 // ---- Tally Prime --------------------------------------------------------------------------------------
 /** Ledger names in the client's Tally company. Cynatech sets them up once with the client's accountant. */
 export interface TallyLedgers {
-  roomSales: string; foodSales: string; otherSales: string; cgst: string; sgst: string; igst: string; roundOff: string;
+  roomSales: string; foodSales: string; otherSales: string;
+  /** The optional restaurant service charge (D-13): its own income ledger, so the accountant sees it apart from food. */
+  serviceCharge: string;
+  cgst: string; sgst: string; igst: string; roundOff: string;
   /** Walk-in guests who paid: one cash-sales party. Companies on credit get their own party ledger (their name). */
   cashParty: string;
 }
 export const DEFAULT_TALLY_LEDGERS: TallyLedgers = {
-  roomSales: 'Room Sales', foodSales: 'Food Sales', otherSales: 'Other Sales', cgst: 'Output CGST', sgst: 'Output SGST', igst: 'Output IGST',
+  roomSales: 'Room Sales', foodSales: 'Food Sales', otherSales: 'Other Sales', serviceCharge: 'Service Charge', cgst: 'Output CGST', sgst: 'Output SGST', igst: 'Output IGST',
   roundOff: 'Round Off', cashParty: 'Cash Sales',
 };
 export interface TallyVoucher {
   kind: 'sales' | 'credit_note'; number: string; date: LocalDate; party: string; partyGstin: string | null;
-  room: number; food: number; other: number; cgst: number; sgst: number; igst: number; roundOff: number; total: number; narration: string;
+  room: number; food: number; other: number; cgst: number;
+  /** Service charge before GST (D-13). Optional so older callers still balance. */
+  service?: number; sgst: number; igst: number; roundOff: number; total: number; narration: string;
 }
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 const amt = (paise: number) => (paise / 100).toFixed(2);
@@ -82,6 +87,7 @@ export function tallyXml(company: string, vouchers: TallyVoucher[], l: TallyLedg
       + `<PARTYLEDGERNAME>${xml(v.party)}</PARTYLEDGERNAME>${v.partyGstin ? `<PARTYGSTIN>${xml(v.partyGstin)}</PARTYGSTIN>` : ''}<NARRATION>${xml(v.narration)}</NARRATION>`
       + `<PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>`
       + entry(v.party, -s * Math.abs(v.total)) + entry(l.roomSales, s * Math.abs(v.room)) + entry(l.foodSales, s * Math.abs(v.food)) + entry(l.otherSales, s * Math.abs(v.other))
+      + entry(l.serviceCharge, s * Math.abs(v.service ?? 0))
       + entry(l.cgst, s * Math.abs(v.cgst)) + entry(l.sgst, s * Math.abs(v.sgst)) + entry(l.igst, s * Math.abs(v.igst)) + entry(l.roundOff, s * Math.sign(v.total) * v.roundOff)
       + `</VOUCHER></TALLYMESSAGE>`;
   }).join('');
@@ -89,4 +95,4 @@ export function tallyXml(company: string, vouchers: TallyVoucher[], l: TallyLedg
     + `<STATICVARIABLES><SVCURRENTCOMPANY>${xml(company)}</SVCURRENTCOMPANY></STATICVARIABLES></REQUESTDESC><REQUESTDATA>${body}</REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>\n`;
 }
 /** The voucher balances: debits equal credits, to the paisa (Tally refuses one that doesn't). */
-export const tallyBalanced = (v: TallyVoucher) => Math.abs(v.room) + Math.abs(v.food) + Math.abs(v.other) + Math.abs(v.cgst) + Math.abs(v.sgst) + Math.abs(v.igst) + Math.sign(v.total || 1) * v.roundOff === Math.abs(v.total);
+export const tallyBalanced = (v: TallyVoucher) => Math.abs(v.room) + Math.abs(v.food) + Math.abs(v.other) + Math.abs(v.service ?? 0) + Math.abs(v.cgst) + Math.abs(v.sgst) + Math.abs(v.igst) + Math.sign(v.total || 1) * v.roundOff === Math.abs(v.total);

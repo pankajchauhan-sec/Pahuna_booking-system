@@ -116,6 +116,38 @@ export function foreignGuestProblem(reg: RegistrationInput, id: IdProof): string
   return null;
 }
 
+/** How someone sharing the room is related to the main guest (registers print it). */
+export const RELATIONS = ['spouse', 'child', 'parent', 'sibling', 'relative', 'friend', 'colleague', 'other'] as const;
+export type Relation = (typeof RELATIONS)[number];
+export const ADULT_AGE = 18;
+
+/**
+ * Another person in the room (D-60): every adult with their own ID, with the same rules as the main guest (Aadhaar
+ * masked only, passport with Form C for a foreigner). An Indian child may come without an ID; a foreign child needs
+ * their passport and Form C like anyone else.
+ */
+export const CompanionInput = z.object({
+  name: PersonName,
+  ageGroup: z.enum(['adult', 'child']),
+  age: z.number().int().min(0).max(120).nullable().default(null),
+  gender: z.enum(['M', 'F', 'T']).nullable().default(null),
+  relation: z.enum(RELATIONS),
+  nationality: z.string().regex(COUNTRY_RE, 'Pick a nationality').default('IND'),
+  idProof: IdProof.nullable().default(null),
+  formC: FormCInput.nullable().default(null),
+}).superRefine((c, ctx) => {
+  if (c.age != null && (c.ageGroup === 'child') !== (c.age < ADULT_AGE)) ctx.addIssue({ code: 'custom', path: ['age'], message: c.ageGroup === 'child' ? 'A child is under 18' : 'An adult is 18 or older' });
+  if (!c.idProof) {
+    if (c.ageGroup === 'adult') ctx.addIssue({ code: 'custom', path: ['idProof'], message: 'Every adult needs an ID' });
+    else if (c.nationality !== 'IND') ctx.addIssue({ code: 'custom', path: ['idProof'], message: 'A foreign guest checks in with their passport' });
+    return;
+  }
+  const p = foreignGuestProblem({ nationality: c.nationality, gender: c.gender, birthYear: null, careOf: '', address: '', comingFrom: '', goingTo: '', purpose: null, formC: c.formC }, c.idProof);
+  if (p) ctx.addIssue({ code: 'custom', path: ['formC'], message: p });
+});
+export type CompanionInput = z.infer<typeof CompanionInput>;
+export const Companions = z.array(CompanionInput).max(11, 'At most 11 more people in one room').default([]);
+
 export const PaymentInput = z.object({ mode: z.enum(PAY_MODES as [PayMode, ...PayMode[]]), amountPaise: Amount });
 export type PaymentInput = z.infer<typeof PaymentInput>;
 
@@ -130,6 +162,7 @@ export const WalkInInput = z.object({
   // No price here: the room is always sold at the owner's price from Rooms & rates (the server looks it up).
   advance: PaymentInput.nullable().default(null),
   registration: RegistrationInput.default({}),
+  companions: Companions,
   consent: z.object({
     registration: z.literal(true, { errorMap: () => ({ message: 'The guest must agree to the registration record' }) }),
     marketing: z.boolean().default(false),

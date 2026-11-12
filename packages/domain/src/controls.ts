@@ -9,7 +9,7 @@ import type { Role } from './access.js';
 
 /** People who approve. A manager or the owner doing it themselves approves it by doing it. */
 export const APPROVERS: Role[] = ['owner', 'manager'];
-export const APPROVAL_ACTIONS = ['folio.reverse', 'folio.discount', 'folio.transfer', 'pos.discount', 'pos.cancel_sent', 'document.credit_note', 'shift.variance', 'pos.reprint'] as const;
+export const APPROVAL_ACTIONS = ['folio.reverse', 'folio.discount', 'folio.transfer', 'pos.discount', 'pos.cancel_sent', 'document.credit_note', 'shift.variance', 'pos.reprint', 'pos.refund'] as const;
 export type ApprovalAction = (typeof APPROVAL_ACTIONS)[number];
 /** Sent with the request when someone else approves: their PIN, typed on this screen. */
 export const ApprovalInput = z.object({ approverId: z.string().uuid(), pin: z.string().regex(/^\d{4,6}$/, 'PIN has 4 to 6 digits') });
@@ -27,6 +27,17 @@ export const CreditNoteInput = z.object({ reason: Reason, approval: ApprovalInpu
 export const PosDiscountInput = z.object({ amountPaise: z.number().int().min(0).max(100_000_000), reason: z.string().trim().max(200).default(''), approval: ApprovalInput.optional() })
   .refine(d => d.amountPaise === 0 || d.reason.length >= 3, { message: 'Say why, in a few words', path: ['reason'] });
 export const CancelSentInput = z.object({ reason: Reason, approval: ApprovalInput.optional() });
+/**
+ * A refund of a settled restaurant bill (D-66): some or all of its items, by quantity. A credit note from the credit-note
+ * series records it, the money goes back by the mode chosen, and a manager approves with their PIN.
+ */
+export const PosRefundInput = z.object({
+  items: z.array(z.object({ lineId: z.string().uuid(), qty: z.number().int().min(1).max(99) })).min(1, 'Pick the items to refund').max(60),
+  mode: z.enum(['cash', 'upi', 'card']),
+  reason: Reason,
+  approval: ApprovalInput.optional(),
+});
+export type PosRefundInput = z.infer<typeof PosRefundInput>;
 
 /** Indian notes and coins, largest first, for counting the drawer. */
 export const DENOMINATIONS = [500, 200, 100, 50, 20, 10, 5, 2, 1] as const;
