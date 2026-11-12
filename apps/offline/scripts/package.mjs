@@ -24,7 +24,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync,
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { signManifest } from '../dist/integrity.js';
+import { manifestHash, signManifest } from '../dist/integrity.js';
 import { signUpdate } from '../dist/update.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), app = join(here, '..');
@@ -105,6 +105,7 @@ cpSync(webDist, join(dir, 'web'), { recursive: true });
 const manifest = await signManifest(dir, version, releaseKey);
 writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest, null, 1));
 console.log(`Packaged Pahuna ${version}: ${Object.keys(manifest.payload.files).length} files in ${dir}`);
+console.log(`Build fingerprint for Pahuna Admin → Releases (version ${version}): ${manifestHash(manifest.payload)}`);
 
 // 5. The installer, when Inno Setup is installed.
 const iscc = [process.env.ISCC, 'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe', 'C:\\Program Files\\Inno Setup 6\\ISCC.exe'].find(p => p && existsSync(p));

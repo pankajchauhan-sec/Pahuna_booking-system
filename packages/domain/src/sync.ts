@@ -19,7 +19,11 @@ export const REPLICATED: Record<string, readonly string[]> = {
 };
 /** One row as it is now: table, key, the change it came from, and the row (minus the columns above). */
 export interface SyncRow { t: string; k: string; c: number; d: Record<string, unknown> }
-export interface SyncMeta { appVersion: string; backupAt: string | null; backupCopyAt: string | null }
+export interface SyncMeta {
+  appVersion: string; backupAt: string | null; backupCopyAt: string | null;
+  /** S10 (D-38): SHA-256 of the signed manifest of the installed build (null when unpackaged). */
+  manifestHash?: string | null;
+}
 export interface SyncBatch { v: 1; propertyId: string; fingerprint: string; from: number; to: number; rows: SyncRow[]; meta: SyncMeta; sentAt: string }
 /** Keeps each request well under the API's 1 MB body limit. */
 export const SYNC_BATCH_BYTES = 600_000;

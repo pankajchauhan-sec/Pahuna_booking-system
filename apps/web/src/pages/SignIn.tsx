@@ -2,7 +2,7 @@
  * Sign-in for this web address (or this computer, in the offline edition). Always dark: aurora, stars, the ridge.
  * A wrong PC clock or an expiring licence is shown here, before anyone signs in, so it is fixed first.
  */
-import { parseLoginId } from '@pahuna/domain';
+import { isResetCodeShape, NewPassword, parseLoginId } from '@pahuna/domain';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
@@ -44,6 +44,7 @@ export function SignIn() {
   const site = useSite(), signedIn = useSignedIn(), nav = useNavigate(), loc = useLocation();
   const [id, setId] = useState(''), [pw, setPw] = useState(''), [show, setShow] = useState(false);
   const [err, setErr] = useState<{ id?: string; pw?: string; form?: string }>({}), [busy, setBusy] = useState(false), [shake, setShake] = useState(0);
+  const [resetting, setResetting] = useState(false);
 
   if (site.isPending) return <AuthFrame><p className="text-center text-[#A6ABCB]">{t('common.loading')}</p></AuthFrame>;
   if (site.isError) {
@@ -69,6 +70,7 @@ export function SignIn() {
     } finally { setBusy(false); }
   };
 
+  if (resetting) return <AuthFrame><PcReset site={s} onBack={() => setResetting(false)} /></AuthFrame>;
   return (
     <AuthFrame>
       <form onSubmit={e => void submit(e)} noValidate key={shake} className={`glass rounded-2xl p-7 shadow-2xl ${shake ? 'shake' : ''}`}>
@@ -96,10 +98,63 @@ export function SignIn() {
             </div>}
           </Field>
           <Button kind="primary" type="submit" busy={busy} className="mt-1 min-h-12 w-full text-base">{t(busy ? 'auth.busy' : 'auth.submit')}</Button>
-          <p className="text-center text-sm text-[#A6ABCB]">{t('auth.forgot')}</p>
+          {s.pcReset
+            ? <button type="button" onClick={() => setResetting(true)} className="min-h-10 text-center text-sm font-semibold text-[#C9C6F5] underline-offset-4 hover:underline">{t('pcreset.link')}</button>
+            : <p className="text-center text-sm text-[#A6ABCB]">{t('auth.forgot')}</p>}
         </div>
       </form>
       <p className="mt-6 flex items-center justify-center gap-2 text-sm text-[#8C91B5]"><img src="/mark.svg" alt="" className="size-5" />{t('common.poweredBy')}</p>
     </AuthFrame>
+  );
+}
+
+/**
+ * "Forgot password?" on the offline PC (S10, D-77): the owner calls Cynatech, reads back the one-time code from the
+ * console, and chooses a new password here. No internet needed: the PC checks the code against its signed licence.
+ */
+function PcReset({ site, onBack }: { site: Site; onBack: () => void }) {
+  const { t } = useTranslation();
+  const signedIn = useSignedIn(), nav = useNavigate();
+  const [code, setCode] = useState(''), [pw, setPw] = useState(''), [again, setAgain] = useState(''), [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<{ code?: string; pw?: string; again?: string; form?: string }>({});
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const rule = NewPassword.safeParse(pw);
+    const bad = { code: isResetCodeShape(code) ? undefined : t('pcreset.badCode'), pw: rule.success ? undefined : t('invite.rules'), again: rule.success && pw !== again ? t('invite.mismatch') : undefined };
+    if (bad.code || bad.pw || bad.again) { setErr(bad); return; }
+    setBusy(true); setErr({});
+    try {
+      const me = await api<Me>('/auth/pc-reset', { method: 'POST', body: { code, password: pw } });
+      signedIn(me); void nav(homePath(me), { replace: true });
+    } catch (e2) {
+      const c = e2 instanceof ApiError ? e2.code : '';
+      setErr(['wrong_code', 'code_used', 'code_expired'].includes(c) ? { code: (e2 as Error).message } : { form: e2 instanceof Error ? e2.message : String(e2) });
+    } finally { setBusy(false); }
+  };
+  return (
+    <form onSubmit={e => void submit(e)} noValidate className="glass rounded-2xl p-7 shadow-2xl">
+      <div className="mb-5 flex items-center gap-4">
+        <PropertyMark site={site} />
+        <div><h1 className="text-2xl font-bold text-white">{t('pcreset.title')}</h1><p className="text-[#A6ABCB]">{site.name}</p></div>
+      </div>
+      <ol className="mb-5 list-decimal space-y-1 pl-5 text-sm text-[#C9C6F5]">
+        <li>{t('pcreset.step1')}</li><li>{t('pcreset.step2')}</li><li>{t('pcreset.step3')}</li>
+      </ol>
+      <div className="flex flex-col gap-4 [&_label]:text-[#D6D8EE]">
+        {err.form && <Note tone="danger"><span className="text-[#F8D4D0]">{err.form}</span></Note>}
+        <Field label={t('pcreset.code')} error={err.code} hint={t('pcreset.codeHint')}>
+          {(id, d) => <Input id={id} aria-describedby={d} value={code} onChange={e => setCode(e.target.value.toUpperCase())} invalid={!!err.code} autoFocus autoComplete="one-time-code"
+            className="num text-lg tracking-[0.2em]" placeholder="XXXXX-XXXXX" maxLength={14} />}
+        </Field>
+        <Field label={t('invite.password')} error={err.pw} hint={t('invite.rules')}>
+          {(id, d) => <Input id={id} aria-describedby={d} type="password" value={pw} onChange={e => setPw(e.target.value)} invalid={!!err.pw} autoComplete="new-password" />}
+        </Field>
+        <Field label={t('invite.confirm')} error={err.again}>
+          {(id, d) => <Input id={id} aria-describedby={d} type="password" value={again} onChange={e => setAgain(e.target.value)} invalid={!!err.again} autoComplete="new-password" />}
+        </Field>
+        <Button kind="primary" type="submit" busy={busy} className="mt-1 min-h-12 w-full text-base">{t('pcreset.submit')}</Button>
+        <button type="button" onClick={onBack} className="min-h-10 text-sm font-semibold text-[#C9C6F5] hover:underline">← {t('pcreset.back')}</button>
+      </div>
+    </form>
   );
 }

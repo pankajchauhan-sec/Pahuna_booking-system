@@ -12,7 +12,7 @@ import { Icon } from '../ui/Icon';
 import { Button, Chip, errText, Field, Input, Modal, Note, Seg, useToast } from '../ui/kit';
 import { AdminTabs } from './AdminTabs';
 
-interface AdminData {
+export interface AdminData {
   outlets: { id: string; nameEn: string; nameHi: string; prefix: string; billPrinterId: string | null }[];
   stations: { id: string; nameEn: string; nameHi: string; printerId: string | null; kotLanguage: 'en' | 'hi' }[];
   printers: { id: string; name: string; kind: 'network' | 'hub' | 'browser'; address: string; width: 58 | 80; waiting: number; last_printed: string | null }[];
@@ -20,17 +20,23 @@ interface AdminData {
 }
 type Tab = 'menu' | 'tables' | 'printing' | 'outlet';
 
-export function RestaurantSetup({ me }: { me: Me }) {
+/** The restaurant's setup data and a save that refreshes it (Admin → Restaurant and the setup wizard, S10). */
+export function useRestaurantAdmin() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>('menu');
   const admin = useQuery({ queryKey: ['pos-admin'], queryFn: () => api<AdminData>('/pos/admin') });
   const setup = useQuery({ queryKey: ['pos-setup'], queryFn: () => api<PosSetup>('/pos/setup') });
   const qc = useQueryClient(), toast = useToast();
-  const save = async (url: string, body: unknown, msg = t('common.saved')) => {
-    try { const r = await api<Record<string, unknown>>(url, { method: 'POST', body }); toast(msg); void qc.invalidateQueries({ queryKey: ['pos-admin'] }); void qc.invalidateQueries({ queryKey: ['pos-setup'] }); return r; }
+  const save: Save = async (url, body, msg = t('common.saved')) => {
+    try { const r = await api<Record<string, unknown>>(url, { method: 'POST', body }); toast(msg); void qc.invalidateQueries({ queryKey: ['pos-admin'] }); void qc.invalidateQueries({ queryKey: ['pos-setup'] }); void qc.invalidateQueries({ queryKey: ['wizard'] }); return r; }
     catch (e) { toast(errText(e), 'error'); return null; }
   };
-  const a = admin.data, s = setup.data, outlet = a?.outlets[0];
+  return { admin, setup, save, a: admin.data, s: setup.data, outlet: admin.data?.outlets[0] };
+}
+
+export function RestaurantSetup({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState<Tab>('menu');
+  const { admin, setup, save, a, s, outlet } = useRestaurantAdmin();
   return (
     <div className="mx-auto max-w-6xl">
       <AdminTabs me={me} />
@@ -45,15 +51,15 @@ export function RestaurantSetup({ me }: { me: Me }) {
   );
 }
 
-type Save = (url: string, body: unknown, msg?: string) => Promise<Record<string, unknown> | null>;
-const Card = ({ title, sub, children, action }: { title: string; sub?: string; children: React.ReactNode; action?: React.ReactNode }) => (
+export type Save = (url: string, body: unknown, msg?: string) => Promise<Record<string, unknown> | null>;
+export const Card = ({ title, sub, children, action }: { title: string; sub?: string; children: React.ReactNode; action?: React.ReactNode }) => (
   <section className="mb-4 rounded-2xl border border-line bg-surface p-5 shadow-card">
     <div className="mb-3 flex flex-wrap items-start gap-3"><div className="flex-1"><h2 className="text-lg font-bold">{title}</h2>{sub && <p className="text-sm text-muted">{sub}</p>}</div>{action}</div>
     {children}
   </section>
 );
 
-function MenuEditor({ s, a, outletId, save }: { s: PosSetup; a: AdminData; outletId: string; save: Save }) {
+export function MenuEditor({ s, a, outletId, save }: { s: PosSetup; a: AdminData; outletId: string; save: Save }) {
   const { t } = useTranslation();
   const [edit, setEdit] = useState<Partial<PosItem> | null>(null), [cat, setCat] = useState(''), [catHi, setCatHi] = useState('');
   const cats = s.categories.filter(c => c.outletId === outletId);
@@ -113,7 +119,7 @@ function ItemForm({ item, cats, stations, onClose, onSave, onRemove }: { item: P
   );
 }
 
-function TablesEditor({ s, outletId, save }: { s: PosSetup; outletId: string; save: Save }) {
+export function TablesEditor({ s, outletId, save }: { s: PosSetup; outletId: string; save: Save }) {
   const { t } = useTranslation();
   const [name, setName] = useState(''), [area, setArea] = useState(''), [seats, setSeats] = useState('4');
   const tables = s.tables.filter(x => x.outletId === outletId);
@@ -132,22 +138,13 @@ function TablesEditor({ s, outletId, save }: { s: PosSetup; outletId: string; sa
   );
 }
 
-function PrintingEditor({ a, save }: { a: AdminData; save: Save }) {
+export function PrintingEditor({ a, save }: { a: AdminData; save: Save }) {
   const { t } = useTranslation();
   const [p, setP] = useState({ name: '', kind: 'network' as 'network' | 'hub' | 'browser', address: '', width: 80 as 58 | 80 });
   const [hubName, setHubName] = useState('Counter PC'), [token, setToken] = useState<string | null>(null);
   const sel = 'min-h-10 rounded-lg border border-line bg-surface px-2';
   return (<>
-    <Card title={t('rest.stations')} sub={t('rest.stationsSub')}>
-      <ul className="divide-y divide-line">{a.stations.map(st => (
-        <li key={st.id} className="flex flex-wrap items-center gap-3 py-2.5">
-          <b className="flex-1">{st.nameEn} <span className="font-normal text-muted">{st.nameHi}</span></b>
-          <select aria-label={t('rest.printerFor', { name: st.nameEn })} className={sel} value={st.printerId ?? ''} onChange={e => void save(`/pos/admin/stations/${st.id}`, { ...st, printerId: e.target.value || null })}>
-            <option value="">{t('rest.screenOnly')}</option>{a.printers.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-          <select aria-label={t('rest.kotLanguage')} className={sel} value={st.kotLanguage} onChange={e => void save(`/pos/admin/stations/${st.id}`, { ...st, kotLanguage: e.target.value })}>
-            <option value="en">KOT: English</option><option value="hi">KOT: हिन्दी</option></select>
-        </li>))}</ul>
-    </Card>
+    <StationsCard a={a} save={save} />
     <Card title={t('rest.printers')} sub={t('rest.printersSub')}>
       <ul className="mb-4 divide-y divide-line">{a.printers.map(x => (
         <li key={x.id} className="flex flex-wrap items-center gap-3 py-2.5">
@@ -176,7 +173,32 @@ function PrintingEditor({ a, save }: { a: AdminData; save: Save }) {
   </>);
 }
 
-function OutletForm({ a, outlet, onSave }: { a: AdminData; outlet?: AdminData['outlets'][number]; onSave: (b: unknown) => void }) {
+/** Kitchen stations: where each dish's KOT goes, with its printer and KOT language; add one (S10: a new hotel has none). */
+export function StationsCard({ a, save }: { a: AdminData; save: Save }) {
+  const { t } = useTranslation();
+  const [name, setName] = useState(''), [nameHi, setNameHi] = useState('');
+  const sel = 'min-h-10 rounded-lg border border-line bg-surface px-2';
+  return (
+    <Card title={t('rest.stations')} sub={t('rest.stationsSub')}>
+      {a.stations.length === 0 && <p className="mb-2 text-sm text-muted">{t('rest.noStations')}</p>}
+      <ul className="divide-y divide-line">{a.stations.map(st => (
+        <li key={st.id} className="flex flex-wrap items-center gap-3 py-2.5">
+          <b className="flex-1">{st.nameEn} <span className="font-normal text-muted">{st.nameHi}</span></b>
+          <select aria-label={t('rest.printerFor', { name: st.nameEn })} className={sel} value={st.printerId ?? ''} onChange={e => void save(`/pos/admin/stations/${st.id}`, { ...st, printerId: e.target.value || null })}>
+            <option value="">{t('rest.screenOnly')}</option>{a.printers.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          <select aria-label={t('rest.kotLanguage')} className={sel} value={st.kotLanguage} onChange={e => void save(`/pos/admin/stations/${st.id}`, { ...st, kotLanguage: e.target.value })}>
+            <option value="en">KOT: English</option><option value="hi">KOT: हिन्दी</option></select>
+        </li>))}</ul>
+      <form className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3" onSubmit={async e => { e.preventDefault(); if (await save('/pos/admin/stations', { nameEn: name.trim(), nameHi: nameHi.trim() })) { setName(''); setNameHi(''); } }}>
+        <Field label={t('rest.newStation')}>{id => <Input id={id} value={name} onChange={e => setName(e.target.value)} maxLength={60} placeholder={t('rest.newStationHint')} />}</Field>
+        <Field label={t('rest.inHindi')}>{id => <Input id={id} value={nameHi} onChange={e => setNameHi(e.target.value)} maxLength={60} />}</Field>
+        <Button type="submit" icon="plus" disabled={name.trim().length < 2}>{t('rest.addStation')}</Button>
+      </form>
+    </Card>
+  );
+}
+
+export function OutletForm({ a, outlet, onSave }: { a: AdminData; outlet?: AdminData['outlets'][number]; onSave: (b: unknown) => void }) {
   const { t } = useTranslation();
   const [v, setV] = useState({ nameEn: outlet?.nameEn ?? '', nameHi: outlet?.nameHi ?? '', prefix: outlet?.prefix ?? '', billPrinterId: outlet?.billPrinterId ?? '' });
   return (

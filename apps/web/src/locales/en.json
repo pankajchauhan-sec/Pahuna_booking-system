@@ -164,7 +164,10 @@
     "enter": "{{name}}, enter your PIN",
     "current": "signed in",
     "none": "Nobody else on this counter has a PIN yet.",
-    "switched": "Switched to {{name}}"
+    "switched": "Switched to {{name}}",
+    "digits": "{{count}} digits typed",
+    "ok": "OK",
+    "delete": "Delete"
   },
   "state": {
     "vac": "Ready",
@@ -941,8 +944,14 @@
       "unknown_key": "Unknown key",
       "renewal_rejected": "Renewal refused",
       "tamper_reported": "Tampering",
-      "clock_wrong": "PC clock wrong"
-    }
+      "clock_wrong": "PC clock wrong",
+      "unknown_build": "Unknown build"
+    },
+    "reuseRule": {
+      "networks": "One licence renewed or synced from two networks in turns today: a second PC may be using it.",
+      "sessions": "A second copy with its own data renewed or synced from another network."
+    },
+    "unknownBuildNote": "This PC runs a build that is not in Releases. Check the version with the hotel; add the build if Cynatech made it."
   },
   "pos": {
     "noOutlet": "No restaurant is set up yet. The owner adds it in Admin → Restaurant.",
@@ -1124,7 +1133,11 @@
     "outletSub": "Restaurant bills have their own GST invoice series with this prefix.",
     "prefix": "Bill prefix",
     "prefixHint": "1–5 letters: bills are PREFIX/26-27/0001.",
-    "billPrinter": "Bill printer"
+    "billPrinter": "Bill printer",
+    "noStations": "No kitchen stations yet. Add one for each place that cooks: Main kitchen, Tandoor, Bar…",
+    "newStation": "New station",
+    "newStationHint": "Main kitchen",
+    "addStation": "Add station"
   },
   "approval": {
     "title": "Manager’s approval",
@@ -1639,7 +1652,8 @@
       "pricing": "Plans & pricing",
       "health": "System health",
       "users": "Console users",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "releases": "Releases"
     },
     "sections": "Console sections",
     "role": {
@@ -1892,7 +1906,9 @@
       "add_user": "Console user added",
       "deactivate_user": "Console user deactivated",
       "set_price": "Price changed",
-      "ack_alert": "Alert handled"
+      "ack_alert": "Alert handled",
+      "pc_reset_code": "PC reset code made",
+      "add_release": "Build added to Releases"
     },
     "pc": {
       "title": "Licence and PC",
@@ -1919,7 +1935,12 @@
       "moveTitle": "Move to a new PC",
       "moveNote": "The old key and its PC stop (view-only at its next sync). A fresh key is shown once, for the new PC. Restore the latest backup there.",
       "newKey": "New activation key",
-      "newKeyNote": "On the new PC: pahuna-local activate PHN-…, then restore the latest backup."
+      "newKeyNote": "On the new PC: pahuna-local activate PHN-…, then restore the latest backup.",
+      "resetCode": "PC reset code",
+      "resetCodeTitle": "PC reset code for the owner",
+      "resetCodeLabel": "Read this to the owner",
+      "resetCodeHow": "The owner opens Pahuna on the hotel's PC, taps \"Owner: forgot your password?\", types this code and chooses a new password. No internet needed. Valid until {{until}}, once.",
+      "resetCodeVoice": "Read it slowly in two groups of five. Letters O and I are never used, so 0 and 1 don't appear either."
     },
     "notes": {
       "title": "Notes",
@@ -2142,6 +2163,26 @@
       "basis": "priced",
       "monthlyPaise": "per month",
       "yearlyMonths": "months a year"
+    },
+    "rel": {
+      "sub": "Offline builds Cynatech published. A PC running any other build raises an Unknown build alert.",
+      "list": "Published builds",
+      "none": "No builds listed yet. Until one is, every packaged PC raises an alert.",
+      "pcs_one": "{{count}} PC on it",
+      "pcs_other": "{{count}} PCs on it",
+      "addedBy": "added by {{who}} on {{date}}",
+      "adminOnly": "Only a console admin adds builds.",
+      "badVersion": "A version like 1.0.3",
+      "badHash": "The 64 characters printed by the packaging script",
+      "added": "Build added",
+      "add": "Add a build",
+      "version": "Version",
+      "hash": "Build fingerprint (SHA-256)",
+      "hashHint": "Printed by the packaging script: \"Build fingerprint for Pahuna Admin → Releases\".",
+      "on": "Released on",
+      "notes": "Notes",
+      "notesHint": "What changed, for support",
+      "addButton": "Add build"
     }
   },
   "support": {
@@ -2183,5 +2224,153 @@
     "note": "Anything Cynatech should know",
     "offlineNote": "This computer works offline, so the request goes on WhatsApp to Cynatech ({{phone}}), or email {{email}}. The change reaches this PC with its next licence renewal.",
     "waText": "Pahuna: please change the business details of {{hotel}}:"
+  },
+  "profile": {
+    "title": "My profile",
+    "support": "This is a Cynatech support session: the person's password, PIN and language can't be changed from here.",
+    "lang": "Language",
+    "langSub": "Pahuna opens in this language for you, on any computer or phone.",
+    "langSaved": "Language saved",
+    "pin": "Counter PIN",
+    "pinSub": "4 to 6 digits, to take over a shared counter or approve something. Only you know it.",
+    "pinSet": "PIN set",
+    "pinNone": "No PIN yet",
+    "setPin": "Set your PIN",
+    "changePin": "Change PIN",
+    "password": "Password",
+    "passwordSub": "For signing in to Pahuna.",
+    "passwordSubLocal": "For signing in on this computer. It is this PC's own password.",
+    "curNeeded": "Type your current password.",
+    "passwordChanged": "Password changed. Other devices were signed out.",
+    "current": "Current password",
+    "othersOut": "Your other devices are signed out.",
+    "changePassword": "Change password",
+    "later": "Later",
+    "currentFirst": "First, type your current PIN or your password.",
+    "currentPinOrPw": "Current PIN or password",
+    "typeNew": "Type a new PIN",
+    "typeAgain": "Type it again",
+    "pinRules": "4 to 6 digits. Not 1111, 1234 or 1212.",
+    "pinTrivial": "Too easy to guess. Avoid repeats and runs like 1111 or 1234.",
+    "pinMismatch": "The two PINs were different. Start again.",
+    "pinSaved": "PIN saved",
+    "team": "Team PINs",
+    "teamSubOwner": "Reset a PIN when someone forgets it. They set a new one themselves; you never see it.",
+    "teamSubManager": "Reset the PIN of front desk staff or a captain when they forget it. They set a new one themselves.",
+    "pinLocked": "locked for 5 minutes",
+    "pinWaiting": "no PIN yet",
+    "resetPin": "Reset PIN",
+    "resetDone": "{{name}}'s PIN was reset. They set a new one when they next sign in.",
+    "resetTitle": "Reset {{name}}'s PIN?",
+    "resetBody": "{{name}} can't use PIN switching or approve anything until they set a new PIN. They are asked for one at their next sign-in. This is recorded in the audit log."
+  },
+  "setup": {
+    "title": "Set up your hotel",
+    "heading": "Let's set up {{name}}",
+    "sub_one": "{{count}} step left. Skip anything and come back later.",
+    "sub_other": "{{count}} steps left. Skip anything and come back later.",
+    "allDone": "Every step is done or skipped. Finish when you're ready.",
+    "later": "I'll finish later",
+    "steps": "Setup steps",
+    "step": {
+      "types": "Room types and rates",
+      "rooms": "Rooms and floors",
+      "restaurant": "Restaurant, tables and kitchen",
+      "menu": "Menu",
+      "printers": "Printers",
+      "staff": "Staff"
+    },
+    "state": {
+      "done": "Done",
+      "skipped": "Skipped",
+      "open": "To do"
+    },
+    "stepOf": "Step {{n}} of {{total}}",
+    "help": {
+      "types": "Each kind of room and its price per night: room only (EP), with breakfast (CP), with breakfast and dinner (MAP). GST follows the price.",
+      "rooms": "Add rooms many at once, like 101-108 on floor 1. Or import your list from Excel.",
+      "restaurant": "The restaurant's name and bill series, its tables by area, and the kitchen stations that get the KOTs.",
+      "menu": "Import the menu from Excel, or add dishes one by one. Hindi names print on Hindi KOTs.",
+      "printers": "Bill and KOT printers on the hotel network, or this PC's own printer. Test each one.",
+      "staff": "Add the people who work here. Each gets a WhatsApp invite to set a password."
+    },
+    "readOnly": "This account is view-only right now, so nothing can be added.",
+    "skip": "Skip for now",
+    "next": "Next",
+    "finish": "Finish setup",
+    "finished": "Setup finished. You can change everything later in the Admin panel.",
+    "typesTip": "Have your rooms in a list already? Import rooms and rates together from Excel.",
+    "outletFirst": "Save the restaurant's name and bill prefix first.",
+    "stationFirst": "Add a kitchen station first (in the Restaurant step).",
+    "staffCount_one": "{{count}} person besides the owner so far.",
+    "staffCount_other": "{{count}} people besides the owner so far.",
+    "openStaff": "Open Staff & access",
+    "ownerInvites": "The owner adds staff and sends their invites, from Admin → Staff & access.",
+    "staffTip": "Housekeepers use the phone app: pair their phone with a QR code from Staff & access.",
+    "banner": "Pahuna isn't fully set up yet: some rooms or the menu are missing.",
+    "continue": "Continue setup"
+  },
+  "imp": {
+    "tooBig": "This file is too large. Keep it under 700 KB.",
+    "done_rooms_one": "{{count}} room imported",
+    "done_rooms_other": "{{count}} rooms imported",
+    "done_menu_one": "{{count}} dish imported",
+    "done_menu_other": "{{count}} dishes imported",
+    "title_rooms": "Import rooms and rates from Excel",
+    "title_menu": "Import the menu from Excel",
+    "sub_rooms": "Download the template, fill one line per room, then choose the file. You'll see a preview first.",
+    "sub_menu": "Download the template, fill one line per dish, then choose the file. You'll see a preview first.",
+    "template": "Template (.xlsx)",
+    "templateCsv": "or .csv",
+    "choose": "Choose a file",
+    "fixFirst_one": "{{count}} line needs fixing.",
+    "fixFirst_other": "{{count}} lines need fixing.",
+    "nothingYet": "Nothing is imported until every line is right. Fix the file and choose it again.",
+    "ready_rooms_one": "{{count}} room ready to import.",
+    "ready_rooms_other": "{{count}} rooms ready to import.",
+    "ready_menu_one": "{{count}} dish ready to import.",
+    "ready_menu_other": "{{count}} dishes ready to import.",
+    "line": "Line {{line}}",
+    "col": {
+      "line": "Line",
+      "room": "Room",
+      "floor": "Floor",
+      "type": "Type",
+      "ep": "EP",
+      "cp": "CP",
+      "map": "MAP",
+      "category": "Category",
+      "item": "Dish",
+      "price": "Price",
+      "veg": "Veg",
+      "station": "Station"
+    },
+    "more_one": "…and {{count}} more line.",
+    "more_other": "…and {{count}} more lines.",
+    "import_rooms_one": "Import {{count}} room",
+    "import_rooms_other": "Import {{count}} rooms",
+    "import_menu_one": "Import {{count}} dish",
+    "import_menu_other": "Import {{count}} dishes",
+    "newTypes": "New room types: {{list}}.",
+    "categories": "Categories: {{list}}."
+  },
+  "pcreset": {
+    "link": "Owner: forgot your password?",
+    "title": "Reset the owner's password",
+    "step1": "Call Cynatech on +91 94111 34142 and ask for a PC reset code.",
+    "step2": "Type the 10-character code they read out. It works once, today or tomorrow.",
+    "step3": "Choose a new password. No internet is needed.",
+    "code": "Reset code",
+    "codeHint": "Like KX7Q2-M9TRD. Letters O and I are never used.",
+    "badCode": "The code has 10 letters and digits. Check it again.",
+    "submit": "Set the new password",
+    "back": "Back to sign in"
+  },
+  "mydata": {
+    "title": "Download all my data",
+    "sub": "Everything Pahuna keeps for this hotel, as spreadsheet (CSV) files in one ZIP: guests (ID numbers masked), bookings, stays, bills, payments, restaurant orders, staff and the audit log.",
+    "button": "Download (.zip)",
+    "note": "Owner only, once an hour. ID photos, full passport numbers, passwords and PINs are never included.",
+    "done": "Your data is downloading"
   }
 }

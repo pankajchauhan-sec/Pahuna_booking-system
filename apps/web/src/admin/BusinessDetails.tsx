@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isValidGstin } from '@pahuna/domain';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, type Me } from '../api';
+import { api, download, type Me } from '../api';
 import { Icon } from '../ui/Icon';
 import { Button, errText, Field, Input, Modal, Note, useToast } from '../ui/kit';
 import { AdminTabs } from './AdminTabs';
@@ -38,6 +38,7 @@ export function BusinessDetails({ me }: { me: Me }) {
           </dl>
           <p className="mt-4 flex items-center gap-2 text-xs text-muted"><Icon name="lock" size={14} />{t('business.locked')}</p>
         </section>
+        <div className="flex flex-col gap-4">
         <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
           <h2 className="mb-3 font-bold">{t('business.requests')}</h2>
           {!q.data?.requests.length ? <p className="text-sm text-muted">{t('business.noRequests')}</p> : (
@@ -50,6 +51,8 @@ export function BusinessDetails({ me }: { me: Me }) {
               </li>))}</ul>
           )}
         </section>
+        <MyData me={me} />
+        </div>
       </div>}
       {asking && id && <AskDialog id={id} offlinePc={offlinePc} name={me.property.name} onClose={() => setAsking(false)} />}
     </div>
@@ -83,5 +86,29 @@ function AskDialog({ id, offlinePc, name, onClose }: { id: Identity; offlinePc: 
       {offlinePc && <div className="mt-4"><Note>{t('business.offlineNote', { phone: CYNATECH.phoneText, email: CYNATECH.email })}</Note></div>}
       {err && <div className="mt-4"><Note tone="danger">{err}</Note></div>}
     </Modal>
+  );
+}
+
+/**
+ * Download all my data (S10, DPDP Act): one ZIP of CSV files with everything this hotel keeps in Pahuna, for the owner.
+ * Masked ID numbers only; no ID photos, passwords or PINs. Once an hour. Works on the offline PC too.
+ */
+function MyData({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  if (me.user.role !== 'owner' || me.support) return null;
+  const go = async () => {
+    setBusy(true);
+    try { await download('/exports/all', 'pahuna-data.zip'); toast(t('mydata.done')); }
+    catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+      <h2 className="mb-1 flex items-center gap-2 font-bold"><Icon name="download" size={18} className="text-brand" />{t('mydata.title')}</h2>
+      <p className="mb-3 text-sm text-muted">{t('mydata.sub')}</p>
+      <Button busy={busy} icon="download" onClick={() => void go()}>{t('mydata.button')}</Button>
+      <p className="mt-2 text-xs text-muted">{t('mydata.note')}</p>
+    </section>
   );
 }

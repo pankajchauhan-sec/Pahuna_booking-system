@@ -41,7 +41,7 @@ export type RemoveStaffInput = z.infer<typeof RemoveStaffInput>;
 export const NewPassword = z.string().min(8, 'At least 8 characters').max(128)
   .refine(p => !/^\d+$/.test(p), 'Use letters too, not only numbers');
 
-export const PinInput = z.string().regex(/^\d{4}$/, 'PIN has 4 digits');
+// PinInput (4 to 6 digits since S10) and NewPin live in golive.ts.
 
 // ---- front desk (S1) -------------------------------------------------------------------------------
 const PersonName = z.string().trim().min(2, 'Enter the full name').max(80).refine(s => /\p{L}.*\p{L}/u.test(s), 'Enter the full name');

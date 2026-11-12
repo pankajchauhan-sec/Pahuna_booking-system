@@ -17,6 +17,8 @@ export interface LicenceGate {
   check(): { plan: Plan; access: AccessMode; licence: LicenceState; clock: ClockStatus };
   /** Cynatech's announcements, as the last sync brought them (S9). */
   notices?(): Notice[];
+  /** S10 (D-77): checks the owner's one-time reset code against the signed licence, on the PC's trusted clock. */
+  resetCheck?(code: string): { ok: true; day: string; slot: number } | { ok: false; reason: 'wrong' | 'expired' | 'unavailable' };
 }
 /**
  * Shown on the sign-in screen, before anyone signs in, so a wrong PC date is fixed first.

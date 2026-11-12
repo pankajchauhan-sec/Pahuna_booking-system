@@ -13,9 +13,9 @@ import { Icon } from '../ui/Icon';
 import { Button, errText, Field, Input, Note, Stepper, useToast } from '../ui/kit';
 import { AdminTabs } from './AdminTabs';
 
-interface SetupType { id: string; nameEn: string; nameHi: string; maxGuests: number; rooms: number; rates: Record<MealPlan, number | null> }
-interface SetupRoom { id: string; number: string; floor: string; typeId: string; oooReason: string | null; occupied: boolean }
-interface Setup { types: SetupType[]; rooms: SetupRoom[]; settings: { upiVpa: string | null; checkoutTime: string; hkInspect: boolean } }
+export interface SetupType { id: string; nameEn: string; nameHi: string; maxGuests: number; rooms: number; rates: Record<MealPlan, number | null> }
+export interface SetupRoom { id: string; number: string; floor: string; typeId: string; oooReason: string | null; occupied: boolean }
+export interface Setup { types: SetupType[]; rooms: SetupRoom[]; settings: { upiVpa: string | null; checkoutTime: string; hkInspect: boolean } }
 
 const gstOn = (paise: number) => findRule(DEFAULT_RULES, 'accommodation', istDate(), paise, false).rateBp! / 100;
 
@@ -76,7 +76,7 @@ function Card({ n, title, sub, children }: { n: number; title: string; sub: stri
 }
 
 /** One room type: names, guests, three prices. Without `type` it is the "add a room type" row. */
-function TypeRow({ type, readOnly, onSaved }: { type?: SetupType; readOnly: boolean; onSaved: () => void }) {
+export function TypeRow({ type, readOnly, onSaved }: { type?: SetupType; readOnly: boolean; onSaved: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'en' | 'hi';
   const toText = (p: number | null | undefined) => (p == null ? '' : rupeesText(p));
@@ -134,7 +134,7 @@ function TypeRow({ type, readOnly, onSaved }: { type?: SetupType; readOnly: bool
   );
 }
 
-function AddRooms({ types, readOnly, onAdded }: { types: SetupType[]; readOnly: boolean; onAdded: () => void }) {
+export function AddRooms({ types, readOnly, onAdded }: { types: SetupType[]; readOnly: boolean; onAdded: () => void }) {
   const { t } = useTranslation();
   const [numbers, setNumbers] = useState(''), [floor, setFloor] = useState(''), [typeId, setTypeId] = useState(types[0]!.id), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const toast = useToast();
@@ -161,7 +161,7 @@ function AddRooms({ types, readOnly, onAdded }: { types: SetupType[]; readOnly: 
   );
 }
 
-function RoomChip({ room, readOnly, onRemoved }: { room: SetupRoom; readOnly: boolean; onRemoved: () => void }) {
+export function RoomChip({ room, readOnly, onRemoved }: { room: SetupRoom; readOnly: boolean; onRemoved: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const remove = async () => {

@@ -36,6 +36,9 @@ import { AuditJob } from './audit/audit.job.js';
 import { ApproversController, ControlsController, ControlSettingsController, ShiftsController } from './controls/controls.controller.js';
 import { ReportsController } from './reports/reports.controller.js';
 import { rewriteForWeb, serveWeb } from './web.js';
+import { PinsController, ProfileController } from './auth/profile.controller.js';
+import { SetupGuard, SetupWizardController } from './setup/setup.controller.js';
+import { ExportController } from './setup/export.controller.js';
 
 @Module({})
 class AppModule {
@@ -46,9 +49,10 @@ class AppModule {
         GuestsController, RegistersController, PrivacyController, SyncController, OwnerController, PlatformController, ConsoleController, IdentityController,
         PosController, KdsController, PosAdminController, HubController,
         ShiftsController, ApproversController, ControlsController, ControlSettingsController,
-        AuditController, SummarySettingsController, TallyController, ReportsController],
+        AuditController, SummarySettingsController, TallyController, ReportsController,
+        ProfileController, PinsController, SetupWizardController, ExportController],
       providers: [
-        { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions, LiveHub, Vault, RetentionJob, Printing, AuditJob,
+        { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions, LiveHub, Vault, RetentionJob, Printing, AuditJob, SetupGuard,
         { provide: APP_GUARD, useClass: AccessGuard }, // deny by default: every route goes through it
       ],
     };
