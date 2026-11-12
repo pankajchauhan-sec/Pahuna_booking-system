@@ -1,7 +1,7 @@
 /**
  * Purchase enquiries from pahuna.cynatech.in, until the Pahuna Admin dashboard shows them:
  *   enquiries list [--all]                       new enquiries (or all)
- *   enquiries mark <id> called|won|lost <name> [note]
+ *   enquiries mark <id> called|demo|won|lost <name> [note]
  *   enquiries purge                              delete ones older than 12 months that didn't become clients (DPDP)
  */
 import { listEnquiries, markEnquiry, purgeEnquiries, type EnquiryStatus } from '../enquiries.js';
@@ -18,10 +18,10 @@ switch (cmd) {
     break;
   }
   case 'mark': {
-    if (!a || !['called', 'won', 'lost'].includes(b ?? '') || !c) { console.error('Usage: enquiries mark <id> called|won|lost <your name> [note]'); process.exit(1); }
+    if (!a || !['called', 'demo', 'won', 'lost'].includes(b ?? '') || !c) { console.error('Usage: enquiries mark <id> called|demo|won|lost <your name> [note]'); process.exit(1); }
     console.log(await markEnquiry(url, Number(a), b as EnquiryStatus, c, note.join(' ') || undefined) ? 'Updated.' : 'No enquiry with that id.');
     break;
   }
   case 'purge': console.log(`${await purgeEnquiries(url)} old enquiries deleted.`); break;
-  default: console.log('Commands: list [--all] | mark <id> called|won|lost <name> [note] | purge');
+  default: console.log('Commands: list [--all] | mark <id> called|demo|won|lost <name> [note] | purge');
 }

@@ -6,9 +6,9 @@
  * or days without internet. Safe to repeat: sending the same rows again changes nothing on the cloud.
  * What never leaves the PC: encrypted passport numbers, Form C details, ID photos, staff, passwords, sessions.
  */
-import { canonicalJson, REPLICATED, SYNC_BATCH_BYTES, type SyncBatch, type SyncMeta, type SyncRow } from '@pahuna/domain';
+import { canonicalJson, REPLICATED, SYNC_BATCH_BYTES, type Notice, type SyncBatch, type SyncMeta, type SyncRow } from '@pahuna/domain';
 import { createPrivateKey, sign } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import pg from 'pg';
 import { OfflineError } from './errors.js';
 import { loadSettings, paths } from './home.js';
@@ -18,7 +18,20 @@ export interface SyncOptions {
   /** Rows read per round (tests make it small to see several batches). */
   pageSize?: number; batchBytes?: number;
 }
-export interface SyncResult { sent: number; batches: number; ackedTo: number; upToDate: boolean }
+export interface SyncResult {
+  sent: number; batches: number; ackedTo: number; upToDate: boolean;
+  /** From the cloud's reply (S9): when Cynatech last changed this hotel's licence. Newer than ours → renew now. */
+  licenceChangedAt?: string | null;
+  /** Cynatech's announcements for this hotel, as of this sync. */
+  notices?: Notice[];
+}
+
+/** The announcements the last sync brought, for the banner (an unreadable file just means none). */
+export function readNotices(home: string): Notice[] {
+  const f = paths(home).notices;
+  if (!existsSync(f)) return [];
+  try { const n = JSON.parse(readFileSync(f, 'utf8')) as Notice[]; return Array.isArray(n) ? n.filter(x => Date.parse(x.endsAt) > Date.now()) : []; } catch { return []; }
+}
 
 const tables = Object.keys(REPLICATED);
 const keyCol = (t: string) => (t === 'property_setting' ? 'property_id' : t === 'day_kpi' ? 'business_date' : 'id');
@@ -60,8 +73,9 @@ export async function syncNow(o: SyncOptions): Promise<SyncResult> {
       const from = Number((await c.query<{ p: string }>('SELECT pushed_to::text AS p FROM sync_state WHERE property_id = $1', [propertyId])).rows[0]!.p);
       result.ackedTo = from;
       const changes = (await c.query<{ id: string; tbl: string; pk: string }>('SELECT id::text, tbl, pk FROM sync_change WHERE id > $1 ORDER BY id LIMIT $2', [from, o.pageSize ?? 2000])).rows;
-      if (!changes.length) { result.upToDate = true; break; }
-      const rows = await readRows(c, changes);
+      // Nothing changed: one empty batch still tells the cloud this PC is alive, and brings back its reply (S9).
+      if (!changes.length && result.batches > 0) { result.upToDate = true; break; }
+      const rows = changes.length ? await readRows(c, changes) : [];
       // Fill one request up to the size limit; `to` covers every change up to the last row sent (later ones follow next round).
       const batchRows: SyncRow[] = [];
       let bytes = 0;
@@ -70,7 +84,7 @@ export async function syncNow(o: SyncOptions): Promise<SyncResult> {
         if (batchRows.length && bytes + size > (o.batchBytes ?? SYNC_BATCH_BYTES)) break;
         batchRows.push(r); bytes += size;
       }
-      const to = batchRows.length === rows.length ? Number(changes.at(-1)!.id) : batchRows.at(-1)!.c;
+      const to = !changes.length ? from : batchRows.length === rows.length ? Number(changes.at(-1)!.id) : batchRows.at(-1)!.c;
       const batch: SyncBatch = { v: 1, propertyId, fingerprint: o.fingerprint, from, to, rows: batchRows, meta: o.meta, sentAt: new Date().toISOString() };
       const signature = sign(null, Buffer.from(canonicalJson(batch)), key).toString('base64');
       let res: Response;
@@ -80,7 +94,7 @@ export async function syncNow(o: SyncOptions): Promise<SyncResult> {
         await c.query("UPDATE sync_state SET tried_at = now(), last_error = 'offline' WHERE property_id = $1", [propertyId]);
         throw new OfflineError('no_internet', 'No internet right now; the hotel\'s data will sync next time this computer is online.');
       }
-      const body = await res.json().catch(() => ({})) as { ackedTo?: number; code?: string; message?: string };
+      const body = await res.json().catch(() => ({})) as { ackedTo?: number; code?: string; message?: string; licenceChangedAt?: string | null; notices?: Notice[] };
       if (!res.ok || body.ackedTo == null) {
         await c.query('UPDATE sync_state SET tried_at = now(), last_error = $2 WHERE property_id = $1', [propertyId, (body.code ?? `http_${res.status}`).slice(0, 60)]);
         throw new OfflineError(body.code ?? 'sync_failed', body.message ?? `Sync failed (${res.status}).`);
@@ -90,6 +104,9 @@ export async function syncNow(o: SyncOptions): Promise<SyncResult> {
       // The cloud has these: the local note of them is no longer needed.
       await c.query('DELETE FROM sync_change WHERE id <= $1', [acked]);
       result.sent += batchRows.length; result.batches++; result.ackedTo = acked;
+      if (body.licenceChangedAt !== undefined) result.licenceChangedAt = body.licenceChangedAt;
+      if (Array.isArray(body.notices)) { result.notices = body.notices; writeFileSync(paths(o.home).notices, JSON.stringify(body.notices)); }
+      if (!changes.length) { result.upToDate = true; break; }
     }
   } finally { await c.end(); }
   return result;

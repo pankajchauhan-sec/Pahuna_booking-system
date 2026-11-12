@@ -7,7 +7,7 @@
  */
 import { createApp, loadConfig } from '@pahuna/api';
 import { startEmbedded } from '@pahuna/db/embedded';
-import type { AccessMode, LicencePayload, LicenceState } from '@pahuna/domain';
+import type { AccessMode, LicenceIdentity, LicencePayload, LicenceState } from '@pahuna/domain';
 import pg from 'pg';
 import { backup, copyBackup, newestBackup } from './backup.js';
 import { OfflineError } from './errors.js';
@@ -16,7 +16,7 @@ import { ensureIdKey, loadSettings, paths, withUsableDbPort } from './home.js';
 import { checkLicence, deviceFingerprint } from './licence.js';
 import { renew } from './renew.js';
 import { addReport } from './reports.js';
-import { enableTracking, syncNow, type SyncResult } from './sync.js';
+import { enableTracking, readNotices, syncNow, type SyncResult } from './sync.js';
 
 export interface LocalServer {
   url: string; licence: LicencePayload; licenceState: LicenceState; access: AccessMode;
@@ -69,7 +69,7 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
   let api: Awaited<ReturnType<typeof createApp>> | undefined, gate: LocalLicenceGate | undefined;
   try {
     gate = new LocalLicenceGate(chk.payload, p.clock, await newestActivity(db.ownerUrl, chk.payload), {
-      ...(o.now ? { clock: o.now } : {}), onReport: kind => addReport(o.home, kind, o.now?.()),
+      ...(o.now ? { clock: o.now } : {}), onReport: kind => addReport(o.home, kind, o.now?.()), notices: () => readNotices(o.home),
     });
     api = await createApp(loadConfig({
       DATABASE_URL: db.appUrl, FIXED_SITE: chk.payload.slug, BASE_DOMAINS: 'localhost', ID_KEY_FILE: ensureIdKey(o.home),
@@ -94,6 +94,7 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
       try {
         const l = await renew({ ...renewOpts, auditSeq: await newestAuditId(db.ownerUrl) });
         gate!.renewed(l.payload); server.licence = l.payload;
+        if (l.payload.identity) await applyIdentity(db.ownerUrl, l.payload.propertyId, l.payload.identity).catch(e => console.error('Identity update:', (e as Error).message));
         return true;
       } catch (e) {
         if (!(e instanceof OfflineError && e.code === 'no_internet')) console.error('Licence renewal:', (e as Error).message);
@@ -105,8 +106,11 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
       syncing = true;
       try {
         const st = loadSettings(o.home), b = newestBackup(p.backups);
-        return await syncNow({ ownerUrl: db.ownerUrl, home: o.home, fingerprint, ...(o.cloudUrl ? { cloudUrl: o.cloudUrl } : {}),
+        const r = await syncNow({ ownerUrl: db.ownerUrl, home: o.home, fingerprint, ...(o.cloudUrl ? { cloudUrl: o.cloudUrl } : {}),
           meta: { appVersion: o.appVersion ?? 'dev', backupAt: b?.at.toISOString() ?? null, backupCopyAt: st.backupCopiedAt ?? null } });
+        // Cynatech changed the plan, status, dates or identity after our licence was signed: fetch the new one now.
+        if (r.licenceChangedAt && Date.parse(r.licenceChangedAt) > Date.parse(server.licence.issuedAt)) { lastRenewTry = Date.now(); await server.renewNow(); }
+        return r;
       } catch (e) {
         if (!(e instanceof OfflineError && e.code === 'no_internet')) console.error('Sync:', (e as Error).message);
         return null;
@@ -136,6 +140,20 @@ async function newestActivity(ownerUrl: string, l: LicencePayload): Promise<Date
       'SELECT max(at) AS at FROM audit_event WHERE at <= $1 AND ($2::bigint IS NULL OR id > $2 OR at <= $3)',
       [plausibleUntil(l), l.auditSeq ?? null, l.issuedAt]);
     return r.rows[0]?.at ? [r.rows[0].at] : [];
+  } finally { await c.end(); }
+}
+
+/**
+ * A renewed licence carries the business identity as Cynatech set it (S9). It is signed, so it is copied into the local
+ * property row: a corrected GSTIN, address or invoice prefix reaches the next bill. Nothing else is touched.
+ */
+async function applyIdentity(ownerUrl: string, propertyId: string, i: LicenceIdentity): Promise<void> {
+  const c = new pg.Client({ connectionString: ownerUrl });
+  await c.connect();
+  try {
+    await c.query(`UPDATE property SET name = $2, legal_name = $3, address = $4, city = $5, gstin = $6, regime = $7, state_code = $8, invoice_prefix = $9
+      WHERE id = $1 AND (name, legal_name, address, city, gstin, regime, state_code, invoice_prefix) IS DISTINCT FROM ($2, $3, $4, $5, $6, $7, $8, $9)`,
+      [propertyId, i.name, i.legalName, i.address, i.city, i.gstin, i.regime, i.stateCode, i.invoicePrefix]);
   } finally { await c.end(); }
 }
 

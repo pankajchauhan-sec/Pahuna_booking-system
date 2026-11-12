@@ -11,6 +11,9 @@ import { COOKIE, Sessions } from './sessions.js';
 const READ_ONLY_OK = 'pahuna:read_only_ok';
 /** Writes that must still work when the account is view-only (signing out, switching user). */
 export const AllowWhenReadOnly = () => SetMetadata(READ_ONLY_OK, true);
+const SUPPORT_OK = 'pahuna:support_ok';
+/** The only writes a read-only support session may make (signing out, the print log). */
+export const AllowForSupport = () => SetMetadata(SUPPORT_OK, true);
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 const READ_ONLY_WHY: Record<ReadOnlyReason, string> = {
   trial_ended: 'Your free trial has ended. Everything is view-only until you choose a plan; your data is safe.',
@@ -78,6 +81,9 @@ export class AccessGuard implements CanActivate {
       if (!roleCanOpen(user.role, area)) return fail(403, 'role_not_allowed', 'Your role can’t open this.');
       if (req.cloudCopy && area !== 'owner') return fail(403, 'runs_on_pc', 'This hotel runs on its own PC. Open Pahuna there; here you can see the owner’s summary.');
     }
+    // Cynatech's "Open as client" is read-only unless an admin allowed changes when opening it (S9).
+    if (writing && user.support?.readOnly && !meta<boolean>(SUPPORT_OK))
+      return fail(403, 'support_read_only', 'This is a read-only support session. Nothing can be changed from here.');
     if (writing && req.access.mode === 'read_only' && !meta<boolean>(READ_ONLY_OK))
       return fail(402, 'subscription_inactive', READ_ONLY_WHY[req.access.reason], { reason: req.access.reason });
     return true;

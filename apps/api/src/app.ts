@@ -26,6 +26,8 @@ import { RetentionJob } from './guests/retention.job.js';
 import { Vault } from './guests/vault.js';
 import { OwnerController, SyncController } from './sync.controller.js';
 import { PlatformController } from './platform/platform.controller.js';
+import { ConsoleController } from './platform/console.controller.js';
+import { IdentityController } from './admin/identity.controller.js';
 import { HubController, PosAdminController } from './pos/pos-admin.controller.js';
 import { KdsController, PosController } from './pos/pos.controller.js';
 import { Printing } from './pos/printing.js';
@@ -41,7 +43,7 @@ class AppModule {
     return {
       module: AppModule,
       controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController, HkController, MyWorkController, LiveController,
-        GuestsController, RegistersController, PrivacyController, SyncController, OwnerController, PlatformController,
+        GuestsController, RegistersController, PrivacyController, SyncController, OwnerController, PlatformController, ConsoleController, IdentityController,
         PosController, KdsController, PosAdminController, HubController,
         ShiftsController, ApproversController, ControlsController, ControlSettingsController,
         AuditController, SummarySettingsController, TallyController, ReportsController],

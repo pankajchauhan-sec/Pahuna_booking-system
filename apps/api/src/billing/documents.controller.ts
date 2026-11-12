@@ -3,7 +3,7 @@ import { audit, withTenant, type Db } from '@pahuna/db';
 import { istDate, addDays } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { AllowWhenReadOnly } from '../auth/access.guard.js';
+import { AllowWhenReadOnly, AllowForSupport } from '../auth/access.guard.js';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -41,7 +41,7 @@ export class DocumentsController {
   }
 
   /** Every print and reprint goes into the audit log (design: reprints are a common leak). Allowed when view-only. */
-  @Post(':id/printed') @HttpCode(204) @AllowWhenReadOnly()
+  @Post(':id/printed') @HttpCode(204) @AllowWhenReadOnly() @AllowForSupport()
   async printed(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
     const { format } = parse(z.object({ format: z.enum(['a4', 'r80']) }), body ?? {});
     await withTenant(this.db, req.tenant!.id, async tx => {

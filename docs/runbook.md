@@ -91,7 +91,7 @@ npx pnpm@10.34.9 -r test
 - `packages/db`: row-level security, people rules and the audit chain, on a throwaway PostgreSQL 16 (it starts in a temp folder and is deleted afterwards).
 - `apps/api`: end-to-end HTTP tests (sign-in, roles, plans, staff, PIN switch, trial view-only) against a throwaway PostgreSQL.
 
-## 4. API at a glance (S0–S7)
+## 4. API at a glance (S0–S9)
 
 All errors are `{ code, message }`. `code` is stable for the UI, and `message` is meant to be shown to people. Every write must send the header `x-pahuna: 1` (CSRF protection).
 
@@ -154,6 +154,25 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `GET /owner/today` | owner, manager | the owner's day; for an activated offline hotel on the cloud: the synced copy with `asOf` and `stale` |
 | `POST /platform/login`, `GET /platform/me`, `POST /platform/logout` | Cynatech, at admin.<domain> only | password + 6-digit authenticator code |
 | `GET /platform/fleet`, `GET /platform/alerts[?all=1]`, `POST /platform/alerts/:id/ack` | Cynatech | every hotel's licence, sync, backup and warnings; licence alerts |
+| `GET /platform/me` | Cynatech | the person, their role (`admin`, `support`, `sales`) and the console actions they `can` do |
+| `GET /platform/overview`, `GET /platform/clients`, `GET /platform/clients/:id`, `GET /platform/renewals` | any console role | counts for the overview; every client with warnings and `renewal`; one client (identity, keys, people, payments, notes, alerts, requests, support sessions, timeline); renewals due in 15 days or lapsed |
+| `POST /platform/clients` | admin, sales | new client `{ slug, name, legalName, address, city, gstin, regime, invoicePrefix, mode, plan, trialDays, validUntil?, owner: { name, mobile, email }, enquiryId? }` → `{ id, inviteUrl, activationKey }` (both shown once) |
+| `POST /platform/clients/:id/plan`, `…/trial`, `…/payments`, `…/suspend`, `…/resume` | admin | `{ plan }`; `{ days }`; `{ amountPaise, mode, reference, from, to, note }` (sets paid-until); `{ reason }` |
+| `POST /platform/clients/:id/identity` | admin, support | `{ fields, requestId?, reply? }`; before / after go to the console audit log and the hotel's audit log |
+| `GET /platform/requests?status=open\|done\|declined\|all`, `POST /platform/requests/:rid` | admin, support | identity change requests; `{ status: done\|declined, reply }` |
+| `POST /platform/clients/:id/notes` | any console role | `{ body }` |
+| `POST /platform/clients/:id/revoke-key`, `…/move-pc` | admin, support | `{ reason }`; move-pc returns a fresh `activationKey` (shown once) |
+| `POST /platform/clients/:id/owner-reset`, `…/unlock`, `…/sign-out` | admin, support | reset link for the owner (a new invite if they never set a password); `{ userId }`; `{ userId? }` ends sessions |
+| `POST /platform/clients/:id/support`, `POST /platform/support/:sid/end` | admin, support | "Open as client": `{ reason, minutes (5–60, default 30), readOnly (false: admins only) }` → one-time `url` on the hotel's address |
+| `GET /platform/enquiries?status`, `POST /platform/enquiries/:eid` | admin, sales | product-site enquiries; `{ status: new\|called\|demo\|won\|lost, note }` |
+| `GET /platform/announcements`, `POST /platform/announcements`, `POST /platform/announcements/:aid/end` | admin, support | `{ en, hi?, tone: info\|warn, properties: [ids] \| null (all), until }` |
+| `GET /platform/users`, `POST /platform/users`, `POST /platform/users/:uid/deactivate` | admin | `{ email, name, role }` → one-time password, TOTP secret and `otpauth` link |
+| `GET /platform/audit[?propertyId]` | admin | the console audit log (append-only) |
+| `GET /platform/prices`, `POST /platform/prices/:plan` | read: any role; change: admin | demo prices `{ basis: flat\|per_room, monthlyPaise, yearlyMonths }` |
+| `GET /admin/identity`, `POST /admin/identity/requests` | owner | Admin → Business details: the identity (read-only) and `{ changes, note }` to ask Cynatech; 409 `ask_by_phone` on the offline PC |
+| `POST /auth/support` | the support link | `{ token }` → signed in as the owner, labelled as the agent; writes answer 403 `support_read_only` |
+| `POST /auth/reset-password` | the owner's reset link | `{ token, password }`; every other session of that person ends |
+| `GET /auth/notices` | signed in | Cynatech's announcements for this hotel (cloud: live; offline PC: from the last sync) |
 | `GET /documents`, `GET /documents/:id`, `POST /documents/:id/printed` | billing roles | invoice list, one invoice as issued, print log (allowed when view-only) |
 | `GET /setup/rooms`, `POST /setup/room-types[/:id[/remove]]`, `POST /setup/rooms[/:id]`, `POST /setup/desk` | owner | Admin → Rooms & rates |
 
@@ -222,9 +241,17 @@ DNS needs a wildcard record `*.cynatech.in → server IP` (decision D-27).
 - Nightly `pg_dump -Fc` to object storage (Backblaze B2 / Cloudflare R2), 30 daily + 12 monthly copies. The weekly restore test goes into a scratch database, then `verify_audit_chain` is run for every property.
 - Offline edition: nightly dump to a second disk/USB drive (14 kept) + cloud copy whenever online.
 
+## Pahuna Admin: the Cynatech console (S9)
+
+- **Where:** `https://admin.cynatech.in` (dev: `http://admin.localhost:5173`, demo account `ops@cynatech.in`, code from `node apps/api/scripts/console-code.mjs`).
+- **Roles:** `admin` (everything), `support` (clients and their accounts, no money or plan changes), `sales` (enquiries and new clients). The API checks the role, and the database checks the session and the role again inside `platform_call()` (migration 0017). Every change is written to `console_audit` (append-only) in the same transaction; changes to a hotel also go into that hotel's own audit log as "Cynatech: <name>".
+- **First admin on a new server:** `pnpm --filter @pahuna/db platform add <email> <name> admin`, then add everyone else from Console users.
+- **Offline hotels:** plan, status, trial / paid-until dates, identity and a revoked or moved key reach the PC only inside its signed licence. The sync reply says when Cynatech last changed the licence (`licenceChangedAt`); a PC holding an older licence renews at once. Announcements come with the sync reply too.
+- **Shown once, never logged:** activation keys, invite / reset / support links, new console passwords and authenticator secrets. Only SHA-256 hashes of keys and tokens are stored (the TOTP secret is stored as before, since the server computes codes).
+
 ## Licence controls (Cynatech, cloud server)
 
-Until the Pahuna Admin dashboard has them, run these on the cloud server with `DATABASE_OWNER_URL` set:
+The console does all of this (Clients → a client → Licence and PC). The command line still works, with `DATABASE_OWNER_URL` set, and uses the same database functions:
 
 | Command | What it does |
 |---|---|
