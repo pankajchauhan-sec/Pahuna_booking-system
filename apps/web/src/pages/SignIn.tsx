@@ -37,6 +37,28 @@ export function PropertyMark({ site }: { site: Pick<Site, 'name' | 'logoUrl'> })
     : <div className="grid size-14 place-items-center rounded-2xl bg-[#E9E6FF] text-lg font-extrabold text-[#3B32B8]" aria-hidden="true">{initials || 'P'}</div>;
 }
 
+/** A mobile number as people say it: 98370 10001. Emails stay as they are. */
+export const showLoginId = (id: string) => (/^\d{10}$/.test(id) ? `${id.slice(0, 5)} ${id.slice(5)}` : id);
+
+/** The public demo (demo.cynatech.in): who to sign in as. A tap fills the form; Sign in still has to be pressed. */
+function DemoLogins({ demo, lang, onPick }: { demo: NonNullable<Site['demo']>; lang: string; onPick: (l: NonNullable<Site['demo']>['logins'][number]) => void }) {
+  const { t } = useTranslation();
+  return (
+    <section className="glass mt-4 rounded-2xl p-5" aria-labelledby="demo-title">
+      <h2 id="demo-title" className="font-bold text-white">{t('demo.signInTitle')}</h2>
+      <p className="mb-3 text-sm text-[#F3E3C8]">{t('demo.wiped')}</p>
+      <ul className="flex flex-col gap-1.5">
+        {demo.logins.map(l => <li key={l.id}>
+          <button type="button" onClick={() => onPick(l)} className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-white/10 bg-white/5 px-3 text-left text-sm hover:bg-white/10">
+            <span className="min-w-0 flex-1"><b className="block truncate text-white">{l.roleName[lang === 'hi' ? 'hi' : 'en']}</b><small className="block truncate text-[#A6ABCB]">{l.name}</small></span>
+            <span className="font-mono text-xs text-[#C9C6F5]">{showLoginId(l.id)}</span>
+          </button></li>)}
+      </ul>
+      <p className="mt-3 text-xs text-[#A6ABCB]">{t('demo.password', { password: demo.password })}</p>
+    </section>
+  );
+}
+
 const when = (iso: string | undefined, lang: string) => (iso ? new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso)) : '');
 
 export function SignIn() {
@@ -103,6 +125,7 @@ export function SignIn() {
             : <p className="text-center text-sm text-[#A6ABCB]">{t('auth.forgot')}</p>}
         </div>
       </form>
+      {s.demo && <DemoLogins demo={s.demo} lang={lang} onPick={l => { setId(l.id); setPw(s.demo!.password); setErr({}); }} />}
       <p className="mt-6 flex items-center justify-center gap-2 text-sm text-[#8C91B5]"><img src="/mark.svg" alt="" className="size-5" />{t('common.poweredBy')}</p>
     </AuthFrame>
   );

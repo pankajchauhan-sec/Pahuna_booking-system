@@ -1,7 +1,42 @@
-# Pahuna on one server (India region VPS, decision D-09).
-#   docker compose --env-file .env -f infra/docker-compose.yml --profile cloud up -d
+# Pahuna cloud on one Linux machine: an Ubuntu VM on Cynatech's own Proxmox server (D-09); any Linux + Docker host works. Step by step: docs/deploy.md.
+#   docker compose --env-file .env -f infra/docker-compose.yml --profile cloud up -d --build
+# Deploys after that: infra/scripts/deploy.sh (migrate, then api1 and api2 one at a time: no downtime, D-34).
 # The offline Windows edition does NOT use Docker: it ships Node + embedded PostgreSQL as Windows services.
 name: pahuna
+
+x-logging: &logging           # every container: logs rotate at 10 MB, 5 files kept (≈50 MB each at most)
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+x-api: &api
+  build: { context: .., dockerfile: infra/Dockerfile }
+  image: pahuna-api:${PAHUNA_TAG:-latest}
+  restart: unless-stopped
+  depends_on: { migrate: { condition: service_completed_successfully } }
+  environment:
+    DATABASE_URL: postgres://pahuna_app:${PAHUNA_APP_PASSWORD}@db:5432/pahuna
+    BASE_DOMAINS: ${BASE_DOMAINS:-cynatech.in}
+    APP_ORIGIN_TEMPLATE: ${APP_ORIGIN_TEMPLATE:-https://{slug}.cynatech.in}
+    COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    SESSION_HOURS: ${SESSION_HOURS:-12}
+    INVITE_HOURS: ${INVITE_HOURS:-72}
+    # Secrets are files, never values in .env (see docker-entrypoint.sh)
+    ID_KEY_FILE: /run/secrets/id_key
+    LICENCE_PRIVATE_KEY_FILE: /run/secrets/licence_key
+    AADHAAR_QR_CERT_FILE: ${AADHAAR_QR_CERT_FILE:-}          # e.g. /run/uidai/uidai_offline.cer (D-57)
+    WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+    WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-}
+    WHATSAPP_TEMPLATE: ${WHATSAPP_TEMPLATE:-}
+    SMTP_URL: ${SMTP_URL:-}
+    SMTP_FROM: ${SMTP_FROM:-}
+  secrets: [id_key, licence_key]
+  volumes: ["${SECRETS_DIR:-/opt/pahuna/secrets}/uidai:/run/uidai:ro"]
+  networks: [data, edge]
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  stop_grace_period: 20s
+  logging: *logging
 
 services:
   db:
@@ -11,42 +46,71 @@ services:
       POSTGRES_DB: pahuna
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes: [pgdata:/var/lib/postgresql/data]
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d pahuna"], interval: 5s, retries: 20 }
-    # No published port: the database is reachable only from the api and migrate containers.
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d pahuna"], interval: 5s, timeout: 3s, retries: 20 }
+    networks: [data]
+    shm_size: 256mb
+    stop_grace_period: 60s
+    logging: *logging
+    # No published port: only migrate, api1 and api2 reach it (network "data" has no internet and no Caddy).
 
   migrate:   # one-shot: applies SQL migrations as the owner, then sets the app role's password
+    image: pahuna-api:${PAHUNA_TAG:-latest}
     build: { context: .., dockerfile: infra/Dockerfile }
     depends_on: { db: { condition: service_healthy } }
     environment:
       DATABASE_OWNER_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/pahuna
       PAHUNA_APP_PASSWORD: ${PAHUNA_APP_PASSWORD:?set PAHUNA_APP_PASSWORD in .env}
+    entrypoint: []
     command: ["node", "-e", "import('@pahuna/db').then(async m => { await m.migrate(process.env.DATABASE_OWNER_URL, console.log); await m.setAppPassword(process.env.DATABASE_OWNER_URL, process.env.PAHUNA_APP_PASSWORD); })"]
+    networks: [data]
     restart: "no"
+    logging: *logging
 
-  api:
-    build: { context: .., dockerfile: infra/Dockerfile }
-    restart: unless-stopped
-    depends_on: { migrate: { condition: service_completed_successfully } }
-    environment:
-      DATABASE_URL: postgres://pahuna_app:${PAHUNA_APP_PASSWORD}@db:5432/pahuna
-      BASE_DOMAINS: ${BASE_DOMAINS:-cynatech.in}
-      APP_ORIGIN_TEMPLATE: ${APP_ORIGIN_TEMPLATE:-https://{slug}.cynatech.in}
-      COOKIE_SECURE: ${COOKIE_SECURE:-true}
-    read_only: true
-    tmpfs: [/tmp]
-    security_opt: ["no-new-privileges:true"]
+  # Two identical API + web containers. Caddy spreads requests over both and skips one that fails /api/health,
+  # so deploy.sh can restart them one at a time. Sessions, live updates (LISTEN/NOTIFY) and jobs live in PostgreSQL.
+  api1: *api
+  api2: *api
 
-  caddy:     # HTTPS for *.cynatech.in (wildcard certificate via DNS-01) and the product site pahuna.cynatech.in
+  caddy:     # HTTPS: pahuna / admin / demo / *.cynatech.in (wildcard certificate via the DNS-01 challenge)
     profiles: [cloud]
     build: { context: .., dockerfile: infra/Caddy.Dockerfile }
+    image: pahuna-caddy:${PAHUNA_TAG:-latest}
     restart: unless-stopped
-    depends_on: [api]
-    ports: ["80:80", "443:443"]
+    depends_on: [api1, api2]
+    ports: ["80:80", "443:443", "443:443/udp"]
     environment:
-      ACME_EMAIL: ${ACME_EMAIL}
-      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN}
-    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddydata:/data]
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN in .env}
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddydata:/data, caddyconfig:/config]
+    networks: [edge, demo-edge]
+    healthcheck: { test: ["CMD", "caddy", "version"], interval: 30s, timeout: 3s }
+    logging: *logging
+
+  # Optional (profile "tunnel"): Cloudflare Tunnel, for a line without a static public IP or behind CGNAT.
+  # No inbound ports; the tunnel's public hostnames (Cloudflare dashboard) point to https://caddy:443 with
+  # "Match SNI to Host" on, so Caddy keeps its own certificates and the API still sees the real Host (docs/deploy.md).
+  #   docker compose ... --profile cloud --profile tunnel up -d
+  cloudflared:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:2024.12.2
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}     # from .env; required only with the tunnel profile (an empty token fails loudly)
+    depends_on: [caddy]
+    networks: [edge]
+    logging: *logging
+
+secrets:
+  id_key:      { file: "${SECRETS_DIR:-/opt/pahuna/secrets}/id.key" }          # guest ID master key (32 bytes, base64)
+  licence_key: { file: "${SECRETS_DIR:-/opt/pahuna/secrets}/licence.pem" }     # Ed25519 PEM that signs offline licences
+
+networks:
+  data: { internal: true }               # db + migrate + api: no internet, no proxy
+  edge: {}                               # caddy + api (the API also needs the internet: WhatsApp, email)
+  demo-edge: { name: pahuna-demo-edge }  # caddy + the demo API only (infra/demo); never the production db
 
 volumes:
   pgdata:
   caddydata:
+  caddyconfig:

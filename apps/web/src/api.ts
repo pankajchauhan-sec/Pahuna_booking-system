@@ -39,6 +39,8 @@ export interface Site {
   clock?: ClockStatus; licence?: LicenceState; access?: AccessMode;
   /** Offline PC (S10, D-77): the owner can reset their password here with Cynatech's one-time code. */
   pcReset?: boolean;
+  /** The public demo (DEMO_MODE on the server): who to sign in as, with the shared demo password. */
+  demo?: { password: string; logins: { name: string; role: Role; roleName: Bilingual; id: string }[] };
 }
 export interface Me {
   user: { id: string; name: string; role: Role; roleName: Bilingual };
@@ -52,6 +54,8 @@ export interface Me {
   supportActive?: { agent: string; reason: string; until: string; readOnly: boolean };
   /** S10 (D-41): a counter PIN yet? Their chosen language. `counter`: their role uses PIN switching. */
   profile?: { hasPin: boolean; lang: 'en' | 'hi' | null; counter: boolean };
+  /** The public demo: changes are wiped every night. */
+  demo?: boolean;
 }
 /** A message from Cynatech, shown as a banner that can be dismissed. */
 export interface Notice { id: number; en: string; hi: string | null; tone: 'info' | 'warn'; at: string; endsAt: string }

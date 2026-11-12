@@ -2479,5 +2479,15 @@
       "relation": "how they are related"
     },
     "years": "{{age}} yrs"
+  },
+  "demo": {
+    "signInTitle": "Demo hotel: sign in as anyone",
+    "wiped": "Demo: changes are wiped every night.",
+    "password": "Password for every demo account: {{password}}",
+    "banner": "Demo: changes are wiped every night. Staff, passwords and phone pairing are switched off here."
+  },
+  "help": {
+    "link": "Help",
+    "hint": "Opens the guide for this screen"
   }
 }

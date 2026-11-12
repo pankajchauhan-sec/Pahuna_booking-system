@@ -4,6 +4,24 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S12 go-to-market)
+- 2026-11-12: **The product site says only what is built (D-40).** Every claim on pahuna.cynatech.in was checked against this changelog.
+  - Removed: delivery orders, "advance receipts are made for you", "move online later with your data", "priced a little higher online", "internet needed only once", the "₹8k tablet".
+  - Added: a plain **What Pahuna does today** section (offline edition that syncs, GST invoices and credit notes, police register and Form C, Aadhaar QR, KOT / kitchen screen / thermal printing with Hindi KOTs, manager PIN and the leak report, night audit, reports with the GSTR-1 helper and Tally, the owner's phone summary).
+  - **Prices** (D-10): ₹699 Rooms, ₹799 Restaurant, ₹1,099 Rooms + Restaurant, per property per month + GST, with the 7-day trial and "nothing is deleted when a plan ends". The demo seed sets the same prices in Pahuna Admin → Plans & pricing.
+  - New questions in the FAQ (trial end, guest data); the stats band now shows facts (60 days between renewals, 0 full Aadhaar numbers stored, 14 nightly backups); Terms and Privacy linked in the footer. Every text stays bilingual.
+- 2026-11-12: **Staff manual, English and Hindi** (`docs/manual/en`, `docs/manual/hi`): 14 short guides by job (first-day setup, front desk, bookings, registers and Form C, restaurant and KOT, kitchen, housekeeping, bills and GST, cash shift, night audit and the owner summary, reports, backups, "what to do if…"), with real screenshots. **Printable quick cards** for the front desk, captain and kitchen, English and Hindi on one A4 page (`docs/manual/cards`).
+- 2026-11-12: **Help button in the app** (top right on every screen): opens the guide for that screen in the person's language. The guides are built into the web app as static pages (`apps/web/scripts/build-help.mjs` runs before every web build), so they open on the offline PC without internet.
+- 2026-11-12: **Legal drafts** in `docs/legal/`, each marked "DRAFT, for review by Cynatech's lawyer": Terms of Service, Privacy Policy (DPDP Act 2023: the hotel is the data fiduciary for guests, Cynatech the processor), offline-edition EULA, Data Processing Agreement, and a guest-data notice for the desk in English and Hindi. `/terms.html` and `/privacy.html` on the site (D-91).
+- 2026-11-12: **Production deployment for the self-hosted server** (D-09: the owner's HP ProLiant with Proxmox VE, an Ubuntu VM):
+  - the cloud image now serves the web app as well as the API (it served only the API before), health checks on `/api/health`;
+  - two API containers behind Caddy with health checks, so a deploy restarts one at a time (D-34); PostgreSQL on a persistent volume on a network with no internet; log rotation on every container; secrets read from files outside git;
+  - TLS for pahuna, admin, demo and `*.cynatech.in` by DNS challenge, or an optional Cloudflare Tunnel when there is no static IP;
+  - `infra/scripts/`: nightly encrypted `pg_dump` (30 daily + 12 monthly, off-site copy hook), a restore into a scratch database that checks every hotel's audit chain, and `deploy.sh` (pull, back up, migrate, rolling restart);
+  - `docs/deploy.md`: the Proxmox VM, vzdump, UPS and power loss, reaching the server, first-server steps and a pre-launch checklist. Not run yet: there is no Docker on the dev PC (YAML and scripts were syntax-checked only).
+- 2026-11-12: **Public demo hotel** (`infra/demo/`, D-93): `DEMO_MODE=true` runs Pine Ridge only (`FIXED_SITE`), on its own database that `reset.sh` wipes and re-seeds every night. The sign-in page lists the demo logins (a tap fills the form), every screen says "Demo: changes are wiped every night", and the demo refuses staff changes, passwords, phone pairing, invites, support links, licences, sync, the console and enquiries. The API refuses to start in demo mode without `FIXED_SITE` or with the licence signing key.
+- 2026-11-12: Tests: demo mode (12, on a real database), the Help link and the manual's English/Hindi pairs (4). No migration. Decisions closed: D-01, D-09, D-10, D-39, D-40; new: D-90 to D-94.
+
 ### Added (S11 buyer features)
 - 2026-11-12: **Everyone in the room (D-60).** At check-in ("Others in the room") and later from the folio, the desk adds each extra adult and child: name, adult or child and age, relation, nationality, ID and Form C.
   - Same ID rules as the main guest: Aadhaar masked only (Verhoeff checked, never photographed), passport with MRZ check and the number encrypted, licence / voter ID last 4.

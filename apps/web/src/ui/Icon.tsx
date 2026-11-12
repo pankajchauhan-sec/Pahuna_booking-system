@@ -51,6 +51,7 @@ const PATHS = {
   card: 'M3 6h18v12H3zM3 10h18M7 15h3',
   building: 'M4 21V5l8-2v18M12 7l8 3v11M8 8v.01M8 12v.01M8 16v.01M16 13v.01M16 17v.01M2 21h20',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01',
 } as const;
 export type IconName = keyof typeof PATHS;
 

@@ -12,4 +12,4 @@ The product site: what Pahuna does, the two editions, the clickable demo and the
 
 **In production:** Caddy serves this folder, `/demo/` (the v2 prototype) and `/brand/`, and forwards only `/api/enquiry` to the API (`infra/Caddyfile`).
 
-**Before it goes live:** add Cynatech's contact details (D-39), and check the copy against what is built (D-40).
+**Copy rule (D-40):** the page lists only what is built (checked against CHANGELOG.md in S12). When a feature ships, add it; never describe a planned one. `terms.html` and `privacy.html` are drafts until the lawyer's review (D-91).

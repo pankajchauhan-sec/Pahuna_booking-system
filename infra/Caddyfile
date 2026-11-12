@@ -2,24 +2,52 @@
 	email {$ACME_EMAIL}
 }
 
-# The product site: details, the clickable demo (/demo/?tour) and the purchase enquiry form.
-# An exact name wins over the wildcard below, so this never reaches a hotel's site.
-pahuna.cynatech.in {
+# Certificates come through the DNS-01 challenge (a TXT record Caddy writes with the Cloudflare token), because
+# a wildcard certificate (*.cynatech.in) can't be issued any other way. Another DNS provider needs its own
+# caddy-dns plugin in Caddy.Dockerfile and its own line here (docs/deploy.md, "DNS").
+(tls_dns) {
 	tls {
 		dns cloudflare {$CLOUDFLARE_API_TOKEN}
 	}
+}
+
+(secure_headers) {
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
+}
+
+# The two API containers (api1, api2). A container that fails /api/health or refuses connections gets no new
+# requests; a request that can't connect is retried on the other one for up to 10 s, so a rolling restart
+# (infra/scripts/deploy.sh) drops nothing. Live-update streams (SSE) on a restarted container reconnect by themselves.
+(pahuna_api) {
+	reverse_proxy api1:3000 api2:3000 {
+		lb_policy least_conn
+		lb_try_duration 10s
+		lb_try_interval 250ms
+		health_uri /api/health
+		health_interval 5s
+		health_timeout 3s
+		health_status 2xx
+		fail_duration 30s
+		flush_interval -1
+	}
+}
+
+# The product site: details, the clickable tour (/demo/?tour), terms, privacy and the purchase enquiry form.
+# An exact name wins over the wildcard below, so this never reaches a hotel's site.
+pahuna.cynatech.in {
+	import tls_dns
+	import secure_headers
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 	encode zstd gzip
-	# Only the enquiry endpoint is reachable from the product site.
+	# Only the enquiry endpoint is reachable from the product site. The API serves the web app too (WEB_ROOT),
+	# so it expects the /api prefix: no strip_prefix here.
 	handle /api/enquiry {
-		uri strip_prefix /api
-		reverse_proxy api:3000
+		import pahuna_api
 	}
 	handle /api/* {
 		respond 404
@@ -34,20 +62,43 @@ pahuna.cynatech.in {
 	}
 	handle {
 		root * /srv/site
+		try_files {path} {path}.html
 		file_server
+	}
+}
+
+# Cynatech's console (Pahuna Admin). The same containers serve it; the API answers console routes only on this name.
+admin.cynatech.in {
+	import tls_dns
+	import secure_headers
+	header X-Robots-Tag "noindex, nofollow"
+	encode zstd gzip
+	import pahuna_api
+}
+
+# The public demo hotel (Hotel Pine Ridge): its own containers and database (infra/demo), wiped every night.
+# Caddy reaches it only over the pahuna-demo-edge network; the demo API can't reach the production database.
+demo.cynatech.in {
+	import tls_dns
+	import secure_headers
+	header X-Robots-Tag "noindex, nofollow"
+	encode zstd gzip
+	reverse_proxy demo-api:3000 {
+		health_uri /api/health
+		health_interval 10s
+		lb_try_duration 5s
+	}
+	handle_errors {
+		respond "The Pahuna demo is being reset. Please try again in a few minutes." 503
 	}
 }
 
 # Every client site: pineridge.cynatech.in, doondhaba.cynatech.in, ...
 # One wildcard certificate (DNS-01), so a new client works the moment Cynatech creates it.
+# The app's staff help pages are part of the web build (/help/...), so they work here and on the offline PC alike.
 *.cynatech.in {
-	tls {
-		dns cloudflare {$CLOUDFLARE_API_TOKEN}
-	}
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		-Server
-	}
+	import tls_dns
+	import secure_headers
 	encode zstd gzip
-	reverse_proxy api:3000
+	import pahuna_api
 }

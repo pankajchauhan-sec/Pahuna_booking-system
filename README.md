@@ -13,6 +13,9 @@ Front desk, bookings, housekeeping, restaurant POS/KOT and GST billing for small
 | [docs/03-screens.md](docs/03-screens.md) | Every screen, by app |
 | [docs/04-delivery-plan.md](docs/04-delivery-plan.md) | Slices, milestones, pilot, release freeze |
 | [docs/runbook.md](docs/runbook.md) | **Developers and ops:** set up, run, test, deploy, back up |
+| [docs/deploy.md](docs/deploy.md) | **Ops:** the self-hosted server (Proxmox VM), backups, TLS, the demo hotel, pre-launch checklist |
+| [docs/manual/en/index.md](docs/manual/en/index.md) · [हिंदी](docs/manual/hi/index.md) | **Hotel staff:** short guides by job, quick cards; also the app's Help button |
+| [docs/legal/](docs/legal/README.md) | Drafts for Cynatech's lawyer: terms, privacy, EULA, DPA, guest notice |
 | [design/](design/README.md) | Clickable prototype (v2) and the brand: logo family, colours, rules |
 | [OPEN_DECISIONS.md](OPEN_DECISIONS.md) | Decisions waiting for the product owner |
 | [CHANGELOG.md](CHANGELOG.md) | What changed, when |
