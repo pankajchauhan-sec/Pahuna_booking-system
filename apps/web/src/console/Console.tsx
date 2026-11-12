@@ -26,6 +26,7 @@ const Enquiries = lazy(() => import('./Enquiries').then(m => ({ default: m.Enqui
 const Announcements = lazy(() => import('./Announcements').then(m => ({ default: m.Announcements })));
 const Pricing = lazy(() => import('./Pricing').then(m => ({ default: m.Pricing })));
 const Health = lazy(() => import('./Health').then(m => ({ default: m.Health })));
+const Releases = lazy(() => import('./Releases').then(m => ({ default: m.Releases })));
 const Users = lazy(() => import('./Users').then(m => ({ default: m.Users })));
 const AuditLog = lazy(() => import('./AuditLog').then(m => ({ default: m.AuditLog })));
 
@@ -76,6 +77,7 @@ const NAV: NavItem[] = [
   { to: '/announcements', key: 'announcements', icon: 'chat', need: 'announcements' },
   { to: '/pricing', key: 'pricing', icon: 'rupee', need: 'prices' },
   { to: '/health', key: 'health', icon: 'shield', badge: o => o.openAlerts },
+  { to: '/releases', key: 'releases', icon: 'download', need: 'releases' },
   { to: '/users', key: 'users', icon: 'users', need: 'users' },
   { to: '/audit', key: 'audit', icon: 'receipt', need: 'audit_log' },
 ];
@@ -135,6 +137,7 @@ function ConsoleApp({ me }: { me: ConsoleMe }) {
                 {can('announcements') && <Route path="/announcements" element={<Announcements />} />}
                 {can('prices') && <Route path="/pricing" element={<Pricing me={me} />} />}
                 <Route path="/health" element={<Health me={me} />} />
+                {can('releases') && <Route path="/releases" element={<Releases me={me} />} />}
                 {can('users') && <Route path="/users" element={<Users me={me} />} />}
                 {can('audit_log') && <Route path="/audit" element={<AuditLog />} />}
                 <Route path="*" element={<Navigate to="/" replace />} />

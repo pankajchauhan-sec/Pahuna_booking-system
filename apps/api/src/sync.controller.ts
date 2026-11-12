@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req as R } from '@nestjs/common';
 import { withTenant, type Db, type Tx } from '@pahuna/db';
-import { canonicalJson, istDate, ownerDay, REPLICATED, SYNC_STALE_HOURS, type SyncBatch } from '@pahuna/domain';
+import { canonicalJson, istDate, networkOf, ownerDay, REPLICATED, SYNC_STALE_HOURS, type SyncBatch } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { createPublicKey, verify } from 'node:crypto';
 import { z } from 'zod';
@@ -10,7 +10,7 @@ const SyncRowIn = z.object({ t: z.string().refine(t => t in REPLICATED, 'unknown
 const PushInput = z.object({
   batch: z.object({
     v: z.literal(1), propertyId: z.string().uuid(), fingerprint: z.string().min(8).max(200), from: z.number().int().min(0), to: z.number().int().min(0),
-    rows: z.array(SyncRowIn).max(5000), meta: z.object({ appVersion: z.string().max(40), backupAt: z.string().nullable(), backupCopyAt: z.string().nullable() }), sentAt: z.string(),
+    rows: z.array(SyncRowIn).max(5000), meta: z.object({ appVersion: z.string().max(40), backupAt: z.string().nullable(), backupCopyAt: z.string().nullable(), manifestHash: z.string().regex(/^[0-9a-f]{64}$/).nullable().optional() }), sentAt: z.string(),
   }).refine(b => b.to >= b.from && b.rows.every(r => r.c <= b.to), 'bad range'),
   signature: z.string().max(200),
 });
@@ -38,8 +38,11 @@ export class SyncController {
     let ok = false;
     try { ok = !!dev.d?.publicKey && verify(null, Buffer.from(canonicalJson(batch)), createPublicKey(dev.d.publicKey), Buffer.from(signature, 'base64')); } catch { ok = false; }
     if (!ok) return fail(403, 'not_this_pc', 'This computer is not the activated PC of this hotel.');
+    // S10: the network it synced from (D-36) and, from PCs that say so, the build it runs (D-38).
+    await this.db.execute(sql`select licence_seen_note(${dev.d!.keyId}, ${networkOf(req.ip)}, 'sync', ${batch.from})`);
     const acked = (await this.db.execute(sql`select replica_apply(${batch.propertyId}, ${batch.fingerprint.slice(0, 12)}, ${batch.to}, ${JSON.stringify(batch.rows)}::jsonb,
       ${JSON.stringify(batch.meta)}::jsonb) as a`)).rows[0] as { a: string };
+    if (batch.meta.manifestHash !== undefined) await this.db.execute(sql`select build_seen(${dev.d!.keyId}, ${batch.meta.appVersion}, ${batch.meta.manifestHash})`);
     // S9: the reply also says when Cynatech last changed this hotel's licence (plan, status, dates, identity, key), so
     // the PC renews at once instead of within 6 hours, and carries Cynatech's announcements for the banner. A faked
     // reply could at most make the PC renew early; the plan itself only ever comes from the signed licence.

@@ -13,6 +13,8 @@ import { newToken, sha256 } from '../auth/sessions.js';
 import { CONFIG, DB, fail, NoTenant, parse, type Req } from '../common.js';
 import type { Config } from '../config.js';
 import { consoleCall } from './console-call.js';
+import { shownCode, resetSecret } from '../pc-reset.js';
+import { createPrivateKey } from 'node:crypto';
 import { consoleWho, fleetWarnings, type ConsoleUser } from './platform.controller.js';
 
 const reason = z.string().trim().min(5, 'Say why, in a few words').max(300);
@@ -33,6 +35,11 @@ const AnnounceInput = z.object({
   properties: z.array(z.string().uuid()).min(1).max(500).nullable(), until: isoDate,
 }).strict();
 const UserInput = z.object({ email: z.string().trim().toLowerCase().email().max(120), name: z.string().trim().min(2).max(60), role: z.enum(CONSOLE_ROLES as [string, ...string[]]) }).strict();
+const ReleaseInput = z.object({
+  version: z.string().trim().regex(/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/, 'A version like 1.0.3'),
+  hash: z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/, 'The 64-character SHA-256 from the build sheet'),
+  releasedOn: isoDate, notes: z.string().trim().max(500).default(''),
+}).strict();
 const PriceInput = z.object({ basis: z.enum(['per_room', 'flat']), monthlyPaise: z.number().int().min(0).max(100_000_000), yearlyMonths: z.number().int().min(1).max(12) }).strict();
 
 type Client = Record<string, unknown> & { id: string; mode: string; status: string; trialEndsAt: string | null; validUntil: string | null };
@@ -170,6 +177,18 @@ export class ConsoleController {
     return { kind: r.kind, owner: r.owner, mode: r.mode, url: `${this.origin(r.slug)}/${r.kind === 'reset' ? 'reset' : 'invite'}#${token}` };
   }
 
+  /**
+   * S10 (D-77): a one-time code the owner of an offline hotel types at "Forgot password?" on the PC, without internet.
+   * Shown once; the database records the day and slot (never the code) in the console and hotel audit logs.
+   */
+  @Post('clients/:id/pc-reset-code') @HttpCode(200)
+  async pcResetCode(@R() req: Req, @Param('id', ParseUUIDPipe) id: string) {
+    if (!this.cfg.LICENCE_PRIVATE_KEY) return fail(503, 'licensing_off', 'Licences are not signed on this server.');
+    const r = await this.call<{ day: string; slot: number; validUntil: string; owner: { name: string | null; mobile: string | null } }>(await this.who(req), 'pc_reset_code', { id });
+    const secret = resetSecret(createPrivateKey(this.cfg.LICENCE_PRIVATE_KEY.replace(/\\n/g, '\n')));
+    return { code: shownCode(secret, id, r.day, r.slot), validUntil: new Date(r.validUntil).toISOString(), owner: r.owner };
+  }
+
   @Post('clients/:id/unlock') @HttpCode(200)
   async unlock(@R() req: Req, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
     return this.call(await this.who(req), 'unlock_user', { id, ...parse(z.object({ userId: z.string().uuid() }).strict(), body) });
@@ -240,6 +259,15 @@ export class ConsoleController {
   }
 
   // ---- plans & pricing ---------------------------------------------------------------------------
+  /** S10 (D-38): builds Cynatech released. A PC reporting any other manifest hash raises an "unknown build" alert. */
+  @Get('releases')
+  async releases(@R() req: Req) { return { releases: await this.call(await this.who(req), 'releases') }; }
+
+  @Post('releases') @HttpCode(201)
+  async addRelease(@R() req: Req, @Body() body: unknown) {
+    return this.call(await this.who(req), 'add_release', parse(ReleaseInput, body));
+  }
+
   @Get('prices')
   async prices(@R() req: Req) { return { prices: await this.call(await this.who(req), 'prices') }; }
 

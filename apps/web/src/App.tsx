@@ -11,6 +11,7 @@ import { SupportLanding } from './pages/SupportLanding';
 import { Pair } from './pages/Pair';
 import { SignIn } from './pages/SignIn';
 import { Staff } from './pages/Staff';
+import { ProfilePage } from './pages/Profile';
 import { useMe } from './session';
 import { Shell } from './shell/Shell';
 import { ApprovalProvider } from './ui/Approval';
@@ -34,6 +35,7 @@ const ControlsPage = lazy(() => import('./admin/Controls').then(m => ({ default:
 const RestaurantSetup = lazy(() => import('./admin/Restaurant').then(m => ({ default: m.RestaurantSetup })));
 const Reports = lazy(() => import('./reports/Reports').then(m => ({ default: m.Reports })));
 const BusinessDetails = lazy(() => import('./admin/BusinessDetails').then(m => ({ default: m.BusinessDetails })));
+const SetupWizard = lazy(() => import('./pages/SetupWizard').then(m => ({ default: m.SetupWizard })));
 const Console = lazy(() => import('./console/Console').then(m => ({ default: m.Console })));
 
 export function App() {
@@ -80,6 +82,8 @@ function AreaRoutes({ me }: { me: Me }) {
     <Routes>
       <Route path="/" element={<Navigate to={home} replace />} />
       <Route path="/admin" element={<Navigate to="/admin/staff" replace />} />
+      <Route path="/profile" element={<ProfilePage me={me} />} />
+      {me.areas.includes('setup') && !me.cloudCopy && <Route path="/setup" element={<SetupWizard me={me} />} />}
       {me.areas.includes('admin') && <Route path="/admin/staff" element={<Staff me={me} />} />}
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/rooms" element={<Rooms me={me} />} />}
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/privacy" element={<PrivacyPage me={me} />} />}

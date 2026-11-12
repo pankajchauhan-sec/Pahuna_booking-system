@@ -17,7 +17,8 @@ import { CopyButton, Empty, Facts, PageHead, Panel, Select, ShownOnce, StatusTag
 
 type Dialog = null | 'payment' | 'plan' | 'trial' | 'suspend' | 'resume' | 'identity' | 'revoke' | 'move' | 'support' | 'reset'
   | { kind: 'identity'; request: IdRequest } | { kind: 'key'; key: string } | { kind: 'link'; url: string; resetKind: 'reset' | 'invite'; mobile: string | null; name: string }
-  | { kind: 'supportOpen'; url: string; expiresAt: string; mode: string };
+  | { kind: 'supportOpen'; url: string; expiresAt: string; mode: string }
+  | { kind: 'pcCode'; code: string; validUntil: string; mobile: string | null; name: string | null };
 
 /** POST, then refresh every console list; errors become a toast unless the caller handles them. */
 export function useAct() {
@@ -138,6 +139,10 @@ export function ClientPage({ me }: { me: ConsoleMe }) {
 
         <div className="flex min-w-0 flex-col gap-5">
           {offline && <Panel title={t('cn.pc.title')} icon="monitor" actions={<div className="flex gap-1.5">
+            {can('pc_reset_code') && liveKey?.activatedAt && <Button className="!min-h-9" icon="key" onClick={run(async () => {
+              const r = await act<{ code: string; validUntil: string; owner: { name: string | null; mobile: string | null } }>(`/platform/clients/${c.id}/pc-reset-code`, {});
+              setDialog({ kind: 'pcCode', code: r.code, validUntil: r.validUntil, mobile: r.owner.mobile, name: r.owner.name });
+            })}>{t('cn.pc.resetCode')}</Button>}
             {can('move_pc') && <Button className="!min-h-9" onClick={() => setDialog('move')}>{t('cn.pc.move')}</Button>}
             {can('revoke_key') && liveKey && <Button className="!min-h-9" kind="ghost" onClick={() => setDialog('revoke')}>{t('cn.pc.revoke')}</Button>}
           </div>}>
@@ -168,7 +173,8 @@ export function ClientPage({ me }: { me: ConsoleMe }) {
           <Panel title={t('console.alerts')} icon="shield">
             {d.alerts.length === 0 ? <p className="text-sm text-muted">{t('console.noAlerts')}</p> : (
               <ul className="space-y-1.5 text-sm">{d.alerts.slice(0, 8).map(a => (
-                <li key={a.id} className="flex flex-wrap items-center gap-2"><Tag tone={a.seenAt ? 'muted' : 'bad'}>{t(`console.alert.${a.kind}`)}</Tag><span className="text-muted">{fmtWhen(a.at, lang)}</span></li>))}</ul>
+                <li key={a.id} className="flex flex-wrap items-center gap-2"><Tag tone={a.seenAt ? 'muted' : 'bad'}>{t(`console.alert.${a.kind}`)}</Tag><span className="text-muted">{fmtWhen(a.at, lang)}</span>
+                  {typeof (a.detail as { rule?: unknown } | undefined)?.rule === 'string' && <span className="w-full text-xs text-muted">{t(`console.reuseRule.${(a.detail as { rule: string }).rule}`)}</span>}</li>))}</ul>
             )}
           </Panel>
 
@@ -193,6 +199,11 @@ export function ClientPage({ me }: { me: ConsoleMe }) {
         <p className="mt-3 text-sm text-muted">{t('cn.pc.newKeyNote')}</p>
         {c.owner?.mobile && <a className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-line px-4 font-semibold hover:bg-surface-2" target="_blank" rel="noopener noreferrer"
           href={waLink(c.owner.mobile, t('cn.wa.key', { name: c.owner.name, hotel: c.name, key: dialog.key }))}><Icon name="chat" size={18} />{t('cn.wa.send')}</a>}
+      </Modal>}
+      {typeof dialog === 'object' && dialog?.kind === 'pcCode' && <Modal title={t('cn.pc.resetCodeTitle')} onClose={close} footer={<Button kind="primary" onClick={close}>{t('cn.done')}</Button>}>
+        <ShownOnce label={t('cn.pc.resetCodeLabel')} value={dialog.code} />
+        <p className="mt-3 text-sm">{t('cn.pc.resetCodeHow', { until: fmtWhen(dialog.validUntil, lang) })}</p>
+        <p className="mt-2 text-sm text-muted">{t('cn.pc.resetCodeVoice')}</p>
       </Modal>}
       {typeof dialog === 'object' && dialog?.kind === 'link' && <LinkDialog {...dialog} hotel={c.name} offline={offline} onClose={close} />}
       {dialog === 'support' && <SupportDialog id={c.id} admin={me.user.role === 'admin'} onClose={close} onOpened={r => setDialog({ kind: 'supportOpen', ...r })} />}

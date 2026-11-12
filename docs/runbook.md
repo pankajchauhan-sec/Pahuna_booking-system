@@ -91,7 +91,7 @@ npx pnpm@10.34.9 -r test
 - `packages/db`: row-level security, people rules and the audit chain, on a throwaway PostgreSQL 16 (it starts in a temp folder and is deleted afterwards).
 - `apps/api`: end-to-end HTTP tests (sign-in, roles, plans, staff, PIN switch, trial view-only) against a throwaway PostgreSQL.
 
-## 4. API at a glance (S0–S9)
+## 4. API at a glance (S0–S10)
 
 All errors are `{ code, message }`. `code` is stable for the UI, and `message` is meant to be shown to people. Every write must send the header `x-pahuna: 1` (CSRF protection).
 
@@ -174,7 +174,16 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `POST /auth/reset-password` | the owner's reset link | `{ token, password }`; every other session of that person ends |
 | `GET /auth/notices` | signed in | Cynatech's announcements for this hotel (cloud: live; offline PC: from the last sync) |
 | `GET /documents`, `GET /documents/:id`, `POST /documents/:id/printed` | billing roles | invoice list, one invoice as issued, print log (allowed when view-only) |
-| `GET /setup/rooms`, `POST /setup/room-types[/:id[/remove]]`, `POST /setup/rooms[/:id]`, `POST /setup/desk` | owner | Admin → Rooms & rates |
+| `GET /setup/rooms`, `POST /setup/room-types[/:id[/remove]]`, `POST /setup/rooms[/:id]`, `POST /setup/desk` | owner (a manager too while the setup wizard is open, D-81) | Admin → Rooms & rates |
+| `GET /profile`, `POST /profile/password`, `POST /profile/pin`, `POST /profile/lang` | signed in (not a support session) | S10 My profile: `{ current, password }` (other sessions end); `{ pin, current? }` 4–6 digits, not trivial, `current` (PIN or password) when changing one; `{ lang: en\|hi }`. Allowed when view-only |
+| `GET /pins`, `POST /pins/:id/reset` | owner, manager | counter PINs of the team; a reset clears the PIN (owner: anyone else; manager: front desk and captains; never the owner's or your own) and the person sets a new one |
+| `GET /auth/me` → `profile` | signed in | S10: `{ hasPin, lang, counter }`; the shell asks a counter role without a PIN to set one |
+| `POST /auth/pc-reset` | anyone, **offline PC only** | `{ code, password }`: the owner's one-time reset code from the console (D-77); 422 `wrong_code`, 410 `code_used` / `code_expired`, 429 after 5 wrong codes (15 minutes). `GET /auth/site` says `pcReset: true` on the PC |
+| `GET /setup/wizard`, `POST /setup/wizard` | owner, manager | S10 first-run setup: `{ needed, closed, steps: [{ step, state }], counts }`; `{ step, state: done\|skipped\|open }` or `{ close: true }` |
+| `GET /setup/import/:kind/template?format=xlsx\|csv&lang=en\|hi`, `POST /setup/import/:kind` | owner, manager; `rooms` needs the Rooms module, `menu` the Restaurant | `{ fileName, data: base64, commit }`: preview (rows, `errors: [{ line, column, message }]`, summary) or import, all or nothing (422 `import_errors`) |
+| `GET /exports/all` | owner | S10 "Download all my data" (DPDP): a ZIP of CSVs, masked IDs only; once an hour (429 `too_soon`); audited; works on the offline PC |
+| `POST /platform/clients/:id/pc-reset-code` | admin, support | S10 (D-77): `{ code, validUntil, owner }`, shown once; two a day per hotel (409 `no_slot`); the PC must have renewed within 60 days |
+| `GET /platform/releases`, `POST /platform/releases` | read: any console role; add: admin | S10 (D-38): `{ version, hash, releasedOn, notes }`; a renewal or sync with any other manifest hash raises an `unknown_build` alert |
 
 Status codes: 401 signed out · 402 view-only (trial ended or account paused) · 403 plan/role/CSRF · 404 unknown address · 409 number already used · 410 invite expired · 422 invalid input · 429 locked.
 
@@ -186,6 +195,13 @@ Status codes: 401 signed out · 402 view-only (trial ended or account paused) ·
 | `pahuna-local sync` | send the hotel's changes to the cloud now (it also runs every 2 minutes when online) |
 | `pahuna-local backup-copy E:\PahunaBackups` / `off` | also copy every nightly backup (and the ID key) to a second disk or USB drive |
 | `pahuna-local update E:\` | install an update from a USB drive; refuses anything not signed by Cynatech or not newer |
+| `pahuna-local activate PHN-…` (S10) | if the owner never opened the cloud invite, it asks for the owner's password for this PC (typed twice, not shown). That password is the PC's own; the cloud account is not changed (D-78) |
+
+**Owner forgot the PC password (S10, D-77):** Pahuna Admin → Clients → the hotel → Licence and PC → **PC reset code**. Read the 10 characters to the owner on the phone; on the PC they tap "Owner: forgot your password?" at sign-in, type it and choose a new password, with no internet. One use, the day it was made and the next; two codes a day per hotel. The code is never stored or logged.
+
+**Releases (S10, D-38):** `pnpm --filter @pahuna/offline package` prints "Build fingerprint for Pahuna Admin → Releases". Add it (with the version) in Pahuna Admin → Releases before sending the build to hotels; until then every PC on it raises an "Unknown build" alert. Unpackaged development runs report version `dev` and raise nothing.
+
+**Licence reuse (S10, D-36):** every renewal and sync records the PC's public network (/24 or /48), at most one sync row per half hour per network, in `licence_seen` (cloud). Two networks in turns at least twice each on one day (A B A B), or a growing counter (audit sequence, sync position) seen lower from another network, raise a `reuse_attempt` alert with `detail.rule` = `networks` or `sessions`. Purge rows older than 90 days monthly until a job does it: `DELETE FROM licence_seen WHERE at < now() - interval '90 days'` (owner connection).
 
 Cynatech's console: http://admin.localhost:5173 in development (`ops@cynatech.in`, the demo password, and the code from `node apps/api/scripts/console-code.mjs`). In production, make accounts with `DATABASE_OWNER_URL=… pnpm --filter @pahuna/db platform add <email> <name>`.
 

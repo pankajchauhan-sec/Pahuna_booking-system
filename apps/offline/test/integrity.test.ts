@@ -21,7 +21,7 @@ beforeEach(async () => {
 
 describe('install self-check', () => {
   it('a genuine install passes', async () => {
-    expect(await checkInstall(dir, cynatech.pub)).toEqual({ ok: true, version: '1.2.3', files: 3 });
+    expect(await checkInstall(dir, cynatech.pub)).toEqual({ ok: true, version: '1.2.3', files: 3, manifestHash: expect.stringMatching(/^[0-9a-f]{64}$/) });
   });
   it('a patched program file is caught', async () => {
     appendFileSync(join(dir, 'pahuna.exe'), '!');

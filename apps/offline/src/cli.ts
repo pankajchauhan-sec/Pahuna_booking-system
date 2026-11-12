@@ -17,6 +17,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NewPassword } from '@pahuna/domain';
 import { activate } from './activate.js';
 import { backup, newestBackup, restore } from './backup.js';
 import { OfflineError } from './errors.js';
@@ -65,13 +66,23 @@ async function main(): Promise<void> {
   switch (cmd) {
     case 'activate': {
       if (!arg) throw new OfflineError('usage', 'Usage: pahuna-local activate PHN-XXXX-XXXX-XXXX-XXXX');
-      const r = await activate({ key: arg, cloudUrl, home, publicKeyPem: publicKey() });
+      let r: Awaited<ReturnType<typeof activate>>;
+      try { r = await activate({ key: arg, cloudUrl, home, publicKeyPem: publicKey() }); }
+      catch (e) {
+        // D-78: the owner never opened the cloud invite, so there is no password to copy. Set one for this PC now.
+        if (!(e instanceof OfflineError && e.code === 'owner_password_needed')) throw e;
+        console.log(e.message);
+        const pw = await askNewPassword();
+        r = await activate({ key: arg, cloudUrl, home, publicKeyPem: publicKey(), ownerPassword: pw });
+        console.log('The owner signs in on this PC with that password. It is this PC’s own; the online copy is separate.');
+      }
       console.log(`Activated for ${r.property.name}. Licence valid until ${r.licence.expiresAt.slice(0, 10)}.\nNext: pahuna-local start`);
       break;
     }
     case 'start': {
       const web = await webRoot();
-      const s = await startLocalServer({ home, publicKeyPem: publicKey(), ...(web ? { webRoot: web } : {}), appVersion: install?.ok ? install.version : 'dev' });
+      const s = await startLocalServer({ home, publicKeyPem: publicKey(), ...(web ? { webRoot: web } : {}), appVersion: install?.ok ? install.version : 'dev',
+        manifestHash: install?.ok ? install.manifestHash : null });
       console.log(`${s.licence.name} is running at ${s.url} (licence: ${s.licenceState.state}). Phones on this Wi-Fi use this PC's IP address. Ctrl+C stops it.`);
       if (s.access.mode === 'read_only' && s.access.reason === 'clock_behind') console.warn("WARNING: this PC's date and time are set in the past. Pahuna is view-only until the clock is corrected.");
       else if (s.access.mode === 'read_only' && s.access.reason === 'clock_ahead') console.warn("WARNING: this PC's date and time are ahead of the real time. Pahuna is view-only until the clock is corrected.");
@@ -82,7 +93,7 @@ async function main(): Promise<void> {
       break;
     }
     case 'renew': {
-      const l = await renew({ home, publicKeyPem: publicKey() });
+      const l = await renew({ home, publicKeyPem: publicKey(), build: { version: install?.ok ? install.version : 'dev', manifestHash: install?.ok ? install.manifestHash : null } });
       console.log(`Licence renewed until ${l.payload.expiresAt.slice(0, 10)} (${l.payload.status}).`);
       break;
     }
@@ -101,7 +112,7 @@ async function main(): Promise<void> {
       break;
     }
     case 'sync': {
-      const r = await withDb(url => syncNow({ ownerUrl: url, home, fingerprint: deviceFingerprint(), meta: { appVersion: install?.ok ? install.version : 'dev',
+      const r = await withDb(url => syncNow({ ownerUrl: url, home, fingerprint: deviceFingerprint(), meta: { appVersion: install?.ok ? install.version : 'dev', manifestHash: install?.ok ? install.manifestHash : null,
         backupAt: newestBackup(paths(home).backups)?.at.toISOString() ?? null, backupCopyAt: loadSettings(home).backupCopiedAt ?? null } }));
       console.log(`Synced: ${r.sent} rows in ${r.batches} batch(es). The cloud is up to date.`);
       break;
@@ -138,6 +149,35 @@ async function main(): Promise<void> {
     }
     default: console.log('Commands: activate <key> | start | renew | sync | backup | backup-copy <folder>|off | restore <file> | status | verify | update <drive> | make-keys <path>');
   }
+}
+
+/** Asks twice on the console, without showing what is typed. */
+async function askNewPassword(): Promise<string> {
+  for (;;) {
+    const a = await askHidden('Owner’s new password for this PC (8+ characters, letters too): '), b = await askHidden('Type it again: ');
+    const ok = NewPassword.safeParse(a);
+    if (!ok.success) console.log(ok.error.issues[0]?.message ?? 'Choose a longer password.');
+    else if (a !== b) console.log('The two did not match. Try again.');
+    else return a;
+  }
+}
+function askHidden(prompt: string): Promise<string> {
+  return new Promise(resolve => {
+    const stdin = process.stdin;
+    process.stdout.write(prompt);
+    let text = '';
+    const onData = (buf: Buffer) => {
+      for (const ch of buf.toString('utf8')) {
+        if (ch === '\r' || ch === '\n') {
+          stdin.removeListener('data', onData); if (stdin.isTTY) stdin.setRawMode(false); stdin.pause(); process.stdout.write('\n'); resolve(text); return;
+        }
+        if (ch === '\u0003') process.exit(130);
+        if (ch === '\u007f' || ch === '\b') text = text.slice(0, -1); else text += ch;
+      }
+    };
+    if (stdin.isTTY) stdin.setRawMode(true);
+    stdin.resume(); stdin.on('data', onData);
+  });
 }
 
 // exitCode rather than process.exit(): embedded PostgreSQL's exit hooks complain about a forced exit.

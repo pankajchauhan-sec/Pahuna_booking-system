@@ -1,10 +1,11 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Req as R } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Req as R, UseGuards } from '@nestjs/common';
 import { audit, emit, withTenant, type Db } from '@pahuna/db';
 import { AddRoomsInput, DeskSettingsInput, RoomTypeInput } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
 import { pgConstraint } from '../desk/data.js';
+import { SetupGuard } from '../setup/setup.controller.js';
 
 const RoomEdit = z.object({
   roomTypeId: z.string().uuid().optional(),
@@ -13,10 +14,10 @@ const RoomEdit = z.object({
 });
 
 /**
- * Admin → Rooms & rates (the setup wizard's rooms and rates steps). Owner only. Rooms are never deleted: a room taken
+ * Admin → Rooms & rates (the setup wizard's rooms and rates steps). Owner; a manager only while the wizard is open (S10). Rooms are never deleted: a room taken
  * out of use keeps its history and frees its number. GST is never chosen here; the slab follows the price.
  */
-@Controller('setup') @RequiresArea('admin')
+@Controller('setup') @RequiresArea('setup') @UseGuards(SetupGuard)
 export class RoomsSetupController {
   constructor(@Inject(DB) private readonly db: Db) {}
 

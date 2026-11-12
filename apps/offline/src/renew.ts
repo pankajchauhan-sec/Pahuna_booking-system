@@ -17,6 +17,8 @@ export interface RenewOptions {
   /** Newest audit entry id in the local database, when it is running. */
   auditSeq?: number | null;
   now?: () => Date;
+  /** S10 (D-38): the installed build (version and the signed manifest's hash), so the cloud can spot unknown builds. */
+  build?: { version: string; manifestHash: string | null };
 }
 
 export async function renew(o: RenewOptions): Promise<LicenceFile> {
@@ -27,7 +29,7 @@ export async function renew(o: RenewOptions): Promise<LicenceFile> {
   const reports: LicenceReport[] = readReports(o.home);
   const request: RenewalRequest = {
     v: 1, propertyId, fingerprint, deviceName: (o.deviceName ?? hostname()).slice(0, 80), pcTime: (o.now?.() ?? new Date()).toISOString(),
-    auditSeq: o.auditSeq ?? null, reports, nonce: randomBytes(18).toString('base64url'),
+    auditSeq: o.auditSeq ?? null, reports, nonce: randomBytes(18).toString('base64url'), ...(o.build ? { build: o.build } : {}),
   };
   const signature = sign(null, Buffer.from(canonicalJson(request)), createPrivateKey(readFileSync(p.deviceKey, 'utf8'))).toString('base64');
 
