@@ -11,7 +11,8 @@ import { inr } from '../format';
 import { Icon } from '../ui/Icon';
 import { Button, Chip, errText, Modal, Note, Stepper } from '../ui/kit';
 import { OrderScreen } from './OrderScreen';
-import type { FloorOrder, PosSetup } from './types';
+import type { FloorOrder, PosBill, PosSetup } from './types';
+import { fmtTime } from '../format';
 
 const mins = (iso: string) => Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
 
@@ -21,6 +22,7 @@ export function Pos({ me }: { me: Me }) {
   const [outletId, setOutletId] = useState<string | null>(null);
   const outlet = outletId ?? setup.data?.outlets[0]?.id ?? null;
   const floor = useQuery({ queryKey: ['pos-floor', outlet], enabled: !!outlet, queryFn: () => api<{ orders: FloorOrder[] }>(`/pos/floor?outletId=${outlet}`), refetchInterval: 60_000 });
+  const [bills, setBills] = useState(false);
   const [open, setOpen] = useState<string | null>(null), [starting, setStarting] = useState<{ kind: FloorOrder['kind']; tableId?: string } | null>(null);
   const readOnly = me.access.mode === 'read_only';
 
@@ -42,6 +44,7 @@ export function Pos({ me }: { me: Me }) {
         <p className="text-sm text-muted">{t('pos.summary', { running, free: tables.length - running })}</p>
         <span className="flex-1" />
         <Legend />
+        <Button icon="receipt" onClick={() => setBills(true)}>{t('pos.bills.btn')}</Button>
         {!readOnly && <>
           <Button icon="plus" onClick={() => setStarting({ kind: 'takeaway' })}>{t('pos.takeaway')}</Button>
           <Button icon="bed" onClick={() => setStarting({ kind: 'room_service' })} disabled={!s.inHouse.length}>{t('pos.roomService')}</Button>
@@ -88,6 +91,7 @@ export function Pos({ me }: { me: Me }) {
       </div>
 
       {starting && <StartOrder setup={s} outletId={outlet!} kind={starting.kind} tableId={starting.tableId} onClose={() => setStarting(null)} onOpened={id => { setStarting(null); setOpen(id); }} />}
+      {bills && outlet && <BillsSheet outletId={outlet} onClose={() => setBills(false)} onOpen={id => { setBills(false); setOpen(id); }} />}
       {open && <OrderScreen id={open} setup={s} me={me} onClose={() => { setOpen(null); void floor.refetch(); }} />}
     </div>
   );
@@ -121,6 +125,29 @@ function StartOrder({ setup, outletId, kind, tableId, onClose, onOpened }: { set
         <div className="flex items-center gap-4"><span className="font-semibold">{t('pos.covers')}</span><Stepper label={t('pos.covers')} value={covers} min={1} max={30} onChange={setCovers} /></div>
       ) : <p className="text-muted">{t('pos.takeawayHint')}</p>}
       {err && <div className="mt-3"><Note tone="danger">{err}</Note></div>}
+    </Modal>
+  );
+}
+
+/** Today's bills (restaurant business day): reopen one to reprint, email or refund it after the table has gone. */
+function BillsSheet({ outletId, onClose, onOpen }: { outletId: string; onClose: () => void; onOpen: (orderId: string) => void }) {
+  const { t, i18n } = useTranslation();
+  const q = useQuery({ queryKey: ['pos-bills', outletId], queryFn: () => api<{ date: string; bills: PosBill[] }>(`/pos/bills?outletId=${outletId}`) });
+  return (
+    <Modal title={t('pos.bills.title')} sub={t('pos.bills.sub')} onClose={onClose} wide>
+      {q.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      {q.isError && <Note tone="danger">{errText(q.error)}</Note>}
+      {q.data && !q.data.bills.length && <p className="p-6 text-center text-muted">{t('pos.bills.none')}</p>}
+      <ul className="divide-y divide-line rounded-xl border border-line">
+        {q.data?.bills.map(b => (
+          <li key={b.documentId}><button type="button" onClick={() => onOpen(b.orderId)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-surface-2">
+            <span className="min-w-0 flex-1"><b className="num block">{b.number}</b><small className="block truncate text-muted">{b.where} · #{b.ref} · {fmtTime(b.at, i18n.language)}{b.modes ? ` · ${b.modes.toUpperCase()}` : ''}</small></span>
+            <span className="text-right"><b className="num block">{inr(b.totalPaise)}</b>
+              <small className={`font-semibold ${b.refundedPaise ? 'text-red' : b.status === 'billed' ? 'text-due' : 'text-muted'}`}>
+                {b.refundedPaise ? t('pos.bills.refunded', { amount: inr(b.refundedPaise) }) : t(`pos.status.${b.status}`)}</small></span>
+            <Icon name="chevR" size={16} className="text-muted" />
+          </button></li>))}
+      </ul>
     </Modal>
   );
 }

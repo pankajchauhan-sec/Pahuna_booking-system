@@ -13,15 +13,21 @@ import { Icon } from '../ui/Icon';
 import { shown, useApproved } from '../ui/Approval';
 import { Button, errText, Note, Seg, useToast } from '../ui/kit';
 import { InvoicePaper } from './InvoicePaper';
+import { SendInvoice } from './SendInvoice';
 
 type Format = 'a4' | 'r80';
 const PAGE: Record<Format, string> = { a4: '@page { size: A4; margin: 12mm; }', r80: '@page { size: 80mm auto; margin: 3mm; }' };
 
-export function InvoiceView({ id, onClose, initialFormat = 'a4' }: { id: string; onClose: () => void; initialFormat?: Format }) {
+/**
+ * `orderId`: opened from the restaurant (POS): the bill is read and sent through the POS (captains have no Billing area),
+ * and a credit note is made from the order's own screen instead.
+ */
+export function InvoiceView({ id, onClose, initialFormat = 'a4', orderId }: { id: string; onClose: () => void; initialFormat?: Format; orderId?: string }) {
   const { t, i18n } = useTranslation();
   const approved = useApproved(), toast = useToast(), qc = useQueryClient();
-  const [cn, setCn] = useState<string | null>(null);
-  const doc = useQuery({ queryKey: ['document', id], queryFn: () => api<InvoiceSnapshot & { id: string }>(`/documents/${id}`), staleTime: Infinity });
+  const [cn, setCn] = useState<string | null>(null), [sending, setSending] = useState(false);
+  const src = orderId ? `/pos/documents/${id}` : `/documents/${id}`;
+  const doc = useQuery({ queryKey: ['document', id], queryFn: () => api<InvoiceSnapshot & { id: string }>(src), staleTime: Infinity });
   const [format, setFormat] = useState<Format>(initialFormat);
   const box = useRef<HTMLDivElement>(null);
   const formatRef = useRef(format);
@@ -35,13 +41,13 @@ export function InvoiceView({ id, onClose, initialFormat = 'a4' }: { id: string;
     return () => style.remove();
   }, [format]);
   useEffect(() => {
-    const log = () => { void api(`/documents/${id}/printed`, { method: 'POST', body: { format: formatRef.current } }).catch(() => {}); };
+    const log = () => { void api(`${src}/printed`, { method: 'POST', body: { format: formatRef.current } }).catch(() => {}); };
     window.addEventListener('beforeprint', log);
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', key);
     box.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     return () => { window.removeEventListener('beforeprint', log); document.removeEventListener('keydown', key); };
-  }, [id, onClose]);
+  }, [id, src, onClose]);
 
   const d = doc.data;
   return (
@@ -60,9 +66,11 @@ export function InvoiceView({ id, onClose, initialFormat = 'a4' }: { id: string;
           {doc.isError && <Note tone="danger">{doc.error.message}</Note>}
           {d && <div className="shadow-card"><InvoicePaper doc={d} format={format} /></div>}
         </div>
+        {d && sending && d.docType !== 'credit_note' && <div className="border-t border-line px-5 py-3"><SendInvoice base={orderId ? `/pos/orders/${orderId}` : `/documents/${id}`} doc={d} phone={d.stay?.phone} /></div>}
         <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3">
-          <p className="flex flex-1 items-center gap-1.5 text-xs text-muted"><Icon name="lock" size={14} />{t('invoice.logged')}</p>
-          {d && d.docType !== 'credit_note' && <Button icon="undo" onClick={async () => {
+          <p className="flex flex-1 items-center gap-1.5 text-xs text-muted max-sm:basis-full"><Icon name="lock" size={14} />{t('invoice.logged')}</p>
+          {d && d.docType !== 'credit_note' && <Button icon="mail" aria-expanded={sending} onClick={() => setSending(v => !v)}>{t('send.title')}</Button>}
+          {d && d.docType !== 'credit_note' && !orderId && <Button icon="undo" onClick={async () => {
             const reason = window.prompt(t('invoice.cnWhy'));
             if (!reason || reason.trim().length < 3) return;
             try {

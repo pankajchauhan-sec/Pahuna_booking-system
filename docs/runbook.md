@@ -91,7 +91,7 @@ npx pnpm@10.34.9 -r test
 - `packages/db`: row-level security, people rules and the audit chain, on a throwaway PostgreSQL 16 (it starts in a temp folder and is deleted afterwards).
 - `apps/api`: end-to-end HTTP tests (sign-in, roles, plans, staff, PIN switch, trial view-only) against a throwaway PostgreSQL.
 
-## 4. API at a glance (S0–S9)
+## 4. API at a glance (S0–S11)
 
 All errors are `{ code, message }`. `code` is stable for the UI, and `message` is meant to be shown to people. Every write must send the header `x-pahuna: 1` (CSRF protection).
 
@@ -175,6 +175,15 @@ All errors are `{ code, message }`. `code` is stable for the UI, and `message` i
 | `GET /auth/notices` | signed in | Cynatech's announcements for this hotel (cloud: live; offline PC: from the last sync) |
 | `GET /documents`, `GET /documents/:id`, `POST /documents/:id/printed` | billing roles | invoice list, one invoice as issued, print log (allowed when view-only) |
 | `GET /setup/rooms`, `POST /setup/room-types[/:id[/remove]]`, `POST /setup/rooms[/:id]`, `POST /setup/desk` | owner | Admin → Rooms & rates |
+| `POST /desk/walk-in`, `POST /desk/stays/:id/check-in` with `companions: [...]` | desk roles | S11 (D-60): others in the room, in the same transaction: `{ name, ageGroup: adult\|child, age?, gender?, relation, nationality, idProof (masked; null only for an Indian child), formC (foreigners) }`; the head count grows to fit |
+| `POST /desk/stays/:id/companions` | desk roles | `{ companions: [...] }` someone added later (in-house stays); each foreigner gets their own Form C; audited `stay.companions_added`. `GET /desk/stays/:id` lists them under `companions` |
+| `POST /pos/orders/:id/service-charge` | POS roles | S11 (D-13): `{ on, reason? }`. Running order: removed (or added back) at once. Billed, not paid: a credit note cancels the bill and a new bill without it is made, in one step. Paid: 409 `already_settled` (refund instead). No PIN; audited |
+| `POST /pos/orders/:id/refund` | POS roles + a manager's PIN | S11 (D-66): `{ items: [{ lineId, qty }], mode: cash\|upi\|card, reason }` on a settled bill → `{ documentId, number, amountPaise, full }` (partial credit note from the credit-note series); 422 `too_many` / 409 `not_settled` |
+| `GET /pos/bills?date&outletId` | POS roles | today's (restaurant business day) bills, with refunds, to reopen one after the table has gone |
+| `GET /pos/documents/:id`, `POST /pos/documents/:id/printed` | POS roles | a restaurant bill or its credit note as issued, and its print log (captains have no Billing area) |
+| `POST /documents/:id/email`, `GET /documents/:id/emails` | billing roles | S11 (D-48): `{ to?, lang: en\|hi }` (default: the room guest's email on file, kept when typed) → queued in the notification outbox, sent by SMTP now or when the internet is back; `{ guestEmail, emails: [{ to, status: queued\|sent\|failed\|not_set_up, error }] }` |
+| `POST /pos/orders/:id/email`, `GET /pos/orders/:id/emails` | POS roles | the same for a restaurant bill |
+| `POST /pos/admin/outlets/:id` | owner | now also `serviceChargeBp` (0–1000; 0 = off, the default) |
 
 Status codes: 401 signed out · 402 view-only (trial ended or account paused) · 403 plan/role/CSRF · 404 unknown address · 409 number already used · 410 invite expired · 422 invalid input · 429 locked.
 
@@ -195,6 +204,7 @@ Cynatech's console: http://admin.localhost:5173 in development (`ops@cynatech.in
 - WhatsApp: `WHATSAPP_TOKEN` (a permanent system-user token), `WHATSAPP_PHONE_ID` (the sender number's id), and `WHATSAPP_TEMPLATE` (an approved template with one body parameter, D-68).
 - Email: `SMTP_URL=smtps://user:password@smtp.example.com:465` and `SMTP_FROM="Pahuna <noreply@cynatech.in>"`. Plain `smtp://` is only for a relay on the same network.
 - On the offline PC these come from the same settings. Without internet, messages stay queued.
+- Invoices by email (S11, D-48) use the same SMTP settings and the same outbox: "Email invoice" queues the HTML invoice and tries at once; anything still queued is tried again by the hourly job and with each new send. The invoice screen shows queued / sent / failed.
 
 ## 4c. Restaurant printers (S5)
 

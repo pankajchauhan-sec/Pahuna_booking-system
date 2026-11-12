@@ -12,7 +12,7 @@ import { InvoiceView } from '../docs/InvoiceView';
 import { inr } from '../format';
 import { Icon } from '../ui/Icon';
 import { shown as worthShowing, useApproved } from '../ui/Approval';
-import { Button, Chip, errText, Field, Input, Modal, Note, Stepper, useToast } from '../ui/kit';
+import { Button, Chip, errText, Field, Input, Modal, Note, Seg, Stepper, useToast } from '../ui/kit';
 import { kotPicture } from './kotPicture';
 import { itemName, type Order, type PosItem, type PosSetup } from './types';
 
@@ -26,7 +26,8 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
   const live = useQuery({ queryKey: ['pos-setup'], queryFn: () => api<PosSetup>('/pos/setup'), initialData: setup, staleTime: 30_000 });
   const qc = useQueryClient(), toast = useToast(), approved = useApproved();
   const [cat, setCat] = useState<string | null>(null), [search, setSearch] = useState(''), [pending, setPending] = useState<Pending[]>([]), [tab, setTab] = useState<'menu' | 'order'>('menu');
-  const [busy, setBusy] = useState(''), [sheet, setSheet] = useState<null | 'settle' | 'room' | 'move' | 'merge' | 'bill' | 'discount'>(null), [splitting, setSplitting] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(''), [sheet, setSheet] = useState<null | 'settle' | 'room' | 'move' | 'merge' | 'bill' | 'discount' | 'refund'>(null), [splitting, setSplitting] = useState<string[] | null>(null);
+  const [showDoc, setShowDoc] = useState<string | null>(null);
   const keyRef = useRef(1), searchRef = useRef<HTMLInputElement>(null);
   const o = q.data, readOnly = me.access.mode === 'read_only';
 
@@ -74,7 +75,15 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
   if (!o) return <div className="fixed inset-0 z-40 grid place-items-center bg-bg">{q.isError ? <Note tone="danger">{errText(q.error)}</Note> : t('common.loading')}</div>;
   const sent = o.lines.filter(l => l.kotId && !l.cancelled), unsent = o.lines.filter(l => !l.kotId && !l.cancelled);
   const pendingTotal = pending.reduce((a, p) => { const i = itemsById.get(p.itemId); return a + (i ? p.qty * (i.pricePaise + i.notes.filter(n => p.notes.includes(n.en)).reduce((s, n) => s + n.pricePaise, 0)) : 0); }, 0);
-  const open = o.status === 'open', billed = o.status === 'billed';
+  const open = o.status === 'open', billed = o.status === 'billed', settled = o.status === 'settled';
+  const sc = o.serviceCharge;
+  /** D-13: the guest asks, one tap. On a printed bill the server cancels it with a credit note and makes a new one. */
+  const toggleSc = async (on: boolean) => {
+    const r = await act('sc', `/pos/orders/${id}/service-charge`, { on });
+    if (!r) return;
+    const cn = r.creditNote as { number: string } | undefined;
+    toast(on ? t('pos.sc.restored') : cn ? t('pos.sc.removedRebilled', { cn: cn.number, number: r.number as string }) : t('pos.sc.removed'));
+  };
   const count = pending.reduce((a, p) => a + p.qty, 0);
 
   const menu = (
@@ -156,12 +165,29 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
       <div className="border-t border-line pt-3">
         {o.totals.grandTotalPaise > 0 && <>
           {o.discountPaise > 0 && <Row l={<span className="text-vac">{t('pos.discount')} · {o.discountReason}</span>} v={<span className="text-vac">− {inr(o.discountPaise)}</span>} />}
-          <Row l={t('pos.foodValue')} v={inr(o.totals.taxablePaise)} />
+          <Row l={t('pos.foodValue')} v={inr(o.totals.taxablePaise - sc.paise)} />
+          {sc.outletBp > 0 && (sc.paise > 0 ? (
+            <div className="flex items-center gap-2 py-0.5 text-[15px]">
+              <span className="flex-1 leading-tight">{t('pos.sc.line', { pct: sc.bp / 100 })}<small className="block text-xs text-muted">{t('pos.sc.optional')}</small></span>
+              {(open || billed) && !readOnly && <button type="button" onClick={() => void toggleSc(false)} disabled={busy === 'sc'}
+                className="rounded-full border border-line px-2.5 py-0.5 text-xs font-semibold text-muted hover:border-red hover:text-red">{t('pos.sc.remove')}</button>}
+              <span className="num">{inr(sc.paise)}</span>
+            </div>
+          ) : sc.removed && (
+            <div className="flex items-center gap-2 py-0.5 text-sm text-muted">
+              <span className="flex-1">{t('pos.sc.removedLine')}</span>
+              {open && !readOnly && <button type="button" onClick={() => void toggleSc(true)} disabled={busy === 'sc'} className="text-xs font-semibold text-brand hover:underline">{t('pos.sc.addBack')}</button>}
+            </div>
+          ))}
           {o.totals.cgstPaise > 0 && <Row l={t('pos.gst')} v={inr(o.totals.cgstPaise + o.totals.sgstPaise)} />}
           <Row l={<b>{t('folio.total')}</b>} v={<b className="text-lg">{inr(o.totals.grandTotalPaise)}</b>} />
         </>}
         {pendingTotal > 0 && <p className="num pb-1 text-right text-sm font-semibold text-brand">+ {inr(pendingTotal)} {t('pos.notSent')}</p>}
         {o.payments.length > 0 && <p className="text-sm text-vac">{t('pos.paidBy', { modes: o.payments.map(p => `${t(`pay.${p.mode}`)} ${inr(p.amountPaise)}`).join(' + ') })}</p>}
+        {o.refunds.map(r => (
+          <button key={r.id} type="button" onClick={() => setShowDoc(r.documentId)} className="flex w-full items-center gap-2 py-0.5 text-left text-sm text-red hover:underline">
+            <Icon name="undo" size={14} /><span className="flex-1 truncate">{t('pos.refund.done', { number: r.number, mode: t(`pay.${r.mode}`) })}</span><span className="num">− {inr(r.amountPaise)}</span>
+          </button>))}
         {!readOnly && (splitting ? (
           <div className="mt-2 grid grid-cols-2 gap-2">
             <Button onClick={() => setSplitting(null)}>{t('common.cancel')}</Button>
@@ -178,6 +204,11 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
             <Button icon="print" onClick={() => setSheet('bill')}>{t('pos.printBill')}</Button>
             <Button kind="primary" icon="rupee" className="!min-h-12" onClick={() => setSheet('settle')}>{t('pos.settle')}</Button>
           </div>
+        ) : settled && o.documentId ? (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Button kind="primary" icon="print" onClick={() => setSheet('bill')}>{t('pos.printBill')}</Button>
+            <Button icon="undo" disabled={!o.lines.some(l => !l.cancelled && l.qty > l.refundedQty)} onClick={() => setSheet('refund')}>{t('pos.refund.btn')}</Button>
+          </div>
         ) : null)}
       </div>
     </div>
@@ -185,7 +216,7 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-bg" role="dialog" aria-modal="true" aria-label={o.where}
-      onKeyDown={e => { if (e.key === 'Escape' && !sheet) onClose(); if (e.key === '/' && (e.target as HTMLElement).tagName !== 'INPUT') { e.preventDefault(); searchRef.current?.focus(); } }}>
+      onKeyDown={e => { if (e.key === 'Escape' && !sheet && !showDoc) onClose(); if (e.key === '/' && (e.target as HTMLElement).tagName !== 'INPUT') { e.preventDefault(); searchRef.current?.focus(); } }}>
       <header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5">
         <button type="button" onClick={onClose} className="grid size-10 place-items-center rounded-lg hover:bg-surface-2" aria-label={t('common.back')}><Icon name="x" /></button>
         <div className="flex-1"><h2 className="text-lg font-bold leading-tight">{o.where} <span className="text-sm font-medium text-muted">#{o.ref} · {o.outlet}</span></h2>
@@ -212,7 +243,7 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
         <button type="button" onClick={() => setTab('order')} className={`min-h-12 font-semibold ${tab === 'order' ? 'text-brand' : 'text-muted'}`}>{t('pos.order')}{count ? ` · ${count} ${t('pos.new')}` : ''}</button>
       </div>
 
-      {sheet === 'bill' && (o.documentId ? <InvoiceView id={o.documentId} initialFormat="r80" onClose={() => setSheet(null)} />
+      {sheet === 'bill' && (o.documentId ? <InvoiceView id={o.documentId} orderId={o.id} initialFormat="r80" onClose={() => setSheet(null)} />
         : <BillSheet onClose={() => setSheet(null)} onBill={async customer => { const r = await act('bill', `/pos/orders/${id}/bill`, { customer }, t('pos.billed')); if (r) setSheet(null); }} busy={busy === 'bill'} />)}
       {sheet === 'settle' && <SettleSheet total={o.totals.grandTotalPaise} onClose={() => setSheet(null)} busy={busy === 'settle'}
         onSettle={async payments => { if (await act('settle', `/pos/orders/${id}/settle`, { payments }, t('pos.settled'))) { setSheet(null); onClose(); } }} />}
@@ -220,6 +251,11 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
         onPick={async stayId => { const r = await act('room', `/pos/orders/${id}/post-to-room`, { stayId }); if (r) { toast(t('pos.postedToRoom', { room: r.room })); setSheet(null); onClose(); } }} />}
       {sheet === 'discount' && <DiscountSheet food={o.lines.filter(l => !l.cancelled).reduce((a, l) => a + l.amountPaise, 0)} current={o.discountPaise} onClose={() => setSheet(null)}
         onSave={async (amountPaise, reason) => { if (await act('discount', `/pos/orders/${id}/discount`, { amountPaise, reason }, t('pos.discountSaved'))) setSheet(null); }} />}
+      {sheet === 'refund' && <RefundSheet order={o} busy={busy === 'refund'} onClose={() => setSheet(null)} onRefund={async body => {
+        const r = await act('refund', `/pos/orders/${id}/refund`, body);
+        if (r) { toast(t('pos.refund.toast', { amount: inr(r.amountPaise as number), number: r.number as string })); setSheet(null); setShowDoc(r.documentId as string); }
+      }} />}
+      {showDoc && <InvoiceView id={showDoc} orderId={o.id} initialFormat="r80" onClose={() => setShowDoc(null)} />}
       {sheet === 'move' && <MoveSheet setup={setup} order={o} onClose={() => setSheet(null)} onDone={() => { setSheet(null); refresh(); }} />}
       {sheet === 'merge' && <MergeSheet order={o} onClose={() => setSheet(null)} onDone={() => { setSheet(null); refresh(); }} />}
     </div>
@@ -229,6 +265,42 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
 const CatButton = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) =>
   <button type="button" onClick={onClick} className={`min-h-11 rounded-lg px-3 text-left text-[15px] font-semibold ${on ? 'bg-brand text-white' : 'hover:bg-surface-2'}`}>{children}</button>;
 const Row = ({ l, v }: { l: React.ReactNode; v: React.ReactNode }) => <div className="flex justify-between py-0.5 text-[15px]"><span>{l}</span><span className="num">{v}</span></div>;
+
+/**
+ * Refund of a paid bill (D-66): pick how many of each item go back, how the money is returned, and why. A manager
+ * approves with their PIN on this screen; a credit note records it.
+ */
+function RefundSheet({ order, busy, onClose, onRefund }: { order: Order; busy: boolean; onClose: () => void;
+  onRefund: (b: { items: { lineId: string; qty: number }[]; mode: string; reason: string }) => void }) {
+  const { t, i18n } = useTranslation();
+  const lines = order.lines.filter(l => !l.cancelled && l.qty > l.refundedQty);
+  const [qty, setQty] = useState<Record<string, number>>({}), [mode, setMode] = useState(order.payments[0]?.mode ?? 'cash'), [reason, setReason] = useState('');
+  const picked = lines.filter(l => (qty[l.id] ?? 0) > 0);
+  const value = picked.reduce((a, l) => a + (l.amountPaise / l.qty) * qty[l.id]!, 0);
+  const all = () => setQty(Object.fromEntries(lines.map(l => [l.id, l.qty - l.refundedQty])));
+  return (
+    <Modal title={t('pos.refund.title')} sub={t('pos.refund.sub')} onClose={onClose} wide
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button>
+        <Button kind="primary" icon="undo" busy={busy} disabled={!picked.length || reason.trim().length < 3}
+          onClick={() => onRefund({ items: picked.map(l => ({ lineId: l.id, qty: qty[l.id]! })), mode, reason: reason.trim() })}>{t('pos.refund.go')}</Button></>}>
+      <div className="mb-2 flex items-center justify-between"><span className="text-sm font-semibold">{t('pos.refund.items')}</span><Button className="!min-h-9" onClick={all}>{t('pos.refund.all')}</Button></div>
+      <ul className="mb-4 divide-y divide-line rounded-xl border border-line">
+        {lines.map(l => (
+          <li key={l.id} className="flex items-center gap-3 px-3 py-2">
+            <span className="min-w-0 flex-1"><b className="block truncate">{itemName(l.name, i18n.language)}</b>
+              <small className="text-muted">{l.qty} × {inr(l.amountPaise / l.qty)}{l.refundedQty ? ` · ${t('pos.refund.already', { count: l.refundedQty })}` : ''}</small></span>
+            <Stepper label={itemName(l.name, i18n.language)} value={qty[l.id] ?? 0} min={0} max={l.qty - l.refundedQty} onChange={v => setQty(q => ({ ...q, [l.id]: v }))} />
+          </li>))}
+      </ul>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('pos.refund.how')}</span>
+          <Seg label={t('pos.refund.how')} value={mode} onChange={setMode} options={['cash', 'upi', 'card'].map(v => ({ v, label: t(`pay.${v}`) }))} /></div>
+        <Field label={t('folio.reason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={200} placeholder={t('pos.refund.why')} />}</Field>
+        {picked.length > 0 && <Note>{t('pos.refund.value', { amount: inr(value) })}</Note>}
+      </div>
+    </Modal>
+  );
+}
 
 function DiscountSheet({ food, current, onClose, onSave }: { food: number; current: number; onClose: () => void; onSave: (amountPaise: number, reason: string) => void }) {
   const { t } = useTranslation();

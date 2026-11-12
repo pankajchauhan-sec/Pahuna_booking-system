@@ -34,7 +34,6 @@ export function RegisterDetails({ reg, onReg, formC, onFormC, cityHint }: { reg:
   const foreign = reg.nationality !== 'IND';
   const [open, setOpen] = useState(false);
   const set = <K extends keyof RegDraft>(k: K, v: RegDraft[K]) => onReg({ ...reg, [k]: v });
-  const fc = (k: keyof FormCDraft) => ({ value: String(formC[k]), onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onFormC({ ...formC, [k]: e.target.value }) });
   const filled = [reg.gender, reg.birthYear, reg.careOf, reg.address].filter(Boolean).length;
 
   return (
@@ -61,34 +60,41 @@ export function RegisterDetails({ reg, onReg, formC, onFormC, cityHint }: { reg:
         </div>
       )}
 
-      {foreign && (
-        <div className="rounded-xl border border-brand/30 bg-brand-soft/40 p-4">
-          <h4 className="mb-1 flex items-center gap-2 font-bold"><Icon name="shield" size={17} className="text-brand" />{t('reg.formC')}</h4>
-          <p className="mb-3 text-sm text-muted">{t('reg.formCWhy')}</p>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label={t('reg.birthDate')}>{id => <Input id={id} type="date" {...fc('birthDate')} />}</Field>
-            <Field label={t('reg.passportIssuedAt')}>{id => <Input id={id} {...fc('passportIssuedAt')} maxLength={60} />}</Field>
-            <Field label={t('reg.passportIssuedOn')}>{id => <Input id={id} type="date" {...fc('passportIssuedOn')} />}</Field>
-            {needsVisa(reg.nationality) && <>
-              <Field label={t('reg.visaNumber')}>{id => <Input id={id} {...fc('visaNumber')} maxLength={20} className="num uppercase" />}</Field>
-              <Field label={t('reg.visaType')}>{id => (
-                <select id={id} {...fc('visaType')} className="min-h-11 w-full rounded-lg border border-line bg-surface px-3">
-                  <option value="">—</option>{VISA_TYPES.map(v => <option key={v} value={v}>{t(`reg.visa.${v}`)}</option>)}
-                </select>)}</Field>
-              <Field label={t('reg.visaIssuedAt')}>{id => <Input id={id} {...fc('visaIssuedAt')} maxLength={60} />}</Field>
-              <Field label={t('reg.visaIssuedOn')}>{id => <Input id={id} type="date" {...fc('visaIssuedOn')} />}</Field>
-              <Field label={t('reg.visaExpires')}>{id => <Input id={id} type="date" {...fc('visaExpires')} />}</Field>
-            </>}
-            <Field label={t('reg.arrivedIndiaOn')}>{id => <Input id={id} type="date" {...fc('arrivedIndiaOn')} />}</Field>
-            <Field label={t('reg.portOfArrival')}>{id => <Input id={id} {...fc('portOfArrival')} maxLength={60} placeholder={t('reg.portHint')} />}</Field>
-            <Field label={t('reg.arrivedFrom')}>{id => <Input id={id} {...fc('arrivedFrom')} maxLength={80} />}</Field>
-            <Field label={t('reg.nextDestination')}>{id => <Input id={id} {...fc('nextDestination')} maxLength={80} />}</Field>
-            <Field label={t('reg.contactIndia')}>{id => <Input id={id} {...fc('contactIndia')} maxLength={20} inputMode="tel" className="num" />}</Field>
-            <div className="sm:col-span-3"><Field label={t('reg.addressAbroad')}>{id => <Input id={id} {...fc('addressAbroad')} maxLength={200} />}</Field></div>
-            <label className="flex cursor-pointer items-center gap-2.5 text-sm sm:col-span-3"><input type="checkbox" checked={!!formC.employedInIndia} onChange={e => onFormC({ ...formC, employedInIndia: e.target.checked })} className="size-5 accent-[var(--brand)]" />{t('reg.employed')}</label>
-          </div>
-        </div>
-      )}
+      {foreign && <FormCFields nationality={reg.nationality} formC={formC} onFormC={onFormC} />}
     </div>
+  );
+}
+
+/** Form C (foreign guests): the main guest's, and each foreign person with them (D-60). */
+export function FormCFields({ nationality, formC, onFormC }: { nationality: string; formC: FormCDraft; onFormC: (f: FormCDraft) => void }) {
+  const { t } = useTranslation();
+  const fc = (k: keyof FormCDraft) => ({ value: String(formC[k]), onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onFormC({ ...formC, [k]: e.target.value }) });
+  return (
+      <div className="rounded-xl border border-brand/30 bg-brand-soft/40 p-4">
+        <h4 className="mb-1 flex items-center gap-2 font-bold"><Icon name="shield" size={17} className="text-brand" />{t('reg.formC')}</h4>
+        <p className="mb-3 text-sm text-muted">{t('reg.formCWhy')}</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label={t('reg.birthDate')}>{id => <Input id={id} type="date" {...fc('birthDate')} />}</Field>
+          <Field label={t('reg.passportIssuedAt')}>{id => <Input id={id} {...fc('passportIssuedAt')} maxLength={60} />}</Field>
+          <Field label={t('reg.passportIssuedOn')}>{id => <Input id={id} type="date" {...fc('passportIssuedOn')} />}</Field>
+          {needsVisa(nationality) && <>
+            <Field label={t('reg.visaNumber')}>{id => <Input id={id} {...fc('visaNumber')} maxLength={20} className="num uppercase" />}</Field>
+            <Field label={t('reg.visaType')}>{id => (
+              <select id={id} {...fc('visaType')} className="min-h-11 w-full rounded-lg border border-line bg-surface px-3">
+                <option value="">—</option>{VISA_TYPES.map(v => <option key={v} value={v}>{t(`reg.visa.${v}`)}</option>)}
+              </select>)}</Field>
+            <Field label={t('reg.visaIssuedAt')}>{id => <Input id={id} {...fc('visaIssuedAt')} maxLength={60} />}</Field>
+            <Field label={t('reg.visaIssuedOn')}>{id => <Input id={id} type="date" {...fc('visaIssuedOn')} />}</Field>
+            <Field label={t('reg.visaExpires')}>{id => <Input id={id} type="date" {...fc('visaExpires')} />}</Field>
+          </>}
+          <Field label={t('reg.arrivedIndiaOn')}>{id => <Input id={id} type="date" {...fc('arrivedIndiaOn')} />}</Field>
+          <Field label={t('reg.portOfArrival')}>{id => <Input id={id} {...fc('portOfArrival')} maxLength={60} placeholder={t('reg.portHint')} />}</Field>
+          <Field label={t('reg.arrivedFrom')}>{id => <Input id={id} {...fc('arrivedFrom')} maxLength={80} />}</Field>
+          <Field label={t('reg.nextDestination')}>{id => <Input id={id} {...fc('nextDestination')} maxLength={80} />}</Field>
+          <Field label={t('reg.contactIndia')}>{id => <Input id={id} {...fc('contactIndia')} maxLength={20} inputMode="tel" className="num" />}</Field>
+          <div className="sm:col-span-3"><Field label={t('reg.addressAbroad')}>{id => <Input id={id} {...fc('addressAbroad')} maxLength={200} />}</Field></div>
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm sm:col-span-3"><input type="checkbox" checked={!!formC.employedInIndia} onChange={e => onFormC({ ...formC, employedInIndia: e.target.checked })} className="size-5 accent-[var(--brand)]" />{t('reg.employed')}</label>
+        </div>
+      </div>
   );
 }

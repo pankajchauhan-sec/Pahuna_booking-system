@@ -18,3 +18,4 @@ export * from './controls.js';
 export * from './audit.js';
 export * from './reports.js';
 export * from './console.js';
+export * from './invoice-mail.js';

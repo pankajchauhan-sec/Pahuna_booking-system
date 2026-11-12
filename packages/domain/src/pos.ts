@@ -4,9 +4,10 @@
  * premises", D-45), from its own invoice series per outlet.
  */
 import { z } from 'zod';
-import type { LocalDate } from './gst.js';
+import type { LocalDate, TaxRule } from './gst.js';
 import { CHARS, EscPos, type PaperWidth } from './escpos.js';
-import { PAY_MODES, type InvoiceSnapshot, type PayMode } from './stay.js';
+import { applyRate, divRound } from './money.js';
+import { billFor, PAY_MODES, type Bill, type FolioLine, type InvoiceSnapshot, type PayMode, type Recipient, type Supplier } from './stay.js';
 
 export const ORDER_KINDS = ['dine_in', 'takeaway', 'room_service'] as const;
 export type OrderKind = (typeof ORDER_KINDS)[number];
@@ -47,6 +48,8 @@ export const OutletSettingsInput = z.object({
   /** Restaurant bills have their own series (D-31: prefix + FY + number ≤ 16 characters). */
   prefix: z.string().trim().toUpperCase().regex(/^[A-Z]{1,5}$/, '1 to 5 letters'),
   billPrinterId: z.string().uuid().nullable().default(null),
+  /** Optional service charge in basis points (0 = off, the default; at most 10%, D-13). */
+  serviceChargeBp: z.number().int().min(0).max(1000, 'At most 10%').default(0),
 });
 
 export const OrderLineInput = z.object({
@@ -78,6 +81,74 @@ export const SettleInput = z.object({
 });
 export const PostToRoomInput = z.object({ stayId: z.string().uuid('Pick the room') });
 export const AvailabilityInput = z.object({ available: z.boolean() });
+/** The guest asks to remove the service charge (one tap, no manager: it is their right under the CCPA guidelines). */
+export const ServiceChargeInput = z.object({ on: z.boolean(), reason: z.string().trim().max(80).default('') });
+
+// ---- service charge and the restaurant bill (D-13) ----------------------------------------------------
+export const SERVICE_CHARGE_MAX_BP = 1000;
+/** Service charge on the food after any discount, to the paisa. Off (0) unless the outlet turned it on. */
+export const serviceChargePaise = (foodNetPaise: number, bp: number) => (bp > 0 && foodNetPaise > 0 ? applyRate(foodNetPaise, bp) : 0);
+const pctText = (bp: number) => `${bp / 100}%`;
+/** The bill line's words: always says "optional", so it is never presented as compulsory. */
+export const serviceChargeLabel = (bp: number, lang: 'en' | 'hi' = 'en') => (lang === 'hi' ? `सर्विस चार्ज (वैकल्पिक) ${pctText(bp)}` : `Service charge (optional) @ ${pctText(bp)}`);
+
+export interface RestaurantItem { description: string; qty: number; unitPaise: number }
+export interface RestaurantBillOptions {
+  /** Discount on the food (its own line, with a reason; taxed value goes down). */
+  discountPaise?: number;
+  /** 0 when the outlet has none or the guest asked to remove it. */
+  serviceChargeBp?: number;
+  /** Food to a room goes to the folio as FNB_ROOMSVC. */
+  chargeCode?: 'FNB' | 'FNB_ROOMSVC';
+}
+
+/**
+ * The lines a restaurant bill is made of: each item as a food charge, the discount as its own line, and the service
+ * charge (on the food after discount) as its own line, never inside the prices. Same shape as folio lines, so the same
+ * engine (billFor → computeTax) taxes them: the service charge at the food's rate and SAC.
+ */
+export function restaurantLines(items: RestaurantItem[], date: LocalDate, o: RestaurantBillOptions = {}): Omit<FolioLine, 'id'>[] {
+  const code = o.chargeCode ?? 'FNB';
+  const food = items.reduce((a, i) => a + i.qty * i.unitPaise, 0);
+  const discount = Math.min(food, Math.max(0, o.discountPaise ?? 0));
+  const sc = serviceChargePaise(food - discount, o.serviceChargeBp ?? 0);
+  const base = { businessDate: date, payMode: null, reversesId: null } as const;
+  return [
+    ...items.map(i => ({ ...base, kind: 'charge' as const, chargeCode: code, description: i.description, quantity: i.qty, unitPaise: i.unitPaise, amountPaise: i.qty * i.unitPaise })),
+    ...(discount > 0 ? [{ ...base, kind: 'discount' as const, chargeCode: code, description: 'Discount', quantity: 1, unitPaise: -discount, amountPaise: -discount }] : []),
+    ...(sc > 0 ? [{ ...base, kind: 'charge' as const, chargeCode: 'SERVICE_CHARGE' as const, description: serviceChargeLabel(o.serviceChargeBp!), quantity: 1, unitPaise: sc, amountPaise: sc }] : []),
+  ];
+}
+
+export function restaurantBill(items: RestaurantItem[], date: LocalDate, supplier: Supplier, o: RestaurantBillOptions & { recipient?: Recipient; rules?: TaxRule[] } = {}): Bill & { foodPaise: number; serviceChargePaise: number } {
+  const lines = restaurantLines(items, date, o);
+  const bill = billFor(lines, supplier, o.recipient, o.rules);
+  return { ...bill, foodPaise: items.reduce((a, i) => a + i.qty * i.unitPaise, 0), serviceChargePaise: lines.find(l => l.chargeCode === 'SERVICE_CHARGE')?.amountPaise ?? 0 };
+}
+
+/**
+ * The tax rule a restaurant invoice was issued under, read back from the invoice itself: a credit note against it uses the
+ * same rate and SAC (an issued invoice keeps its frozen copy), even if the rules or "specified premises" changed since.
+ */
+export function frozenRestaurantRules(s: InvoiceSnapshot): TaxRule[] {
+  const l = s.lines.find(x => x.chargeCode === 'FNB' || x.chargeCode === 'FNB_ROOMSVC' || x.chargeCode === 'SERVICE_CHARGE') ?? s.lines[0];
+  if (!l) throw new RangeError('The invoice has no lines');
+  return [{ category: 'restaurant', rateBp: l.outsideGst ? null : l.rateBp, sac: l.sac, effectiveFrom: '2000-01-01', legalRef: `As on invoice ${s.number}` }];
+}
+
+/**
+ * A refund of some items of a settled restaurant bill (D-66): what the credit note carries. The items' share of the
+ * order's discount comes off (in proportion), the service charge on them is given back at the rate the bill charged,
+ * and tax is at the invoice's own rate. Positive amounts; the credit note negates them.
+ */
+export function refundBill(orig: InvoiceSnapshot, items: RestaurantItem[], o: { foodGrossPaise: number; discountPaise: number }): Bill & { foodPaise: number; serviceChargePaise: number } {
+  const value = items.reduce((a, i) => a + i.qty * i.unitPaise, 0);
+  const share = o.foodGrossPaise > 0 && o.discountPaise > 0 ? Math.min(value, divRound(o.discountPaise * value, o.foodGrossPaise)) : 0;
+  return restaurantBill(items, orig.date, { stateCode: orig.supplier.stateCode, regime: orig.supplier.regime, specifiedPremises: false }, {
+    discountPaise: share, serviceChargeBp: orig.pos?.serviceChargeBp ?? 0, rules: frozenRestaurantRules(orig),
+    recipient: orig.recipient.gstin ? { name: orig.recipient.name, gstin: orig.recipient.gstin, stateCode: orig.recipient.stateCode ?? undefined } : undefined,
+  });
+}
 
 // ---- rules -----------------------------------------------------------------------------------------
 export interface PosLine { qty: number; unitPaise: number; notes: QuickNote[]; cancelled: boolean }

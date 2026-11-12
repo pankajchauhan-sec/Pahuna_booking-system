@@ -4,7 +4,7 @@
  * up one room of that type for each of its nights, so the hotel never sells more rooms of a type than it has.
  */
 import { z } from 'zod';
-import { foreignGuestProblem, IdProof, MobileNumber, PaymentInput, RegistrationInput } from './schemas.js';
+import { Companions, foreignGuestProblem, IdProof, MobileNumber, PaymentInput, RegistrationInput } from './schemas.js';
 import { addDays, MEAL_PLANS, nightsOf } from './stay.js';
 import type { LocalDate } from './gst.js';
 
@@ -81,6 +81,7 @@ export const ArrivalCheckInInput = z.object({
   children: z.number().int().min(0).max(12),
   advance: PaymentInput.nullable().default(null),
   registration: RegistrationInput.default({}),
+  companions: Companions,
   consent: z.object({
     registration: z.literal(true, { errorMap: () => ({ message: 'The guest must agree to the registration record' }) }),
     marketing: z.boolean().default(false),

@@ -95,15 +95,30 @@ export class RegistersController {
     const q = parse(RangeQuery, { from: from ?? today, to: to ?? today, lang: lang ?? 'en' });
     const t = REGISTER_TEMPLATES[k];
     const { entries, purged } = await this.tx(req, async tx => {
-      const rows = (await tx.execute(sql`select s.id, s.checked_in_at, s.checked_out_at, s.departure::text as departure, s.adults, s.children, s.coming_from, s.going_to, s.purpose,
-          g.name, g.care_of, g.gender, g.birth_year, g.nationality, g.address, g.city, g.phone, g.purged_at, r.number as room, d.doc_type, d.masked_number
-        from stay s join booking b on b.id = s.booking_id join guest g on g.id = b.guest_id left join room r on r.id = s.room_id
-        left join lateral (select doc_type, masked_number from id_document d where d.guest_id = g.id and (d.stay_id = s.id or d.stay_id is null)
-          order by (d.stay_id = s.id) desc nulls last, d.created_at desc limit 1) d on true
-        where s.checked_in_at is not null and s.status in ('in_house', 'checked_out')
-          and (s.checked_in_at at time zone 'Asia/Kolkata')::date <= ${q.to}::date
-          and coalesce((s.checked_out_at at time zone 'Asia/Kolkata')::date, greatest(s.departure, ${today}::date)) >= ${q.from}::date
-        order by s.checked_in_at`)).rows as Record<string, unknown>[];
+      // D-60: one line per person. The main guest first, then the others in the room in the order they were added.
+      const rows = (await tx.execute(sql`select * from (
+          select s.id, s.checked_in_at, s.checked_out_at, s.departure::text as departure, s.adults, s.children, s.coming_from, s.going_to, s.purpose,
+            g.name, g.care_of, g.gender, g.birth_year, g.nationality, g.address, g.city, g.phone, g.purged_at, r.number as room, d.doc_type, d.masked_number,
+            0 as part, null::text as relation, null::text as age_group, null::int as age, g.name as main_name, s.checked_in_at as added_at
+          from stay s join booking b on b.id = s.booking_id join guest g on g.id = b.guest_id left join room r on r.id = s.room_id
+          left join lateral (select doc_type, masked_number from id_document d where d.guest_id = g.id and (d.stay_id = s.id or d.stay_id is null)
+            order by (d.stay_id = s.id) desc nulls last, d.created_at desc limit 1) d on true
+          where s.checked_in_at is not null and s.status in ('in_house', 'checked_out')
+            and (s.checked_in_at at time zone 'Asia/Kolkata')::date <= ${q.to}::date
+            and coalesce((s.checked_out_at at time zone 'Asia/Kolkata')::date, greatest(s.departure, ${today}::date)) >= ${q.from}::date
+          union all
+          select s.id, s.checked_in_at, s.checked_out_at, s.departure::text, s.adults, s.children, s.coming_from, s.going_to, s.purpose,
+            g.name, g.care_of, g.gender, g.birth_year, g.nationality,
+            -- a companion from the same country lives where the main guest does; a foreigner's address abroad is on their Form C
+            case when g.address <> '' then g.address when g.nationality = mg.nationality then mg.address else '' end,
+            case when g.city <> '' then g.city when g.nationality = mg.nationality then mg.city else '' end, g.phone, g.purged_at, r.number, d.doc_type, d.masked_number,
+            1, sg.relation, sg.age_group, sg.age, mg.name, sg.created_at
+          from stay_guest sg join stay s on s.id = sg.stay_id join guest g on g.id = sg.guest_id join booking b on b.id = s.booking_id join guest mg on mg.id = b.guest_id
+          left join room r on r.id = s.room_id left join id_document d on d.id = sg.id_document_id
+          where s.checked_in_at is not null and s.status in ('in_house', 'checked_out')
+            and (s.checked_in_at at time zone 'Asia/Kolkata')::date <= ${q.to}::date
+            and coalesce((s.checked_out_at at time zone 'Asia/Kolkata')::date, greatest(s.departure, ${today}::date)) >= ${q.from}::date
+        ) x order by checked_in_at, id, part, added_at`)).rows as Record<string, unknown>[];
       if (format === 'csv') await logAccess(tx, req.user!.id, 'register_export', { detail: `${k} ${q.from}..${q.to}` });
       return {
         purged: rows.filter(r => r.purged_at).length,
@@ -114,6 +129,8 @@ export class RegistersController {
           adults: r.adults as number, children: r.children as number, arrivedAt: new Date(r.checked_in_at as string).toISOString(),
           departedAt: r.checked_out_at ? new Date(r.checked_out_at as string).toISOString() : null, departure: r.departure as string,
           comingFrom: r.coming_from as string, goingTo: r.going_to as string, purpose: (r.purpose as string | null) ?? '',
+          party: Number(r.part) === 0 ? { main: true } : { main: false, with: r.main_name as string, relation: r.relation as string, child: r.age_group === 'child' },
+          age: r.age as number | null,
         })),
       };
     });

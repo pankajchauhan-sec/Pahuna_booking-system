@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (S11 buyer features)
+- 2026-11-12: **Everyone in the room (D-60).** At check-in ("Others in the room") and later from the folio, the desk adds each extra adult and child: name, adult or child and age, relation, nationality, ID and Form C.
+  - Same ID rules as the main guest: Aadhaar masked only (Verhoeff checked, never photographed), passport with MRZ check and the number encrypted, licence / voter ID last 4.
+  - Every adult needs an ID; an Indian child may have none; a foreign child needs a passport and their own Form C.
+  - Each foreigner gets their own Form C in the 24-hour list. Registration consent is recorded for each person; marketing is never assumed.
+  - The police and guest registers have one line per person, with a "Main guest / with" column; people with them are counted once, on the main guest's line. The guest profile shows stays as a companion.
+- 2026-11-12: **Optional service charge on restaurant bills (D-13).** Off by default; Admin → Restaurant → Outlet & bills sets 0–10%.
+  - Its own bill line, "Service charge (optional) @ 5%", on the food after discount, with GST at the food's rate and SAC (domain `restaurantBill`, unit-tested).
+  - "Remove" is one tap when the guest asks, no manager needed, recorded in the audit log and the leak report. On a printed but unpaid bill, a credit note cancels it and a new bill is made in the same step.
+  - Into the GST register and tax summary, the item-wise report (by outlet), Tally (its own "Service Charge" ledger) and room service posted to a folio (its own line).
+- 2026-11-12: **Refunds of paid restaurant bills (D-66).** "Refund" on a settled bill (POS → Today's bills): some or all items by quantity, cash / UPI / card, a reason, a manager's PIN. A partial credit note from the credit-note series at the bill's own rate; the last refund never gives back more than the bill. Money out in daily collection, the cashier's shift, the leak report and the restaurant settlement.
+- 2026-11-12: **Send the invoice (D-48).** "Send" on any invoice or restaurant bill: "Email invoice" (HTML matching the printed bill; Hindi labels when the screen is in Hindi) through the notification outbox and SMTP, so it waits while offline and goes when the internet is back; queued / sent / failed next to the invoice; audited. "Share on WhatsApp" opens click-to-chat with the summary. HTML only, no PDF: D-85.
+- 2026-11-12: **POS → Today's bills** to reopen a bill after the table has gone (reprint, email, refund). Captains see restaurant bills through the POS (`/pos/documents/:id`).
+- 2026-11-12: Migration 0019: `stay_guest`, Form C one per person, `outlet.service_charge_bp`, service-charge removal on `pos_order`, `pos_refund`, partial credit notes (`document.partial`), invoice emails in `notification`, `guest.email`. New tests: domain (service-charge GST, refunds at the frozen rate, the email, Tally, companion rules) and end to end (companions and registers, RLS, roles, the manager's PIN, service charge removal before and after the bill, reports and Tally with the service charge, a refund in collection / shift / leaks, email queued then sent).
+- 2026-11-12: Open decisions D-85 to D-89. Loyalty points (D-19) not built (D-89).
+
 ### Added (S9 Cynatech console)
 - 2026-11-11: **Pahuna Admin has a left menu of sections:** Overview, Clients, Renewals due, Requests, Enquiries, Announcements, Plans & pricing, System health, Console users, Audit log. English by default, Hindi one click away.
 - 2026-11-11: **Clients and one client's page.** Search and filters (edition, plan, status, needs a call, trial ending, renewal due). A client's page shows identity, plan and subscription, licence and PC, sync, backups, version, people, support sessions, alerts, notes and the activity timeline.

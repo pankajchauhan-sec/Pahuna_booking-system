@@ -32,6 +32,10 @@ export async function collection(c: Ctx): Promise<ReportTable[]> {
       from pos_payment p join pos_order o on o.id = p.order_id join outlet ou on ou.id = o.outlet_id join app_user u on u.id = p.created_by
       where ${inRange(c, bizDay(c, 'p.created_at'))}
       union all
+      select p.created_at, u.name, 'restaurant', p.mode, 'refund', -p.amount_paise, concat(ou.name_en, ' #', o.ref, ' · ', d.number)
+      from pos_refund p join pos_order o on o.id = p.order_id join outlet ou on ou.id = o.outlet_id join app_user u on u.id = p.created_by join document d on d.id = p.document_id
+      where ${inRange(c, bizDay(c, 'p.created_at'))}
+      union all
       select e.created_at, u.name, 'company', e.mode, 'payment', -e.amount_paise, concat_ws(' · ', co.name, nullif(e.reference, ''))
       from ledger_entry e join company co on co.id = e.company_id join app_user u on u.id = e.created_by
       where e.kind = 'payment' and ${inRange(c, bizDay(c, 'e.created_at'))}
@@ -121,7 +125,8 @@ export async function exceptions(c: Ctx): Promise<ReportTable[]> {
     table('reversals', T, s.reversals.filter(r => !String(r.what).startsWith('Moved to room')).map(map)),
     table('moved', T, moved.map(m => ({ at: iso(m.at), what: m.what as string, amount: num(m.amount), reason: (m.reason as string | null) ?? '', by: m.by as string, approvedBy: (m.approved_by as string | null) ?? '' }))),
     table('credit_notes', T, s.creditNotes.map(map)),
-    ...(c.plan !== 'rooms' ? [table('cancelled_food', T, s.cancelledFood.map(map)), table('dropped_orders', cols('at:datetime what:text by:text'), s.droppedOrders.map(r => ({ at: r.at, what: String(r.what), by: String(r.by ?? '') })))] : []),
+    ...(c.plan !== 'rooms' ? [table('restaurant_refunds', T, s.restaurantRefunds.map(map)), table('service_charge_removed', cols('at:datetime what:text reason:text by:text'),
+      s.serviceChargeRemoved.map(r => ({ at: r.at, what: String(r.what), reason: String(r.reason ?? ''), by: String(r.by ?? '') }))), table('cancelled_food', T, s.cancelledFood.map(map)), table('dropped_orders', cols('at:datetime what:text by:text'), s.droppedOrders.map(r => ({ at: r.at, what: String(r.what), by: String(r.by ?? '') })))] : []),
     table('cash_short', T, s.cashShortages.map(map)),
   ];
 }
@@ -192,7 +197,7 @@ export async function gstr1(c: Ctx): Promise<{ tables: ReportTable[]; notes: str
   // Documents issued: each series (outlet, rooms, credit notes) and year, first and last number, how many, how many cancelled by a credit note.
   const docs = await rows(c.tx, sql`select d.series, d.doc_type, d.fy, min(d.seq) as lo, max(d.seq) as hi, count(*)::int as n,
       (array_agg(d.number order by d.seq))[1] as first, (array_agg(d.number order by d.seq desc))[1] as last,
-      count(*) filter (where exists (select 1 from document x where x.original_id = d.id))::int as cancelled
+      count(*) filter (where exists (select 1 from document x where x.original_id = d.id and not x.partial))::int as cancelled
     from document d where ${dateIn(c, 'd.doc_date')} group by 1, 2, 3 order by 2 desc, 1, 3`);
   const docSummary = docs.map(d => ({ nature: d.doc_type === 'credit_note' ? 'Credit Note' : d.doc_type === 'bill_of_supply' ? 'Bill of Supply' : 'Invoices for outward supply',
     from: d.first as string, to: d.last as string, total: num(d.n), cancelled: num(d.cancelled), net: num(d.n) - num(d.cancelled) }));
