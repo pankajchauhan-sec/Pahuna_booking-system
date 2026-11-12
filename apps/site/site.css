@@ -251,6 +251,10 @@ details p{margin:0 0 18px;color:var(--muted)}
 .foot p{margin:0;font-size:14px}
 .foot a{color:#C9C6F5}
 .foot-in > a{margin-left:auto;font-size:14px}
+.foot-contact a{white-space:nowrap}
+.direct{margin:14px 0 0;font-size:15px}
+.direct a{font-weight:700;white-space:nowrap}
+.sec.dark .direct a{color:#FFC567}
 
 /* scroll reveal (only when JS is running, so nothing stays hidden without it) */
 .js .reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}

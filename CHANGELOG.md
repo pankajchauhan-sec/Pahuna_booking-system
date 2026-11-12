@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed (product site)
+- 2026-11-11: Cynatech's sales number **+91 94111 34142** (call or WhatsApp) on pahuna.cynatech.in: beside "Cynatech will call you", in the thank-you message after an enquiry, and in the footer (D-39).
+- 2026-11-11: Email **support@cynatech.in** beside the number in the enquiry section and the footer.
+
 ### Added (S7: night audit, owner dashboard, day-end summary, Tally)
 - 2026-11-08: **The night audit runs by itself.** Once the business day is over (4 am by default, D-49), each property's day is closed:
   - the night's room charge is posted for every guest in house, once (the database refuses a second);
