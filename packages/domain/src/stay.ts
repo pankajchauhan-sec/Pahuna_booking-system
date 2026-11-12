@@ -58,6 +58,7 @@ export const CHARGE_NAMES: Record<ChargeCode, { en: string; hi: string }> = {
   EXTRA_BED: { en: 'Extra bed', hi: 'अतिरिक्त बिस्तर' },
   FNB: { en: 'Food and beverages', hi: 'खाना-पीना' },
   FNB_ROOMSVC: { en: 'Food to the room', hi: 'कमरे में खाना' },
+  SERVICE_CHARGE: { en: 'Service charge (optional)', hi: 'सर्विस चार्ज (वैकल्पिक)' },
   LAUNDRY: { en: 'Laundry', hi: 'लॉन्ड्री' },
   LIQUOR: { en: 'Liquor', hi: 'शराब' },
 };
@@ -286,7 +287,7 @@ export interface InvoiceSnapshot {
   placeOfSupply: { code: string; name: string };
   stay: { room: string; roomType: string; guest: string; phone: string; arrival: LocalDate; departure: LocalDate; nights: number; adults: number; children: number; plan: MealPlan } | null;
   /** Restaurant bills (S5): the outlet, table and order. */
-  pos?: { outlet: string; where: string; orderRef: number; covers: number };
+  pos?: { outlet: string; where: string; orderRef: number; covers: number; serviceChargeBp?: number };
   /** Credit notes (S6): the invoice this one cancels. */
   against?: { number: string; date: LocalDate; reason: string };
   lines: InvoiceLine[];

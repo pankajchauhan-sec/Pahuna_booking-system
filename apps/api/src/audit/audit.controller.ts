@@ -94,7 +94,11 @@ export class SummarySettingsController {
   }
 }
 
-const TallyInput = z.object({ company: z.string().trim().max(100), ledgers: z.object(Object.fromEntries(Object.keys(DEFAULT_TALLY_LEDGERS).map(k => [k, z.string().trim().min(1).max(100)]))) });
+/** Ledgers added later (the service charge, S11) default to their usual name, so an older screen can still save. */
+const TallyInput = z.object({ company: z.string().trim().max(100), ledgers: z.object(Object.fromEntries(Object.keys(DEFAULT_TALLY_LEDGERS).map(k => {
+  const name = z.string().trim().min(1).max(100);
+  return [k, k === 'serviceCharge' ? name.default(DEFAULT_TALLY_LEDGERS.serviceCharge) : name];
+}))) });
 
 /** Tally Prime: the ledger names (once, with the client's accountant), then an XML of every invoice for any dates. */
 @Controller() @RequiresArea('billing')
@@ -133,11 +137,11 @@ export class TallyController {
       const vouchers: TallyVoucher[] = docs.map(d => {
         const lines = ((d.snapshot as { lines: { chargeCode: string; taxablePaise: number }[] }).lines);
         const part = (f: (c: string) => boolean) => lines.filter(l => f(l.chargeCode)).reduce((a, l) => a + l.taxablePaise, 0);
-        const room = part(c => c.startsWith('ROOM') || c === 'EXTRA_BED'), food = part(c => c.startsWith('FNB'));
-        const other = part(c => !c.startsWith('ROOM') && c !== 'EXTRA_BED' && !c.startsWith('FNB')) + Number(d.n);
+        const room = part(c => c.startsWith('ROOM') || c === 'EXTRA_BED'), food = part(c => c.startsWith('FNB')), service = part(c => c === 'SERVICE_CHARGE');
+        const other = part(c => !c.startsWith('ROOM') && c !== 'EXTRA_BED' && !c.startsWith('FNB') && c !== 'SERVICE_CHARGE') + Number(d.n);
         const party = (d.company as string | null) ?? (d.recipient_gstin ? d.recipient_name as string : ledgers.cashParty);
         return { kind: d.doc_type === 'credit_note' ? 'credit_note' : 'sales', number: d.number as string, date: d.date as string, party, partyGstin: (d.recipient_gstin as string | null) ?? null,
-          room, food, other, cgst: Number(d.c), sgst: Number(d.s), igst: Number(d.i), roundOff: Number(d.r), total: Number(d.t),
+          room, food, other, service, cgst: Number(d.c), sgst: Number(d.s), igst: Number(d.i), roundOff: Number(d.r), total: Number(d.t),
           narration: `${d.doc_type === 'credit_note' ? 'Credit note' : 'Invoice'} ${d.number as string} · ${d.recipient_name as string}` };
       });
       return { company: (m?.tally_company as string) || (m?.legal as string) || 'Company', ledgers, vouchers };

@@ -30,7 +30,8 @@ export class GuestsController {
     return this.tx(req, async tx => {
       const rows = (await tx.execute(sql`select g.id, g.name, g.phone, g.city, g.nationality, count(s.id)::int as stays, max(s.arrival)::text as last_stay,
           bool_or(s.status = 'in_house') as in_house
-        from guest g left join booking b on b.guest_id = g.id left join stay s on s.booking_id = b.id and s.status in ('in_house', 'checked_out', 'confirmed')
+        from guest g left join stay s on (s.booking_id in (select b.id from booking b where b.guest_id = g.id) or s.id in (select sg.stay_id from stay_guest sg where sg.guest_id = g.id))
+          and s.status in ('in_house', 'checked_out', 'confirmed')
         where ${term.length < 2 ? sql`true` : digits.length >= 4 ? sql`g.phone like ${`%${digits}%`}` : sql`g.name ilike ${`%${term.replace(/[%_\\]/g, '')}%`}`}
         group by g.id order by max(coalesce(s.checked_in_at, g.created_at)) desc nulls last limit 50`)).rows as Record<string, unknown>[];
       return { guests: rows.map(r => ({ id: r.id, name: r.name, phone: r.phone, city: r.city, nationality: r.nationality, stays: r.stays, lastStay: r.last_stay, inHouse: !!r.in_house })) };
@@ -40,11 +41,12 @@ export class GuestsController {
   @Get(':id')
   async profile(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.tx(req, async tx => {
-      const g = (await tx.execute(sql`select id, name, phone, city, nationality, gender, birth_year, care_of, address, purged_at, created_at from guest where id = ${id}`)).rows[0] as Record<string, unknown> | undefined;
+      const g = (await tx.execute(sql`select id, name, phone, email, city, nationality, gender, birth_year, care_of, address, purged_at, created_at from guest where id = ${id}`)).rows[0] as Record<string, unknown> | undefined;
       if (!g) return fail(404, 'not_found', 'No such guest.');
       const stays = (await tx.execute(sql`select s.id, s.status, s.arrival::text as arrival, s.departure::text as departure, s.checked_in_at, s.checked_out_at, r.number as room, b.ref,
-          s.coming_from, s.going_to, s.purpose
-        from stay s join booking b on b.id = s.booking_id left join room r on r.id = s.room_id where b.guest_id = ${id} order by s.arrival desc limit 50`)).rows as Record<string, unknown>[];
+          s.coming_from, s.going_to, s.purpose, b.guest_id <> ${id} as with_someone, mg.name as main_guest
+        from stay s join booking b on b.id = s.booking_id join guest mg on mg.id = b.guest_id left join room r on r.id = s.room_id
+        where b.guest_id = ${id} or s.id in (select sg.stay_id from stay_guest sg where sg.guest_id = ${id}) order by s.arrival desc limit 50`)).rows as Record<string, unknown>[];
       const ids = (await tx.execute(sql`select d.id, d.doc_type, d.masked_number, d.verified, d.verifier, d.country, d.expires_on::text as expires, d.number_enc is not null as has_number,
           d.created_at, d.stay_id
         from id_document d where d.guest_id = ${id} order by d.created_at desc`)).rows as Record<string, unknown>[];
@@ -54,10 +56,10 @@ export class GuestsController {
         where c.guest_id = ${id} order by c.at desc`)).rows as Record<string, unknown>[];
       const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
       return {
-        id: g.id, name: g.name, phone: g.phone, city: g.city, nationality: g.nationality, gender: g.gender, birthYear: g.birth_year, careOf: g.care_of, address: g.address,
+        id: g.id, name: g.name, phone: g.phone, email: g.email, city: g.city, nationality: g.nationality, gender: g.gender, birthYear: g.birth_year, careOf: g.care_of, address: g.address,
         purgedAt: iso(g.purged_at), since: iso(g.created_at),
         stays: stays.map(s => ({ id: s.id, status: s.status, ref: s.ref, room: s.room, arrival: s.arrival, departure: s.departure, checkedInAt: iso(s.checked_in_at), checkedOutAt: iso(s.checked_out_at),
-          comingFrom: s.coming_from, goingTo: s.going_to, purpose: s.purpose })),
+          comingFrom: s.coming_from, goingTo: s.going_to, purpose: s.purpose, withGuest: s.with_someone ? s.main_guest : null })),
         ids: ids.map(d => ({ id: d.id, type: d.doc_type, masked: d.masked_number, verified: d.verified, verifier: d.verifier, country: d.country, expires: d.expires,
           hasFullNumber: d.has_number, at: iso(d.created_at), stayId: d.stay_id,
           images: images.filter(i => i.id_document_id === d.id).map(i => ({ id: i.id, side: i.side, purgedAt: iso(i.purged_at), purgeReason: i.purge_reason, at: iso(i.created_at) })) })),

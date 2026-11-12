@@ -175,6 +175,12 @@ export interface RegisterEntry {
   serial: number; name: string; careOf: string; gender: string; birthYear: number | null; nationality: string; address: string; city: string; phone: string;
   idType: string; idNumber: string; room: string; adults: number; children: number;
   arrivedAt: string; departedAt: string | null; departure: string; comingFrom: string; goingTo: string; purpose: string;
+  /**
+   * D-60: every person in the room has a line. The main guest (who booked and signs) is marked; the others say who
+   * they are with. Absent = main guest. `age` is what was told at the desk (companions have no birth year).
+   */
+  party?: { main: true } | { main: false; with: string; relation: string; child: boolean };
+  age?: number | null;
 }
 
 /**
@@ -183,13 +189,13 @@ export interface RegisterEntry {
  */
 export const REGISTER_TEMPLATES = {
   guest: { en: 'Guest register', hi: 'अतिथि रजिस्टर', columns: [
-    ['serial', 'S. no.', 'क्र.'], ['arrivedOn', 'Arrival date', 'आगमन तिथि'], ['arrivedTime', 'Arrival time', 'आगमन समय'], ['name', 'Name', 'नाम'],
+    ['serial', 'S. no.', 'क्र.'], ['arrivedOn', 'Arrival date', 'आगमन तिथि'], ['arrivedTime', 'Arrival time', 'आगमन समय'], ['name', 'Name', 'नाम'], ['party', 'Main guest / with', 'मुख्य अतिथि / साथ में'],
     ['nationality', 'Nationality', 'राष्ट्रीयता'], ['address', 'Address', 'पता'], ['phone', 'Mobile', 'मोबाइल'], ['idType', 'ID', 'पहचान पत्र'],
     ['idNumber', 'ID number', 'पहचान संख्या'], ['room', 'Room', 'कमरा'], ['persons', 'Persons', 'व्यक्ति'], ['comingFrom', 'Coming from', 'कहाँ से'],
     ['goingTo', 'Going to', 'कहाँ जाएँगे'], ['purpose', 'Purpose', 'उद्देश्य'], ['departedOn', 'Departure date', 'प्रस्थान तिथि'], ['departedTime', 'Departure time', 'प्रस्थान समय'],
   ] },
   police: { en: 'Police register (daily guest list)', hi: 'पुलिस रजिस्टर (दैनिक अतिथि सूची)', columns: [
-    ['serial', 'S. no.', 'क्र.'], ['arrivedOn', 'Arrival', 'आगमन'], ['name', 'Name', 'नाम'], ['careOf', "Father's / husband's name", 'पिता / पति का नाम'],
+    ['serial', 'S. no.', 'क्र.'], ['arrivedOn', 'Arrival', 'आगमन'], ['name', 'Name', 'नाम'], ['party', 'Main guest / with', 'मुख्य अतिथि / साथ में'], ['careOf', "Father's / husband's name", 'पिता / पति का नाम'],
     ['age', 'Age', 'आयु'], ['gender', 'Gender', 'लिंग'], ['nationality', 'Nationality', 'राष्ट्रीयता'], ['address', 'Permanent address', 'स्थायी पता'],
     ['phone', 'Mobile', 'मोबाइल'], ['idType', 'ID type', 'पहचान पत्र'], ['idNumber', 'ID number', 'पहचान संख्या'], ['persons', 'Persons with them', 'साथ में व्यक्ति'],
     ['room', 'Room', 'कमरा'], ['comingFrom', 'Coming from', 'कहाँ से'], ['goingTo', 'Going to', 'कहाँ जाएँगे'], ['purpose', 'Purpose', 'उद्देश्य'], ['departedOn', 'Departure', 'प्रस्थान'],
@@ -205,6 +211,17 @@ const PURPOSE_NAMES: Record<VisitPurpose, { en: string; hi: string }> = {
   family: { en: 'Family / wedding', hi: 'परिवार / शादी' }, medical: { en: 'Medical', hi: 'इलाज' }, education: { en: 'Education', hi: 'शिक्षा' }, other: { en: 'Other', hi: 'अन्य' },
 };
 export const purposeName = (p: string, lang: 'en' | 'hi' = 'en') => PURPOSE_NAMES[p as VisitPurpose]?.[lang] ?? p;
+export const RELATION_NAMES: Record<string, { en: string; hi: string }> = {
+  spouse: { en: 'Spouse', hi: 'पति / पत्नी' }, child: { en: 'Child', hi: 'संतान' }, parent: { en: 'Parent', hi: 'माता / पिता' }, sibling: { en: 'Brother / sister', hi: 'भाई / बहन' },
+  relative: { en: 'Relative', hi: 'रिश्तेदार' }, friend: { en: 'Friend', hi: 'मित्र' }, colleague: { en: 'Colleague', hi: 'सहकर्मी' }, other: { en: 'Other', hi: 'अन्य' },
+};
+export const relationName = (r: string, lang: 'en' | 'hi' = 'en') => RELATION_NAMES[r]?.[lang] ?? r;
+/** "Main guest", or "Spouse, with Ravi Kumar" (child marked), in the register's language. */
+export function partyText(p: RegisterEntry['party'], lang: 'en' | 'hi'): string {
+  if (!p || p.main) return lang === 'hi' ? 'मुख्य अतिथि' : 'Main guest';
+  const child = p.child && p.relation !== 'child' ? (lang === 'hi' ? ' (बच्चा)' : ' (child)') : '';
+  return lang === 'hi' ? `${relationName(p.relation, lang)}${child}, ${p.with} के साथ` : `${relationName(p.relation, lang)}${child}, with ${p.with}`;
+}
 
 /** An ISO timestamp as DD-MM-YYYY and HH:MM in India. */
 function istParts(iso: string): { day: string; time: string } {
@@ -217,10 +234,12 @@ export function registerRow(kind: RegisterKind, e: RegisterEntry, lang: 'en' | '
   const a = istParts(e.arrivedAt), d = e.departedAt ? istParts(e.departedAt) : null;
   const v: Record<string, string> = {
     serial: String(e.serial), arrivedOn: kind === 'police' ? `${a.day} ${a.time}` : a.day, arrivedTime: a.time, name: e.name, careOf: e.careOf,
-    age: e.birthYear ? String(Number(today.slice(0, 4)) - e.birthYear) : '', gender: e.gender, nationality: countryName(e.nationality, lang),
+    party: partyText(e.party, lang),
+    age: e.age != null ? String(e.age) : e.birthYear ? String(Number(today.slice(0, 4)) - e.birthYear) : '', gender: e.gender, nationality: countryName(e.nationality, lang),
     address: [e.address, e.address.includes(e.city) ? '' : e.city].filter(Boolean).join(', '), phone: e.phone,
     idType: ID_NAMES[e.idType]?.[lang] ?? e.idType, idNumber: e.idNumber, room: e.room,
-    persons: kind === 'police' ? String(Math.max(0, e.adults + e.children - 1)) : String(e.adults + e.children),
+    // The main guest's line counts the people with them; a companion's line is one person (already counted there).
+    persons: e.party && !e.party.main ? '' : kind === 'police' ? String(Math.max(0, e.adults + e.children - 1)) : String(e.adults + e.children),
     comingFrom: e.comingFrom, goingTo: e.goingTo, purpose: e.purpose ? purposeName(e.purpose, lang) : '',
     departedOn: d ? (kind === 'police' ? `${d.day} ${d.time}` : d.day) : `(${dmy(e.departure)})`, departedTime: d?.time ?? '',
   };

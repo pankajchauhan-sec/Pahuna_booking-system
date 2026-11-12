@@ -197,7 +197,8 @@ describe('registers', () => {
   it('the police register: everyone in house today, masked IDs only, in Hindi; the CSV is logged', async () => {
     const r = await call('pineridge', 'GET', `/registers/police?from=${today}&to=${today}&lang=hi`, desk);
     expect(r.status).toBe(200);
-    expect(r.body.header[3]).toBe('पिता / पति का नाम');
+    expect(r.body.header[3]).toBe('मुख्य अतिथि / साथ में'); // D-60: every person has a line, the main guest marked
+    expect(r.body.header[4]).toBe('पिता / पति का नाम');
     const sunita = r.body.rows.find((x: string[]) => x[2] === 'Sunita Rawat');
     expect(sunita).toEqual(expect.arrayContaining(['W/O Mohan Rawat', 'आधार', 'XXXX XXXX 4821', 'तीर्थ यात्रा', 'Badrinath', '106']));
     expect(r.body.rows.some((x: string[]) => x[2] === 'Jane Smith' && x.includes('XXXXX6789') && x.includes('यूनाइटेड किंगडम'))).toBe(true);

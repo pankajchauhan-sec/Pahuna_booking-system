@@ -51,14 +51,15 @@ export async function closeDay(tx: Tx, date: LocalDate, by = 'night audit'): Pro
   let room = 0, fnb = 0, other = 0;
   for (const c of charges) {
     const a = Number(c.amount);
-    if (isRoomCharge(c.charge_code as never)) room += a; else if (c.charge_code === 'FNB' || c.charge_code === 'FNB_ROOMSVC') fnb += a; else other += a;
+    if (isRoomCharge(c.charge_code as never)) room += a; else if (c.charge_code === 'FNB' || c.charge_code === 'FNB_ROOMSVC' || c.charge_code === 'SERVICE_CHARGE') fnb += a; else other += a;
   }
   fnb += Number(((await tx.execute(sql`select coalesce(sum(taxable_paise), 0)::text as t from document where pos_order_id is not null and doc_date = ${date}
     or (doc_type = 'credit_note' and doc_date = ${date} and original_id in (select id from document where pos_order_id is not null))`)).rows[0] as { t: string }).t);
   const coll: Record<string, number> = {};
   for (const r of (await tx.execute(sql`select pay_mode as mode, sum(case kind when 'payment' then amount_paise else -amount_paise end)::text as a from folio_line
       where business_date = ${date} and kind in ('payment', 'refund') and pay_mode <> 'company' group by pay_mode
-    union all select mode, sum(amount_paise)::text from pos_payment where (created_at at time zone 'Asia/Kolkata' - interval '4 hours')::date = ${date} group by mode`)).rows as { mode: string; a: string }[])
+    union all select mode, sum(amount_paise)::text from pos_payment where (created_at at time zone 'Asia/Kolkata' - interval '4 hours')::date = ${date} group by mode
+    union all select mode, (-sum(amount_paise))::text from pos_refund where (created_at at time zone 'Asia/Kolkata' - interval '4 hours')::date = ${date} group by mode`)).rows as { mode: string; a: string }[])
     coll[r.mode] = (coll[r.mode] ?? 0) + Number(r.a);
   const kpi: DayKpi = { businessDate: date, roomsTotal: n.rooms!, roomsOoo: n.ooo!, roomsSold: n.sold!, roomRevenue: room, fnbRevenue: fnb, otherRevenue: other,
     collections: coll, arrivals: n.arrivals!, departures: n.departures!, noShows };

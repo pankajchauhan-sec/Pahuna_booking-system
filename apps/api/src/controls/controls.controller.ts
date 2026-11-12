@@ -1,27 +1,28 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
-import { audit, emit, nextDocSeq, withTenant, type Db, type Tx } from '@pahuna/db';
+import { audit, emit, withTenant, type Db, type Tx } from '@pahuna/db';
 import {
-  addDays, CompanyInput, CompanyPaymentInput, countPaise, CreditNoteInput, financialYear, formatInvoiceNo, gstinStateCode, istDate, rupeesInWords, ShiftCloseInput, ShiftOpenInput,
-  type InvoiceSnapshot, type Role,
+  addDays, CompanyInput, CompanyPaymentInput, countPaise, CreditNoteInput, gstinStateCode, istDate, ShiftCloseInput, ShiftOpenInput, type Role,
 } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
 import { approve, approvers } from './approvals.js';
+import { issueCreditNote, type DocRow } from './credit.js';
 
 type Row = Record<string, unknown>;
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const CASHIERS: Role[] = ['owner', 'manager', 'frontdesk', 'captain'];
 
-/** Cash this person took in (and gave back) since a moment: folio payments and refunds, and restaurant bills. */
+/** Cash this person took in (and gave back) since a moment: folio payments and refunds, restaurant bills and their refunds (S11). */
 async function cashSince(tx: Tx, userId: string, since: string): Promise<number> {
   const r = (await tx.execute(sql`select
       coalesce((select sum(case kind when 'payment' then amount_paise when 'refund' then -amount_paise else 0 end) from folio_line
         where created_by = ${userId} and pay_mode = 'cash' and kind in ('payment', 'refund') and created_at >= ${since}), 0)
     + coalesce((select sum(l.amount_paise) from folio_line l join folio_line o on o.id = l.reverses_id
         where l.created_by = ${userId} and l.kind = 'reversal' and o.pay_mode = 'cash' and o.kind = 'payment' and l.created_at >= ${since}), 0)
-    + coalesce((select sum(amount_paise) from pos_payment where created_by = ${userId} and mode = 'cash' and created_at >= ${since}), 0) as cash`)).rows[0] as { cash: string };
+    + coalesce((select sum(amount_paise) from pos_payment where created_by = ${userId} and mode = 'cash' and created_at >= ${since}), 0)
+    - coalesce((select sum(amount_paise) from pos_refund where created_by = ${userId} and mode = 'cash' and created_at >= ${since}), 0) as cash`)).rows[0] as { cash: string };
   return Number(r.cash);
 }
 
@@ -115,23 +116,11 @@ export class ControlsController {
         from document d where id = ${id}`)).rows[0] as Row | undefined;
       if (!d) return fail(404, 'not_found', 'No such invoice.');
       if (d.doc_type === 'credit_note') return fail(422, 'is_credit_note', 'This is already a credit note.');
+      if (d.pos_order_id && d.order_status !== 'billed') return fail(409, 'already_paid', 'This bill is settled. Use Refund on the bill instead: it gives the money back and makes the credit note.');
       if ((await tx.execute(sql`select 1 from document where original_id = ${id}`)).rows.length) return fail(409, 'already_credited', 'This invoice already has a credit note.');
-      if (d.pos_order_id && d.order_status !== 'billed') return fail(409, 'already_paid', 'This bill is settled. Refund the guest first; then the credit note can be made.');
       const ok = await approve(tx, req, 'document.credit_note', input.approval, { reason: input.reason, entity: 'document', entityId: id, data: { number: d.number, totalPaise: Number(d.tot) } });
-      const today = istDate(), fy = financialYear(today), series = `cn:${d.series as string}`, seq = await nextDocSeq(tx, 'credit_note', fy, series);
-      const prefix = `C${(d.number as string).split('/')[0]}`.slice(0, 5), number = formatInvoiceNo(prefix, today, seq);
-      const o = d.snapshot as InvoiceSnapshot, neg = (n: number) => (n === 0 ? 0 : -n);
-      const snapshot: InvoiceSnapshot = {
-        ...o, docType: 'credit_note', number, date: today, payments: [], issuedBy: req.user!.name,
-        lines: o.lines.map(l => ({ ...l, taxablePaise: neg(l.taxablePaise), cgstPaise: neg(l.cgstPaise), sgstPaise: neg(l.sgstPaise), igstPaise: neg(l.igstPaise) })),
-        totals: Object.fromEntries(Object.entries(o.totals).map(([k, v]) => [k, neg(v)])) as InvoiceSnapshot['totals'],
-        notes: [`Credit note against invoice ${o.number} dated ${o.date.split('-').reverse().join('/')}. Reason: ${input.reason}`],
-        amountInWords: rupeesInWords(-Number(d.tot)), against: { number: o.number, date: o.date, reason: input.reason },
-      };
-      const cn = (await tx.execute(sql`insert into document (property_id, series, doc_type, fy, seq, number, doc_date, original_id, recipient_name, recipient_gstin, place_of_supply,
-          taxable_paise, cgst_paise, sgst_paise, igst_paise, non_gst_paise, round_off_paise, total_paise, snapshot, created_by)
-        values (current_property_id(), ${series}, 'credit_note', ${fy}, ${seq}, ${number}, ${today}, ${id}, ${d.recipient_name}, ${d.recipient_gstin}, ${d.place_of_supply},
-          ${-Number(d.t)}, ${-Number(d.c)}, ${-Number(d.s)}, ${-Number(d.i)}, ${-Number(d.n)}, ${-Number(d.r)}, ${-Number(d.tot)}, ${JSON.stringify(snapshot)}::jsonb, ${req.user!.id}) returning id`)).rows[0] as { id: string };
+      const { id: cnId, number } = await issueCreditNote(tx, d as unknown as DocRow, input.reason, req.user!.name, req.user!.id);
+      const cn = { id: cnId };
       if (d.pos_order_id) await tx.execute(sql`update pos_order set status = 'open', document_id = null where id = ${d.pos_order_id}`);
       const company = (await tx.execute(sql`select company_id, amount_paise::text as a from ledger_entry where document_id = ${id} and kind = 'invoice'`)).rows[0] as { company_id: string; a: string } | undefined;
       if (company) await tx.execute(sql`insert into ledger_entry (property_id, company_id, kind, document_id, amount_paise, created_by) values (current_property_id(), ${company.company_id}, 'credit_note', ${cn.id}, ${-Number(company.a)}, ${req.user!.id})`);
@@ -234,7 +223,12 @@ export async function leakSections(tx: Tx, from: string, to: string) {
       union all select x.id, x.opened_at, concat('Restaurant order #', x.ref), x.discount_paise, x.discount_reason, u.name, ${approvedBy('pos_order')}
       from pos_order x join app_user u on u.id = x.discount_by where x.discount_paise > 0 and ${range('x.opened_at')} order by 2 desc`),
     creditNotes: await q(sql`select x.id, x.created_at as at, concat(x.number, ' against ', o.number) as what, -x.total_paise as amount, x.snapshot->'against'->>'reason' as reason, u.name as by
-      from document x join document o on o.id = x.original_id join app_user u on u.id = x.created_by where x.doc_type = 'credit_note' and ${range('x.created_at')} order by x.created_at desc`),
+      from document x join document o on o.id = x.original_id join app_user u on u.id = x.created_by where x.doc_type = 'credit_note' and not x.partial and ${range('x.created_at')} order by x.created_at desc`),
+    restaurantRefunds: await q(sql`select x.id, x.created_at as at, concat(d.number, ' · ', upper(x.mode), ' · order #', o.ref) as what, x.amount_paise as amount, x.reason, u.name as by, a.name as approved_by
+      from pos_refund x join document d on d.id = x.document_id join pos_order o on o.id = x.order_id join app_user u on u.id = x.created_by join app_user a on a.id = x.approved_by
+      where ${range('x.created_at')} order by x.created_at desc`),
+    serviceChargeRemoved: await q(sql`select x.id, x.sc_waived_at as at, concat('Restaurant order #', x.ref) as what, x.sc_waive_reason as reason, u.name as by
+      from pos_order x join app_user u on u.id = x.sc_waived_by where x.sc_waived_at is not null and ${range('x.sc_waived_at')} order by x.sc_waived_at desc`),
     reprints: await q(sql`select x.entity_id as id, max(x.at) as at, max(x.data->>'number') as what, count(*) - 1 as times from audit_event x
       where x.action = 'document.print' and ${range('x.at')} group by x.entity_id having count(*) > 1 order by 2 desc`),
     cashShortages: await q(sql`select x.id, x.closed_at as at, concat('Shift ', to_char(x.opened_at at time zone 'Asia/Kolkata', 'DD Mon HH24:MI')) as what, x.variance_paise as amount, x.note as reason, u.name as by, a.name as approved_by

@@ -61,11 +61,18 @@ describe('registers', () => {
     departure: '2026-11-10', comingFrom: 'Delhi', goingTo: 'Badrinath', purpose: 'pilgrimage' };
   it('the police register in Hindi: IST times, age, companions, the masked ID', () => {
     const row = registerRow('police', e, 'hi', '2026-11-08');
-    expect(row.slice(0, 7)).toEqual(['1', '08-11-2026 13:45', 'Sunita Rawat', 'W/O Mohan Rawat', '38', 'F', 'भारत']);
+    expect(row.slice(0, 8)).toEqual(['1', '08-11-2026 13:45', 'Sunita Rawat', 'मुख्य अतिथि', 'W/O Mohan Rawat', '38', 'F', 'भारत']);
     expect(row).toContain('XXXX XXXX 1234');
     expect(row).toContain('2'); // two people with her
     expect(row).toContain('तीर्थ यात्रा');
     expect(row.at(-1)).toBe('(10-11-2026)'); // still staying: the expected departure, in brackets
+  });
+  it('every person in the room has a line (D-60): the main guest is marked, a companion says who they are with', () => {
+    const kid = registerRow('police', { ...e, serial: 2, name: 'Aarav Rawat', careOf: '', birthYear: null, age: 9, idType: '', idNumber: '',
+      party: { main: false, with: 'Sunita Rawat', relation: 'child', child: true } }, 'en', '2026-11-08');
+    expect(kid.slice(0, 6)).toEqual(['2', '08-11-2026 13:45', 'Aarav Rawat', 'Child, with Sunita Rawat', '', '9']);
+    expect(kid[12]).toBe(''); // persons with them: counted on the main guest's line only
+    expect(registerRow('guest', { ...e, party: { main: false, with: 'Sunita Rawat', relation: 'spouse', child: false } }, 'hi', '2026-11-08')[4]).toBe('पति / पत्नी, Sunita Rawat के साथ');
   });
   it('CSV opens in Excel with Hindi, and a formula is never a formula', () => {
     const csv = toCsv(['नाम', 'Room'], [['=HYPERLINK("x")', '204'], ['a,b', '1']]);

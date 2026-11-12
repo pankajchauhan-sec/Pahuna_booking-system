@@ -25,17 +25,22 @@ export async function items(c: Ctx): Promise<ReportTable[]> {
   const orders = sql`pos_order o join outlet ou on ou.id = o.outlet_id left join document d on d.id = o.document_id
     where ${SOLD} and ${dateIn(c, 'o.business_date')} ${outletIs(c)}`;
   const gross = sql`(select coalesce(sum(${AMOUNT}), 0) from pos_line pl where pl.order_id = o.id and pl.cancelled_at is null)`;
+  // The optional service charge (D-13), before GST: from the bill's frozen lines, or the folio line for food sent to a room.
+  const sc = sql`coalesce((select sum((l->>'taxablePaise')::bigint) from jsonb_array_elements(d.snapshot->'lines') l where l->>'chargeCode' = 'SERVICE_CHARGE'),
+    (select sum(f.amount_paise) from folio_line f where f.pos_order_id = o.id and f.charge_code = 'SERVICE_CHARGE'), 0)`;
   const byOutlet = await rows(c.tx, sql`select ou.name_en as en, ou.name_hi as hi, count(*)::int as orders, sum(o.covers)::int as covers, sum(${gross})::text as gross,
-      sum(case when o.status = 'posted_to_room' then 0 else o.discount_paise end)::text as discount from ${orders} group by ou.id order by 5 desc`);
+      sum(case when o.status = 'posted_to_room' then 0 else o.discount_paise end)::text as discount, sum(${sc})::text as sc from ${orders} group by ou.id order by 5 desc`);
   const hourly = await rows(c.tx, sql`select extract(hour from coalesce(d.created_at, o.closed_at, o.opened_at) at time zone 'Asia/Kolkata')::int as h, count(*)::int as orders,
       sum(${gross} - case when o.status = 'posted_to_room' then 0 else o.discount_paise end)::text as net from ${orders} group by 1 order by 1`);
   const settled = await rows(c.tx, sql`select p.mode, count(distinct p.order_id)::int as bills, sum(p.amount_paise)::text as amount
     from pos_payment p join pos_order o on o.id = p.order_id where ${bizDay(c, 'p.created_at')} between ${c.from}::date and ${c.to}::date ${outletIs(c)} group by 1`);
   const room = await rows(c.tx, sql`select count(*)::int as bills, coalesce(sum(${gross}), 0)::text as amount from pos_order o where o.status = 'posted_to_room' and ${dateIn(c, 'o.business_date')} ${outletIs(c)}`);
+  const refunds = await rows(c.tx, sql`select p.mode, count(*)::int as bills, sum(p.amount_paise)::text as amount
+    from pos_refund p join pos_order o on o.id = p.order_id where ${bizDay(c, 'p.created_at')} between ${c.from}::date and ${c.to}::date ${outletIs(c)} group by 1`);
   const unpaid = await rows(c.tx, sql`select count(*)::int as bills, coalesce(sum(d.total_paise), 0)::text as amount from pos_order o join document d on d.id = o.document_id
     where o.status = 'billed' and ${dateIn(c, 'o.business_date')} ${outletIs(c)}`);
   const itemTotal = byItem.reduce((a, i) => a + num(i.amount), 0);
-  const outletRows = byOutlet.map(o => ({ outlet: name(c, o.en, o.hi), orders: num(o.orders), covers: num(o.covers), gross: num(o.gross), discount: -num(o.discount), net: num(o.gross) - num(o.discount), perCover: per(num(o.gross) - num(o.discount), num(o.covers)) }));
+  const outletRows = byOutlet.map(o => ({ outlet: name(c, o.en, o.hi), orders: num(o.orders), covers: num(o.covers), gross: num(o.gross), discount: -num(o.discount), net: num(o.gross) - num(o.discount), serviceCharge: num(o.sc), perCover: per(num(o.gross) - num(o.discount), num(o.covers)) }));
   const nets = outletRows.reduce((a, o) => a + o.net, 0), covers = outletRows.reduce((a, o) => a + o.covers, 0);
   const modes = ['cash', 'upi', 'card'].map(m => { const s = settled.find(x => x.mode === m); return { mode: m, bills: num(s?.bills), amount: num(s?.amount) }; });
   return [
@@ -43,9 +48,10 @@ export async function items(c: Ctx): Promise<ReportTable[]> {
       { totals: { share: byItem.length ? 100 : 0 }, note: 'before_discount_and_gst' }),
     table('by_category', cols('category:text items:int qty:int amount:money share:pct'), byCat.map(x => ({ category: name(c, x.en, x.hi), items: num(x.items), qty: num(x.qty), amount: num(x.amount), share: pct(num(x.amount), itemTotal) })),
       { totals: { share: byCat.length ? 100 : 0, items: byItem.length } }),
-    table('by_outlet', cols('outlet:text orders:int covers:int gross:money discount:money net:money perCover:money'), outletRows, { totals: { perCover: per(nets, covers) } }),
+    table('by_outlet', cols('outlet:text orders:int covers:int gross:money discount:money net:money serviceCharge:money perCover:money'), outletRows, { totals: { perCover: per(nets, covers) } }),
     table('hourly', cols('hour:text orders:int net:money'), hourly.map(h => ({ hour: `${String(num(h.h)).padStart(2, '0')}:00`, orders: num(h.orders), net: num(h.net) }))),
     table('settlement', cols('mode:enum bills:int amount:money'), [...modes,
+      ...refunds.map(r => ({ mode: `refund_${r.mode as string}`, bills: num(r.bills), amount: -num(r.amount) })),
       { mode: 'room', bills: num(room[0]?.bills), amount: num(room[0]?.amount) }, { mode: 'unpaid', bills: num(unpaid[0]?.bills), amount: num(unpaid[0]?.amount) }], { note: 'settlement_with_gst' }),
   ];
 }
