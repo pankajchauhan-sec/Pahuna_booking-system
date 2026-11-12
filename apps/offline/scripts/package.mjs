@@ -108,7 +108,9 @@ console.log(`Packaged Pahuna ${version}: ${Object.keys(manifest.payload.files).l
 console.log(`Build fingerprint for Pahuna Admin → Releases (version ${version}): ${manifestHash(manifest.payload)}`);
 
 // 5. The installer, when Inno Setup is installed.
-const iscc = [process.env.ISCC, 'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe', 'C:\\Program Files\\Inno Setup 6\\ISCC.exe'].find(p => p && existsSync(p));
+// winget installs it per user, under %LOCALAPPDATA%\Programs.
+const iscc = [process.env.ISCC, 'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe', 'C:\\Program Files\\Inno Setup 6\\ISCC.exe',
+  join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Inno Setup 6', 'ISCC.exe')].find(p => p && existsSync(p));
 if (iscc) {
   execFileSync(iscc, [`/DVersion=${version}`, `/DSource=${dir}`, `/O${out}`, join(app, 'installer', 'pahuna.iss')], { stdio: 'inherit' });
   codeSign(join(out, `Pahuna-Setup-${version}.exe`));
