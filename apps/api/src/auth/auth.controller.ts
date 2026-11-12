@@ -1,11 +1,13 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req as R, Res } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
-import { ARGON2, audit, withTenant, type Db } from '@pahuna/db';
+import { ARGON2, audit, DEMO_PASSWORD, withTenant, type Db } from '@pahuna/db';
 import { canOpen, LoginInput, NewPassword, PinInput, ROLES, type Area, type Notice, type Role } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { DB, fail, LICENCE_GATE, parse, Public, type LicenceGate, type Req } from '../common.js';
+import { CONFIG, DB, fail, LICENCE_GATE, parse, Public, type LicenceGate, type Req } from '../common.js';
+import type { Config } from '../config.js';
+import { demoLogins } from '../demo.js';
 import { AllowForSupport, AllowWhenReadOnly } from './access.guard.js';
 import { Sessions, sha256 } from './sessions.js';
 
@@ -20,17 +22,21 @@ type Outcome = { ok: true; token: string; user: Pick<Row, 'id' | 'name' | 'role'
 
 @Controller('auth')
 export class AuthController {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(Sessions) private readonly sessions: Sessions, @Inject(LICENCE_GATE) private readonly gate: LicenceGate | null) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(Sessions) private readonly sessions: Sessions, @Inject(LICENCE_GATE) private readonly gate: LicenceGate | null,
+    @Inject(CONFIG) private readonly cfg: Config) {}
 
   /** Public facts for the sign-in page of this web address. */
   @Public() @Get('site')
-  site(@R() req: Req, @Res({ passthrough: true }) reply: FastifyReply) {
+  async site(@R() req: Req, @Res({ passthrough: true }) reply: FastifyReply) {
     const t = req.tenant!;
+    // The public demo (DEMO_MODE): its sign-in page lists who to sign in as. The password is the seed's shared demo password.
+    const demo = this.cfg.DEMO_MODE ? { password: DEMO_PASSWORD, logins: demoLogins(await withTenant(this.db, t.id, async tx => (await tx.execute(sql`select name, role, email, mobile from app_user
+      where status = 'active' and password_hash is not null`)).rows as { name: string; role: Role; email: string | null; mobile: string | null }[])) } : undefined;
     // The phone app's connect screen checks an address from its own origin; these fields are public, no cookies involved.
     reply.header('access-control-allow-origin', '*');
     return { name: t.name, city: t.city, logoUrl: t.logo_url, mode: t.mode, signIn: ['mobile', 'email'], // D-54: the offline PC accepts mobile numbers too
       // Offline edition: the sign-in screen warns about a wrong PC date or an expiring licence before anyone signs in.
-      ...(req.clock ? { clock: req.clock, licence: req.licence, access: req.access } : {}) };
+      ...(req.clock ? { clock: req.clock, licence: req.licence, access: req.access } : {}), ...(demo ? { demo } : {}) };
   }
 
   @Public() @Post('login') @HttpCode(200)
@@ -221,6 +227,7 @@ export class AuthController {
       user: { id: u.id, name: u.name, role: u.role, roleName: { en: ROLES[u.role].en, hi: ROLES[u.role].hi } },
       property: { id: t.id, name: t.name, city: t.city, plan: t.plan, status: t.status, mode: t.mode },
       access: req.access, areas: AREAS.filter(a => canOpen(t.plan, u.role, a) && (!req.cloudCopy || a === 'owner')), cloudCopy: !!req.cloudCopy, ...(req.licence ? { licence: req.licence, clock: req.clock } : {}),
+      ...(this.cfg.DEMO_MODE ? { demo: true } : {}), // the public demo: a banner on every screen
     };
   }
 }

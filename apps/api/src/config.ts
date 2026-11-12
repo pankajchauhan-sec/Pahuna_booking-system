@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { demoConfigProblems } from './demo.js';
 
 const Env = z.object({
   DATABASE_URL: z.string().url(),                               // the restricted app role (pahuna_app), never the owner
@@ -30,11 +31,15 @@ const Env = z.object({
   /** Email: smtps://user:pass@host:465 (or smtp:// for a relay on the same network), and the From address. */
   SMTP_URL: z.string().url().optional(),
   SMTP_FROM: z.string().optional(),
+  /** The public sales demo only (demo.cynatech.in, infra/demo): demo logins on the sign-in page, account actions refused. See demo.ts. */
+  DEMO_MODE: z.enum(['true', 'false']).default('false').transform(v => v === 'true'),
 });
 export type Config = z.infer<typeof Env>;
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   const r = Env.safeParse(env);
   if (!r.success) throw new Error(`Bad configuration: ${r.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+  const demo = demoConfigProblems(r.data);
+  if (demo.length) throw new Error(`Bad configuration: ${demo.join(' ')}`);
   return r.data;
 }

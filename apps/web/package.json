@@ -5,11 +5,12 @@
   "description": "The Pahuna app in the browser: sign-in, the shell (menu, language, PIN switch) and every module screen. One build for cloud and the offline edition.",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "dev": "node scripts/build-help.mjs && vite",
+    "build": "node scripts/build-help.mjs && tsc -p tsconfig.json --noEmit && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "help": "node scripts/build-help.mjs"
   },
   "dependencies": {
     "@fontsource/mukta": "5.3.0",
