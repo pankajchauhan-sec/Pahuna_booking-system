@@ -32,6 +32,7 @@ import { Printing } from './pos/printing.js';
 import { AuditController, SummarySettingsController, TallyController } from './audit/audit.controller.js';
 import { AuditJob } from './audit/audit.job.js';
 import { ApproversController, ControlsController, ControlSettingsController, ShiftsController } from './controls/controls.controller.js';
+import { ReportsController } from './reports/reports.controller.js';
 import { rewriteForWeb, serveWeb } from './web.js';
 
 @Module({})
@@ -43,7 +44,7 @@ class AppModule {
         GuestsController, RegistersController, PrivacyController, SyncController, OwnerController, PlatformController,
         PosController, KdsController, PosAdminController, HubController,
         ShiftsController, ApproversController, ControlsController, ControlSettingsController,
-        AuditController, SummarySettingsController, TallyController],
+        AuditController, SummarySettingsController, TallyController, ReportsController],
       providers: [
         { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions, LiveHub, Vault, RetentionJob, Printing, AuditJob,
         { provide: APP_GUARD, useClass: AccessGuard }, // deny by default: every route goes through it

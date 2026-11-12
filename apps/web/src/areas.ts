@@ -18,6 +18,7 @@ export const AREAS: AreaInfo[] = [
   { area: 'kds', path: '/kds', icon: 'chef', group: 'restaurant' },
   { area: 'billing', path: '/billing', icon: 'receipt', group: 'money' },
   { area: 'owner', path: '/owner', icon: 'chart', group: 'money' },
+  { area: 'reports', path: '/reports', icon: 'report', group: 'money' },
   { area: 'admin', path: '/admin/staff', icon: 'gear', group: 'settings' },
 ];
 
