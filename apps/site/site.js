@@ -29,17 +29,17 @@
 
   /* ---------- header turns solid after the hero starts scrolling ---------- */
   const top = $('.top');
-  const solid = () => top.classList.toggle('solid', scrollY > 40);
+  const solid = () => top.classList.toggle('solid', scrollY > 40 || 'solid' in top.dataset); // data-solid: pages without a dark hero
   addEventListener('scroll', solid, { passive: true }); solid();
 
   /* ---------- rotating word in the headline ---------- */
   const WORDS = { en: ['homestay', 'hotel', 'restaurant', 'dhaba', 'café'], hi: ['होमस्टे', 'होटल', 'रेस्टोरेंट', 'ढाबा', 'कैफ़े'] };
-  const word = $('.rot-word');
+  const word = $('.rot-word'); // home page only: terms.html and privacy.html have no headline, sliders, day line or form
   let wi = 0;
   // The word ends line 1 (which never wraps), so changing its length moves nothing else.
-  const setWord = () => { word.textContent = WORDS[lang][wi % WORDS[lang].length]; };
+  const setWord = () => { if (word) word.textContent = WORDS[lang][wi % WORDS[lang].length]; };
   listeners.push(setWord);
-  if (!calm) setInterval(() => {
+  if (word && !calm) setInterval(() => {
     word.classList.add('out');
     setTimeout(() => {
       wi++; word.classList.remove('out'); word.classList.add('in'); setWord();
@@ -90,7 +90,9 @@
   }
 
   // Hero: screenshots in the device frame, with dots and a progress line.
-  const hero = $('#hero-slider'), heroSlides = $$('.slide', hero), dotsBox = $('.dots'), nameBox = $('.slide-name', hero);
+  const hero = $('#hero-slider');
+  if (hero) {
+  const heroSlides = $$('.slide', hero), dotsBox = $('.dots'), nameBox = $('.slide-name', hero);
   const dots = heroSlides.map(() => {
     const b = document.createElement('button');
     b.type = 'button'; b.setAttribute('role', 'tab');
@@ -101,13 +103,17 @@
   const heroS = slider({ root: hero.parentElement, items: heroSlides, controls: dots, every: 5000,
     onChange: k => { nameBox.textContent = lang === 'hi' ? heroSlides[k].dataset.nameHi : heroSlides[k].dataset.name; } });
   listeners.push(labelDots, () => { const s = heroSlides[heroS.current()]; nameBox.textContent = lang === 'hi' ? s.dataset.nameHi : s.dataset.name; });
+  }
 
   // Tour: tabs on the left, the matching screen on the right.
-  const tour = $('#tour-slider'), tabs = $$('[role=tab]', tour);
+  const tour = $('#tour-slider');
+  if (tour) {
+  const tabs = $$('[role=tab]', tour);
   const addBars = () => tabs.forEach(t => { if (!t.querySelector('.bar')) t.insertAdjacentHTML('beforeend', '<i class="bar" data-bar aria-hidden="true"></i>'); });
   const tourTexts = $$('.tt', tour), tourShots = $$('.ts', tour);
   addBars(); listeners.push(addBars); // switching language rewrites the tab text
   slider({ root: tour, items: tourShots, controls: tabs, every: 6000, onChange: k => tourTexts.forEach((t, n) => t.classList.toggle('on', n === k)) });
+  }
 
   /* ---------- reveal on scroll, count-up numbers ---------- */
   const countUp = el => {
@@ -128,8 +134,8 @@
   const onScroll = () => {
     ticking = false;
     const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
-    barFill.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
-    if (calm) return;
+    if (barFill) barFill.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
+    if (calm || !dayLine) return;
     // `translate` (not `transform`) so parallax adds to the reveal animation instead of replacing it
     for (const el of layers) if (y < innerHeight * 1.5) el.style.translate = `0 ${(y * Number(el.dataset.speed)).toFixed(1)}px`;
     const r = dayLine.getBoundingClientRect();
@@ -193,6 +199,7 @@
 
   /* ---------- enquiry form → POST /api/enquiry (same origin; Caddy forwards it to the API) ---------- */
   const form = $('#enquiry-form'), errBox = $('#form-error'), done = $('#form-done');
+  if (!form) return;
   const WHY = {
     name: () => T('Please enter your name.', 'अपना नाम लिखें।'),
     phone: () => T('Enter a 10-digit mobile number.', '10 अंकों का मोबाइल नंबर लिखें।'),

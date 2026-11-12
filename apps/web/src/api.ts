@@ -37,6 +37,8 @@ export interface ClockStatus { state: 'ok' | 'behind' | 'ahead' | 'suspicious'; 
 export interface Site {
   name: string; city: string | null; logoUrl: string | null; mode: 'cloud' | 'local'; signIn: ('mobile' | 'email')[];
   clock?: ClockStatus; licence?: LicenceState; access?: AccessMode;
+  /** The public demo (DEMO_MODE on the server): who to sign in as, with the shared demo password. */
+  demo?: { password: string; logins: { name: string; role: Role; roleName: Bilingual; id: string }[] };
 }
 export interface Me {
   user: { id: string; name: string; role: Role; roleName: Bilingual };
@@ -48,6 +50,8 @@ export interface Me {
   support?: { id: string; agent: string; readOnly: boolean; until: string };
   /** Cynatech support is looking at this account right now: a banner for everyone. */
   supportActive?: { agent: string; reason: string; until: string; readOnly: boolean };
+  /** The public demo: changes are wiped every night. */
+  demo?: boolean;
 }
 /** A message from Cynatech, shown as a banner that can be dismissed. */
 export interface Notice { id: number; en: string; hi: string | null; tone: 'info' | 'warn'; at: string; endsAt: string }

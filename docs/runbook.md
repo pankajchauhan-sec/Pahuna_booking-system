@@ -219,27 +219,28 @@ Cynatech's console: http://admin.localhost:5173 in development (`ops@cynatech.in
 - Read `date` columns as `::text` and `bigint` money as text, then convert (`apps/api/src/desk/data.ts`). A JS `Date` at local midnight is the classic off-by-one-day bug.
 - Timestamps from raw `db.execute` come back as **text**. Compare times in SQL (`locked_until > now()`), or convert with `toDate()`. A test caught this bug once already.
 
-## 6. Deploy (cloud, India VPS)
+## 6. Deploy (cloud server)
+
+The cloud runs in an Ubuntu VM on Cynatech's own HP ProLiant / Proxmox VE server (D-09). **The full step-by-step is [docs/deploy.md](deploy.md)**: the VM, Proxmox backups, UPS and power, reaching the server (static IP or Cloudflare Tunnel), DNS and certificates, secrets, backups with the off-site copy, restore drills, the single-server risk, the pre-launch checklist and the demo hotel. In short:
 
 ```bash
-cp .env.example .env        # fill in passwords and the Cloudflare DNS token; never commit .env
-docker compose --env-file .env -f infra/docker-compose.yml --profile cloud up -d --build
+cp .env.example .env                       # passwords, DNS token, backup public key; never commit .env
+docker compose --env-file .env -f infra/docker-compose.yml --profile cloud up -d --build   # first start
+infra/scripts/deploy.sh                    # every deploy after that: pull, backup, migrate, api1 then api2
 ```
 
-What this starts:
-- **db:** PostgreSQL 16, not exposed outside the server.
-- **migrate:** a one-shot job that applies migrations and sets the app role's password.
-- **api:** read-only filesystem, non-root user.
-- **caddy:** HTTPS for `*.cynatech.in` with one wildcard certificate (DNS challenge), so a new client's address works as soon as Cynatech creates it.
+- **db:** PostgreSQL 16 on its own internal network (no internet, no proxy), data in a named volume.
+- **migrate:** one-shot job: migrations and the app role's password. The command lines (`platform.js`, `licences.js`, `enquiries.js`) run inside it.
+- **api1, api2:** API + web app (`WEB_ROOT`), read-only, non-root. Caddy balances over both and checks `/api/health`, so deploys don't interrupt hotels (D-34).
+- **caddy:** HTTPS for `pahuna`, `admin`, `demo` and `*.cynatech.in` (wildcard certificate through the DNS challenge).
+- Secrets are files in `SECRETS_DIR` (`id.key`, `licence.pem`, `uidai/`), mounted read-only. Container logs rotate (5 × 10 MB).
 
-DNS needs a wildcard record `*.cynatech.in → server IP` (decision D-27).
+> Written and checked by reading, `bash -n` and a YAML parse; **not yet run** (no Docker on the development PC). Run it on a staging server first.
 
-> Docker files are written but have **not yet been run**, because Docker isn't installed on the development PC. The first deploy must be done on the staging VPS and checked with `curl https://pineridge.cynatech.in/health`.
+## 7. Backups
 
-## 7. Backups (to finish in S0 week 3)
-
-- Nightly `pg_dump -Fc` to object storage (Backblaze B2 / Cloudflare R2), 30 daily + 12 monthly copies. The weekly restore test goes into a scratch database, then `verify_audit_chain` is run for every property.
-- Offline edition: nightly dump to a second disk/USB drive (14 kept) + cloud copy whenever online.
+- **Cloud:** `infra/scripts/backup.sh` from cron at 02:30: `pg_dump -Fc` encrypted with `age` to Cynatech's public key (the server can't read its own backups), 30 daily + 12 monthly, optional off-site copy (rclone or any command). `infra/scripts/restore.sh` restores into a scratch database and runs `verify_audit_chain` for every property; drill it monthly. `--into-live` is for disaster recovery (it keeps the old database).
+- **Offline edition:** nightly backup on the PC (14 kept), `pahuna-local backup-copy` to a second disk or USB drive, and the cloud copy whenever online.
 
 ## Pahuna Admin: the Cynatech console (S9)
 

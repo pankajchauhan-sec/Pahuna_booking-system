@@ -2183,5 +2183,15 @@
     "note": "Anything Cynatech should know",
     "offlineNote": "This computer works offline, so the request goes on WhatsApp to Cynatech ({{phone}}), or email {{email}}. The change reaches this PC with its next licence renewal.",
     "waText": "Pahuna: please change the business details of {{hotel}}:"
+  },
+  "demo": {
+    "signInTitle": "Demo hotel: sign in as anyone",
+    "wiped": "Demo: changes are wiped every night.",
+    "password": "Password for every demo account: {{password}}",
+    "banner": "Demo: changes are wiped every night. Staff, passwords and phone pairing are switched off here."
+  },
+  "help": {
+    "link": "Help",
+    "hint": "Opens the guide for this screen"
   }
 }

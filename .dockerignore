@@ -1,9 +1,17 @@
 **/node_modules
 **/dist
 .pgdata
+.pgdata*
 *.log
 .env
+.env.*
 .git
+.claude
+secrets
+**/secrets
+*.pem
+*.key
+backups
 design
 docs
 **/release
@@ -11,3 +19,5 @@ docs
 # The product site image (Caddy) serves the demo and the brand files.
 !design/prototypes/v2
 !design/brand
+# The web build turns the staff manual into its Help pages (apps/web/scripts/build-help.mjs).
+!docs/manual

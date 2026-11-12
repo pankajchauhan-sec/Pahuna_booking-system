@@ -15,6 +15,7 @@ import { useToast } from '../ui/kit';
 import { PinSwitch } from './PinSwitch';
 import { Banners } from './Banners';
 import { useLive } from '../live';
+import { helpUrl } from '../help';
 
 const GROUPS = ['hotel', 'restaurant', 'money', 'settings'] as const;
 const COUNTER = ['owner', 'manager', 'frontdesk', 'captain'];
@@ -75,10 +76,17 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
         <header className="flex min-h-15 items-center gap-3 border-b border-line bg-surface px-4">
           <button type="button" className="grid size-10 place-items-center rounded-lg hover:bg-surface-2 lg:hidden" onClick={() => setOpen(true)} aria-label={t('shell.menu')}><Icon name="menu" /></button>
           <h1 className="flex-1 truncate text-xl font-bold">{title}</h1>
+          <a href={helpUrl(lang, here?.area, loc.pathname)} target="_blank" rel="noopener" title={t('help.hint')}
+            className="flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-ink"><Icon name="help" /><span className="max-sm:sr-only">{t('help.link')}</span></a>
           <button type="button" onClick={() => { const n = theme === 'dark' ? 'light' : 'dark'; applyTheme(n); setTheme(n); }}
             className="grid size-10 place-items-center rounded-lg text-muted hover:bg-surface-2" aria-label={t(theme === 'dark' ? 'common.light' : 'common.dark')}>
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
         </header>
+        {me.demo && (
+          <div className="flex items-center gap-2.5 border-b border-due/30 bg-due-soft px-4 py-2.5 text-sm text-ink" role="status">
+            <Icon name="alert" size={18} className="text-due" />{t('demo.banner')}
+          </div>
+        )}
         <Banners me={me} />
         {me.access.mode === 'read_only' && (
           <div className="flex items-center gap-2.5 border-b border-due/30 bg-due-soft px-4 py-2.5 text-sm text-ink" role="status">

@@ -36,6 +36,7 @@ import { AuditJob } from './audit/audit.job.js';
 import { ApproversController, ControlsController, ControlSettingsController, ShiftsController } from './controls/controls.controller.js';
 import { ReportsController } from './reports/reports.controller.js';
 import { rewriteForWeb, serveWeb } from './web.js';
+import { DEMO_REFUSED, demoRefuses } from './demo.js';
 
 @Module({})
 class AppModule {
@@ -66,6 +67,10 @@ export async function createApp(cfg: Config, opts: { licenceGate?: LicenceGate; 
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(cfg, db, opts.licenceGate ?? null), adapter, { logger: ['error', 'warn'] });
   await app.register(fastifyCookie as never);
   if (webRoot) serveWeb(app.getHttpAdapter().getInstance() as never, webRoot);
+  if (cfg.DEMO_MODE) // the public demo (demo.ts): refused before any guard or controller runs; the URL is already without /api
+    app.getHttpAdapter().getInstance().addHook('onRequest', async (req, reply) => {
+      if (demoRefuses(req.method, req.url)) return reply.code(403).header('content-type', 'application/json').send(JSON.stringify(DEMO_REFUSED));
+    });
   app.getHttpAdapter().getInstance().addHook('onSend', async (_req, reply) => {
     reply.header('x-content-type-options', 'nosniff');
     reply.header('x-frame-options', 'DENY');
