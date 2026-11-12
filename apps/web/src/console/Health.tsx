@@ -28,6 +28,8 @@ export function Health({ me }: { me: ConsoleMe }) {
               <li key={a.id} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
                 <Tag tone={a.seenAt ? 'muted' : SERIOUS.includes(a.kind) ? 'bad' : 'warn'}>{t(`console.alert.${a.kind}`)}</Tag>
                 <b>{a.property ?? t('console.unknownKey')}</b><span className="text-muted">{fmtWhen(a.at, i18n.language)}</span>
+                {typeof a.detail.rule === 'string' && <span className="w-full text-xs">{t(`console.reuseRule.${a.detail.rule}`)}</span>}
+                {a.kind === 'unknown_build' && <span className="w-full text-xs">{t('console.unknownBuildNote')}</span>}
                 <span className="w-full truncate text-xs text-muted">{Object.entries(a.detail).map(([k, v]) => `${k}: ${String(v)}`).join(' · ')}</span>
                 {a.seenAt ? <small className="text-muted">{t('cn.health.handledBy', { who: a.seenBy })}</small>
                   : me.can.includes('ack_alert') && <Button className="!min-h-8 !px-3 text-sm" icon="check" onClick={() => void ack(a.id)}>{t('console.handled')}</Button>}

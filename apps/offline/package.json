@@ -17,6 +17,7 @@
     "package": "node scripts/package.mjs"
   },
   "dependencies": {
+    "@node-rs/argon2": "2.2.2",
     "@pahuna/api": "workspace:*",
     "@pahuna/db": "workspace:*",
     "@pahuna/domain": "workspace:*",

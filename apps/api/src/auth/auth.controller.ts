@@ -10,8 +10,10 @@ import { AllowForSupport, AllowWhenReadOnly } from './access.guard.js';
 import { Sessions, sha256 } from './sessions.js';
 
 const MAX_TRIES = 5, LOCK_MINUTES = 15;
+/** Wrong reset codes per property (offline PC: one property, one process). */
+const resetTries = new Map<string, { n: number; until: number }>();
 const COUNTER_ROLES: Role[] = ['owner', 'manager', 'frontdesk', 'captain'];
-const AREAS: Area[] = ['desk', 'bookings', 'hk', 'guests', 'registers', 'pos', 'kds', 'billing', 'owner', 'reports', 'admin', 'staffapp'];
+const AREAS: Area[] = ['desk', 'bookings', 'hk', 'guests', 'registers', 'pos', 'kds', 'billing', 'owner', 'reports', 'admin', 'staffapp', 'setup'];
 // Verifying against a dummy hash when the account doesn't exist keeps response times the same (no account probing).
 const DUMMY = hash('not-a-real-password', ARGON2);
 
@@ -30,7 +32,9 @@ export class AuthController {
     reply.header('access-control-allow-origin', '*');
     return { name: t.name, city: t.city, logoUrl: t.logo_url, mode: t.mode, signIn: ['mobile', 'email'], // D-54: the offline PC accepts mobile numbers too
       // Offline edition: the sign-in screen warns about a wrong PC date or an expiring licence before anyone signs in.
-      ...(req.clock ? { clock: req.clock, licence: req.licence, access: req.access } : {}) };
+      ...(req.clock ? { clock: req.clock, licence: req.licence, access: req.access } : {}),
+      // S10 (D-77): the offline PC can take the owner's one-time reset code from Cynatech, without internet.
+      ...(this.gate?.resetCheck ? { pcReset: true } : {}) };
   }
 
   @Public() @Post('login') @HttpCode(200)
@@ -61,7 +65,7 @@ export class AuthController {
     });
     if (!out.ok) return fail(out.status, out.code, out.message);
     this.sessions.setCookie(reply, out.token);
-    return this.describe(req, out.user);
+    return await this.describe(req, out.user);
   }
 
   @Post('logout') @HttpCode(204) @AllowWhenReadOnly() @AllowForSupport()
@@ -78,7 +82,7 @@ export class AuthController {
   async me(@R() req: Req) {
     const s = await withTenant(this.db, req.tenant!.id, async tx => (await tx.execute(sql`select agent_name, reason, expires_at, read_only from support_session
       where used_at is not null and ended_at is null and expires_at > now() order by created_at desc limit 1`)).rows[0] as { agent_name: string; reason: string; expires_at: string; read_only: boolean } | undefined);
-    return { ...this.describe(req, req.user!),
+    return { ...await this.describe(req, req.user!),
       ...(req.user!.support ? { support: req.user!.support } : {}),
       ...(s ? { supportActive: { agent: s.agent_name, reason: s.reason, until: new Date(s.expires_at).toISOString(), readOnly: s.read_only } } : {}) };
   }
@@ -112,7 +116,7 @@ export class AuthController {
     });
     if (!out) return fail(410, 'support_invalid', 'This support link has expired or was already used. Open the client again from the console.');
     this.sessions.setCookie(reply, out.session, false, Math.max(60, Math.round((out.until.getTime() - Date.now()) / 1000)));
-    return { ...this.describe(req, { ...out.user, name: `Cynatech support: ${out.support.agent}` }), support: out.support };
+    return { ...await this.describe(req, { ...out.user, name: `Cynatech support: ${out.support.agent}` }), support: out.support };
   }
 
   /** The owner's password reset link that Cynatech sent (…/reset#<token>, 24 hours, one use). Every other session ends. */
@@ -130,7 +134,46 @@ export class AuthController {
     });
     if (!out) return fail(410, 'reset_invalid', 'This link has expired or was already used. Ask Cynatech for a new one.');
     this.sessions.setCookie(reply, out.session);
-    return this.describe(req, out.user);
+    return await this.describe(req, out.user);
+  }
+
+  /**
+   * S10 (D-77): "Forgot password?" on the offline PC. The owner reads Cynatech's one-time code (from the console) and
+   * chooses a new password, with no internet: the PC checks the code against its signed licence. Each code works
+   * once; five wrong codes lock this for 15 minutes. The code is never stored or logged, only its day and slot.
+   */
+  @Public() @Post('pc-reset') @HttpCode(200)
+  async pcReset(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
+    if (!this.gate?.resetCheck) return fail(404, 'not_here', 'Reset codes are only for the offline edition. Ask Cynatech for a reset link.');
+    const { code, password } = parse(z.object({ code: z.string().trim().min(10).max(20), password: NewPassword }), body);
+    const lock = resetTries.get(req.tenant!.id);
+    if (lock && lock.until > Date.now()) return fail(429, 'locked', `Too many wrong codes. Try again in ${Math.ceil((lock.until - Date.now()) / 60_000)} minutes.`);
+    const r = this.gate.resetCheck(code);
+    if (!r.ok) {
+      const n = (lock?.n ?? 0) + 1;
+      resetTries.set(req.tenant!.id, n >= MAX_TRIES ? { n: 0, until: Date.now() + LOCK_MINUTES * 60_000 } : { n, until: 0 });
+      await withTenant(this.db, req.tenant!.id, tx => audit(tx, { actorLabel: 'Sign-in screen', action: 'auth.pc_reset_failed', data: { reason: r.reason, attempt: n } }));
+      if (r.reason === 'expired') return fail(410, 'code_expired', 'This code has expired. Ask Cynatech for a new one.');
+      if (r.reason === 'unavailable') return fail(409, 'renew_first', 'This PC needs to renew its licence once (connect to the internet) before it can take a reset code.');
+      return fail(422, 'wrong_code', 'This code is not right for this PC. Check each character, or ask Cynatech again.');
+    }
+    resetTries.delete(req.tenant!.id);
+    const pw = await hash(password, ARGON2);
+    const out = await withTenant(this.db, req.tenant!.id, async tx => {
+      const o = (await tx.execute(sql`select id from app_user where role = 'owner' and status <> 'removed'`)).rows[0] as { id: string } | undefined;
+      if (!o) return 'no_owner' as const;
+      const used = await tx.execute(sql`insert into pc_reset_use (property_id, day, slot, user_id) values (current_property_id(), ${r.day}, ${r.slot}, ${o.id}) on conflict do nothing returning day`);
+      if (!used.rows.length) return 'used' as const;
+      const u = (await tx.execute(sql`update app_user set password_hash = ${pw}, status = 'active', invite_token_hash = null, invite_expires_at = null,
+        failed_logins = 0, locked_until = null, last_active_at = now() where id = ${o.id} returning id, name, role`)).rows[0] as Pick<Row, 'id' | 'name' | 'role'>;
+      await this.sessions.revokeAllFor(tx, u.id);
+      await audit(tx, { actorId: u.id, actorLabel: u.name, action: 'auth.pc_reset_used', entity: 'app_user', entityId: u.id, data: { day: r.day, slot: r.slot } });
+      return { user: u, session: await this.sessions.create(tx, u.id, req.headers['user-agent']) };
+    });
+    if (out === 'used') return fail(410, 'code_used', 'This code was already used. Ask Cynatech for a new one.');
+    if (out === 'no_owner') return fail(404, 'no_owner', 'This PC has no owner account. Call Cynatech.');
+    this.sessions.setCookie(reply, out.session);
+    return await this.describe(req, out.user);
   }
 
   /** The WhatsApp invite link lands here: set a password, become active, and you're signed in. */
@@ -147,7 +190,7 @@ export class AuthController {
     });
     if (!out) return fail(410, 'invite_invalid', 'This invite link has expired or was already used. Ask the owner to send a new one.');
     this.sessions.setCookie(reply, out.session);
-    return this.describe(req, out.user);
+    return await this.describe(req, out.user);
   }
 
   /**
@@ -177,7 +220,7 @@ export class AuthController {
     });
     if (!out) return fail(410, 'pairing_invalid', 'This code has expired or was already used. Ask the owner to show a new one.');
     this.sessions.setCookie(reply, out.session, true);
-    return this.describe(req, out.user);
+    return await this.describe(req, out.user);
   }
 
   /** Who can take over this counter with their PIN (names and roles only). */
@@ -212,12 +255,15 @@ export class AuthController {
     });
     if (!out.ok) return fail(out.status, out.code, out.message);
     this.sessions.setCookie(reply, out.token);
-    return this.describe(req, out.user);
+    return await this.describe(req, out.user);
   }
 
-  private describe(req: Req, u: { id: string; name: string; role: Role }) {
+  private async describe(req: Req, u: { id: string; name: string; role: Role }) {
     const t = req.tenant!;
+    // S10 (D-41): whether this person has a counter PIN yet (the shell asks for one), and the language they chose.
+    const p = await withTenant(this.db, t.id, async tx => (await tx.execute(sql`select pin_hash is not null as has_pin, lang from app_user where id = ${u.id}`)).rows[0] as { has_pin: boolean; lang: 'en' | 'hi' | null } | undefined);
     return {
+      profile: { hasPin: !!p?.has_pin, lang: p?.lang ?? null, counter: COUNTER_ROLES.includes(u.role) },
       user: { id: u.id, name: u.name, role: u.role, roleName: { en: ROLES[u.role].en, hi: ROLES[u.role].hi } },
       property: { id: t.id, name: t.name, city: t.city, plan: t.plan, status: t.status, mode: t.mode },
       access: req.access, areas: AREAS.filter(a => canOpen(t.plan, u.role, a) && (!req.cloudCopy || a === 'owner')), cloudCopy: !!req.cloudCopy, ...(req.licence ? { licence: req.licence, clock: req.clock } : {}),

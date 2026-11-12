@@ -20,7 +20,7 @@ export interface ManifestFile { product: 'pahuna-offline'; version: string; buil
 export interface Manifest { payload: ManifestFile; signature: string }
 
 export type InstallCheck =
-  | { ok: true; version: string; files: number }
+  | { ok: true; version: string; files: number; manifestHash: string }
   | { ok: false; reason: 'no_manifest' | 'manifest_tampered' | 'file_changed' | 'file_missing' | 'file_added'; file?: string };
 
 /** The Windows uninstaller that Inno Setup writes next to the app after the manifest was made. */
@@ -45,6 +45,12 @@ export function listFiles(dir: string): string[] {
   return out.filter(f => f !== 'manifest.json').sort();
 }
 
+/**
+ * S10 (D-38): the build's fingerprint, sent with every sync and renewal. Cynatech adds it to Pahuna Admin → Releases when
+ * publishing the build (the packaging script prints it); any other hash raises an "unknown build" alert.
+ */
+export const manifestHash = (payload: ManifestFile) => createHash('sha256').update(canonicalJson(payload)).digest('hex');
+
 /** Packaging only: hash everything in dir and sign the list with the release private key. */
 export async function signManifest(dir: string, version: string, privateKeyPem: string, builtAt = new Date()): Promise<Manifest> {
   const files: Record<string, string> = {};
@@ -68,7 +74,7 @@ export async function checkInstall(dir: string, publicKeyPem: string): Promise<I
   }
   const extra = [...present].find(f => !(f in listed) && !INSTALLER_OWN.test(f));
   if (extra) return { ok: false, reason: 'file_added', file: extra };
-  return { ok: true, version: m.payload.version, files: Object.keys(listed).length };
+  return { ok: true, version: m.payload.version, files: Object.keys(listed).length, manifestHash: manifestHash(m.payload) };
 }
 
 /** True inside pahuna.exe (a Node single executable application); false under plain `node` in development and tests. */

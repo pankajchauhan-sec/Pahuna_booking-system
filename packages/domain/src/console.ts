@@ -25,6 +25,7 @@ export const CONSOLE_ACTIONS = {
   announcements: AS, announce: AS, end_announcement: AS,
   users: A, add_user: A, deactivate_user: A, audit_log: A,
   prices: ALL, set_price: A, ack_alert: AS,
+  pc_reset_code: AS, releases: ALL, add_release: A,
 } as const satisfies Record<string, ConsoleRole[]>;
 export type ConsoleAction = keyof typeof CONSOLE_ACTIONS;
 export const consoleCan = (role: ConsoleRole, action: ConsoleAction) => (CONSOLE_ACTIONS[action] as readonly ConsoleRole[]).includes(role);

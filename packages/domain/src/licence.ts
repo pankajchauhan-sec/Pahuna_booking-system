@@ -42,7 +42,14 @@ export interface LicencePayload {
    * database, so a corrected GSTIN or address reaches the bills; signed, so it can't be faked locally.
    */
   identity?: LicenceIdentity;
+  /**
+   * S10 (D-77, D-80): commitments to the owner's one-time "PC reset codes", one per day and slot from `from` for `days`
+   * days. `h` is base64 of days × slots × 12 bytes (scrypt of each code). The PC can check a code Cynatech reads out on
+   * the phone without internet, but can't work out a code from these.
+   */
+  reset?: LicenceResetCommitments;
 }
+export interface LicenceResetCommitments { from: string; days: number; slots: number; h: string }
 export interface LicenceIdentity {
   name: string; legalName: string; address: string; city: string; gstin: string | null;
   regime: 'regular' | 'composition' | 'unregistered'; stateCode: string; invoicePrefix: string;
@@ -55,6 +62,8 @@ export interface LicenceReport { kind: LicenceReportKind; at: string }
 /** Signed by the PC's own device key (created at activation), so only that computer can renew its licence. */
 export interface RenewalRequest {
   v: 1; propertyId: string; fingerprint: string; deviceName: string; pcTime: string; auditSeq: number | null; reports: LicenceReport[]; nonce: string;
+  /** S10 (D-38): the installed build, from its signed manifest. Absent on older PCs and unpackaged (dev) runs. */
+  build?: { version: string; manifestHash: string | null };
 }
 export const LICENCE_DAYS = 60, LICENCE_GRACE_DAYS = 30;
 

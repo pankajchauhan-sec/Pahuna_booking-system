@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Req as R } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Req as R, UseGuards } from '@nestjs/common';
 import { audit, emit, resolveProperty, withTenant, type Db, type Tx } from '@pahuna/db';
 import { CategoryInput, EscPos, MenuItemInput, OutletSettingsInput, PrinterInput, StationInput, TableInput } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
@@ -9,11 +9,12 @@ import type { Config } from '../config.js';
 import { pgConstraint } from '../desk/data.js';
 import { siteFromHost } from '../tenancy.js';
 import { Printing } from './printing.js';
+import { SetupGuard } from '../setup/setup.controller.js';
 
 const Remove = z.object({ active: z.literal(false) });
 
 /** Admin → Restaurant: outlets, stations, menu (bilingual), tables, printers, and the Hub on the hotel's network. */
-@Controller('pos/admin') @RequiresArea('admin')
+@Controller('pos/admin') @RequiresArea('setup') @UseGuards(SetupGuard)
 export class PosAdminController {
   constructor(@Inject(DB) private readonly db: Db, @Inject(Printing) private readonly printing: Printing) {}
 

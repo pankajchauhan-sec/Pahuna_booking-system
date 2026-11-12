@@ -48,12 +48,15 @@ export interface StartOptions {
   syncInBackground?: boolean;
   /** The installed version, reported with each sync (the fleet screen shows it). */
   appVersion?: string;
+  /** S10 (D-38): the signed manifest's hash of the installed build (null when unpackaged). */
+  manifestHash?: string | null;
 }
 const SYNC_EVERY_MS = 2 * 60_000;
 
 export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
   const p = paths(o.home), fingerprint = o.fingerprint ?? deviceFingerprint();
-  const renewOpts = { home: o.home, publicKeyPem: o.publicKeyPem, fingerprint, ...(o.cloudUrl ? { cloudUrl: o.cloudUrl } : {}), ...(o.now ? { now: o.now } : {}) };
+  const build = { version: o.appVersion ?? 'dev', manifestHash: o.manifestHash ?? null };
+  const renewOpts = { home: o.home, publicKeyPem: o.publicKeyPem, fingerprint, build, ...(o.cloudUrl ? { cloudUrl: o.cloudUrl } : {}), ...(o.now ? { now: o.now } : {}) };
   let chk = checkLicence(p.licence, o.publicKeyPem, fingerprint);
   if (!chk.ok && chk.reason !== 'missing') {
     // Report it, then try to heal: the cloud replaces a damaged licence for the genuine PC (and alerts Cynatech either way).
@@ -107,7 +110,7 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
       try {
         const st = loadSettings(o.home), b = newestBackup(p.backups);
         const r = await syncNow({ ownerUrl: db.ownerUrl, home: o.home, fingerprint, ...(o.cloudUrl ? { cloudUrl: o.cloudUrl } : {}),
-          meta: { appVersion: o.appVersion ?? 'dev', backupAt: b?.at.toISOString() ?? null, backupCopyAt: st.backupCopiedAt ?? null } });
+          meta: { appVersion: build.version, manifestHash: build.manifestHash, backupAt: b?.at.toISOString() ?? null, backupCopyAt: st.backupCopiedAt ?? null } });
         // Cynatech changed the plan, status, dates or identity after our licence was signed: fetch the new one now.
         if (r.licenceChangedAt && Date.parse(r.licenceChangedAt) > Date.parse(server.licence.issuedAt)) { lastRenewTry = Date.now(); await server.renewNow(); }
         return r;

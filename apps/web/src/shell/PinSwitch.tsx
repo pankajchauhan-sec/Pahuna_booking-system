@@ -1,6 +1,6 @@
-/** Shared counter: pick who is taking over, then they type their 4-digit PIN (keypad or keyboard). */
+/** Shared counter: pick who is taking over, then they type their PIN, 4 to 6 digits (keypad or keyboard). */
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { api, ApiError, type CounterPerson, type Me } from '../api';
@@ -8,6 +8,7 @@ import { homePath } from '../areas';
 import { useSignedIn } from '../session';
 import { Icon } from '../ui/Icon';
 import { Modal, Note, useToast } from '../ui/kit';
+import { PinPad } from '../ui/PinPad';
 import { initials } from './Shell';
 
 export function PinSwitch({ me, onClose }: { me: Me; onClose: () => void }) {
@@ -25,19 +26,6 @@ export function PinSwitch({ me, onClose }: { me: Me; onClose: () => void }) {
       .catch(e => { setErr(e instanceof ApiError ? e.message : String(e)); setPin(''); setShake(n => n + 1); })
       .finally(() => setBusy(false));
   };
-  const press = (d: string) => {
-    if (busy || pin.length >= 4) return;
-    const next = pin + d;
-    setErr(''); setPin(next);
-    if (next.length === 4) submit(next); // the fourth digit sends it: no extra button at a busy counter
-  };
-  useEffect(() => {
-    if (!who) return;
-    const key = (e: KeyboardEvent) => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') setPin(p => p.slice(0, -1)); };
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  });
-
   const others = (people.data ?? []).filter(p => !p.current);
   return (
     <Modal title={t('pin.title')} onClose={onClose}>
@@ -58,17 +46,8 @@ export function PinSwitch({ me, onClose }: { me: Me; onClose: () => void }) {
         <div className="flex flex-col items-center gap-5">
           <button type="button" onClick={() => { setWho(null); setPin(''); setErr(''); }} className="self-start text-sm font-semibold text-brand">← {t('common.back')}</button>
           <p className="text-lg font-semibold">{t('pin.enter', { name: who.name })}</p>
-          <div key={shake} className={`flex gap-4 ${shake ? 'shake' : ''}`} aria-label={`${pin.length} / 4`}>
-            {[0, 1, 2, 3].map(i => <span key={i} className={`size-4 rounded-full border-2 ${i < pin.length ? 'border-brand bg-brand' : 'border-line'}`} />)}
-          </div>
           {err && <p className="text-sm text-red" role="alert">{err}</p>}
-          <div className="grid grid-cols-3 gap-3">
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) => k === '' ? <span key={i} /> : (
-              <button key={i} type="button" disabled={busy} onClick={() => (k === '⌫' ? setPin(p => p.slice(0, -1)) : press(k))}
-                aria-label={k === '⌫' ? 'Delete' : k}
-                className="num size-16 rounded-2xl border border-line bg-surface text-2xl font-semibold hover:bg-surface-2 active:scale-95 disabled:opacity-50">{k}</button>
-            ))}
-          </div>
+          <PinPad value={pin} onChange={v => { setErr(''); setPin(v); }} onSubmit={submit} busy={busy} shake={shake} />
         </div>
       )}
     </Modal>

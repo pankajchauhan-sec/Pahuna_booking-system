@@ -12,6 +12,7 @@ import { Icon } from '../ui/Icon';
 import { Button, Field, Input, Modal, Note, useToast } from '../ui/kit';
 import { AdminTabs } from '../admin/AdminTabs';
 import { PairPhone } from './PairPhone';
+import { ResetPinDialog } from './Profile';
 
 type Lang = 'en' | 'hi';
 const STATUS_STYLE = { active: 'bg-vac-soft text-vac', invited: 'bg-due-soft text-due', removed: 'bg-surface-2 text-muted' } as const;
@@ -30,7 +31,7 @@ export function Staff({ me }: { me: Me }) {
   const lang = i18n.language as Lang;
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => api<StaffMember[]>('/staff'), enabled: canManageStaff(me.user.role) });
   const [adding, setAdding] = useState(false), [removing, setRemoving] = useState<StaffMember | null>(null);
-  const [pairing, setPairing] = useState<StaffMember | null>(null);
+  const [pairing, setPairing] = useState<StaffMember | null>(null), [pinReset, setPinReset] = useState<StaffMember | null>(null), [resetBusy, setResetBusy] = useState(false);
   const [invite, setInvite] = useState<{ name: string; mobile: string; url: string; text: string } | null>(null), [showRemoved, setShowRemoved] = useState(false);
   const qc = useQueryClient(), toast = useToast();
   const refresh = () => qc.invalidateQueries({ queryKey: ['staff'] });
@@ -90,6 +91,7 @@ export function Staff({ me }: { me: Me }) {
                       ? <Button kind="ghost" icon="undo" onClick={() => void restore(s)} disabled={readOnly}>{t('staff.restore')}</Button>
                       : s.role !== 'owner' && s.id !== me.user.id && <span className="inline-flex flex-wrap justify-end gap-1">
                         {(s.status === 'active' || s.role === 'housekeeper') && <Button kind="ghost" icon="phone" disabled={readOnly} onClick={() => setPairing(s)}>{t('staff.pair')}</Button>}
+                        {s.status === 'active' && s.has_pin && <Button kind="ghost" icon="key" onClick={() => setPinReset(s)}>{t('profile.resetPin')}</Button>}
                         <Button kind="ghost" className="text-red" onClick={() => setRemoving(s)}>{t('staff.remove')}</Button></span>}
                   </td>
                 </tr>
@@ -107,6 +109,11 @@ export function Staff({ me }: { me: Me }) {
         onAdded={(name, mobile, url) => { setAdding(false); void refresh(); setInvite({ name, mobile, url, text: t('staff.added', { name }) }); }} />}
       {removing && <RemovePerson person={removing} colleagues={all.filter(s => s.status === 'active' && s.id !== removing.id)} onClose={() => setRemoving(null)}
         onDone={() => { toast(t('staff.removed', { name: removing.name })); setRemoving(null); void refresh(); }} />}
+      {pinReset && <ResetPinDialog name={pinReset.name} busy={resetBusy} onClose={() => setPinReset(null)} onGo={() => {
+        setResetBusy(true);
+        api(`/pins/${pinReset.id}/reset`, { method: 'POST' }).then(() => { toast(t('profile.resetDone', { name: pinReset.name })); setPinReset(null); void refresh(); },
+          e => toast(e instanceof ApiError ? e.message : String(e), 'error')).finally(() => setResetBusy(false));
+      }} />}
       {pairing && <PairPhone person={pairing} onClose={() => { setPairing(null); void refresh(); }} />}
       {invite && <ShareInvite {...invite} hotel={me.property.name} onClose={() => setInvite(null)} />}
     </div>

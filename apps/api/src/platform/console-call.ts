@@ -7,7 +7,7 @@ import { consoleCan, type ConsoleAction, type ConsoleRole } from '@pahuna/domain
 import { sql } from 'drizzle-orm';
 import { fail } from '../common.js';
 
-const STATUS: Record<string, number> = { not_found: 404, slug_taken: 409, email_taken: 409, no_change: 409, role_not_allowed: 403, no_owner_yet: 409, not_yourself: 409 };
+const STATUS: Record<string, number> = { not_found: 404, slug_taken: 409, email_taken: 409, no_change: 409, role_not_allowed: 403, no_owner_yet: 409, not_yourself: 409, no_slot: 409, not_activated: 409, licence_old: 409 };
 
 export async function consoleCall<T = Record<string, unknown>>(db: Db, u: { role: ConsoleRole; tokenHash: Buffer }, action: ConsoleAction, args: Record<string, unknown> = {}): Promise<T> {
   if (!consoleCan(u.role, action)) return fail(403, 'role_not_allowed', 'Your console role can’t do this. Ask a Cynatech admin.');

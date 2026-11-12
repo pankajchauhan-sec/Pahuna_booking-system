@@ -3,7 +3,7 @@
  * block at the bottom (language, PIN switch, sign out). Designed for 1366×768 desk laptops; the menu folds away on phones.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { api, type Me } from '../api';
@@ -15,6 +15,8 @@ import { useToast } from '../ui/kit';
 import { PinSwitch } from './PinSwitch';
 import { Banners } from './Banners';
 import { useLive } from '../live';
+import { SetPinDialog } from '../pages/Profile';
+import { useWizard } from '../pages/wizard-query';
 
 const GROUPS = ['hotel', 'restaurant', 'money', 'settings'] as const;
 const COUNTER = ['owner', 'manager', 'frontdesk', 'captain'];
@@ -26,7 +28,17 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const qc = useQueryClient(), nav = useNavigate(), toast = useToast(), loc = useLocation();
   const items = navFor(me), here = areaOfPath(loc.pathname), live = useLive();
   const lang = i18n.language as 'en' | 'hi', local = me.property.mode === 'local' && !me.cloudCopy;
-  const title = here ? t(`nav.${here.area}`) : '';
+  const title = loc.pathname.startsWith('/profile') ? t('profile.title') : loc.pathname.startsWith('/setup') ? t('setup.title') : here ? t(`nav.${here.area}`) : '';
+  const wizard = useWizard(me), setupDue = !!wizard.data?.needed && !wizard.data.closed && !loc.pathname.startsWith('/setup');
+  // S10: the language this person chose follows them to any PC or phone.
+  useEffect(() => { if (me.profile?.lang && me.profile.lang !== i18n.language) setLang(me.profile.lang); }, [me.user.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chooseLang = (l: 'en' | 'hi') => { setLang(l); if (!me.support) void api('/profile/lang', { method: 'POST', body: { lang: l } }).catch(() => {}); };
+  // S10 (D-41): first sign-in on a shared counter without a PIN: ask for one (once per visit; "Later" is fine).
+  const [askPin, setAskPin] = useState(() => !!me.profile?.counter && !me.profile.hasPin && !me.support && !seen('pahuna-pin-later'));
+  // A new hotel: open the setup wizard the first time the owner or a manager lands here in this visit.
+  useEffect(() => {
+    if (setupDue && !askPin && !seen('pahuna-setup-later') && !seen('pahuna-setup-shown')) { remember('pahuna-setup-shown'); void nav('/setup'); }
+  }, [setupDue, askPin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const signOut = async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => {});
@@ -58,7 +70,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <span className={`ml-auto size-2 rounded-full ${live === 'live' ? 'bg-[#34D399]' : live === 'connecting' ? 'animate-pulse bg-[#F0A64A]' : 'bg-[#7E84AA]'}`} role="img" aria-label={t(`shell.live.${live}`)} />
           </div>
           <div className="mb-2.5 flex rounded-lg bg-white/5 p-1" role="group" aria-label="Language">
-            {(['en', 'hi'] as const).map(l => <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l}
+            {(['en', 'hi'] as const).map(l => <button key={l} type="button" onClick={() => chooseLang(l)} aria-pressed={lang === l}
               className={`min-h-8 flex-1 rounded-md text-sm font-semibold ${lang === l ? 'bg-white text-[#11142B]' : 'text-[#C9CCE6] hover:bg-white/10'}`}>{l === 'en' ? 'EN' : 'हिंदी'}</button>)}
           </div>
           <button type="button" disabled={!COUNTER.includes(me.user.role) || !!me.support} onClick={() => setSwitching(true)}
@@ -67,7 +79,9 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <span className="min-w-0"><b className="block truncate text-sm text-white">{me.user.name}</b>
               <small className="block truncate text-xs text-[#9DA2C4]">{COUNTER.includes(me.user.role) && !me.support ? t('shell.switchHint', { role: me.user.roleName[lang] }) : me.user.roleName[lang]}</small></span>
           </button>
-          <button type="button" onClick={() => void signOut()} className="mt-1 flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm hover:bg-white/5"><Icon name="logout" size={18} />{t('common.signOut')}</button>
+          <NavLink to="/profile" onClick={() => setOpen(false)} className={({ isActive }) => `mt-1 flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm hover:bg-white/5 ${isActive ? 'bg-white/10 text-white' : ''}`}>
+            <Icon name="user" size={18} />{t('profile.title')}</NavLink>
+          <button type="button" onClick={() => void signOut()} className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm hover:bg-white/5"><Icon name="logout" size={18} />{t('common.signOut')}</button>
         </div>
       </aside>
 
@@ -80,6 +94,12 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
         </header>
         <Banners me={me} />
+        {setupDue && (
+          <div className="flex flex-wrap items-center gap-2.5 border-b border-brand/20 bg-brand-soft px-4 py-2.5 text-sm text-ink" role="status">
+            <Icon name="wrench" size={18} className="text-brand" /><span className="flex-1">{t('setup.banner')}</span>
+            <NavLink to="/setup" className="font-semibold text-brand underline-offset-2 hover:underline">{t('setup.continue')}</NavLink>
+          </div>
+        )}
         {me.access.mode === 'read_only' && (
           <div className="flex items-center gap-2.5 border-b border-due/30 bg-due-soft px-4 py-2.5 text-sm text-ink" role="status">
             <Icon name="lock" size={18} className="text-due" />{t(`readOnly.${me.access.reason}`)}
@@ -88,9 +108,14 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">{children}</main>
       </div>
       {switching && <PinSwitch me={me} onClose={() => setSwitching(false)} />}
+      {askPin && <SetPinDialog hasPin={false} later onClose={() => { remember('pahuna-pin-later'); setAskPin(false); }}
+        onDone={() => { setAskPin(false); void qc.invalidateQueries({ queryKey: ['me'] }); }} />}
     </div>
   );
 }
+
+const seen = (k: string) => { try { return sessionStorage.getItem(k) === '1'; } catch { return false; } };
+const remember = (k: string) => { try { sessionStorage.setItem(k, '1'); } catch { /* private window */ } };
 
 function MenuLink({ item, onGo }: { item: NavItem; onGo: () => void }) {
   const { t } = useTranslation();
