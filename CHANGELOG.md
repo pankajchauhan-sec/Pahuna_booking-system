@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed (S13 Hindi)
+- 2026-11-13: **The Hindi screens are in Hindi now (D-94).** 245 labels that still showed English in Hindi were translated, in plain counter Hindi, reusing the app's existing words (बिल, किचन, कैप्टन, नकद, मंज़ूरी): restaurant setup (menu, tables, kitchen stations, printers, Hub, outlet), POS order and bill messages, cash shift, companies on credit, leak report, controls, night-audit trends and the day-end summary settings, Tally export, folio discounts and moves, checkout on a company's account, and credit notes. "Admin → Restaurant" in the POS empty state now reads एडमिन पैनल → रेस्टोरेंट.
+  - Kept in Latin script on purpose (36): GST, GSTIN, CGST/SGST/IGST, HSN / SAC, UQC, UPI, KOT, ADR, RevPAR, CSV, OTA, PC, UIDAI QR, Form C, Excel (CSV), the meal-plan codes EP/CP/MAP, the "—" placeholder and the placeholder-only "{{amount}} {{dir}}". Brand and product names (Tally Prime, Pahuna Hub, WhatsApp) and Tally's own menu path (Gateway of Tally → Import → Vouchers) stay in English inside Hindi sentences.
+  - The Hindi manual (`docs/manual/hi`) now quotes the Hindi labels (cash shift, companies, Tally, restaurant setup, printers, night audit), so the help pages match the screens.
+  - The "Open shift" button no longer wraps onto two lines on a phone.
+
 ### Added (S12 go-to-market)
 - 2026-11-12: **The product site says only what is built (D-40).** Every claim on pahuna.cynatech.in was checked against this changelog.
   - Removed: delivery orders, "advance receipts are made for you", "move online later with your data", "priced a little higher online", "internet needed only once", the "₹8k tablet".

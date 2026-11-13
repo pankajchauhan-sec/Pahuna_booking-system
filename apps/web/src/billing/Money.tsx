@@ -48,7 +48,7 @@ export function ShiftPanel({ me }: { me: Me }) {
           <p className="mb-4 text-sm text-muted">{t('shift.openSub')}</p>
           <div className="flex items-end gap-3">
             <Field label={t('shift.float')}>{id => <Input id={id} value={opening} onChange={e => setOpening(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" className="num w-36" />}</Field>
-            <Button kind="primary" busy={busy} disabled={me.access.mode === 'read_only'} onClick={() => void openShift()}>{t('shift.open')}</Button>
+            <Button kind="primary" className="shrink-0 whitespace-nowrap" busy={busy} disabled={me.access.mode === 'read_only'} onClick={() => void openShift()}>{t('shift.open')}</Button>
           </div>
         </> : <>
           <h2 className="mb-1 text-lg font-bold">{t('shift.closeTitle')}</h2>
