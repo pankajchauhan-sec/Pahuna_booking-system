@@ -32,7 +32,9 @@ import { checkUpdate, runInstaller } from './update.js';
 
 const [cmd, arg] = process.argv.slice(2);
 const home = defaultHome();
-const cloudUrl = process.env.PAHUNA_CLOUD_URL ?? 'https://api.cynatech.in';
+/** Baked in by scripts/package.mjs when PAHUNA_BUILD_CLOUD_URL is set (e.g. a preview build against a test cloud). */
+declare const __PAHUNA_CLOUD_URL__: string | undefined;
+const cloudUrl = process.env.PAHUNA_CLOUD_URL ?? (typeof __PAHUNA_CLOUD_URL__ === 'string' && __PAHUNA_CLOUD_URL__ ? __PAHUNA_CLOUD_URL__ : 'https://api.cynatech.in');
 /** The app's screens: beside pahuna.exe when packaged, otherwise the apps/web build in this repo. */
 async function webRoot(): Promise<string | undefined> {
   const dir = (await isPackaged()) ? join(dirname(process.execPath), 'web') : fileURLToPath(new URL('../../web/dist/', import.meta.url));

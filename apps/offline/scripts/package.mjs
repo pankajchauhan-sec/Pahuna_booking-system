@@ -14,6 +14,7 @@
  * Run on the Windows build PC after `pnpm build`:
  *   PAHUNA_LICENCE_PUBLIC_KEY_FILE=licence.pem.pub   public half of the cloud's licence key (the private half stays on the cloud)
  *   PAHUNA_RELEASE_KEY_FILE=release.pem              release signing key (only on the build PC)
+ *   PAHUNA_BUILD_CLOUD_URL=http://…              optional: the cloud this build talks to (default https://api.cynatech.in), for preview builds
  *   PAHUNA_SIGN_PFX=cynatech.pfx PAHUNA_SIGN_PASSWORD=…   optional until D-32: code-signs pahuna.exe and the installer
  *   node scripts/package.mjs
  */
@@ -74,6 +75,7 @@ const r = await build({
     'import.meta.url': '__pahunaMetaUrl',
     __PAHUNA_LICENCE_PUBLIC_KEY__: JSON.stringify(licencePub),
     __PAHUNA_RELEASE_PUBLIC_KEY__: JSON.stringify(releasePub),
+    __PAHUNA_CLOUD_URL__: JSON.stringify(process.env.PAHUNA_BUILD_CLOUD_URL ?? ''),
   },
   // Optional parts of NestJS, pg and argon2 that Pahuna doesn't use; they stay unresolved and are skipped at run time.
   external: ['@nestjs/microservices', '@nestjs/microservices/*', '@nestjs/websockets', '@nestjs/websockets/*', 'class-transformer',
