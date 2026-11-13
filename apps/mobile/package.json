@@ -7,5 +7,12 @@
     "android": "npx @capacitor/cli@7.4.3 add android",
     "ios": "npx @capacitor/cli@7.4.3 add ios",
     "sync": "npx @capacitor/cli@7.4.3 sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.4.3",
+    "@capacitor/core": "7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.4.3"
   }
 }

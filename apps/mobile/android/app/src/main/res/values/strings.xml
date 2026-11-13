@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pahuna</string>
+    <string name="title_activity_main">Pahuna</string>
+    <string name="package_name">in.cynatech.pahuna</string>
+    <string name="custom_url_scheme">in.cynatech.pahuna</string>
+</resources>
