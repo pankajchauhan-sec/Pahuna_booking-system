@@ -8,7 +8,7 @@ import type { Area } from '@pahuna/domain';
 /** Which guide explains each area of the menu. */
 export const HELP_PAGE: Record<Area, string> = {
   desk: 'front-desk', bookings: 'bookings', hk: 'housekeeping', staffapp: 'housekeeping', guests: 'registers', registers: 'registers',
-  pos: 'restaurant', kds: 'kitchen', billing: 'bills-gst', owner: 'night-audit', reports: 'figures', admin: 'setup',
+  pos: 'restaurant', kds: 'kitchen', billing: 'bills-gst', owner: 'night-audit', reports: 'figures', admin: 'setup', setup: 'setup',
 };
 
 /** Admin pages explained in another guide than setup. */
