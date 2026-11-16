@@ -4,7 +4,7 @@
 #   2. build the images, tagged with the commit
 #   3. back up, then run the migrate job (migrations must keep working with the version still running)
 #   4. restart api1, wait until healthy; then api2, wait until healthy. Caddy sends traffic to the healthy one.
-#   5. rebuild/reload Caddy (product site, Caddyfile)
+#   5. rebuild/reload Caddy (Caddyfile). The product website deploys on its own server: infra/site/deploy.sh
 #
 #   infra/scripts/deploy.sh                 pull and deploy
 #   infra/scripts/deploy.sh --no-pull       deploy what is checked out (e.g. after `git checkout <tag>`)

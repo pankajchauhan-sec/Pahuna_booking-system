@@ -1,29 +1,39 @@
 /**
- * Restaurant floor (design R1, Petpooja's table view): every table by area, coloured by state (free, running, bill
- * printed), with the amount, minutes since it opened and a dot when the kitchen has food ready. Tap a free table to
- * open it, a running one to continue. Takeaway and room service sit on the right. Live: changes on any phone appear here.
+ * Restaurant floor (design R1, Petpooja's table view). Today at a glance on top (sales, running orders, the kitchen,
+ * items out of stock), then Dine-in / Takeaway / Room service. Every table is coloured by state (free, running, bill
+ * printed) with the guests, minutes, captain and amount. Tap a free table and the order opens at once, with 2 guests
+ * (corrected on the order if needed); a running table continues. Live: changes on any phone appear here.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { api, type Me } from '../api';
-import { inr } from '../format';
-import { Icon } from '../ui/Icon';
-import { Button, Chip, errText, Modal, Note, Stepper } from '../ui/kit';
+import { fmtTime, inr } from '../format';
+import { Icon, type IconName } from '../ui/Icon';
+import { Button, Chip, errText, Modal, Note, Seg, useToast } from '../ui/kit';
+import { StockSheet } from './Kds';
 import { OrderScreen } from './OrderScreen';
 import type { FloorOrder, PosBill, PosSetup } from './types';
-import { fmtTime } from '../format';
 
 const mins = (iso: string) => Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
+const LATE_MIN = 20;
+type Tab = 'dine' | 'takeaway' | 'room';
+type Kot = { id: string; status: 'new' | 'preparing' | 'ready'; at: string };
 
 export function Pos({ me }: { me: Me }) {
   const { t } = useTranslation();
+  const toast = useToast(), nav = useNavigate();
   const setup = useQuery({ queryKey: ['pos-setup'], queryFn: () => api<PosSetup>('/pos/setup'), staleTime: 60_000 });
   const [outletId, setOutletId] = useState<string | null>(null);
   const outlet = outletId ?? setup.data?.outlets[0]?.id ?? null;
   const floor = useQuery({ queryKey: ['pos-floor', outlet], enabled: !!outlet, queryFn: () => api<{ orders: FloorOrder[] }>(`/pos/floor?outletId=${outlet}`), refetchInterval: 60_000 });
-  const [bills, setBills] = useState(false);
-  const [open, setOpen] = useState<string | null>(null), [starting, setStarting] = useState<{ kind: FloorOrder['kind']; tableId?: string } | null>(null);
+  const bills = useQuery({ queryKey: ['pos-bills', outlet], enabled: !!outlet, queryFn: () => api<{ bills: PosBill[] }>(`/pos/bills?outletId=${outlet}`) });
+  const kitchen = me.areas.includes('kds');
+  const kots = useQuery({ queryKey: ['kds', null], enabled: kitchen, queryFn: () => api<{ kots: Kot[] }>('/kds'), refetchInterval: 60_000 });
+  const [tab, setTab] = useState<Tab>('dine'), [area, setArea] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<null | 'bills' | 'stock' | 'room'>(null);
+  const [open, setOpen] = useState<string | null>(null), [opening, setOpening] = useState('');
   const readOnly = me.access.mode === 'read_only';
 
   if (setup.isPending) return <p className="text-muted">{t('common.loading')}</p>;
@@ -34,99 +44,148 @@ export function Pos({ me }: { me: Me }) {
   const byTable = new Map(orders.filter(o => o.tableId && o.kind === 'dine_in').map(o => [o.tableId!, o]));
   const tables = s.tables.filter(x => x.outletId === outlet);
   const areas = [...new Set(tables.map(x => x.area || t('pos.tables')))];
-  const others = orders.filter(o => o.kind !== 'dine_in' || o.status === 'billed' && !byTable.has(o.tableId ?? ''));
-  const running = orders.filter(o => o.kind === 'dine_in').length;
+  const shownArea = area && areas.includes(area) ? area : areas[0]!;
+  const dine = orders.filter(o => o.kind === 'dine_in'), take = orders.filter(o => o.kind === 'takeaway'), room = orders.filter(o => o.kind === 'room_service');
+  const others = tab === 'takeaway' ? take : room;
+
+  // Today at a glance
+  const settled = (bills.data?.bills ?? []).filter(b => b.status === 'settled');
+  const sales = settled.reduce((a, b) => a + b.totalPaise - b.refundedPaise, 0);
+  const running = orders.filter(o => o.status === 'open');
+  const cooking = (kots.data?.kots ?? []).filter(k => k.status !== 'ready');
+  const late = cooking.filter(k => mins(k.at) >= LATE_MIN).length;
+  const outOfStock = s.items.filter(i => !i.available && s.categories.some(c => c.id === i.categoryId && c.outletId === outlet)).length;
+
+  /** One tap: the order opens straight away (2 guests, or 1 at a one-seat table; corrected on the order). */
+  const start = async (kind: FloorOrder['kind'], extra: { tableId?: string; stayId?: string; covers?: number }) => {
+    if (readOnly || opening) return;
+    setOpening(extra.tableId ?? extra.stayId ?? kind);
+    try {
+      const r = await api<{ id: string }>('/pos/orders', { method: 'POST', body: { outletId: outlet, kind, tableId: extra.tableId ?? null, stayId: extra.stayId ?? null, covers: extra.covers ?? 2 } });
+      setSheet(null); setOpen(r.id);
+    } catch (e) { toast(errText(e), 'error'); void floor.refetch(); } finally { setOpening(''); }
+  };
 
   return (
     <div className="mx-auto max-w-7xl">
+      {s.outlets.length > 1 && <div className="mb-3 flex flex-wrap gap-2">{s.outlets.map(o => <Chip key={o.id} on={o.id === outlet} onClick={() => setOutletId(o.id)}>{o.nameEn}</Chip>)}</div>}
+
+      <div className="mb-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <Stat label={t('pos.kpi.sales')} value={inr(sales)} sub={t('pos.kpi.salesSub', { count: settled.length })} onClick={() => setSheet('bills')} />
+        <Stat label={t('pos.kpi.running')} value={String(running.length)} sub={t('pos.kpi.runningSub', { amount: inr(running.reduce((a, o) => a + o.amountPaise, 0)) })} />
+        {kitchen
+          ? <Stat label={t('pos.kpi.kots')} value={String(cooking.length)} sub={late ? t('pos.kpi.kotsLate', { count: late, mins: LATE_MIN }) : t('pos.kpi.kotsOnTime')} tone={late ? 'due' : undefined} onClick={() => nav('/kds')} />
+          : <Stat label={t('pos.kpi.billed')} value={String(orders.filter(o => o.status === 'billed').length)} sub={t('pos.kpi.billedSub')} />}
+        <Stat label={t('pos.kpi.out')} value={String(outOfStock)} sub={t('pos.kpi.outSub')} tone={outOfStock ? 'red' : undefined} onClick={kitchen ? () => setSheet('stock') : undefined} />
+      </div>
+
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {s.outlets.length > 1 && s.outlets.map(o => <Chip key={o.id} on={o.id === outlet} onClick={() => setOutletId(o.id)}>{o.nameEn}</Chip>)}
-        <p className="text-sm text-muted">{t('pos.summary', { running, free: tables.length - running })}</p>
+        <Seg<Tab> label={t('pos.kind')} value={tab} onChange={setTab} options={[
+          { v: 'dine', label: <><Icon name="utensils" size={15} className="max-sm:hidden" />{t('pos.tab.dine')}<Count n={dine.length} /></> },
+          { v: 'takeaway', label: <><Icon name="out" size={15} className="max-sm:hidden" />{t('pos.takeaway')}<Count n={take.length} /></> },
+          { v: 'room', label: <><Icon name="bed" size={15} className="max-sm:hidden" />{t('pos.roomService')}<Count n={room.length} /></> }]} />
         <span className="flex-1" />
-        <Legend />
-        <Button icon="receipt" onClick={() => setBills(true)}>{t('pos.bills.btn')}</Button>
-        {!readOnly && <>
-          <Button icon="plus" onClick={() => setStarting({ kind: 'takeaway' })}>{t('pos.takeaway')}</Button>
-          <Button icon="bed" onClick={() => setStarting({ kind: 'room_service' })} disabled={!s.inHouse.length}>{t('pos.roomService')}</Button>
-        </>}
-      </div>
-
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="flex flex-col gap-4">
-          {areas.map(area => (
-            <section key={area}>
-              <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-muted">{area}</h3>
-              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6">
-                {tables.filter(x => (x.area || t('pos.tables')) === area).map(x => {
-                  const o = byTable.get(x.id);
-                  const state = !o ? 'free' : o.status === 'billed' ? 'billed' : 'running';
-                  return (
-                    <button key={x.id} type="button" onClick={() => (o ? setOpen(o.id) : !readOnly && setStarting({ kind: 'dine_in', tableId: x.id }))}
-                      aria-label={`${t('pos.table', { name: x.name })}: ${t(`pos.state.${state}`)}`}
-                      className={`relative flex aspect-[4/3] flex-col items-center justify-center rounded-2xl border-2 p-2 text-center shadow-card transition hover:-translate-y-0.5
-                        ${state === 'free' ? 'border-line bg-surface' : state === 'running' ? 'border-brand bg-brand-soft' : 'border-due bg-due-soft'}`}>
-                      {!!o?.readyKots && <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-vac px-1.5 py-0.5 text-[10px] font-bold text-white"><Icon name="chef" size={11} />{t('pos.ready')}</span>}
-                      <span className="num text-2xl font-extrabold">{x.name}</span>
-                      {o ? <><span className="num text-sm font-semibold">{inr(o.amountPaise)}</span><span className="text-xs text-muted">{mins(o.openedAt)}′ · {o.covers}<Icon name="users" size={11} className="ml-0.5 inline" /></span></>
-                        : <span className="text-xs text-muted">{t('pos.seats', { count: x.seats })}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+        <div className="flex gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
+          {kitchen && <Button icon="alert" onClick={() => setSheet('stock')}>{t('pos.menuStock')}</Button>}
+          {kitchen && <Button className="max-sm:hidden" icon="chef" onClick={() => nav('/kds')}>{t('pos.kitchen')}</Button>}
+          <Button icon="receipt" onClick={() => setSheet('bills')}>{t('pos.bills.btn')}</Button>
         </div>
-
-        <aside className="flex flex-col gap-2">
-          <h3 className="text-sm font-bold uppercase tracking-wide text-muted">{t('pos.others')}</h3>
-          {others.length === 0 && <p className="rounded-xl border border-dashed border-line p-4 text-center text-sm text-muted">{t('pos.noOthers')}</p>}
-          {others.map(o => (
-            <button key={o.id} type="button" onClick={() => setOpen(o.id)} className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 text-left shadow-card hover:border-brand/50">
-              <Icon name={o.kind === 'room_service' ? 'bed' : o.kind === 'takeaway' ? 'out' : 'utensils'} size={18} className="text-muted" />
-              <span className="flex-1"><b className="block">{o.where}</b><small className="text-muted">#{o.ref} · {mins(o.openedAt)}′ · {o.captain}</small></span>
-              <span className="text-right"><b className="num block">{inr(o.amountPaise)}</b>{o.status === 'billed' && <small className="font-semibold text-due">{t('pos.state.billed')}</small>}</span>
-            </button>
-          ))}
-        </aside>
       </div>
 
-      {starting && <StartOrder setup={s} outletId={outlet!} kind={starting.kind} tableId={starting.tableId} onClose={() => setStarting(null)} onOpened={id => { setStarting(null); setOpen(id); }} />}
-      {bills && outlet && <BillsSheet outletId={outlet} onClose={() => setBills(false)} onOpen={id => { setBills(false); setOpen(id); }} />}
+      {tab === 'dine' ? <>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          {areas.length > 1 && <Seg label={t('pos.area')} value={shownArea} onChange={setArea} options={areas.map(a => ({ v: a, label: a }))} />}
+          <span className="flex-1" />
+          <Legend />
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+          {tables.filter(x => (x.area || t('pos.tables')) === shownArea).map(x => {
+            const o = byTable.get(x.id);
+            const state = !o ? 'free' : o.status === 'billed' ? 'billed' : 'running';
+            return (
+              <Card key={x.id} state={state} busy={opening === x.id} label={`${t('pos.table', { name: x.name })}: ${t(`pos.state.${state}`)}`} title={x.name}
+                pill={o && <StatePill o={o} />}
+                onClick={() => (o ? setOpen(o.id) : void start('dine_in', { tableId: x.id, covers: Math.min(2, x.seats || 2) }))}>
+                {o ? <>
+                  <Line icon="users">{t('pos.guests', { count: o.covers })}</Line>
+                  <Line icon="clock">{t('pos.minsBy', { mins: mins(o.openedAt), name: o.captain })}</Line>
+                  <b className="num mt-auto pt-1.5 text-lg">{inr(o.amountPaise)}</b>
+                </> : <>
+                  <Line icon="users">{t('pos.seats', { count: x.seats })}</Line>
+                  <span className="mt-auto pt-1.5 text-sm text-muted">{readOnly ? t('pos.state.free') : t('pos.tapToStart')}</span>
+                </>}
+              </Card>
+            );
+          })}
+        </div>
+      </> : (
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+          {!readOnly && (tab === 'takeaway'
+            ? <NewCard icon="plus" busy={opening === 'takeaway'} onClick={() => void start('takeaway', { covers: 1 })}>{t('pos.newTakeaway')}</NewCard>
+            : <NewCard icon="bed" disabled={!s.inHouse.length} onClick={() => setSheet('room')}>{s.inHouse.length ? t('pos.newRoom') : t('pos.noInHouse')}</NewCard>)}
+          {others.map(o => (
+            <Card key={o.id} state={o.status === 'billed' ? 'billed' : 'running'} label={o.where} title={o.where} pill={<StatePill o={o} />} onClick={() => setOpen(o.id)}>
+              <Line icon="receipt">#{o.ref}</Line>
+              <Line icon="clock">{t('pos.minsBy', { mins: mins(o.openedAt), name: o.captain })}</Line>
+              <b className="num mt-auto pt-1.5 text-lg">{inr(o.amountPaise)}</b>
+            </Card>))}
+          {readOnly && !others.length && <p className="col-span-full rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">{t('pos.noOthers')}</p>}
+        </div>
+      )}
+
+      {sheet === 'room' && (
+        <Modal title={t('pos.roomService')} sub={t('pos.pickRoom')} onClose={() => setSheet(null)} footer={<Button onClick={() => setSheet(null)}>{t('common.cancel')}</Button>}>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{s.inHouse.map(g => (
+            <button key={g.id} type="button" disabled={!!opening} onClick={() => void start('room_service', { stayId: g.id, covers: 1 })}
+              className="rounded-xl border-2 border-line p-2.5 text-left hover:border-brand disabled:opacity-60">
+              <b className="num block text-lg">{g.room}</b><small className="block truncate text-muted">{g.guest}</small></button>))}</div>
+        </Modal>
+      )}
+      {sheet === 'stock' && <StockSheet setup={s} onClose={() => setSheet(null)} />}
+      {sheet === 'bills' && outlet && <BillsSheet outletId={outlet} onClose={() => setSheet(null)} onOpen={id => { setSheet(null); setOpen(id); }} />}
       {open && <OrderScreen id={open} setup={s} me={me} onClose={() => { setOpen(null); void floor.refetch(); }} />}
     </div>
   );
 }
 
+function Stat({ label, value, sub, tone, onClick }: { label: string; value: string; sub: string; tone?: 'due' | 'red'; onClick?: () => void }) {
+  const body = <><span className="text-sm text-muted">{label}</span><b className="num text-2xl font-extrabold">{value}</b>
+    <span className={`text-xs ${tone === 'due' ? 'font-semibold text-due' : tone === 'red' ? 'font-semibold text-red' : 'text-muted'}`}>{sub}</span></>;
+  const cls = 'flex flex-col gap-0.5 rounded-2xl border border-line bg-surface p-3.5 text-left shadow-card';
+  return onClick ? <button type="button" onClick={onClick} className={`${cls} transition hover:border-brand/50`}>{body}</button> : <div className={cls}>{body}</div>;
+}
+const Count = ({ n }: { n: number }) => (n ? <span className="num rounded-full bg-brand-soft px-1.5 text-xs font-bold text-brand">{n}</span> : null);
+const Line = ({ icon, children }: { icon: IconName; children: ReactNode }) => <span className="flex items-center gap-1.5 text-sm text-muted"><Icon name={icon} size={14} />{children}</span>;
+const PILL = { brand: 'bg-surface text-brand ring-1 ring-brand/30', due: 'bg-surface text-due ring-1 ring-due/30', vac: 'bg-vac text-white' } as const;
+const Pill = ({ tone, icon, children }: { tone: keyof typeof PILL; icon?: IconName; children: ReactNode }) =>
+  <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${PILL[tone]}`}>{icon && <Icon name={icon} size={11} />}{children}</span>;
+function StatePill({ o }: { o: FloorOrder }) {
+  const { t } = useTranslation();
+  if (o.readyKots) return <Pill tone="vac" icon="chef">{t('pos.foodReady')}</Pill>;
+  return o.status === 'billed' ? <Pill tone="due">{t('pos.state.billed')}</Pill> : <Pill tone="brand">{t('pos.state.running')}</Pill>;
+}
+
+function Card({ state, title, pill, label, busy, onClick, children }: { state: 'free' | 'running' | 'billed'; title: string; pill?: ReactNode; label: string; busy?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} aria-busy={busy || undefined}
+      className={`flex min-h-[124px] flex-col gap-1 rounded-2xl border-2 p-3.5 text-left transition hover:-translate-y-0.5 ${busy ? 'opacity-60' : ''}
+        ${state === 'free' ? 'border-dashed border-line bg-surface hover:border-brand/60' : state === 'running' ? 'border-brand bg-brand-soft shadow-card' : 'border-due bg-due-soft shadow-card'}`}>
+      <span className="flex items-start justify-between gap-2"><span className="num min-w-0 truncate text-xl font-extrabold">{title}</span>{pill}</span>
+      {children}
+    </button>
+  );
+}
+function NewCard({ icon, disabled, busy, onClick, children }: { icon: IconName; disabled?: boolean; busy?: boolean; onClick: () => void; children: ReactNode }) {
+  return <button type="button" onClick={onClick} disabled={disabled || busy}
+    className="flex min-h-[124px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand/50 bg-surface p-3.5 text-center font-semibold text-brand transition hover:border-brand hover:bg-brand-soft disabled:border-line disabled:text-muted disabled:hover:bg-surface">
+    <Icon name={icon} size={22} />{children}</button>;
+}
+
 function Legend() {
   const { t } = useTranslation();
   return <div className="flex items-center gap-3 text-xs text-muted max-md:hidden">
-    {(['free', 'running', 'billed'] as const).map(s => <span key={s} className="flex items-center gap-1.5"><span className={`size-3 rounded border-2 ${s === 'free' ? 'border-line bg-surface' : s === 'running' ? 'border-brand bg-brand-soft' : 'border-due bg-due-soft'}`} />{t(`pos.state.${s}`)}</span>)}
+    {(['free', 'running', 'billed'] as const).map(s => <span key={s} className="flex items-center gap-1.5"><span className={`size-3 rounded border-2 ${s === 'free' ? 'border-dashed border-line bg-surface' : s === 'running' ? 'border-brand bg-brand-soft' : 'border-due bg-due-soft'}`} />{t(`pos.state.${s}`)}</span>)}
   </div>;
-}
-
-/** Covers for a table; the room for room service. One tap for takeaway. */
-function StartOrder({ setup, outletId, kind, tableId, onClose, onOpened }: { setup: PosSetup; outletId: string; kind: FloorOrder['kind']; tableId?: string; onClose: () => void; onOpened: (id: string) => void }) {
-  const { t } = useTranslation();
-  const [covers, setCovers] = useState(2), [stayId, setStayId] = useState(setup.inHouse[0]?.id ?? ''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  const table = setup.tables.find(x => x.id === tableId);
-  const go = async () => {
-    setBusy(true); setErr('');
-    try { const r = await api<{ id: string }>('/pos/orders', { method: 'POST', body: { outletId, kind, tableId: tableId ?? null, stayId: kind === 'room_service' ? stayId : null, covers } }); onOpened(r.id); }
-    catch (e) { setErr(errText(e)); } finally { setBusy(false); }
-  };
-  return (
-    <Modal title={kind === 'dine_in' ? t('pos.openTable', { name: table?.name }) : t(kind === 'takeaway' ? 'pos.takeaway' : 'pos.roomService')} onClose={onClose}
-      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" busy={busy} disabled={kind === 'room_service' && !stayId} onClick={() => void go()}>{t('pos.start')}</Button></>}>
-      {kind === 'room_service' ? (
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{setup.inHouse.map(s => (
-          <button key={s.id} type="button" onClick={() => setStayId(s.id)} className={`rounded-xl border-2 p-2.5 text-left ${stayId === s.id ? 'border-brand bg-brand-soft' : 'border-line'}`}>
-            <b className="num block text-lg">{s.room}</b><small className="block truncate text-muted">{s.guest}</small></button>))}</div>
-      ) : kind === 'dine_in' ? (
-        <div className="flex items-center gap-4"><span className="font-semibold">{t('pos.covers')}</span><Stepper label={t('pos.covers')} value={covers} min={1} max={30} onChange={setCovers} /></div>
-      ) : <p className="text-muted">{t('pos.takeawayHint')}</p>}
-      {err && <div className="mt-3"><Note tone="danger">{err}</Note></div>}
-    </Modal>
-  );
 }
 
 /** Today's bills (restaurant business day): reopen one to reprint, email or refund it after the table has gone. */

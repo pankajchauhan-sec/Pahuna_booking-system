@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
 import { audit, emit, nextCounter, nextDocSeq, withTenant, type Db, type Tx } from '@pahuna/db';
-import { AddLinesInput, AvailabilityInput, billEscPos, CancelSentInput, EscPos, financialYear, formatInvoiceNo, gstinStateCode, isValidGstin, kotEscPos, lineAmount, MergeInput, MoveTableInput, NewOrderInput, posDay, PosDiscountInput, PosRefundInput, PostToRoomInput, refundBill, restaurantBill, routeKots, rupeesInWords, ServiceChargeInput, serviceChargeLabel, SettleInput, SplitInput, STATE_NAMES, tableLabel, zDay, type InvoiceSnapshot, type KotSlip, type OrderKind, type QuickNote, type Recipient } from '@pahuna/domain';
+import { AddLinesInput, AvailabilityInput, billEscPos, CancelSentInput, CoversInput, EscPos, financialYear, formatInvoiceNo, gstinStateCode, isValidGstin, kotEscPos, lineAmount, MergeInput, MoveTableInput, NewOrderInput, posDay, PosDiscountInput, PosRefundInput, PostToRoomInput, refundBill, restaurantBill, routeKots, rupeesInWords, ServiceChargeInput, serviceChargeLabel, SettleInput, SplitInput, STATE_NAMES, tableLabel, zDay, type InvoiceSnapshot, type KotSlip, type OrderKind, type QuickNote, type Recipient } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { CONFIG, DB, fail, parse, RequiresArea, type Req } from '../common.js';
@@ -304,6 +304,20 @@ export class PosController {
       await emit(tx, 'pos.changed', { orderId: id });
       return { orderId: n.id, ...bill };
     }).then(r => { this.printing.kick(req.tenant!.id); return r; });
+  }
+
+  /** How many guests sit at the table (for per-cover sales). Tables open with 2; a captain corrects it any time before the bill. */
+  @Post('orders/:id/covers') @HttpCode(200)
+  covers(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const { covers } = parse(CoversInput, body);
+    return this.tx(req, async tx => {
+      const o = await orderById(tx, id, true);
+      if (!o) return fail(404, 'not_found', 'No such order.');
+      if (o.status !== 'open') return fail(409, 'already_billed', 'The bill is already made.');
+      await tx.execute(sql`update pos_order set covers = ${covers} where id = ${id}`);
+      await emit(tx, 'pos.changed', { orderId: id });
+      return { ok: true };
+    });
   }
 
   /** A discount on the food before the bill (0 removes it). Above the hotel's limit, a manager approves. */

@@ -1,0 +1,26 @@
+# The product website (pahuna.cynatech.in) on its own server, apart from the Pahuna software.
+# Any small Linux machine with Docker (1 CPU, 1 GB is plenty). Step by step: infra/site/README.md.
+#   docker compose --env-file infra/site/.env -f infra/site/docker-compose.yml up -d --build
+# Nothing here can reach a hotel's data: the only link to the Pahuna server is the enquiry form, forwarded over HTTPS.
+name: pahuna-site
+
+services:
+  site:
+    build: { context: ../.., dockerfile: infra/site/Dockerfile }
+    image: pahuna-site:${PAHUNA_TAG:-latest}
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in infra/site/.env}
+      SITE_HOST: ${SITE_HOST:-pahuna.cynatech.in}
+      PAHUNA_API_HOST: ${PAHUNA_API_HOST:-admin.cynatech.in}   # where enquiries go (the Pahuna server)
+    volumes: [sitedata:/data, siteconfig:/config]          # certificates survive a rebuild
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck: { test: ["CMD", "caddy", "version"], interval: 30s, timeout: 3s }
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+volumes:
+  sitedata:
+  siteconfig:

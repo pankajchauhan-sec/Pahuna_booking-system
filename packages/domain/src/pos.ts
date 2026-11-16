@@ -74,6 +74,8 @@ export const NewOrderInput = z.object({
 export const AddLinesInput = z.object({ lines: z.array(OrderLineInput).min(1, 'Add at least one item').max(60), sendKot: z.boolean().default(true) });
 /** A line already sent to the kitchen can only be cancelled with a reason (it shows on the leak report, S6). */
 export const CancelLineInput = z.object({ reason: z.string().trim().min(3, 'Say why').max(80) });
+/** The guests at the table, changed any time before the bill (a table opens with 2, so opening it is one tap). */
+export const CoversInput = z.object({ covers: z.number().int().min(1).max(60) });
 export const MoveTableInput = z.object({ tableId: z.string().uuid() });
 export const MergeInput = z.object({ fromOrderId: z.string().uuid() });
 export const SplitInput = z.object({ lineIds: z.array(z.string().uuid()).min(1, 'Pick the items to split off') });

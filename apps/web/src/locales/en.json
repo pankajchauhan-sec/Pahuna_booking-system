@@ -957,7 +957,6 @@
   },
   "pos": {
     "noOutlet": "No restaurant is set up yet. The owner adds it in Admin → Restaurant.",
-    "summary": "{{running}} running · {{free}} free",
     "takeaway": "Takeaway",
     "roomService": "Room service",
     "tables": "Tables",
@@ -967,15 +966,10 @@
       "running": "Running",
       "billed": "Bill printed"
     },
-    "ready": "ready",
     "seats_one": "{{count}} seat",
     "seats_other": "{{count}} seats",
-    "others": "Takeaway & room service",
     "noOthers": "None right now.",
-    "openTable": "Open table {{name}}",
-    "start": "Start order",
     "covers": "Guests at the table",
-    "takeawayHint": "A takeaway order starts now; add the items next.",
     "search": "Search the menu (press /)",
     "all": "All",
     "veg": "Veg",
@@ -1003,8 +997,6 @@
     "toRoom": "To room",
     "printBill": "Print bill",
     "settle": "Settle",
-    "coversBy_one": "{{count}} guest · {{name}}",
-    "coversBy_other": "{{count}} guests · {{name}}",
     "status": {
       "billed": "Bill printed",
       "settled": "Settled",
@@ -1075,7 +1067,39 @@
       "sub": "Reprint, email or refund a bill after the table has gone.",
       "none": "No bills yet today.",
       "refunded": "Refunded {{amount}}"
-    }
+    },
+    "kpi": {
+      "sales": "Today's restaurant sales",
+      "salesSub_one": "{{count}} bill settled",
+      "salesSub_other": "{{count}} bills settled",
+      "running": "Running orders",
+      "runningSub": "{{amount}} not yet billed",
+      "kots": "KOTs in kitchen",
+      "kotsLate_one": "{{count}} late ({{mins}} min+)",
+      "kotsLate_other": "{{count}} late ({{mins}} min+)",
+      "kotsOnTime": "None late",
+      "billed": "Bills printed",
+      "billedSub": "Waiting to be paid",
+      "out": "Out of stock",
+      "outSub": "Items hidden from captains"
+    },
+    "tab": {
+      "dine": "Dine-in"
+    },
+    "kind": "Order type",
+    "area": "Area",
+    "menuStock": "Menu availability",
+    "kitchen": "Kitchen display",
+    "tapToStart": "Tap to start",
+    "guests_one": "{{count}} guest",
+    "guests_other": "{{count}} guests",
+    "minsBy": "{{mins}} min · {{name}}",
+    "foodReady": "Food ready",
+    "newTakeaway": "New takeaway",
+    "newRoom": "New room service",
+    "noInHouse": "No guests in the hotel",
+    "pickRoom": "Tap the room; the order opens.",
+    "changeGuests": "Change the guests at the table"
   },
   "kds": {
     "allStations": "All stations",

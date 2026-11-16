@@ -669,3 +669,36 @@ html[lang="hi"] .au-name{font-family:"Tiro Devanagari Hindi","Fraunces",serif;li
 .qrscan-msg.bad{background:rgba(160,30,40,.85)}
 .qrscan-hint{margin:10px 0 0;display:flex;gap:6px;align-items:flex-start}
 .qrscan-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px}
+/* ---------- guests, registers, owner summary, reports ---------- */
+.gfind{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-bottom:14px;color:var(--muted)}
+.gfind:focus-within{border-color:var(--brand)} .gfind input{flex:1;border:0;outline:0;background:none;font:inherit;font-size:15px;color:var(--ink);min-width:0}
+.glist{list-style:none;margin:0;overflow:hidden} .glist li+li{border-top:1px solid var(--line)}
+.glist button{display:flex;align-items:center;gap:12px;width:100%;padding:10px 16px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.glist button:hover{background:var(--surface-2)} .glist .r{text-align:right;white-space:nowrap}
+.kv2{grid-template-columns:130px 1fr 130px 1fr}
+.idrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.staylist{list-style:none;margin:0} .staylist li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 12px;font-size:13.5px} .staylist li+li{border-top:1px solid var(--line)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow:auto hidden;scrollbar-width:none}
+.tabs button{border:0;background:none;min-height:44px;padding:0 16px;font:inherit;font-weight:600;font-size:15px;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
+.tabs button:hover{color:var(--ink)} .tabs button[aria-current="page"]{color:var(--ink);border-bottom-color:var(--brand)}
+.tabs .cnt{font-size:11px;font-weight:800;padding:1px 7px;border-radius:99px;background:var(--due);color:#fff}
+.regtbl{font-size:13px;min-width:1100px} .regtbl td{white-space:nowrap;vertical-align:top} .regtbl td.wide{white-space:normal;min-width:11rem}
+.fcrow{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;font:inherit;color:inherit;text-align:left;cursor:pointer;flex-wrap:wrap}
+.fcrow:hover{border-color:var(--brand)}
+.fclist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+.fclist li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
+.fclist small,.fclist b{display:block} .fclist .num.xs{width:20px} .fclist .copied{color:var(--vac)}
+.paper.a4l{width:1100px;padding:28px 32px} .paper.a4l td,.paper.a4l th{font-size:10px;padding:4px 5px;border-bottom:1px solid #ccd}
+.ownerv{max-width:1120px;margin:0 auto}
+.bgrid.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.n7{display:flex;align-items:flex-end;gap:8px;height:200px}
+.n7 div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px} .n7 i{display:block;width:100%;background:var(--series-1);border-radius:6px 6px 0 0}
+.ihl li{padding:9px 16px}
+.repgrid{display:grid;grid-template-columns:15rem minmax(0,1fr);gap:18px;align-items:start}
+.repnav{position:sticky;top:12px;padding:8px} .nav-h2{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:8px 10px 4px}
+.repnav button{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;padding:8px 10px;border-radius:8px;font:inherit;font-size:13.5px;color:var(--ink);text-align:left;cursor:pointer}
+.repnav button:hover{background:var(--surface-2)} .repnav button[aria-current="page"]{background:var(--brand-soft);font-weight:700} .repnav button.locked{color:var(--muted)}
+.repsel{display:none;margin-bottom:12px;font-weight:600}
+.reptable{margin-bottom:14px} .reptable .tbl{min-width:520px} .tbl tr.tot td{background:var(--surface-2)}
+@media (max-width:1024px){ .bgrid.even{grid-template-columns:1fr} .repgrid{grid-template-columns:1fr} .repnav{display:none} .repsel{display:block} }
+@media (max-width:640px){ .mf{flex-wrap:wrap} .kv2{grid-template-columns:110px 1fr} .fclist{grid-template-columns:1fr} .tabs button{padding:0 12px;font-size:14px} }

@@ -91,6 +91,12 @@ describe('a table orders', () => {
     expect(slips).toContain('>> one without sugar');
     expect(slips).toMatch(/KOT \d+ - Tandoor/);
   });
+  it('the guest count is corrected on the order (a table opens in one tap, with 2)', async () => {
+    expect((await call('pineridge', 'POST', `/pos/orders/${order}/covers`, captain, { covers: 4 })).status).toBe(200);
+    expect((await call('pineridge', 'GET', `/pos/orders/${order}`, captain)).body.covers).toBe(4);
+    expect((await call('pineridge', 'POST', `/pos/orders/${order}/covers`, captain, { covers: 0 })).status).toBe(422);
+    expect((await call('pineridge', 'POST', `/pos/orders/${order}/covers`, captain, { covers: 2 })).status).toBe(200); // back to 2: the merge below counts on it
+  });
   it('out of stock: greyed out for everyone, and refused', async () => {
     expect((await call('pineridge', 'POST', `/kds/items/${item('Kafuli')}/availability`, cook, { available: false })).status).toBe(200);
     expect((await call('pineridge', 'POST', `/pos/orders/${order}/lines`, captain, { lines: [{ itemId: item('Kafuli'), qty: 1 }] })).body.code).toBe('out_of_stock');

@@ -340,6 +340,8 @@
       const j = await r.json().catch(() => ({}));
       showErr(r.status === 429 ? T('We already have your enquiry. Cynatech will call you soon.', 'आपकी जानकारी हमें मिल चुकी है। Cynatech जल्द कॉल करेगा।')
         : r.status === 422 ? T('Some details look wrong. Please check the form.', 'कुछ जानकारी सही नहीं लगती। फ़ॉर्म जाँच लें।')
+        // The website runs apart from the Pahuna server (infra/site): if that is down, say so and give the phone.
+        : r.status >= 500 ? T('We couldn’t send it just now. Please try again in a few minutes, or call / WhatsApp +91 94111 34142.', 'अभी भेज नहीं पाए। कुछ मिनट बाद फिर कोशिश करें, या कॉल / WhatsApp करें: +91 94111 34142।')
         : j.message ?? T('Something went wrong. Please try again.', 'कुछ गड़बड़ हुई। फिर से कोशिश करें।'));
     } catch {
       showErr(T('No internet connection. Please try again.', 'इंटरनेट नहीं है। फिर से कोशिश करें।'));

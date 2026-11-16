@@ -291,9 +291,11 @@ On the hotel PC, `pahuna-local renew` renews by hand. Renewal also runs by itsel
 
 ## Product site and enquiries (pahuna.cynatech.in)
 
-- **What it is:** static files in `apps/site`. The Caddy image carries them, plus the demo (`design/prototypes/v2`, opened as `/demo/?tour`) and the brand files. Rebuild the `caddy` service to publish a change. DNS: an `A` record for `pahuna.cynatech.in`, or the wildcard covers it.
+- **What it is:** static files in `apps/site`, plus the demo (`design/prototypes/v2`, opened as `/demo/?tour`) and the brand files, on **their own server**, apart from the software (`infra/site`). Publish a change there with `infra/site/deploy.sh`. DNS: an `A` record for `pahuna.cynatech.in` pointing at the website server.
+- **If the website is down:** hotels are not affected (they run on the Pahuna server). On the website server: `docker compose -f infra/site/docker-compose.yml logs site`, then `infra/site/deploy.sh --no-pull`.
+- **If the Pahuna server is down:** the website and demo still open; the enquiry form says it couldn't send.
 - **Preview locally:** `node apps/site/serve.mjs` → http://localhost:8090. Start an API on :3000 (`pnpm dev:api`) to try the form.
-- **Not yet run:** the Caddyfile hasn't been checked with Caddy or Docker yet (neither is on the dev PC). Run `docker compose -f infra/docker-compose.yml --profile cloud config`, then `caddy validate`, on the server.
+- **Not yet run:** neither Caddyfile has been checked with Caddy or Docker yet (neither is on the dev PC). Run `docker compose ... config`, then `caddy validate`, on each server (`infra/Caddyfile` and `infra/site/Caddyfile`).
 - **New enquiries** (with `DATABASE_OWNER_URL` set):
 
 | Command | What it does |

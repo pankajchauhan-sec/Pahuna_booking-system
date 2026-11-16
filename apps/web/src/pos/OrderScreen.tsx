@@ -28,7 +28,7 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
   const live = useQuery({ queryKey: ['pos-setup'], queryFn: () => api<PosSetup>('/pos/setup'), initialData: setup, staleTime: 30_000 });
   const qc = useQueryClient(), toast = useToast(), approved = useApproved();
   const [cat, setCat] = useState<string | null>(null), [search, setSearch] = useState(''), [pending, setPending] = useState<Pending[]>([]), [tab, setTab] = useState<'menu' | 'order'>('menu');
-  const [busy, setBusy] = useState(''), [sheet, setSheet] = useState<null | 'settle' | 'room' | 'move' | 'merge' | 'bill' | 'discount' | 'refund'>(null), [splitting, setSplitting] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(''), [sheet, setSheet] = useState<null | 'settle' | 'room' | 'move' | 'merge' | 'bill' | 'discount' | 'refund' | 'covers'>(null), [splitting, setSplitting] = useState<string[] | null>(null);
   const [showDoc, setShowDoc] = useState<string | null>(null);
   const keyRef = useRef(1), searchRef = useRef<HTMLInputElement>(null);
   const o = q.data, readOnly = me.access.mode === 'read_only';
@@ -222,7 +222,9 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
       <header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5">
         <button type="button" onClick={onClose} className="grid size-10 place-items-center rounded-lg hover:bg-surface-2" aria-label={t('common.back')}><Icon name="x" /></button>
         <div className="flex-1"><h2 className="text-lg font-bold leading-tight">{o.where} <span className="text-sm font-medium text-muted">#{o.ref} · {o.outlet}</span></h2>
-          <p className="text-xs text-muted">{t('pos.coversBy', { count: o.covers, name: o.captain })}{o.status !== 'open' && <> · <b className={billed ? 'text-due' : 'text-vac'}>{t(`pos.status.${o.status}`)}</b></>}</p></div>
+          <p className="text-xs text-muted">{o.kind === 'dine_in' && open && !readOnly
+            ? <button type="button" onClick={() => setSheet('covers')} className="rounded font-semibold text-brand underline decoration-dotted underline-offset-2" title={t('pos.changeGuests')}>{t('pos.guests', { count: o.covers })}</button>
+            : t('pos.guests', { count: o.covers })} · {o.captain}{o.status !== 'open' && <> · <b className={billed ? 'text-due' : 'text-vac'}>{t(`pos.status.${o.status}`)}</b></>}</p></div>
         {open && !readOnly && <div className="flex gap-1.5 max-sm:hidden">
           {o.kind === 'dine_in' && <Button className="!min-h-9" icon="swap" onClick={() => setSheet('move')}>{t('pos.move')}</Button>}
           {o.kind === 'dine_in' && <Button className="!min-h-9" icon="plus" onClick={() => setSheet('merge')}>{t('pos.merge')}</Button>}
@@ -258,6 +260,8 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
         if (r) { toast(t('pos.refund.toast', { amount: inr(r.amountPaise as number), number: r.number as string })); setSheet(null); setShowDoc(r.documentId as string); }
       }} />}
       {showDoc && <InvoiceView id={showDoc} orderId={o.id} initialFormat="r80" onClose={() => setShowDoc(null)} />}
+      {sheet === 'covers' && <CoversSheet current={o.covers} busy={busy === 'covers'} onClose={() => setSheet(null)}
+        onSave={async covers => { if (await act('covers', `/pos/orders/${id}/covers`, { covers })) setSheet(null); }} />}
       {sheet === 'move' && <MoveSheet setup={setup} order={o} onClose={() => setSheet(null)} onDone={() => { setSheet(null); refresh(); }} />}
       {sheet === 'merge' && <MergeSheet order={o} onClose={() => setSheet(null)} onDone={() => { setSheet(null); refresh(); }} />}
     </div>
@@ -301,6 +305,18 @@ function RefundSheet({ order, busy, onClose, onRefund }: { order: Order; busy: b
         <FormField form={f} name="reason" label={t('folio.reason')} check={reasonOk}>{p => <TextInput {...p} value={reason} onValue={setReason} max={200} autoComplete="off" placeholder={t('pos.refund.why')} />}</FormField>
         {picked.length > 0 && <Note>{t('pos.refund.value', { amount: inr(value) })}</Note>}
       </div>
+    </Modal>
+  );
+}
+
+/** How many guests at the table: the table opened with 2, the captain corrects it here (per-cover sales). */
+function CoversSheet({ current, busy, onClose, onSave }: { current: number; busy: boolean; onClose: () => void; onSave: (covers: number) => void }) {
+  const { t } = useTranslation();
+  const [n, setN] = useState(current);
+  return (
+    <Modal title={t('pos.changeGuests')} onClose={onClose}
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" busy={busy} disabled={n === current} onClick={() => onSave(n)}>{t('common.save')}</Button></>}>
+      <div className="flex items-center gap-4"><span className="font-semibold">{t('pos.covers')}</span><Stepper label={t('pos.covers')} value={n} min={1} max={60} onChange={setN} /></div>
     </Modal>
   );
 }

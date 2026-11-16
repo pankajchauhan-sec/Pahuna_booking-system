@@ -25,10 +25,11 @@ What runs on the server:
 | `db` | PostgreSQL 16. Data in the `pahuna_pgdata` volume. Not reachable from outside, nor from Caddy. |
 | `migrate` | A one-shot job: applies new migrations and sets the app role's password. |
 | `api1`, `api2` | Two identical copies of the API + the web app (screens, the staff help pages). Caddy spreads traffic over both, so a deploy restarts them one at a time with no downtime (D-34). |
-| `caddy` | HTTPS for `pahuna.cynatech.in` (product site), `admin.cynatech.in` (Cynatech console), `demo.cynatech.in` (demo hotel) and `*.cynatech.in` (every hotel). |
+| `caddy` | HTTPS for `admin.cynatech.in` (Cynatech console), `demo.cynatech.in` (demo hotel) and `*.cynatech.in` (every hotel). |
+| Website (separate server) | `pahuna.cynatech.in`, the product site and its clickable demo, runs on its own machine: `infra/site` (its README has the steps). This server only receives its enquiry form, through `admin.cynatech.in`. |
 | Demo stack (optional) | `infra/demo`: its own database and API for the public demo hotel, wiped every night. See "The demo hotel" below. |
 
-Files: `infra/docker-compose.yml`, `infra/Dockerfile`, `infra/Caddyfile`, `infra/Caddy.Dockerfile`, `infra/docker-entrypoint.sh`, `infra/scripts/{deploy,backup,restore}.sh`, `infra/demo/*`, and `.env.example` (the settings template).
+Files: `infra/docker-compose.yml`, `infra/Dockerfile`, `infra/Caddyfile`, `infra/Caddy.Dockerfile`, `infra/docker-entrypoint.sh`, `infra/scripts/{deploy,backup,restore}.sh`, `infra/demo/*`, and `.env.example` (the settings template). The website's own files: `infra/site/*`.
 
 ---
 
@@ -83,7 +84,7 @@ Every hotel address is `<hotel>.cynatech.in`, so the server needs a **wildcard**
 **Option B: Cloudflare Tunnel** (no static IP, or the ISP uses CGNAT, which most Indian broadband and all 4G does)
 - No inbound ports at all: a `cloudflared` container dials out to Cloudflare and Cloudflare sends the traffic down that connection.
 - The `cynatech.in` zone must be on Cloudflare (nameservers moved to Cloudflare). Wildcard hostnames on a tunnel need that. Cloudflare's free Universal SSL certificate covers `cynatech.in` and `*.cynatech.in` (one level only, which is all Pahuna uses), so visitors see Cloudflare's certificate.
-- Setup: Cloudflare dashboard → Zero Trust → Networks → Tunnels → Create (cloudflared). Copy the token into `.env` as `TUNNEL_TOKEN` and set `PAHUNA_TUNNEL=1`. Under **Public hostnames** add `pahuna.cynatech.in`, `admin.cynatech.in`, `demo.cynatech.in` and `*.cynatech.in`, each with service **`https://caddy:443`**, and in its TLS settings turn on **Match SNI to Host** (so Caddy picks the right certificate). Leave **HTTP Host Header** empty: the API must see the real host (`pineridge.cynatech.in`) to know which hotel it is; it never trusts anything else.
+- Setup: Cloudflare dashboard → Zero Trust → Networks → Tunnels → Create (cloudflared). Copy the token into `.env` as `TUNNEL_TOKEN` and set `PAHUNA_TUNNEL=1`. Under **Public hostnames** add `admin.cynatech.in`, `demo.cynatech.in` and `*.cynatech.in`, each with service **`https://caddy:443`**, and in its TLS settings turn on **Match SNI to Host** (so Caddy picks the right certificate). Leave **HTTP Host Header** empty: the API must see the real host (`pineridge.cynatech.in`) to know which hotel it is; it never trusts anything else.
 - Caddy keeps its own DNS-01 certificates behind the tunnel (DNS-01 needs no inbound port), so nothing in the Caddyfile changes and you can switch between option A and B at any time. (The alternative, Caddy on plain HTTP behind the tunnel, means a different Caddyfile and trusting the tunnel for encryption; not used.)
 - Start with `--profile tunnel` (the scripts add it when `PAHUNA_TUNNEL=1`). The router needs no port forwarding; close 80/443 if they were open.
 - Real visitor IPs: behind the tunnel Caddy sees cloudflared's address. Sign-in rate limits then count all visitors together; if that becomes a problem, set Caddy's `trusted_proxies` to the Docker network and pass `CF-Connecting-IP` (a small Caddyfile change, when needed).
@@ -143,7 +144,7 @@ cd /opt/pahuna/app && git checkout release-1                          # or the r
 
 | Record | Points to |
 |---|---|
-| `A pahuna.cynatech.in` | the office's public IP |
+| `A pahuna.cynatech.in` | the **website server's** IP (`infra/site`), not this one |
 | `A admin.cynatech.in` | the office's public IP |
 | `A demo.cynatech.in` | the office's public IP |
 | `A *.cynatech.in` | the office's public IP (every hotel: `pineridge.cynatech.in`, ...) |
@@ -187,7 +188,6 @@ Fill in at least: `POSTGRES_PASSWORD`, `PAHUNA_APP_PASSWORD` (two different long
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml --profile cloud up -d --build   # add --profile tunnel with the Cloudflare Tunnel
 docker compose --env-file .env -f infra/docker-compose.yml --profile cloud ps        # db, api1, api2, caddy: healthy
-curl -fsS https://pahuna.cynatech.in/ >/dev/null && echo site ok
 curl -fsS https://admin.cynatech.in/api/health                                       # {"ok":true,...}
 ```
 
@@ -290,7 +290,7 @@ Do steps 1 to 10 once on a throwaway VM on the same Proxmox host (clone of the t
 - [ ] Enquiry purge cron installed (DPDP: 12 months).
 - [ ] First console admin made; their authenticator works; a second admin exists (no single point of failure).
 - [ ] `https://admin.cynatech.in` signs in; `https://<test-hotel>.cynatech.in` signs in; `/help/` opens in the app.
-- [ ] `https://pahuna.cynatech.in` shows the site; the enquiry form saves (Pahuna Admin → Enquiries); `/terms` and `/privacy` open.
+- [ ] Website server (`infra/site/README.md`): `https://pahuna.cynatech.in` shows the site; the enquiry form saves (Pahuna Admin → Enquiries); `/terms` and `/privacy` open. `SITE_SERVER_IP` is set in this server's `.env`.
 - [ ] Unattended security updates on (VM and Proxmox host); SSH keys only and not forwarded on the router; `ufw status` shows 22, 80, 443 only; the Proxmox web UI and iLO reachable from the LAN only.
 - [ ] Someone gets the backup log and cron mail (or a simple uptime monitor on `https://admin.cynatech.in/api/health`).
 - [ ] Legal drafts reviewed by the lawyer before the Terms and Privacy pages go public.

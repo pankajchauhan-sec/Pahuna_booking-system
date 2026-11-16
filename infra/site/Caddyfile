@@ -1,0 +1,43 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# The product website on its own server: pahuna.cynatech.in (details, the clickable demo at /demo/?tour, terms,
+# privacy and the purchase enquiry form). Plain files only: no database, no hotel data, no secrets on this machine.
+# A normal certificate (HTTP-01: ports 80 and 443 open to the internet); no DNS token needed here.
+# The software (every hotel, the console, the live demo hotel) runs on the Pahuna server: infra/docker-compose.yml.
+{$SITE_HOST:pahuna.cynatech.in} {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+	encode zstd gzip
+
+	# The enquiry form is the only thing that talks to the Pahuna server. It posts here (same origin, so no CORS),
+	# and this forwards it over HTTPS. If the Pahuna server is down, the site stays up and the form says so.
+	handle /api/enquiry {
+		reverse_proxy https://{$PAHUNA_API_HOST:admin.cynatech.in} {
+			header_up Host {upstream_hostport}
+			lb_try_duration 5s
+		}
+	}
+	handle /api/* {
+		respond 404
+	}
+	handle_path /demo/* {
+		root * /srv/demo
+		file_server
+	}
+	handle_path /brand/* {
+		root * /srv/brand
+		file_server
+	}
+	handle {
+		root * /srv/site
+		try_files {path} {path}.html
+		file_server
+	}
+}

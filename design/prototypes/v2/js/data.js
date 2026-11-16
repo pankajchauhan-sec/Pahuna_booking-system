@@ -83,6 +83,7 @@ function seedAll(){
     {id:'A1', prop:'P2', kind:'clock_wrong', when:'Yesterday 08:30', device:'RECEPTION-PC', pcTime:'1 Jan 2030, 08:30', status:'open'}];
   DATA.props[2].g += gstCheckChar(DATA.props[2].g);
   DATA.bookings = buildBookings();
+  markForeign(); // before the bills, so invoices carry the same names
   // Out-of-order room: one with nothing booked today or tomorrow, so the demo never contradicts itself.
   const oooRoom = ROOMS.slice().reverse().find(r => !DATA.bookings.some(b => b.room === r.no && b.co >= 0 && b.ci <= 1)) || ROOMS[ROOMS.length - 1];
   DATA.ooo = {[oooRoom.no]:'Geyser leaking. Plumber coming at 2 pm.'};
@@ -192,7 +193,52 @@ function folioOf(b){
   const total = Math.round(base + tax + ex + exTax);
   return {n, base, g, tax, extras, total, paid:b.paid, bal: total - b.paid};
 }
-seedAll();
+
+/* ---------- guests, IDs and registers (Guests, Registers, Owner, Reports pages) ---------- */
+const hashOf = s => [...String(s)].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7);
+const FEMALE = new Set(['Anjali','Priya','Neha','Sunita','Meera','Deepika','Kavya','Pooja','Ritu','Shreya','Nisha','Isha','Emma','Pema']);
+const FATHERS = ['Ramesh','Suresh','Mahesh','Rajendra','Dinesh','Harish','Mohan','Prakash','Jagdish','Naresh','Vinod','Ashok'];
+const STREETS = ['Rajpur Road','Sector 21','Civil Lines','Model Town','MG Road','Shastri Nagar','Indira Colony','Saket','Vasant Vihar','Gandhi Nagar'];
+const PURPOSES = {tourism:['Tourism','पर्यटन'], pilgrimage:['Pilgrimage','तीर्थ यात्रा'], business:['Business','व्यापार'], family:['Family / wedding','परिवार / शादी']};
+// Three foreign guests (Form C): two in the hotel now, one who has left. Their bookings get foreign names.
+const FOREIGN = [
+  {name:'Emma Clarke', nat:'GBR', country:'United Kingdom', countryHi:'यूनाइटेड किंगडम', passport:'543218876', visa:'IN7731905', visaType:'e-Tourist', from:'London, United Kingdom', next:'Rishikesh', abroad:'14 Elm Grove, Bristol BS8 1AB, United Kingdom', port:'Delhi (IGI Airport)', born:'14/03/1990', g:'Female'},
+  {name:'Lukas Weber', nat:'DEU', country:'Germany', countryHi:'जर्मनी', passport:'C4F7K2R91', visa:'IN6620417', visaType:'Tourist', from:'Munich, Germany', next:'Nainital', abroad:'Lindwurmstraße 88, 80337 München, Germany', port:'Delhi (IGI Airport)', born:'02/11/1986', g:'Male'},
+  {name:'Pema Lhamo', nat:'BTN', country:'Bhutan', countryHi:'भूटान', passport:'BP0417733', visa:'', visaType:'', from:'Thimphu, Bhutan', next:'Delhi', abroad:'Changangkha, Thimphu, Bhutan', port:'Jaigaon (land)', born:'21/06/1994', g:'Female'}
+];
+function markForeign(){
+  const used = new Set();
+  const pick = f => { const b = DATA.bookings.find(f) || null; if (b) used.add(b.id); return b; };
+  const emma = pick(b => b.status === 'inhouse' && b.ci === -1 && b.co > 0);
+  const lukas = pick(b => b.status === 'inhouse' && b.ci <= -2 && b.co > 0 && !used.has(b.id));
+  const pema = pick(b => b.status === 'out' && b.co < 0 && b.co > -12 && !used.has(b.id));
+  [[emma, 0, 'pending'], [lukas, 1, 'pending'], [pema, 2, 'submitted']].forEach(([b, i, st]) => { if (!b) return; const f = FOREIGN[i]; b.name = f.name; b.foreign = {...f, status:st, ref: st === 'submitted' ? 'FRRO/UK/2026/118842' : '', by: st === 'submitted' ? 'Ramesh Thapa' : ''}; b.city = f.from.split(',')[0]; b.src = 'Website'; });
+}
+function seedGuests(){
+  const G = {};
+  const timeOf = (seed, lo, hi) => { const h = hashOf(seed), hr = lo + h % (hi - lo); return `${String(hr).padStart(2, '0')}:${String((h >>> 5) % 60).padStart(2, '0')}`; };
+  DATA.bookings.filter(b => b.ci <= 0 && ['inhouse', 'out'].includes(b.status)).forEach(b => { // people who have stayed
+    const k = b.name, h = hashOf(k), [first, last] = k.split(' ');
+    const g = G[k] ??= {id:'G' + (Object.keys(G).length + 1), name:k, phone:b.phone, city:b.city, nat:b.foreign?.nat || 'IND', foreign:b.foreign || null,
+      gender: FEMALE.has(first) ? 'F' : 'M', birthYear: b.foreign ? +b.foreign.born.slice(-4) : 1962 + h % 40,
+      careOf: b.foreign ? '' : `${FEMALE.has(first) ? (h % 3 === 0 ? 'W/O' : 'D/O') : 'S/O'}: ${FATHERS[h % FATHERS.length]} ${last}`,
+      address: b.foreign ? b.foreign.abroad : `${1 + h % 240}, ${STREETS[(h >>> 3) % STREETS.length]}, ${b.city}`,
+      idType: b.foreign ? 'passport' : (h % 9 === 0 ? 'driving_licence' : 'aadhaar'),
+      masked: b.foreign ? 'X'.repeat(b.foreign.passport.length - 4) + b.foreign.passport.slice(-4) : h % 9 === 0 ? `XXXXXXXXXXX${String(1000 + h % 9000)}` : `XXXX XXXX ${String(1000 + (h >>> 4) % 9000)}`,
+      verifier: b.foreign ? 'mrz' : h % 9 === 0 ? '' : h % 3 ? 'qr' : 'typed', marketing: h % 4 === 0, stays:[]};
+    const purpose = b.src === 'Corporate' ? 'business' : ['tourism','tourism','pilgrimage','family'][h % 4];
+    g.stays.push({b, ref:b.ref, room:b.room, ci:b.ci, co:b.co, status:b.status, purpose, inTime: timeOf(b.id, 11, 21), outTime: b.status === 'out' ? (b.leftAt || timeOf(b.id + 'o', 8, 12)) : null,
+      comingFrom: b.foreign ? b.foreign.from.split(',')[0] : b.city, goingTo: b.foreign ? b.foreign.next : b.city});
+    if (b.pax > 1 && !b.foreign) { // the guest's spouse is on the register too
+      const sp = (FEMALE.has(first) ? ['Rahul','Amit','Sanjay','Varun','Manish'] : ['Priya','Neha','Meera','Pooja','Ritu'])[h % 5] + ' ' + last;
+      b.with = b.with || {name:sp, gender: FEMALE.has(first) ? 'M' : 'F', birthYear: g.birthYear + (h % 5) - 2, masked:`XXXX XXXX ${String(1000 + (h >>> 7) % 9000)}`};
+    }
+  });
+  Object.values(G).forEach(g => { g.stays.sort((a, b) => b.ci - a.ci); g.inHouse = g.stays.some(s => s.status === 'inhouse'); g.last = g.stays[0].ci; });
+  DATA.guests = Object.values(G).sort((a, b) => b.last - a.last || a.name.localeCompare(b.name));
+}
+seedAll(); // after the guest helpers above: seedAll uses markForeign
+seedGuests();
 
 /* Access: each client has its own web address (<slug>.cynatech.in); local installs are activated with a key from Cynatech. */
 const DEMO_PW = 'Pahuna@2026';

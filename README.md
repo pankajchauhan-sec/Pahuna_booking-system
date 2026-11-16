@@ -32,7 +32,8 @@ apps/api          SHARED SERVER (cloud + offline). NestJS on Fastify: property f
 apps/offline      OFFLINE EDITION ONLY: activation, signed licence, local PostgreSQL + the same API, backups, pahuna.exe
 apps/web          THE APP (cloud + offline): sign-in, shell, room rack, bookings calendar, walk-in and booked check-in, housekeeping board and phone, folio, checkout → GST invoice, billing, Rooms & rates, Staff & access
 apps/site         pahuna.cynatech.in: product site, public demo (/demo/?tour), purchase enquiry form
-infra/            CLOUD ONLY: Dockerfile, docker-compose, Caddy (wildcard HTTPS + the product site)
+infra/            CLOUD ONLY: Dockerfile, docker-compose, Caddy (wildcard HTTPS for the hotels and console)
+infra/site/       the product website's own server (pahuna.cynatech.in + clickable demo), apart from the software
 ```
 
 **Online vs offline:** both are the same product from the same code. The cloud runs `apps/api` for many hotels, one per web address. The offline edition (`apps/offline`) runs the same `apps/api` on one hotel's PC for that hotel only, after a one-time activation. See [apps/offline/README.md](apps/offline/README.md) for the full picture.

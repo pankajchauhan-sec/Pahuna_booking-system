@@ -76,7 +76,7 @@ export function Kds({ me }: { me: Me }) {
   );
 }
 
-function StockSheet({ setup, onClose }: { setup: PosSetup; onClose: () => void }) {
+export function StockSheet({ setup, onClose }: { setup: PosSetup; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const [q, setQ] = useState(''), [busy, setBusy] = useState('');
   const live = useQuery({ queryKey: ['pos-setup'], queryFn: () => api<PosSetup>('/pos/setup'), initialData: setup });

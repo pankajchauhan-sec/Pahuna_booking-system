@@ -4,6 +4,21 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed (owner's third review)
+- 2026-11-16: **Restaurant floor, like the demo, and one tap to open a table.** Tapping a free table opens its order straight away, with no "how many guests" step. It starts at 2 guests (1 at a one-seat table), and the captain corrects it any time before the bill by tapping "2 guests" on the order (new `POST /pos/orders/:id/covers`), so per-cover sales in the reports stay right. Takeaway also opens in one tap; room service asks only for the room. The floor now shows:
+  - today at a glance: restaurant sales and bills settled, running orders and what is not yet billed, KOTs in the kitchen and how many are late (20 min+), and items out of stock;
+  - Dine-in / Takeaway / Room service tabs with counts, and area tabs when the restaurant has more than one area;
+  - Menu availability, Kitchen display and Today's bills buttons;
+  - bigger table cards with the status, guests, minutes and captain, the amount, and "Food ready" when the kitchen has finished; free tables say "Tap to start".
+  English and Hindi. The phone layout is checked.
+- 2026-11-16: **The demo (/demo/) shows the pages it was missing**, with the software's wording and columns and made-up data only:
+  - **Guests:** search and profile with stays, masked IDs and the offers consent switch.
+  - **Registers:** police register, guest register and Form C (25 FRRO fields with copy buttons, mark as submitted) for three made-up foreign guests.
+  - **Owner summary:** today, the next 7 nights, invoices and 30-day trends.
+  - **Reports:** the 15 reports in 5 sections; 12 have sample tables, the other 3 say the demo has no sample data.
+  Front desk sees Guests and Registers; the manager sees all four.
+- 2026-11-16: **The product website has its own server** (`infra/site`: Caddy image, Compose file, `deploy.sh`, README), apart from the Pahuna software, so either can be rebuilt, moved or go down without the other. The site holds only plain files (site, clickable demo, brand) and no data or secrets, and gets its own normal certificate (no DNS token). Its enquiry form is forwarded over HTTPS to `admin.cynatech.in/api/enquiry`. The Pahuna server trusts the visitor address only from `SITE_SERVER_IP`, so the enquiry limit still counts each visitor. The software's Caddy and image no longer carry the site. If the Pahuna server is down, the form says so and gives the phone number. Docs: `infra/site/README.md`, `docs/deploy.md`, `docs/runbook.md`. Not yet tried with Docker or `caddy validate` (neither is on the dev PC).
+
 ### Fixed (owner's demo review)
 - 2026-11-16: **Aadhaar QR by camera on every device.** "Scan with camera" was hidden on Windows PCs because their browsers have no built-in QR detector. The app now carries its own QR reader (ZXing in WebAssembly, `zxing-wasm` 3.1.6, loaded only when the camera opens, works with no internet), so the button shows wherever there is a camera and the page is https or localhost (cloud and the offline PC). Tested end to end with a camera feed of a sample Secure QR: read, decoded and "signed by UIDAI". The app's CSP allows WebAssembly (`'wasm-unsafe-eval'`) and `.wasm` is served as `application/wasm`.
 - 2026-11-16: **The public demo (/demo/) behaves like the product:**

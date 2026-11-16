@@ -957,7 +957,6 @@
   },
   "pos": {
     "noOutlet": "अभी कोई रेस्टोरेंट सेट नहीं है। मालिक एडमिन पैनल → रेस्टोरेंट में जोड़ते हैं।",
-    "summary": "{{running}} चालू · {{free}} खाली",
     "takeaway": "टेकअवे",
     "roomService": "रूम सर्विस",
     "tables": "टेबल",
@@ -967,15 +966,10 @@
       "running": "चालू",
       "billed": "बिल छपा"
     },
-    "ready": "तैयार",
     "seats_one": "{{count}} सीट",
     "seats_other": "{{count}} सीट",
-    "others": "टेकअवे और रूम सर्विस",
     "noOthers": "अभी कोई नहीं।",
-    "openTable": "टेबल {{name}} खोलें",
-    "start": "ऑर्डर शुरू करें",
     "covers": "टेबल पर मेहमान",
-    "takeawayHint": "टेकअवे ऑर्डर अभी शुरू होगा; फिर आइटम जोड़ें।",
     "search": "मेनू में खोजें (/ दबाएँ)",
     "all": "सब",
     "veg": "शाकाहारी",
@@ -1003,8 +997,6 @@
     "toRoom": "कमरे में",
     "printBill": "बिल छापें",
     "settle": "भुगतान",
-    "coversBy_one": "{{count}} मेहमान · {{name}}",
-    "coversBy_other": "{{count}} मेहमान · {{name}}",
     "status": {
       "billed": "बिल छपा",
       "settled": "भुगतान हो गया",
@@ -1075,7 +1067,39 @@
       "sub": "टेबल खाली होने के बाद भी बिल दोबारा छापें, ईमेल करें या रिफ़ंड करें।",
       "none": "आज अभी कोई बिल नहीं।",
       "refunded": "{{amount}} लौटाए"
-    }
+    },
+    "kpi": {
+      "sales": "आज की रेस्टोरेंट बिक्री",
+      "salesSub_one": "{{count}} बिल चुकाया गया",
+      "salesSub_other": "{{count}} बिल चुकाए गए",
+      "running": "चल रहे ऑर्डर",
+      "runningSub": "{{amount}} का बिल अभी नहीं बना",
+      "kots": "किचन में KOT",
+      "kotsLate_one": "{{count}} देर से ({{mins}} मिनट+)",
+      "kotsLate_other": "{{count}} देर से ({{mins}} मिनट+)",
+      "kotsOnTime": "कोई देर नहीं",
+      "billed": "बिल छपे",
+      "billedSub": "भुगतान बाकी",
+      "out": "स्टॉक में नहीं",
+      "outSub": "कैप्टन से छिपे आइटम"
+    },
+    "tab": {
+      "dine": "डाइन-इन"
+    },
+    "kind": "ऑर्डर का प्रकार",
+    "area": "जगह",
+    "menuStock": "मेन्यू उपलब्धता",
+    "kitchen": "किचन डिस्प्ले",
+    "tapToStart": "शुरू करने के लिए टैप करें",
+    "guests_one": "{{count}} मेहमान",
+    "guests_other": "{{count}} मेहमान",
+    "minsBy": "{{mins}} मिनट · {{name}}",
+    "foodReady": "खाना तैयार",
+    "newTakeaway": "नया टेकअवे",
+    "newRoom": "नई रूम सर्विस",
+    "noInHouse": "होटल में कोई मेहमान नहीं",
+    "pickRoom": "कमरे पर टैप करें; ऑर्डर खुल जाएगा।",
+    "changeGuests": "टेबल पर मेहमान बदलें"
   },
   "kds": {
     "allStations": "सभी स्टेशन",
