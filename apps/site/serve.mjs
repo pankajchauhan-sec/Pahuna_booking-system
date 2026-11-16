@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const site = dirname(fileURLToPath(import.meta.url)), root = join(site, '..', '..');
 const mounts = [['/demo/', join(root, 'design', 'prototypes', 'v2')], ['/brand/', join(root, 'design', 'brand')], ['/', site]];
 const api = new URL(process.env.API_URL ?? 'http://127.0.0.1:3000');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.avif': 'image/avif', '.md': 'text/plain; charset=utf-8', '.ico': 'image/x-icon' };
 const port = Number(process.argv[2] ?? 8090);
 
 createServer((req, res) => {

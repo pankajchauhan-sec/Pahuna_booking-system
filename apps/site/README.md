@@ -8,6 +8,8 @@ The product site: what Pahuna does, the two editions, the clickable demo and the
 | `site.js` | Hindi/English switch and the enquiry form (posts to `/api/enquiry`) |
 | `site.css` | Brand tokens from `design/design-system.md` (Midnight indigo), light and dark |
 | `img/` | Screenshots of the demo at 1366×768 from `/demo/?tour#<screen>`: desk, bookings, restaurant (pos), kitchen (kds), housekeeping (hk), billing; each also as `-hi.png` with `&lang=hi`. Retake them when the screens change. |
+| `img/photos/` | Licensed photographs (stays, food, the welcome view), WebP + JPEG. Sources and the file names to use for the owner's own photos: `img/CREDITS.md`; also shown on `credits.html`. |
+| `img/app/` | Screenshots of the real web app (demo hotel) for "What Pahuna does today", `-en`/`-hi`, WebP + JPEG. |
 | `serve.mjs` | Local preview with the same paths as production: `node apps/site/serve.mjs` |
 
 **In production:** Caddy serves this folder, `/demo/` (the v2 prototype) and `/brand/`, and forwards only `/api/enquiry` to the API (`infra/Caddyfile`).
