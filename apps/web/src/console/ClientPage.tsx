@@ -4,16 +4,17 @@
  * not shown (the API and the database refuse them anyway).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { gstinState, isValidGstin, type ConsoleAction } from '@pahuna/domain';
+import { checkDate, checkGstin, checkInvoicePrefix, checkRupees, checkText, checkUrl, gstinState, isValidGstin, optional, type Check, type ConsoleAction } from '@pahuna/domain';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { api } from '../api';
-import { inr, toPaise } from '../format';
+import { inr } from '../format';
 import { Icon } from '../ui/Icon';
+import { CodeInput, FormField, MoneyInput, NoteInput, TextInput, useForm, type Form } from '../ui/form';
 import { Button, errText, Field, Input, Modal, Note, Seg, useToast } from '../ui/kit';
 import { addDaysIso, ago, daysTo, fmtDate, fmtWhen, istDay, waLink, type ClientDetail, type ConsoleMe, type Identity, type IdRequest } from './data';
-import { CopyButton, Empty, Facts, PageHead, Panel, Select, ShownOnce, StatusTag, Tag, TextArea, Warnings } from './parts';
+import { CopyButton, Empty, Facts, PageHead, Panel, Select, ShownOnce, StatusTag, Tag, Warnings } from './parts';
 
 type Dialog = null | 'payment' | 'plan' | 'trial' | 'suspend' | 'resume' | 'identity' | 'revoke' | 'move' | 'support' | 'reset'
   | { kind: 'identity'; request: IdRequest } | { kind: 'key'; key: string } | { kind: 'link'; url: string; resetKind: 'reset' | 'invite'; mobile: string | null; name: string }
@@ -253,7 +254,7 @@ function Notes({ id, notes, canAdd }: { id: string; notes: ClientDetail['notes']
   return (
     <Panel title={t('cn.notes.title')} icon="edit">
       {canAdd && <form className="mb-3 flex flex-col gap-2" onSubmit={e => { e.preventDefault(); if (text.trim()) add.mutate(); }}>
-        <TextArea value={text} onChange={setText} rows={2} placeholder={t('cn.notes.placeholder')} maxLength={2000} />
+        <NoteInput value={text} onValue={setText} rows={2} placeholder={t('cn.notes.placeholder')} aria-label={t('cn.notes.placeholder')} max={2000} />
         <Button type="submit" className="self-end !min-h-9" busy={add.isPending} disabled={!text.trim()}>{t('cn.notes.add')}</Button>
       </form>}
       {notes.length === 0 ? <p className="text-sm text-muted">{t('cn.notes.none')}</p> : (
@@ -271,23 +272,27 @@ function Dialog({ title, onClose, onGo, cta, busy, disabled, danger, children, w
     </Modal>
   );
 }
-function useSubmit<T>(fn: () => Promise<T>, onDone?: (r: T) => void) {
-  const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [fields, setFields] = useState<Record<string, string>>({});
-  const go = async () => {
-    setBusy(true); setErr(null); setFields({});
-    try { const r = await fn(); onDone?.(r); } catch (e) { setErr(errText(e)); setFields(((e as { extra?: { fields?: Record<string, string> } }).extra?.fields) ?? {}); } finally { setBusy(false); }
+/** Sends once the form's checks pass (focus goes to the first bad field otherwise); the API's field errors show on the fields. */
+function useSubmit<T>(form: Form, fn: () => Promise<T>, onDone?: (r: T) => void) {
+  const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  const send = async () => {
+    setBusy(true); setErr(null);
+    try { const r = await fn(); onDone?.(r); } catch (e) { setErr(errText(e)); form.fromServer(e); } finally { setBusy(false); }
   };
-  return { busy, err, fields, go };
+  return { busy, err, go: () => form.submit(send) };
 }
+/** Optional logo address: blank, or an http(s) URL of at most 300 characters (the same rule as the API). */
+const checkLogoUrl = optional(checkUrl);
 
 function ReasonDialog({ title, note, cta, danger, optional, onClose, onGo }: { title: string; note: string; cta: string; danger?: boolean; optional?: boolean; onClose: () => void; onGo: (reason: string) => Promise<unknown> }) {
   const { t } = useTranslation();
-  const [reason, setReason] = useState('');
-  const s = useSubmit(() => onGo(reason.trim()));
+  const [reason, setReason] = useState(''), form = useForm();
+  const s = useSubmit(form, () => onGo(reason.trim()));
   return (
-    <Dialog title={title} onClose={onClose} onGo={() => void s.go()} cta={cta} busy={s.busy} danger={danger} disabled={!optional && reason.trim().length < 5}>
+    <Dialog title={title} onClose={onClose} onGo={s.go} cta={cta} busy={s.busy} danger={danger}>
       <p className="text-sm text-muted">{note}</p>
-      <Field label={optional ? t('cn.reasonOptional') : t('cn.reason')} hint={!optional ? t('cn.reasonHint') : undefined}>{id => <TextArea id={id} value={reason} onChange={setReason} rows={2} maxLength={300} />}</Field>
+      <FormField form={form} name="reason" label={optional ? t('cn.reasonOptional') : t('cn.reason')} hint={!optional ? t('cn.reasonHint') : undefined} check={checkText(reason, 300, optional ? 0 : 5)}>
+        {p => <NoteInput {...p} value={reason} onValue={setReason} rows={2} max={300} />}</FormField>
       {s.err && <Note tone="danger">{s.err}</Note>}
     </Dialog>
   );
@@ -301,20 +306,20 @@ function PaymentDialog({ id, validUntil, onClose }: { id: string; validUntil: st
   const act = useAct();
   const start = validUntil && Date.parse(validUntil) > Date.now() ? istDay(new Date(validUntil)) : istDay();
   const [amount, setAmount] = useState(''), [mode, setMode] = useState('upi'), [ref, setRef] = useState(''), [from, setFrom] = useState(start), [to, setTo] = useState(monthsOn(start, 12)), [note, setNote] = useState('');
-  const paise = toPaise(amount);
-  const s = useSubmit(() => act(`/platform/clients/${id}/payments`, { amountPaise: paise, mode, reference: ref || undefined, from, to, note: note || undefined }, t('cn.pay.recorded')), onClose);
+  const form = useForm(), amountOk = checkRupees(amount, { min: 100, max: 100_000_000 });
+  const s = useSubmit(form, () => act(`/platform/clients/${id}/payments`, { amountPaise: amountOk.ok ? amountOk.value : 0, mode, reference: ref.trim() || undefined, from, to, note: note.trim() || undefined }, t('cn.pay.recorded')), onClose);
   return (
-    <Dialog title={t('cn.pay.record')} onClose={onClose} onGo={() => void s.go()} cta={t('cn.pay.save')} busy={s.busy} disabled={!paise || !from || !to}>
-      <Field label={t('cn.pay.amount')} error={s.fields.amountPaise}>{id2 => <Input id={id2} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="16,990" className="num" />}</Field>
+    <Dialog title={t('cn.pay.record')} onClose={onClose} onGo={s.go} cta={t('cn.pay.save')} busy={s.busy}>
+      <FormField form={form} name="amountPaise" label={t('cn.pay.amount')} check={amountOk}>{p => <MoneyInput {...p} value={amount} onValue={setAmount} placeholder="16990" />}</FormField>
       <Field label={t('cn.pay.how')}>{() => <Seg label={t('cn.pay.how')} value={mode} onChange={setMode} options={['upi', 'bank', 'cash', 'cheque', 'card'].map(m => ({ v: m, label: t(`cn.pay.mode.${m}`) }))} />}</Field>
-      <Field label={t('cn.pay.reference')} hint={t('cn.pay.referenceHint')}>{id2 => <Input id={id2} value={ref} onChange={e => setRef(e.target.value)} maxLength={80} />}</Field>
+      <FormField form={form} name="reference" label={t('cn.pay.reference')} hint={t('cn.pay.referenceHint')} check={checkText(ref, 80)}>{p => <TextInput {...p} value={ref} onValue={setRef} max={80} autoComplete="off" />}</FormField>
       <div className="grid grid-cols-2 gap-3">
-        <Field label={t('cn.pay.from')}>{id2 => <Input id={id2} type="date" value={from} onChange={e => { if (e.target.value) { setFrom(e.target.value); if (to < e.target.value) setTo(monthsOn(e.target.value, 12)); } }} />}</Field>
-        <Field label={t('cn.pay.to')} error={s.fields.to}>{id2 => <Input id={id2} type="date" value={to} min={from} onChange={e => e.target.value && setTo(e.target.value)} />}</Field>
+        <FormField form={form} name="from" label={t('cn.pay.from')} check={checkDate(from)}>{p => <Input {...p} type="date" value={from} onChange={e => { if (e.target.value) { setFrom(e.target.value); if (to < e.target.value) setTo(monthsOn(e.target.value, 12)); } }} />}</FormField>
+        <FormField form={form} name="to" label={t('cn.pay.to')} check={checkDate(to)}>{p => <Input {...p} type="date" value={to} min={from} onChange={e => e.target.value && setTo(e.target.value)} />}</FormField>
       </div>
       <div className="flex flex-wrap gap-1.5">{[[1, 'month'], [3, 'months3'], [12, 'year']].map(([m, k]) => <button key={k} type="button" className="rounded-full border border-line px-3 py-1 text-sm hover:bg-surface-2"
         onClick={() => setTo(monthsOn(from, m as number))}>{t(`cn.pay.${k}`)}</button>)}</div>
-      <Field label={t('cn.pay.note')}>{id2 => <Input id={id2} value={note} onChange={e => setNote(e.target.value)} maxLength={300} />}</Field>
+      <FormField form={form} name="note" label={t('cn.pay.note')} check={checkText(note, 300)}>{p => <TextInput {...p} value={note} onValue={setNote} max={300} autoComplete="off" />}</FormField>
       <Note>{t('cn.pay.effect', { date: fmtDate(`${to}T12:00:00Z`, i18n.language) })}</Note>
       {s.err && <Note tone="danger">{s.err}</Note>}
     </Dialog>
@@ -324,13 +329,13 @@ function PaymentDialog({ id, validUntil, onClose }: { id: string; validUntil: st
 function PlanDialog({ id, plan, offline, onClose }: { id: string; plan: string; offline: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const act = useAct();
-  const [p, setP] = useState(plan), [reason, setReason] = useState('');
-  const s = useSubmit(() => act(`/platform/clients/${id}/plan`, { plan: p, reason: reason || undefined }, t('cn.sub.planChanged')), onClose);
+  const [p, setP] = useState(plan), [reason, setReason] = useState(''), form = useForm();
+  const s = useSubmit(form, () => act(`/platform/clients/${id}/plan`, { plan: p, reason: reason.trim() || undefined }, t('cn.sub.planChanged')), onClose);
   return (
-    <Dialog title={t('cn.sub.changePlan')} onClose={onClose} onGo={() => void s.go()} cta={t('cn.save')} busy={s.busy} disabled={p === plan}>
+    <Dialog title={t('cn.sub.changePlan')} onClose={onClose} onGo={s.go} cta={t('cn.save')} busy={s.busy} disabled={p === plan}>
       <Seg label={t('cn.col.plan')} value={p} onChange={setP} options={['rooms', 'rest', 'both'].map(x => ({ v: x, label: t(`cn.plan.${x}`) }))} />
       <p className="text-sm text-muted">{t('cn.sub.planNote')}{offline ? ` ${t('cn.sub.offlineNote')}` : ''}</p>
-      <Field label={t('cn.reasonOptional')}>{id2 => <Input id={id2} value={reason} onChange={e => setReason(e.target.value)} maxLength={300} />}</Field>
+      <FormField form={form} name="reason" label={t('cn.reasonOptional')} check={checkText(reason, 300)}>{p2 => <TextInput {...p2} value={reason} onValue={setReason} max={300} autoComplete="off" />}</FormField>
       {s.err && <Note tone="danger">{s.err}</Note>}
     </Dialog>
   );
@@ -341,9 +346,9 @@ function TrialDialog({ id, trialEndsAt, onClose }: { id: string; trialEndsAt: st
   const act = useAct();
   const [days, setDays] = useState('7');
   const base = Math.max(Date.now(), trialEndsAt ? Date.parse(trialEndsAt) : 0);
-  const s = useSubmit(() => act(`/platform/clients/${id}/trial`, { days: Number(days) }, t('cn.sub.trialExtended')), onClose);
+  const s = useSubmit(useForm(), () => act(`/platform/clients/${id}/trial`, { days: Number(days) }, t('cn.sub.trialExtended')), onClose);
   return (
-    <Dialog title={t('cn.sub.extendTrial')} onClose={onClose} onGo={() => void s.go()} cta={t('cn.save')} busy={s.busy}>
+    <Dialog title={t('cn.sub.extendTrial')} onClose={onClose} onGo={s.go} cta={t('cn.save')} busy={s.busy}>
       <Seg label={t('cn.sub.byDays')} value={days} onChange={setDays} options={['3', '7', '14', '30'].map(d => ({ v: d, label: t('cn.days', { count: Number(d) }) }))} />
       <Note>{t('cn.sub.trialNew', { date: fmtDate(new Date(base + Number(days) * 86_400_000).toISOString(), i18n.language) })}</Note>
       {s.err && <Note tone="danger">{s.err}</Note>}
@@ -357,27 +362,34 @@ function IdentityDialog({ id, identity, request, onClose }: { id: string; identi
   const init = { ...identity, gstin: identity.gstin ?? '', logoUrl: identity.logoUrl ?? '', ...(request?.changes ?? {}) } as Record<string, string>;
   const [f, setF] = useState(init), [reply, setReply] = useState('');
   const set = (k: string) => (v: string) => setF(x => ({ ...x, [k]: v }));
-  const gst = f.gstin!.trim().toUpperCase(), gstOk = !gst || isValidGstin(gst), state = gst && gstOk ? gstinState(gst) : null;
+  const form = useForm();
+  const gst = f.gstin!.trim().toUpperCase(), state = gst && isValidGstin(gst) ? gstinState(gst) : null;
+  const checks: Record<string, Check> = {
+    name: checkText(f.name ?? '', 80, 2), legalName: checkText(f.legalName ?? '', 120, 2), address: checkText(f.address ?? '', 300), city: checkText(f.city ?? '', 80),
+    invoicePrefix: checkInvoicePrefix(f.invoicePrefix ?? ''), logoUrl: checkLogoUrl(f.logoUrl ?? ''),
+  };
+  const gstCheck = f.regime === 'unregistered' ? optional(checkGstin)(gst) : checkGstin(gst);
   const changed = Object.fromEntries(Object.entries(f).filter(([k, v]) => ['name', 'legalName', 'address', 'city', 'gstin', 'regime', 'invoicePrefix', 'logoUrl'].includes(k)
     && (v ?? '') !== ((identity as unknown as Record<string, string | null>)[k] ?? '')).map(([k, v]) => [k, k === 'gstin' || k === 'invoicePrefix' ? v.trim().toUpperCase() : v.trim()]));
-  const s = useSubmit(() => act(`/platform/clients/${id}/identity`, { fields: changed, ...(request ? { requestId: request.id, reply: reply || undefined } : {}) }, t('cn.id.saved')), onClose);
+  const s = useSubmit(form, () => act(`/platform/clients/${id}/identity`, { fields: changed, ...(request ? { requestId: request.id, reply: reply.trim() || undefined } : {}) }, t('cn.id.saved')), onClose);
   const txt = (k: string, label: string, hint?: string, max = 120) => (
-    <Field label={label} hint={hint} error={s.fields[`fields.${k}`]}>{id2 => <Input id={id2} value={f[k] ?? ''} onChange={e => set(k)(e.target.value)} maxLength={max} />}</Field>);
+    <FormField form={form} name={`fields.${k}`} label={label} hint={hint} check={checks[k]}>{p => <TextInput {...p} value={f[k] ?? ''} autoComplete="off"
+      onValue={v => set(k)(k === 'invoicePrefix' ? v.toUpperCase().replace(/[^A-Z]/g, '') : v)} max={max} className={k === 'invoicePrefix' ? 'font-mono uppercase' : ''} />}</FormField>);
   return (
-    <Dialog wide title={request ? t('cn.req.applyTitle', { who: request.by }) : t('cn.id.edit')} onClose={onClose} onGo={() => void s.go()} cta={t('cn.save')} busy={s.busy} disabled={!Object.keys(changed).length || !gstOk}>
+    <Dialog wide title={request ? t('cn.req.applyTitle', { who: request.by }) : t('cn.id.edit')} onClose={onClose} onGo={s.go} cta={t('cn.save')} busy={s.busy} disabled={!Object.keys(changed).length}>
       {request && <Note>{t('cn.req.prefilled')}</Note>}
       <div className="grid gap-4 sm:grid-cols-2">
         {txt('name', t('cn.id.name'), undefined, 80)}{txt('legalName', t('cn.id.legalName'))}
         <div className="sm:col-span-2">{txt('address', t('cn.id.address'), undefined, 300)}</div>
         {txt('city', t('cn.id.city'), undefined, 80)}
-        <Field label={t('cn.id.gstin')} hint={state ? t('cn.new.state', { state: state.name }) : t('cn.new.gstinHint')} error={!gstOk ? t('cn.new.gstinBad') : s.fields['fields.gstin']}>
-          {id2 => <Input id={id2} value={f.gstin} onChange={e => set('gstin')(e.target.value.toUpperCase())} maxLength={15} invalid={!gstOk} className="font-mono uppercase" />}</Field>
+        <FormField form={form} name="fields.gstin" label={t('cn.id.gstin')} hint={state ? t('cn.new.state', { state: state.name }) : t('cn.new.gstinHint')} check={gstCheck}>
+          {p => <CodeInput {...p} length={15} value={f.gstin ?? ''} onValue={set('gstin')} className="font-mono" />}</FormField>
         <Field label={t('cn.id.regime')}>{id2 => <Select id={id2} value={f.regime!} onChange={set('regime')} options={['regular', 'composition', 'unregistered'].map(r => ({ v: r, label: t(`cn.regime.${r}`) }))} />}</Field>
         {txt('invoicePrefix', t('cn.id.prefix'), t('cn.new.prefixHint'), 5)}
         <div className="sm:col-span-2">{txt('logoUrl', t('cn.id.logo'), t('cn.id.logoHint'), 300)}</div>
       </div>
       {Object.keys(changed).length > 0 && <div className="rounded-xl bg-surface-2 p-3 text-sm"><p className="font-semibold">{t('cn.id.review')}</p><ChangeList changes={changed} current={identity as unknown as Record<string, string | null>} /></div>}
-      {request && <Field label={t('cn.req.reply')}>{id2 => <Input id={id2} value={reply} onChange={e => setReply(e.target.value)} maxLength={300} placeholder={t('cn.req.replyHint')} />}</Field>}
+      {request && <FormField form={form} name="reply" label={t('cn.req.reply')} check={checkText(reply, 300)}>{p => <TextInput {...p} value={reply} onValue={setReply} max={300} placeholder={t('cn.req.replyHint')} autoComplete="off" />}</FormField>}
       {s.err && <Note tone="danger">{s.err}</Note>}
     </Dialog>
   );
@@ -403,11 +415,12 @@ function SupportDialog({ id, admin, onClose, onOpened }: { id: string; admin: bo
   const { t } = useTranslation();
   const act = useAct();
   const [reason, setReason] = useState(''), [minutes, setMinutes] = useState('30'), [writes, setWrites] = useState(false);
-  const s = useSubmit(() => act<{ url: string; expiresAt: string; mode: string }>(`/platform/clients/${id}/support`, { reason: reason.trim(), minutes: Number(minutes), readOnly: !writes }), onOpened);
+  const form = useForm();
+  const s = useSubmit(form, () => act<{ url: string; expiresAt: string; mode: string }>(`/platform/clients/${id}/support`, { reason: reason.trim(), minutes: Number(minutes), readOnly: !writes }), onOpened);
   return (
-    <Dialog title={t('cn.support.open')} onClose={onClose} onGo={() => void s.go()} cta={t('cn.support.create')} busy={s.busy} disabled={reason.trim().length < 5}>
+    <Dialog title={t('cn.support.open')} onClose={onClose} onGo={s.go} cta={t('cn.support.create')} busy={s.busy}>
       <p className="text-sm text-muted">{t('cn.support.explain')}</p>
-      <Field label={t('cn.reason')} hint={t('cn.support.reasonHint')}>{id2 => <TextArea id={id2} value={reason} onChange={setReason} rows={2} maxLength={300} />}</Field>
+      <FormField form={form} name="reason" label={t('cn.reason')} hint={t('cn.support.reasonHint')} check={checkText(reason, 300, 5)}>{p => <NoteInput {...p} value={reason} onValue={setReason} rows={2} max={300} />}</FormField>
       <Field label={t('cn.support.length')}>{() => <Seg label={t('cn.support.length')} value={minutes} onChange={setMinutes} options={['15', '30', '60'].map(m => ({ v: m, label: t('cn.minutes', { count: Number(m) }) }))} />}</Field>
       {admin && <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" className="mt-1 size-4 accent-[var(--brand)]" checked={writes} onChange={e => setWrites(e.target.checked)} />
         <span><b>{t('cn.support.allowChanges')}</b><span className="block text-muted">{t('cn.support.allowChangesHint')}</span></span></label>}

@@ -2,12 +2,14 @@
  * Admin → Data & privacy (design AP8): how long ID photos and register details are kept (D-06), whether ID
  * encryption and the Aadhaar signature check are set up, and who looked at which guest's ID.
  */
+import { checkInt } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, type Me } from '../api';
+import { FormField, IntInput, useForm } from '../ui/form';
 import { Icon } from '../ui/Icon';
-import { Button, errText, Field, Input, Note, useToast } from '../ui/kit';
+import { Button, errText, Note, useToast } from '../ui/kit';
 import { AdminTabs } from './AdminTabs';
 
 interface Privacy {
@@ -23,10 +25,12 @@ export function PrivacyPage({ me }: { me: Me }) {
   const qc = useQueryClient(), toast = useToast(), readOnly = me.access.mode === 'read_only';
   useEffect(() => { if (q.data) { setDays(String(q.data.idImageDays)); setYears(String(q.data.registerYears)); } }, [q.data]);
 
+  const f = useForm(), daysOk = checkInt(days, 1, 365), yearsOk = checkInt(years, 1, 10);
   const save = async () => {
+    if (!daysOk.ok || !yearsOk.ok) return;
     setBusy('save'); setErr('');
-    try { await api('/admin/privacy', { method: 'POST', body: { idImageDays: Number(days), registerYears: Number(years) } }); toast(t('privacy.saved')); void qc.invalidateQueries({ queryKey: ['privacy'] }); }
-    catch (e) { setErr(errText(e)); } finally { setBusy(''); }
+    try { await api('/admin/privacy', { method: 'POST', body: { idImageDays: daysOk.value, registerYears: yearsOk.value } }); toast(t('privacy.saved')); void qc.invalidateQueries({ queryKey: ['privacy'] }); }
+    catch (e) { if (!f.fromServer(e)) setErr(errText(e)); } finally { setBusy(''); }
   };
   const runNow = async () => {
     setBusy('run');
@@ -44,9 +48,9 @@ export function PrivacyPage({ me }: { me: Me }) {
             <h2 className="mb-1 text-lg font-bold">{t('privacy.retention')}</h2>
             <p className="mb-4 text-sm text-muted">{t('privacy.retentionWhy')}</p>
             <div className="flex flex-wrap items-end gap-4">
-              <Field label={t('privacy.imageDays')} hint={t('privacy.imageDaysHint')}>{(id, d) => <Input id={id} aria-describedby={d} value={days} onChange={e => setDays(e.target.value.replace(/\D/g, '').slice(0, 3))} inputMode="numeric" className="num w-28" disabled={readOnly} />}</Field>
-              <Field label={t('privacy.registerYears')} hint={t('privacy.registerYearsHint')}>{(id, d) => <Input id={id} aria-describedby={d} value={years} onChange={e => setYears(e.target.value.replace(/\D/g, '').slice(0, 2))} inputMode="numeric" className="num w-28" disabled={readOnly} />}</Field>
-              {!readOnly && <Button kind="primary" busy={busy === 'save'} onClick={() => void save()}>{t('privacy.save')}</Button>}
+              <FormField form={f} name="idImageDays" label={t('privacy.imageDays')} hint={t('privacy.imageDaysHint')} check={daysOk}>{p => <IntInput {...p} value={days} onValue={setDays} digits={3} className="w-28" disabled={readOnly} />}</FormField>
+              <FormField form={f} name="registerYears" label={t('privacy.registerYears')} hint={t('privacy.registerYearsHint')} check={yearsOk}>{p => <IntInput {...p} value={years} onValue={setYears} digits={2} className="w-28" disabled={readOnly} />}</FormField>
+              {!readOnly && <Button kind="primary" busy={busy === 'save'} onClick={() => f.submit(save)}>{t('privacy.save')}</Button>}
             </div>
             {err && <div className="mt-3"><Note tone="danger">{err}</Note></div>}
             <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4 text-sm text-muted">

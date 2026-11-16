@@ -3,14 +3,15 @@
  * is back), or as a WhatsApp message the person sends from their own phone (click-to-chat, like the day summary).
  * The status of every email shows here: waiting, sent or failed.
  */
-import { invoiceText, type InvoiceSnapshot } from '@pahuna/domain';
+import { checkEmail, invoiceText, type InvoiceSnapshot } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { fmtTime } from '../format';
 import { Icon } from '../ui/Icon';
-import { Button, errText, Field, Input, useToast } from '../ui/kit';
+import { EmailInput, FormField, useForm } from '../ui/form';
+import { Button, errText, useToast } from '../ui/kit';
 
 interface Emails { guestEmail: string | null; emails: { id: string; to: string; status: 'queued' | 'sent' | 'failed' | 'not_set_up'; error: string | null; at: string; sentAt: string | null; by: string | null }[] }
 const TONE: Record<string, string> = { queued: 'bg-due-soft text-due', sent: 'bg-brand-soft text-brand', failed: 'bg-red-soft text-red', not_set_up: 'bg-red-soft text-red' };
@@ -24,21 +25,21 @@ export function SendInvoice({ base, doc, phone }: { base: string; doc: InvoiceSn
     refetchInterval: d => (d.state.data?.emails.some(e => e.status === 'queued') ? 4000 : false) });
   const [to, setTo] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const value = to ?? q.data?.guestEmail ?? '';
-  const ok = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim());
+  const form = useForm(), emailOk = checkEmail(value);
   const send = async () => {
     setBusy(true);
     try {
-      const r = await api<{ to: string }>(`${base}/email`, { method: 'POST', body: { to: value.trim(), lang } });
+      const r = await api<{ to: string }>(`${base}/email`, { method: 'POST', body: { to: emailOk.ok ? emailOk.value : value.trim(), lang } });
       toast(t('send.queued', { to: r.to })); setTo(null); void qc.invalidateQueries({ queryKey: ['emails', base] });
-    } catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); }
+    } catch (e) { if (!form.fromServer(e)) toast(errText(e), 'error'); } finally { setBusy(false); }
   };
   const wa = `https://wa.me/${phone ? `91${phone}` : ''}?text=${encodeURIComponent(invoiceText(doc, lang))}`;
   return (
     <div className="flex flex-col gap-3">
-      <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); if (ok) void send(); }}>
-        <div className="min-w-0 flex-1 basis-56"><Field label={t('send.email')} hint={t('send.emailHint')}>{(id, d) =>
-          <Input id={id} aria-describedby={d} type="email" inputMode="email" autoComplete="off" value={value} onChange={e => setTo(e.target.value)} placeholder="guest@example.com" />}</Field></div>
-        <Button type="submit" kind="primary" icon="mail" busy={busy} disabled={!ok} className="mb-[26px]">{t('send.emailBtn')}</Button>
+      <form className="flex flex-wrap items-end gap-2" noValidate onSubmit={e => { e.preventDefault(); if (!busy) form.submit(send); }}>
+        <div className="min-w-0 flex-1 basis-56"><FormField form={form} name="to" label={t('send.email')} hint={t('send.emailHint')} check={emailOk}>{p =>
+          <EmailInput {...p} autoComplete="off" value={value} onValue={setTo} placeholder="guest@example.com" />}</FormField></div>
+        <Button type="submit" kind="primary" icon="mail" busy={busy} className="mb-[26px]">{t('send.emailBtn')}</Button>
         <a href={wa} target="_blank" rel="noopener noreferrer" className="mb-[26px] inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-4 font-semibold hover:bg-surface-2">
           <Icon name="chat" size={18} />{t('send.whatsapp')}</a>
       </form>

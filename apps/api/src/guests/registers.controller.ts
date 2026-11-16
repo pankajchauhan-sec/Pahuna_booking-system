@@ -1,8 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R, Res } from '@nestjs/common';
 import { audit, withTenant, type Db, type Tx } from '@pahuna/db';
-import {
-  addDays, countryName, FORM_C_DUE_HOURS, FORM_C_FIELDS, istDate, purposeName, REGISTER_TEMPLATES, registerRow, toCsv, type FormCKey, type RegisterEntry, type RegisterKind,
-} from '@pahuna/domain';
+import { addDays, countryName, FORM_C_DUE_HOURS, FORM_C_FIELDS, istDate, purposeName, REGISTER_TEMPLATES, registerRow, toCsv, zDay, type FormCKey, type RegisterEntry, type RegisterKind } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -10,7 +8,7 @@ import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
 import { logAccess, type FormCRecord } from './registration.js';
 import { Vault } from './vault.js';
 
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const Day = zDay;
 const RangeQuery = z.object({ from: Day, to: Day, lang: z.enum(['en', 'hi']).default('en') })
   .refine(r => r.from <= r.to, 'The start date must be before the end date')
   .refine(r => r.to <= addDays(r.from, 366), 'Pick at most a year');

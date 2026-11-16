@@ -1,11 +1,12 @@
 /** Input schemas shared by the API and the web app: one definition of every command. */
 import { z } from 'zod';
 import { assignableRoles, type Role } from './access.js';
-import { normaliseMobile, parseLoginId } from './contact.js';
+import { parseLoginId } from './contact.js';
 import { isValidGstin } from './ids.js';
 import { parseRoomNumbers } from './rooms.js';
 import { COUNTRY_RE, needsVisa, PASSPORT_NO_RE, VISA_TYPES, VISIT_PURPOSES } from './guest-id.js';
-import { EXTRA_CHARGES, ID_TYPES, MASKED_ID_RE, MEAL_PLANS, PAY_MODES, UPI_VPA_RE, type PayMode } from './stay.js';
+import { EXTRA_CHARGES, ID_TYPES, istDate, MASKED_ID_RE, MEAL_PLANS, PAY_MODES, type PayMode } from './stay.js';
+import { AGE_MAX, checkBirthDate, checkUpi, MONEY_LINE_MAX_PAISE, ROOM_RATE_MAX_PAISE, ruleMessage, zDay, zMobile, zOptionalMobile, zPaise, zPersonName, zRule } from './validation.js';
 
 export const LoginInput = z.object({
   id: z.string().trim().min(1, 'Enter your mobile number or email').max(254)
@@ -18,14 +19,11 @@ export const LoginInput = z.object({
 });
 export type LoginInput = z.infer<typeof LoginInput>;
 
-export const MobileNumber = z.string().transform((v, ctx) => {
-  const m = normaliseMobile(v);
-  if (!m) { ctx.addIssue({ code: 'custom', message: 'Mobile number needs 10 digits and must start with 6, 7, 8 or 9' }); return z.NEVER; }
-  return m;
-});
+/** S14: the shared rule (validation.ts): 10 digits starting 6–9, after +91 / 0 / spaces are dropped. */
+export const MobileNumber = zMobile;
 
 export const AddStaffInput = z.object({
-  name: z.string().trim().min(2, 'Enter their name').max(60).refine(s => /\p{L}.*\p{L}/u.test(s), 'Enter their name'),
+  name: zPersonName(60),
   mobile: MobileNumber,
   role: z.enum(assignableRoles() as [Role, ...Role[]]),
 });
@@ -44,12 +42,12 @@ export const NewPassword = z.string().min(8, 'At least 8 characters').max(128)
 // PinInput (4 to 6 digits since S10) and NewPin live in golive.ts.
 
 // ---- front desk (S1) -------------------------------------------------------------------------------
-const PersonName = z.string().trim().min(2, 'Enter the full name').max(80).refine(s => /\p{L}.*\p{L}/u.test(s), 'Enter the full name');
+const PersonName = zPersonName();
 const Count = (min: number, max: number) => z.number().int().min(min).max(max);
 /** Up to ₹10,00,000 in one line or payment: a typo guard, not a business limit. */
-export const Amount = z.number().int('Amount must be in whole paise').min(100, 'Amount must be at least ₹1').max(100_000_000, 'Amount looks too large');
+export const Amount = zPaise(100, MONEY_LINE_MAX_PAISE);
 
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date');
+const Day = zDay;
 
 /**
  * The ID shown at check-in. Aadhaar, licence and voter ID travel masked only. A passport also carries its full number,
@@ -78,7 +76,7 @@ export const FormCInput = z.object({
   birthDate: Day,
   passportIssuedAt: z.string().trim().min(2, 'Where was the passport issued?').max(60),
   passportIssuedOn: Day,
-  visaNumber: z.string().trim().toUpperCase().max(20).default(''),
+  visaNumber: z.string().trim().toUpperCase().max(20).regex(/^[A-Z0-9/-]*$/, 'Letters and digits only').default(''),
   visaType: z.enum(VISA_TYPES).or(z.literal('')).default(''),
   visaIssuedAt: z.string().trim().max(60).default(''),
   visaIssuedOn: Day.or(z.literal('')).default(''),
@@ -88,8 +86,15 @@ export const FormCInput = z.object({
   arrivedFrom: z.string().trim().max(80).default(''),
   nextDestination: z.string().trim().max(80).default(''),
   addressAbroad: z.string().trim().min(5, 'Enter their home address abroad').max(200),
-  contactIndia: z.string().trim().max(20).default(''),
+  contactIndia: zOptionalMobile.default(''),
   employedInIndia: z.boolean().default(false),
+}).superRefine((f, ctx) => {
+  const today = istDate();
+  const birth = checkBirthDate(f.birthDate, today, 0, AGE_MAX);
+  if (!birth.ok) ctx.addIssue({ code: 'custom', path: ['birthDate'], message: ruleMessage(birth.code, 'en', birth.params) });
+  for (const k of ['passportIssuedOn', 'arrivedIndiaOn', 'visaIssuedOn'] as const)
+    if (f[k] && f[k] > today) ctx.addIssue({ code: 'custom', path: [k], message: ruleMessage('date_future') });
+  if (f.visaIssuedOn && f.visaExpires && f.visaExpires < f.visaIssuedOn) ctx.addIssue({ code: 'custom', path: ['visaExpires'], message: 'The visa expires before it was issued' });
 });
 export type FormCInput = z.infer<typeof FormCInput>;
 
@@ -97,7 +102,7 @@ export type FormCInput = z.infer<typeof FormCInput>;
 export const RegistrationInput = z.object({
   nationality: z.string().regex(COUNTRY_RE, 'Pick a nationality').default('IND'),
   gender: z.enum(['M', 'F', 'T']).nullable().default(null),
-  birthYear: z.number().int().min(1900).max(2100).nullable().default(null),
+  birthYear: z.number().int().refine(y => { const now = Number(istDate().slice(0, 4)); return y <= now && y >= now - AGE_MAX; }, 'A birth year in the last 120 years').nullable().default(null),
   careOf: z.string().trim().max(80).default(''),
   address: z.string().trim().max(200).default(''),
   comingFrom: z.string().trim().max(60).default(''),
@@ -175,7 +180,7 @@ export const ChargeInput = z.object({
   description: z.string().trim().max(60).default(''),
   quantity: Count(1, 99),
   unitPaise: Amount,
-});
+}).refine(c => c.quantity * c.unitPaise <= MONEY_LINE_MAX_PAISE, { path: ['unitPaise'], message: ruleMessage('money_max', 'en', { max: '10,00,000' }) });
 export type ChargeInput = z.infer<typeof ChargeInput>;
 
 export const ReverseInput = z.object({ reason: z.string().trim().min(3, 'Say why, in a few words').max(200) });
@@ -201,12 +206,13 @@ export const ExtendInput = z.object({ nights: Count(1, 30) });
 export const OutOfOrderInput = z.object({ reason: z.string().trim().min(3, 'Say what is wrong, in a few words').max(120).nullable() });
 
 // ---- admin: rooms & rates --------------------------------------------------------------------------
-const OptionalAmount = Amount.nullable();
+/** A night's price: ₹1 to ₹5,00,000 (D-95). */
+const RoomRate = zPaise(100, ROOM_RATE_MAX_PAISE);
 export const RoomTypeInput = z.object({
   nameEn: z.string().trim().min(2, 'Name the room type, like Deluxe').max(40),
   nameHi: z.string().trim().max(40).default(''),
   maxGuests: Count(1, 12),
-  rates: z.object({ EP: Amount, CP: OptionalAmount, MAP: OptionalAmount }),
+  rates: z.object({ EP: RoomRate, CP: RoomRate.nullable(), MAP: RoomRate.nullable() }),
 });
 export type RoomTypeInput = z.infer<typeof RoomTypeInput>;
 
@@ -221,7 +227,7 @@ export const AddRoomsInput = z.object({
 });
 
 export const DeskSettingsInput = z.object({
-  upiVpa: z.string().trim().refine(v => UPI_VPA_RE.test(v), 'A UPI ID looks like hotelname@okaxis').nullable(),
+  upiVpa: zRule(checkUpi).nullable(),
   checkoutTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 11:00'),
   /** Supervisor inspects every cleaned room before it is Ready (D-55). */
   hkInspect: z.boolean().default(false),

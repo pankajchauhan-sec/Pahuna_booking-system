@@ -86,7 +86,7 @@ export function Desk({ me }: { me: Me }) {
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <label className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[10px] border border-line bg-surface px-3 focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15 sm:w-auto sm:max-w-md sm:flex-1">
           <Icon name="search" size={18} className="text-muted" />
-          <input ref={search} value={q} onChange={e => setQ(e.target.value)} placeholder={t('desk.search')} aria-label={t('desk.search')} autoComplete="off"
+          <input ref={search} value={q} onChange={e => setQ(e.target.value)} maxLength={40} placeholder={t('desk.search')} aria-label={t('desk.search')} autoComplete="off"
             onKeyDown={e => { if (e.key === 'Enter' && exact) setView({ kind: 'room', roomId: exact.id }); if (e.key === 'Escape') { setQ(''); e.currentTarget.blur(); } }}
             className="min-w-0 flex-1 bg-transparent outline-none" />
           <kbd className="rounded border border-line px-1.5 text-xs text-muted">/</kbd>

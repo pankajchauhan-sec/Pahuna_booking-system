@@ -3,6 +3,7 @@
  * and companies on credit (city ledger with TDS). Schemas shared by the API and the screens.
  */
 import { z } from 'zod';
+import { zText } from './validation.js';
 import { CHARGE_CODES, type ChargeCode } from './gst.js';
 import { isValidGstin } from './ids.js';
 import type { Role } from './access.js';
@@ -47,10 +48,10 @@ export const ShiftOpenInput = z.object({ openingPaise: z.number().int().min(0).m
 export const ShiftCloseInput = z.object({ counts: Counts, note: z.string().trim().max(200).default(''), approval: ApprovalInput.optional() });
 
 export const CompanyInput = z.object({
-  name: z.string().trim().min(2, 'Enter the company name').max(100),
+  name: zText(100, 2),
   gstin: z.string().trim().toUpperCase().refine(g => g === '' || isValidGstin(g), 'This GSTIN is not valid').default(''),
   address: z.string().trim().max(200).default(''),
-  contact: z.string().trim().max(80).default(''),
+  contact: zText(80).default(''),
   creditLimitPaise: z.number().int().min(0).max(1_000_000_000).default(0),
   tdsBp: z.number().int().min(0).max(3000).default(200),
 });
@@ -58,7 +59,7 @@ export type CompanyInput = z.infer<typeof CompanyInput>;
 /** A company pays: the money received, and the TDS it deducted (shown on its Form 16A; claimed by the hotel). */
 export const CompanyPaymentInput = z.object({
   amountPaise: z.number().int().min(0).max(1_000_000_000), tdsPaise: z.number().int().min(0).max(1_000_000_000).default(0),
-  mode: z.enum(['cash', 'upi', 'card', 'bank']), reference: z.string().trim().max(60).default(''),
+  mode: z.enum(['cash', 'upi', 'card', 'bank']), reference: zText(60).default(''),
 }).refine(p => p.amountPaise + p.tdsPaise > 0, 'Enter the amount received');
 /** TDS a company usually deducts on a bill: tds_bp of the value before GST, to the rupee. */
 export const tdsOn = (taxablePaise: number, bp: number) => Math.round((taxablePaise * bp) / 10_000 / 100) * 100;

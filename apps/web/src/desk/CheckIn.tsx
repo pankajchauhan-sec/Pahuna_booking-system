@@ -5,7 +5,7 @@
  * The summary uses the same bill arithmetic as the server, so the total shown is the total charged.
  */
 import {
-  addDays, billFor, daysBetween, MEAL_PLANS, nightsOf, normaliseMobile, PAY_MODES, PLAN_CHARGE, PLAN_NAMES, roomLineText, upiLink,
+  addDays, billFor, checkMobile, checkPersonName, checkText, daysBetween, MEAL_PLANS, nightsOf, normaliseMobile, PAY_MODES, PLAN_CHARGE, PLAN_NAMES, roomLineText, upiLink,
   type MealPlan, type PayMode,
 } from '@pahuna/domain';
 import { useQuery } from '@tanstack/react-query';
@@ -14,7 +14,8 @@ import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api';
 import { fmtDayW, inr, inr2 } from '../format';
 import { Icon } from '../ui/Icon';
-import { Button, Chip, errText, Field, Input, Note, Seg, Stepper, useToast } from '../ui/kit';
+import { FormField, PhoneInput, TextInput, useForm } from '../ui/form';
+import { Button, Chip, errText, Field, Note, Seg, Stepper, useToast } from '../ui/kit';
 import { Qr } from '../ui/Qr';
 import { emptyId, IdCapture, type IdFill, type IdValue } from './IdCapture';
 import { emptyFormC, emptyReg, RegisterDetails, registrationBody, type FormCDraft, type RegDraft } from './Registration';
@@ -56,6 +57,7 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
   useEffect(() => { if (!arrival && type && type.rates[plan] == null) setPlan('EP'); }, [arrival, type, plan]);
 
   const mobile = normaliseMobile(phone);
+  const f = useForm(), nameOk = checkPersonName(name), phoneOk = arrival ? null : checkMobile(phone), cityOk = checkText(city, 60);
   const returning = useQuery({ queryKey: ['guest', mobile], enabled: !!mobile, staleTime: 60_000,
     queryFn: () => api<{ name: string; city: string; stays: number; last_stay: string | null } | null>(`/desk/guests?phone=${mobile}`) });
   const found = returning.data && !name ? returning.data : null;
@@ -86,14 +88,16 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
   const gstRate = bill?.lines[0]?.rateBp;
 
   const missing = [
-    !name.trim() || !/\p{L}.*\p{L}/u.test(name) ? t('checkin.missing.name') : null,
-    !mobile ? t('checkin.missing.phone') : null,
+    !nameOk.ok ? t('checkin.missing.name') : null,
+    phoneOk && !phoneOk.ok ? t('checkin.missing.phone') : null,
     !idMasked ? t('checkin.missing.id') : null,
     foreignNeedsPassport ? t('checkin.missing.passport') : regOut.problem ? t('checkin.missing.formC') : null,
     !consent ? t('checkin.missing.consent') : null,
   ].filter(Boolean) as string[];
 
-  const submit = async () => {
+  /** The checked fields first (focus goes to the first bad one), then what's still missing elsewhere on the screen. */
+  const submit = () => { if (!busy) f.submit(() => (missing.length ? setErr(`${t('checkin.stillNeeded')}: ${missing.join(', ')}`) : save())); };
+  const save = async () => {
     if (missing.length || !x || busy) return;
     setBusy(true); setErr('');
     try {
@@ -101,9 +105,9 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
       const idProof = { type: idv.type, masked: idMasked, ...(idv.qrToken ? { qrToken: idv.qrToken } : {}), ...(idv.passport ? { passport: idv.passport } : {}) };
       const r = arrival
         ? await api<{ stayId: string }>(`/desk/stays/${arrival.id}/check-in`, { method: 'POST', body: {
-          roomId: x.id, guest: { name: name.trim(), city: city.trim() }, idProof, registration: regOut.body, adults, children, advance: pay, consent: consentBody, companions: people.map(p => p.body) } })
+          roomId: x.id, guest: { name: nameOk.ok ? nameOk.value : name.trim(), city: city.trim() }, idProof, registration: regOut.body, adults, children, advance: pay, consent: consentBody, companions: people.map(p => p.body) } })
         : await api<{ stayId: string }>('/desk/walk-in', { method: 'POST', body: {
-          roomId: x.id, guest: { name: name.trim(), phone: mobile, city: city.trim() }, idProof, registration: regOut.body,
+          roomId: x.id, guest: { name: nameOk.ok ? nameOk.value : name.trim(), phone: mobile, city: city.trim() }, idProof, registration: regOut.body,
           nights, adults, children, plan, advance: pay, consent: consentBody, companions: people.map(p => p.body) } });
       setDone({ stayId: r.stayId, secs: Math.round((Date.now() - t0.current) / 1000) });
       // ID photos go up after the guest is in: the check-in never waits for a slow upload.
@@ -111,7 +115,7 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
         await api(`/guests/stays/${r.stayId}/id-image`, { method: 'POST', body: { side: p.side, jpegBase64: p.photo.jpegBase64 } })
           .catch(e => toast(`${t('checkin.photo.failed')}: ${errText(e)}`, 'error'));
       }
-    } catch (e) { setErr(e instanceof ApiError ? e.message : errText(e)); } finally { setBusy(false); }
+    } catch (e) { if (!f.fromServer(e)) setErr(e instanceof ApiError ? e.message : errText(e)); } finally { setBusy(false); }
   };
 
   const secs = Math.round(((done ? t0.current + done.secs * 1000 : now) - t0.current) / 1000);
@@ -149,9 +153,9 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
 
               <Section n={1} done={!!mobile && name.trim().length > 1} title={t('desk.guest')}>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label={t('checkin.phone')} hint={t('checkin.phoneHint')}>{(id, d) => <Input id={id} autoFocus={!arrival} disabled={!!arrival} aria-describedby={d} value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" autoComplete="off" placeholder="98370 12345" className="num" />}</Field>
-                  <Field label={t('checkin.name')}>{id => <Input id={id} value={name} onChange={e => setName(e.target.value)} autoComplete="off" maxLength={80} />}</Field>
-                  <Field label={t('checkin.city')}>{id => <Input id={id} value={city} onChange={e => setCity(e.target.value)} autoComplete="off" maxLength={60} />}</Field>
+                  <FormField form={f} name="guest.phone" label={t('checkin.phone')} hint={t('checkin.phoneHint')} check={phoneOk}>{p => <PhoneInput {...p} autoFocus={!arrival} disabled={!!arrival} value={phone} onValue={setPhone} autoComplete="off" />}</FormField>
+                  <FormField form={f} name="guest.name" label={t('checkin.name')} check={nameOk}>{p => <TextInput {...p} value={name} onValue={setName} autoComplete="off" max={80} />}</FormField>
+                  <FormField form={f} name="guest.city" label={t('checkin.city')} check={cityOk}>{p => <TextInput {...p} value={city} onValue={setCity} autoComplete="off" max={60} />}</FormField>
                 </div>
                 {found && <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-brand-soft px-3.5 py-2.5 text-sm">
                   <Icon name="users" size={18} className="text-brand" /><span className="flex-1"><b>{t('checkin.returning')}</b> {found.name}{found.city && `, ${found.city}`} · {t('checkin.stays', { count: found.stays })}</span>
@@ -159,11 +163,11 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
               </Section>
 
               <Section n={2} done={!!idMasked && !foreignNeedsPassport} title={t('checkin.idProof')}>
-                <IdCapture value={idv} onChange={setIdv} onFill={onFill} today={rack.today} />
+                <IdCapture value={idv} onChange={setIdv} onFill={onFill} today={rack.today} form={f} />
               </Section>
 
               <Section n={3} done={!regOut.problem && !foreignNeedsPassport} title={t('checkin.register')}>
-                <RegisterDetails reg={reg} onReg={setReg} formC={formC} onFormC={setFormC} cityHint={city.trim()} />
+                <RegisterDetails reg={reg} onReg={setReg} formC={formC} onFormC={setFormC} cityHint={city.trim()} form={f} today={rack.today} />
               </Section>
 
               <Section n={4} done={people.length > 0} title={t('companions.title')}>
@@ -220,7 +224,7 @@ export function CheckIn({ rack, roomId, arrival, onClose, onFolio }: { rack: Rac
                 <Line l={t('checkin.stillToCollect')} v={<b className={due - advancePaise > 0 ? 'text-due' : 'text-vac'}>{inr(Math.max(0, due - advancePaise))}</b>} />
               </>}
               {err && <div className="mt-3"><Note tone="danger">{err}</Note></div>}
-              <Button kind="primary" icon="key" className="mt-4 w-full !min-h-12 text-base" busy={busy} disabled={missing.length > 0} onClick={() => void submit()}>
+              <Button kind="primary" icon="key" className="mt-4 w-full !min-h-12 text-base" busy={busy} onClick={submit}>
                 {t('checkin.submit')}{advancePaise ? ` · ${inr(advancePaise)}` : ''}</Button>
               <p className="mt-2 text-sm text-muted">{missing.length ? <>{t('checkin.stillNeeded')}: <b className="text-due">{missing.join(', ')}</b></> : t('checkin.allSet')}</p>
             </aside>

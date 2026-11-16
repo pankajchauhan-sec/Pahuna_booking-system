@@ -1,10 +1,12 @@
 /** Admin → Controls (design S9): what the desk may do alone, the cash tolerance, and the approvals given lately. */
+import { checkInt, checkRupees } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, type Me } from '../api';
-import { inr } from '../format';
-import { Button, errText, Field, Input, Note, useToast } from '../ui/kit';
+import { inr, rupeesText } from '../format';
+import { FormField, IntInput, MoneyInput, useForm } from '../ui/form';
+import { Button, errText, Note, useToast } from '../ui/kit';
 import { AdminTabs } from './AdminTabs';
 import { SummarySettings } from './SummarySettings';
 
@@ -15,11 +17,14 @@ export function ControlsPage({ me }: { me: Me }) {
   const q = useQuery({ queryKey: ['controls'], queryFn: () => api<Controls>('/admin/controls') });
   const [pct, setPct] = useState(''), [tol, setTol] = useState(''), [kot, setKot] = useState(true), [busy, setBusy] = useState(false);
   const qc = useQueryClient(), toast = useToast();
-  useEffect(() => { if (q.data) { setPct(String(q.data.discountPctDesk)); setTol(String(q.data.cashTolerancePaise / 100)); setKot(q.data.kotCancelApproval); } }, [q.data]);
+  useEffect(() => { if (q.data) { setPct(String(q.data.discountPctDesk)); setTol(rupeesText(q.data.cashTolerancePaise)); setKot(q.data.kotCancelApproval); } }, [q.data]);
+  // Same limits as the API: a whole percentage 0–100; a tolerance from ₹0 to ₹1,00,000.
+  const f = useForm(), pctOk = checkInt(pct, 0, 100), tolOk = checkRupees(tol, { min: 0, max: 10_000_000, allowZero: true });
   const save = async () => {
+    if (!pctOk.ok || !tolOk.ok) return;
     setBusy(true);
-    try { await api('/admin/controls', { method: 'POST', body: { discountPctDesk: Number(pct) || 0, cashTolerancePaise: Math.round(Number(tol || 0) * 100), kotCancelApproval: kot } }); toast(t('common.saved')); void qc.invalidateQueries({ queryKey: ['controls'] }); }
-    catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); }
+    try { await api('/admin/controls', { method: 'POST', body: { discountPctDesk: pctOk.value, cashTolerancePaise: tolOk.value, kotCancelApproval: kot } }); toast(t('common.saved')); void qc.invalidateQueries({ queryKey: ['controls'] }); }
+    catch (e) { if (!f.fromServer(e)) toast(errText(e), 'error'); } finally { setBusy(false); }
   };
   return (
     <div className="mx-auto max-w-5xl">
@@ -30,12 +35,12 @@ export function ControlsPage({ me }: { me: Me }) {
           <h2 className="mb-1 text-lg font-bold">{t('controls.title')}</h2>
           <p className="mb-4 text-sm text-muted">{t('controls.sub')}</p>
           <div className="flex flex-col gap-4">
-            <Field label={t('controls.discount')} hint={t('controls.discountHint')}>{(id, d) => <Input id={id} aria-describedby={d} value={pct} onChange={e => setPct(e.target.value.replace(/\D/g, '').slice(0, 3))} inputMode="numeric" className="num w-24" />}</Field>
-            <Field label={t('controls.tolerance')} hint={t('controls.toleranceHint')}>{(id, d) => <Input id={id} aria-describedby={d} value={tol} onChange={e => setTol(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" className="num w-32" />}</Field>
+            <FormField form={f} name="discountPctDesk" label={t('controls.discount')} hint={t('controls.discountHint')} check={pctOk}>{p => <IntInput {...p} value={pct} onValue={setPct} digits={3} className="w-24" />}</FormField>
+            <div className="w-40"><FormField form={f} name="cashTolerancePaise" label={t('controls.tolerance')} hint={t('controls.toleranceHint')} check={tolOk}>{p => <MoneyInput {...p} value={tol} onValue={setTol} />}</FormField></div>
             <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={kot} onChange={e => setKot(e.target.checked)} className="mt-1 size-5 accent-[var(--brand)]" />
               <span><b className="block">{t('controls.kot')}</b><small className="text-muted">{t('controls.kotHint')}</small></span></label>
             <p className="text-sm text-muted">{t('controls.always')}</p>
-            <Button kind="primary" className="self-start" busy={busy} onClick={() => void save()}>{t('common.save')}</Button>
+            <Button kind="primary" className="self-start" busy={busy} onClick={() => f.submit(save)}>{t('common.save')}</Button>
           </div>
         </section>
         <section className="rounded-2xl border border-line bg-surface shadow-card">

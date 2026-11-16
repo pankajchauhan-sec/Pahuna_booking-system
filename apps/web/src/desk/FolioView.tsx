@@ -3,15 +3,19 @@
  * Lines are never edited: one is undone with a reason (a manager approves with their PIN), and both lines stay visible.
  * A discount is its own line; a charge can move to another guest's room. Both need a reason, and above the limits, a PIN.
  */
-import { CHARGE_NAMES, EXTRA_CHARGES, isRoomCharge, PAY_MODES, PLAN_NAMES, type ChargeCode, type ExtraCharge, type PayMode } from '@pahuna/domain';
+import {
+  CHARGE_NAMES, checkInt, checkPercent, checkRupees, checkText, EXTRA_CHARGES, isRoomCharge, MONEY_LINE_MAX_PAISE, PAY_MODES, PLAN_NAMES, QTY_MAX, typeRupees,
+  type ChargeCode, type Check, type ExtraCharge, type PayMode,
+} from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
-import { fmtDay, inr, inr2, toPaise } from '../format';
+import { fmtDay, inr, inr2 } from '../format';
 import { Icon } from '../ui/Icon';
 import { shown, useApproved } from '../ui/Approval';
-import { Button, Chip, errText, Field, Input, Modal, Note, Seg, useToast } from '../ui/kit';
+import { FormField, IntInput, MoneyInput, TextInput, useForm, type Form } from '../ui/form';
+import { Button, Chip, errText, Input, Modal, Note, Seg, useToast } from '../ui/kit';
 import { UpiBox } from './CheckIn';
 import { CompanionList, CompanionSheet, companionSub } from './Companions';
 import { typeName, type Folio, type Line, type Rack } from './types';
@@ -109,20 +113,20 @@ function ChargeForm({ stayId, onCancel, onDone }: { stayId: string; onCancel: ()
   const lang = i18n.language as 'en' | 'hi';
   const [code, setCode] = useState<ExtraCharge>('LAUNDRY'), [what, setWhat] = useState(''), [qty, setQty] = useState('1'), [price, setPrice] = useState('');
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  const unit = toPaise(price), q = Number(qty);
-  const ok = !!unit && Number.isInteger(q) && q >= 1 && q <= 99;
+  const form = useForm(), whatOk = checkText(what, 60), qtyOk = checkInt(qty, 1, QTY_MAX), unitOk = checkRupees(price);
+  const q = qtyOk.ok ? qtyOk.value : 0, unit = unitOk.ok ? unitOk.value : 0, ok = !!q && !!unit;
   const go = async () => {
     setBusy(true); setErr('');
-    try { await api(`/desk/stays/${stayId}/charges`, { method: 'POST', body: { chargeCode: code, description: what.trim(), quantity: q, unitPaise: unit } }); onDone(t('folio.chargeAdded', { amount: inr(q * unit!) })); }
-    catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+    try { await api(`/desk/stays/${stayId}/charges`, { method: 'POST', body: { chargeCode: code, description: what.trim(), quantity: q, unitPaise: unit } }); onDone(t('folio.chargeAdded', { amount: inr(q * unit) })); }
+    catch (e) { if (!form.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
   };
   return (
-    <Panel title={t('folio.addCharge')} onCancel={onCancel} onGo={() => void go()} busy={busy} disabled={!ok} go={ok ? t('folio.addAmount', { amount: inr(q * unit!) }) : t('folio.addCharge')} err={err}>
+    <Panel form={form} title={t('folio.addCharge')} onCancel={onCancel} onGo={() => void go()} busy={busy} go={ok ? t('folio.addAmount', { amount: inr(q * unit) }) : t('folio.addCharge')} err={err}>
       <div className="flex flex-wrap gap-2">{EXTRA_CHARGES.map(c => <Chip key={c} on={code === c} onClick={() => setCode(c)}>{CHARGE_NAMES[c][lang]}</Chip>)}</div>
       <div className="grid gap-3 sm:grid-cols-[1fr_90px_140px]">
-        <Field label={t('folio.what')}>{id => <Input id={id} value={what} onChange={e => setWhat(e.target.value)} maxLength={60} placeholder={t(`folio.whatHint.${code}`)} />}</Field>
-        <Field label={t('folio.qty')}>{id => <Input id={id} value={qty} onChange={e => setQty(e.target.value.replace(/\D/g, ''))} inputMode="numeric" className="num" />}</Field>
-        <Field label={t('folio.price')}>{id => <Input id={id} value={price} onChange={e => setPrice(e.target.value)} inputMode="decimal" className="num" autoFocus placeholder="₹" />}</Field>
+        <FormField form={form} name="description" label={t('folio.what')} check={whatOk}>{p => <TextInput {...p} value={what} onValue={setWhat} max={60} placeholder={t(`folio.whatHint.${code}`)} />}</FormField>
+        <FormField form={form} name="quantity" label={t('folio.qty')} check={qtyOk}>{p => <IntInput {...p} digits={2} value={qty} onValue={setQty} />}</FormField>
+        <FormField form={form} name="unitPaise" label={t('folio.price')} check={unitOk}>{p => <MoneyInput {...p} value={price} onValue={setPrice} autoFocus />}</FormField>
       </div>
       <p className="text-xs text-muted">{t('folio.noTaxChoice')}</p>
     </Panel>
@@ -133,17 +137,17 @@ function PaymentForm({ f, onCancel, onDone }: { f: Folio; onCancel: () => void; 
   const { t } = useTranslation();
   const due = Math.max(0, f.stay.balancePaise);
   const [mode, setMode] = useState<PayMode>('upi'), [amount, setAmount] = useState(due ? String(due / 100) : ''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  const p = toPaise(amount);
+  const form = useForm(), amountOk = checkRupees(amount), p = amountOk.ok ? amountOk.value : null;
   const go = async () => {
     setBusy(true); setErr('');
     try { await api(`/desk/stays/${f.stay.id}/payments`, { method: 'POST', body: { mode, amountPaise: p } }); onDone(t('folio.paymentTaken', { amount: inr(p!), mode: t(`pay.${mode}`) })); }
-    catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+    catch (e) { if (!form.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
   };
   return (
-    <Panel title={t('folio.takePayment')} onCancel={onCancel} onGo={() => void go()} busy={busy} disabled={!p} go={p ? t('folio.received', { amount: inr(p) }) : t('folio.takePayment')} err={err}>
+    <Panel form={form} title={t('folio.takePayment')} onCancel={onCancel} onGo={() => void go()} busy={busy} go={p ? t('folio.received', { amount: inr(p) }) : t('folio.takePayment')} err={err}>
       <div className="flex flex-wrap items-end gap-3">
         <Seg label={t('pay.mode')} value={mode} onChange={setMode} options={PAY_MODES.map(v => ({ v, label: t(`pay.${v}`) }))} />
-        <div className="w-40"><Field label={t('folio.amount')}>{id => <Input id={id} value={amount} onChange={e => setAmount(e.target.value)} inputMode="decimal" className="num" autoFocus />}</Field></div>
+        <div className="w-40"><FormField form={form} name="amountPaise" label={t('folio.amount')} check={amountOk}>{q => <MoneyInput {...q} value={amount} onValue={setAmount} autoFocus />}</FormField></div>
       </div>
       {mode === 'upi' && p ? <UpiBox rack={f} amount={p} note={`Room ${f.stay.roomNumber}`} /> : null}
     </Panel>
@@ -154,15 +158,16 @@ function ReverseForm({ line, onCancel, onDone }: { line: Line; onCancel: () => v
   const { t } = useTranslation();
   const approved = useApproved();
   const [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const form = useForm(), reasonOk = checkText(reason, 200, 3);
   const go = async () => {
     setBusy(true); setErr('');
     try { await approved(`/desk/lines/${line.id}/reverse`, { reason: reason.trim() }); onDone(t('folio.undone')); }
-    catch (e) { if (shown(e)) setErr(errText(e)); } finally { setBusy(false); }
+    catch (e) { if (shown(e) && !form.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
   };
   return (
-    <Panel title={t('folio.undoTitle', { what: line.description, amount: inr(line.amountPaise) })} onCancel={onCancel} onGo={() => void go()} busy={busy} disabled={reason.trim().length < 3} go={t('folio.undo')} danger err={err}>
+    <Panel form={form} title={t('folio.undoTitle', { what: line.description, amount: inr(line.amountPaise) })} onCancel={onCancel} onGo={() => void go()} busy={busy} go={t('folio.undo')} danger err={err}>
       <p className="text-sm text-muted">{t(line.chargeCode && ['ROOM', 'ROOM_CP', 'ROOM_MAP'].includes(line.chargeCode) ? 'folio.undoNight' : 'folio.undoBody')}</p>
-      <Field label={t('folio.reason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={200} autoFocus placeholder={t('folio.reasonHint')} />}</Field>
+      <FormField form={form} name="reason" label={t('folio.reason')} check={reasonOk}>{p => <TextInput {...p} value={reason} onValue={setReason} max={200} autoFocus placeholder={t('folio.reasonHint')} />}</FormField>
     </Panel>
   );
 }
@@ -176,21 +181,28 @@ function DiscountForm({ f, onCancel, onDone }: { f: Folio; onCancel: () => void;
   const [code, setCode] = useState<ChargeCode>(codes[0] ?? 'ROOM'), [how, setHow] = useState<'amount' | 'pct'>('amount'), [value, setValue] = useState(''), [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const base = [...f.lines, ...f.pending].filter(l => (l.kind === 'charge' && !('reversed' in l && l.reversed) || l.kind === 'discount') && (isRoomCharge(l.chargeCode as ChargeCode) ? 'ROOM' : l.chargeCode) === code).reduce((a, l) => a + l.amountPaise, 0);
-  const amount = how === 'pct' ? Math.round((base * Math.min(100, Number(value) || 0)) / 100 / 100) * 100 : toPaise(value) ?? 0;
+  // ₹: at least ₹1 and no more than what it is on. %: 0 to 100, and it must come to at least ₹1.
+  const pct = checkPercent(value, 0, 100);
+  const amount = how === 'pct' ? (pct.ok ? Math.round((base * pct.value) / 10_000 / 100) * 100 : 0) : (checkRupees(value, { max: Math.max(100, Math.min(base, MONEY_LINE_MAX_PAISE)) }) as { value?: number }).value ?? 0;
+  const valueOk: Check<unknown> = how === 'amount' ? checkRupees(value, { max: Math.max(100, Math.min(base, MONEY_LINE_MAX_PAISE)) })
+    : !pct.ok ? pct : amount < 100 ? { ok: false, code: 'money_min', params: { min: 1 } } : pct;
+  const form = useForm(), reasonOk = checkText(reason, 200, 3);
   const go = async () => {
     setBusy(true); setErr('');
     try { await approved(`/desk/stays/${f.stay.id}/discounts`, { chargeCode: code, amountPaise: amount, reason: reason.trim() }); onDone(t('folio.discounted', { amount: inr(amount) })); }
-    catch (e) { if (shown(e)) setErr(errText(e)); } finally { setBusy(false); }
+    catch (e) { if (shown(e) && !form.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
   };
   return (
-    <Panel title={t('folio.discount')} onCancel={onCancel} onGo={() => void go()} busy={busy} disabled={amount < 100 || amount > base || reason.trim().length < 3} go={amount ? t('folio.giveDiscount', { amount: inr(amount) }) : t('folio.discount')} err={err}>
+    <Panel form={form} title={t('folio.discount')} onCancel={onCancel} onGo={() => void go()} busy={busy} disabled={base < 100} go={amount ? t('folio.giveDiscount', { amount: inr(amount) }) : t('folio.discount')} err={err}>
       <div className="flex flex-wrap gap-2">{codes.map(c => <Chip key={c} on={code === c} onClick={() => setCode(c)}>{c === 'ROOM' ? t('folio.onRoom') : CHARGE_NAMES[c][lang]}</Chip>)}</div>
       <div className="flex flex-wrap items-end gap-3">
-        <Seg label={t('folio.discountHow')} value={how} onChange={setHow} options={[{ v: 'amount', label: '₹' }, { v: 'pct', label: '%' }]} />
-        <div className="w-32"><Field label={how === 'pct' ? '%' : t('folio.amount')}>{id => <Input id={id} value={value} onChange={e => setValue(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" className="num" autoFocus />}</Field></div>
+        <Seg label={t('folio.discountHow')} value={how} onChange={v => { setHow(v); setValue(''); }} options={[{ v: 'amount', label: '₹' }, { v: 'pct', label: '%' }]} />
+        <div className="w-40"><FormField form={form} name="amountPaise" label={how === 'pct' ? '%' : t('folio.amount')} check={valueOk}>
+          {p => how === 'pct' ? <Input {...p} value={value} onChange={e => setValue(typeRupees(e.target.value).slice(0, 6))} inputMode="decimal" maxLength={6} autoComplete="off" className="num" autoFocus />
+            : <MoneyInput {...p} value={value} onValue={setValue} autoFocus />}</FormField></div>
         <p className="pb-2.5 text-sm text-muted">{t('folio.ofBase', { amount: inr(base) })}</p>
       </div>
-      <Field label={t('folio.reason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={200} placeholder={t('folio.discountHint')} />}</Field>
+      <FormField form={form} name="reason" label={t('folio.reason')} check={reasonOk}>{p => <TextInput {...p} value={reason} onValue={setReason} max={200} placeholder={t('folio.discountHint')} />}</FormField>
     </Panel>
   );
 }
@@ -202,23 +214,25 @@ function MoveForm({ line, from, onCancel, onDone }: { line: Line; from: string; 
   const rack = useQuery({ queryKey: ['rack'], queryFn: () => api<Rack>('/desk/rack') });
   const rooms = (rack.data?.rooms ?? []).filter(r => r.stay && r.stay.id !== from);
   const [to, setTo] = useState(''), [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const form = useForm(), reasonOk = checkText(reason, 200, 3);
   const go = async () => {
     setBusy(true); setErr('');
     try { await approved(`/desk/lines/${line.id}/transfer`, { toStayId: to, reason: reason.trim() }); onDone(t('folio.moved', { room: rooms.find(r => r.stay!.id === to)?.number })); }
-    catch (e) { if (shown(e)) setErr(errText(e)); } finally { setBusy(false); }
+    catch (e) { if (shown(e) && !form.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
   };
   return (
-    <Panel title={t('folio.moveTitle', { what: line.description, amount: inr(line.amountPaise) })} onCancel={onCancel} onGo={() => void go()} busy={busy} disabled={!to || reason.trim().length < 3} go={t('folio.move')} err={err}>
+    <Panel form={form} title={t('folio.moveTitle', { what: line.description, amount: inr(line.amountPaise) })} onCancel={onCancel} onGo={() => void go()} busy={busy} disabled={!to} go={t('folio.move')} err={err}>
       <div className="flex flex-wrap gap-2">{rooms.map(r => <Chip key={r.id} on={to === r.stay!.id} onClick={() => setTo(r.stay!.id)}><b className="num">{r.number}</b> {r.stay!.guest.name}</Chip>)}</div>
-      <Field label={t('folio.reason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={200} placeholder={t('folio.moveHint')} />}</Field>
+      <FormField form={form} name="reason" label={t('folio.reason')} check={reasonOk}>{p => <TextInput {...p} value={reason} onValue={setReason} max={200} placeholder={t('folio.moveHint')} />}</FormField>
     </Panel>
   );
 }
 
-function Panel({ title, children, onCancel, onGo, go, busy, disabled, danger, err }: { title: string; children: React.ReactNode; onCancel: () => void; onGo: () => void; go: string; busy: boolean; disabled: boolean; danger?: boolean; err: string }) {
+/** A small form inside the folio. Submitting runs the checks first: nothing invalid is sent, focus goes to the first bad field. */
+function Panel({ form, title, children, onCancel, onGo, go, busy, disabled = false, danger, err }: { form: Form; title: string; children: React.ReactNode; onCancel: () => void; onGo: () => void; go: string; busy: boolean; disabled?: boolean; danger?: boolean; err: string }) {
   const { t } = useTranslation();
   return (
-    <form className="flex flex-col gap-3 rounded-xl border border-brand/40 bg-brand-soft/40 p-4" onSubmit={e => { e.preventDefault(); if (!disabled) onGo(); }}>
+    <form noValidate className="flex flex-col gap-3 rounded-xl border border-brand/40 bg-brand-soft/40 p-4" onSubmit={e => { e.preventDefault(); if (!disabled && !busy) form.submit(onGo); }}>
       <h3 className="font-bold">{title}</h3>
       {children}
       {err && <Note tone="danger">{err}</Note>}

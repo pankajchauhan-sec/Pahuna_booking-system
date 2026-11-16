@@ -2,13 +2,14 @@ import { Body, Controller, HttpCode, Inject, Post, Req as R } from '@nestjs/comm
 import type { Db } from '@pahuna/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { zMobile, zOptionalEmail, zPersonName } from '@pahuna/domain';
 import { CONFIG, DB, fail, NoTenant, parse, type Req } from './common.js';
 import type { Config } from './config.js';
 
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 const EnquiryInput = z.object({
-  name: text(2, 80), phone: z.string().transform(s => s.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '')).pipe(z.string().regex(/^[6-9]\d{9}$/)),
-  email: z.union([z.literal(''), z.string().trim().email().max(120)]).optional(), hotel: text(2, 120), city: text(2, 80),
+  name: zPersonName(), phone: zMobile,
+  email: zOptionalEmail.optional(), hotel: text(2, 120), city: text(2, 80),
   rooms: z.number().int().min(1).max(500).nullable().optional(), wants: z.enum(['rooms', 'rest', 'both']),
   edition: z.enum(['offline', 'online', 'unsure']), message: z.string().trim().max(1000).optional(), lang: z.enum(['en', 'hi']),
   consent: z.literal(true),

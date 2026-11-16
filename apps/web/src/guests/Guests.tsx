@@ -31,7 +31,7 @@ export function Guests({ me }: { me: Me }) {
     <div className="mx-auto max-w-4xl">
       <label className="mb-4 flex min-h-12 items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 shadow-card focus-within:border-brand">
         <Icon name="search" size={19} className="text-muted" />
-        <input value={q} onChange={e => setQ(e.target.value)} autoFocus placeholder={t('guests.search')} aria-label={t('guests.search')} className="flex-1 bg-transparent text-[15px] outline-none" />
+        <input value={q} onChange={e => setQ(e.target.value)} autoFocus placeholder={t('guests.search')} maxLength={80} type="search" autoComplete="off" aria-label={t('guests.search')} className="flex-1 bg-transparent text-[15px] outline-none" />
       </label>
       {list.isError && <Note tone="danger">{errText(list.error)}</Note>}
       {list.data && (list.data.guests.length === 0

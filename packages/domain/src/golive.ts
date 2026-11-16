@@ -6,25 +6,14 @@
 import { z } from 'zod';
 import { KEY_ALPHABET } from './licence.js';
 import { MAX_ROOMS_AT_ONCE, ROOM_NO_RE } from './rooms.js';
+import { isTrivialPin, MENU_PRICE_MAX_PAISE, ROOM_RATE_MAX_PAISE } from './validation.js';
 
 // ---- counter PINs (D-41) ----------------------------------------------------------------------------
 export const PIN_MIN = 4, PIN_MAX = 6;
 /** What a PIN switch or a manager's approval accepts: 4 to 6 digits (older PINs have 4). */
 export const PinInput = z.string().regex(/^\d{4,6}$/, 'PIN has 4 to 6 digits');
 
-/**
- * PINs anyone could guess at a busy counter: one digit repeated (1111), a run up or down (1234, 9876, 0123),
- * a pair repeated (1212, 121212), a triple repeated (123123), or a mirror (1221, 123321).
- */
-export function isTrivialPin(pin: string): boolean {
-  if (!/^\d+$/.test(pin)) return true;
-  const d = [...pin].map(Number);
-  const steps = d.slice(1).map((x, i) => x - d[i]!);
-  if (steps.every(s => s === 0) || steps.every(s => s === 1) || steps.every(s => s === -1)) return true;
-  for (const n of [2, 3]) if (pin.length % n === 0 && pin.length > n && pin === pin.slice(0, n).repeat(pin.length / n)) return true;
-  if (pin === [...pin].reverse().join('')) return true;
-  return ['2580', '0852', '1004', '2000', '6969', '1122', '112233', '0007', '7777', '4321', '159753', '147258', '852456', '1590'].includes(pin);
-}
+// isTrivialPin lives in validation.ts with the other input rules (S14).
 export const NewPin = z.string().regex(/^\d{4,6}$/, 'Use 4 to 6 digits').refine(p => !isTrivialPin(p), 'Too easy to guess. Avoid 1111, 1234, 1212 and the like.');
 
 /** Who may reset whose PIN (D-41): the owner anyone else's; a manager the front desk's and captains'. Never your own, never the owner's. */
@@ -181,7 +170,7 @@ export function checkRoomSheet(table: string[][], existing: { types: { nameEn: s
     const rates = { EP: rupeesToPaise(get('ep')), CP: rupeesToPaise(get('cp')), MAP: rupeesToPaise(get('map')) };
     for (const [p, label] of [['EP', 'Room only rate (EP)'], ['CP', 'With breakfast rate (CP)'], ['MAP', 'Breakfast and dinner rate (MAP)']] as const) {
       const v = rates[p];
-      if (v !== null && (Number.isNaN(v) || v < 100 || v > 100_000_000)) err(label, `"${get(p.toLowerCase())}" is not a price. Write rupees only, like 2500.`);
+      if (v !== null && (Number.isNaN(v) || v < 100 || v > ROOM_RATE_MAX_PAISE)) err(label, `"${get(p.toLowerCase())}" is not a price. Write rupees only, like 2500.`);
     }
     const key = type.toLowerCase(), any = rates.EP !== null || rates.CP !== null || rates.MAP !== null;
     if (type.length >= 2) {
@@ -219,7 +208,7 @@ export function checkMenuSheet(table: string[][], existing: { items: { category:
     seen.set(key, seen.get(key) ?? line);
     const price = rupeesToPaise(get('price'));
     if (price === null) err('Price', 'The price is empty.');
-    else if (Number.isNaN(price) || price < 100 || price > 10_000_000) err('Price', `"${get('price')}" is not a price. Write rupees only, like 280.`);
+    else if (Number.isNaN(price) || price < 100 || price > MENU_PRICE_MAX_PAISE) err('Price', `"${get('price')}" is not a price. Write rupees only, like 280.`);
     const v = get('veg').toLowerCase().replace(/\s+/g, '');
     const veg = YES.includes(v) ? true : NO.includes(v) ? false : null;
     if (veg === null) err('Veg (yes/no)', v ? `"${get('veg')}": write yes for veg or no for non-veg.` : 'Say yes for veg or no for non-veg.');

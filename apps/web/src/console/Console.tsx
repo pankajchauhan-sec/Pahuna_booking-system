@@ -5,7 +5,7 @@
  * English by default here, whatever the hotel app last used on this computer; Hindi is one click away.
  */
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import type { ConsoleAction } from '@pahuna/domain';
+import { checkEmail, type ConsoleAction } from '@pahuna/domain';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
@@ -13,6 +13,7 @@ import { api } from '../api';
 import i18n from '../i18n';
 import { applyTheme, currentTheme } from '../theme';
 import { Icon, type IconName } from '../ui/Icon';
+import { EmailInput, FormField, useForm } from '../ui/form';
 import { Button, errText, Field, Input, Note } from '../ui/kit';
 import { useConsoleMe, type ConsoleMe } from './data';
 
@@ -44,22 +45,22 @@ export function Console() {
 function ConsoleSignIn() {
   const { t } = useTranslation();
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [code, setCode] = useState(''), [err, setErr] = useState('');
-  const qc = useQueryClient();
+  const qc = useQueryClient(), form = useForm();
   const go = useMutation({
     mutationFn: () => api('/platform/login', { method: 'POST', body: { email, password, code } }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['platform-me'] }), onError: e => { setErr(errText(e)); setCode(''); },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['platform-me'] }), onError: e => { if (!form.fromServer(e)) setErr(errText(e)); setCode(''); },
   });
   return (
     <div className="grid h-full place-items-center bg-side p-4">
-      <form className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-card" onSubmit={e => { e.preventDefault(); setErr(''); go.mutate(); }}>
+      <form className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-card" noValidate onSubmit={e => { e.preventDefault(); setErr(''); form.submit(() => go.mutate()); }}>
         <div className="mb-5 flex items-center gap-3"><img src="/mark.svg" alt="" className="size-10" /><div><b className="block text-lg">Pahuna Admin</b><small className="text-muted">Cynatech</small></div></div>
         <div className="flex flex-col gap-4">
-          <Field label={t('console.email')}>{id => <Input id={id} type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} autoFocus />}</Field>
-          <Field label={t('console.password')}>{id => <Input id={id} type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />}</Field>
-          <Field label={t('console.code')} hint={t('console.codeHint')}>{(id, d) => <Input id={id} aria-describedby={d} inputMode="numeric" autoComplete="one-time-code" value={code}
+          <FormField form={form} name="email" label={t('console.email')} check={checkEmail(email)}>{p => <EmailInput {...p} autoComplete="username" value={email} onValue={setEmail} autoFocus />}</FormField>
+          <FormField form={form} name="password" label={t('console.password')} check={password ? null : { ok: false, code: 'required' }}>{p => <Input {...p} type="password" autoComplete="current-password" maxLength={128} value={password} onChange={e => setPassword(e.target.value)} />}</FormField>
+          <Field label={t('console.code')} hint={t('console.codeHint')}>{(id, d) => <Input id={id} aria-describedby={d} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
             onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} className="num text-lg tracking-[0.4em]" placeholder="000000" />}</Field>
           {err && <Note tone="danger">{err}</Note>}
-          <Button kind="primary" type="submit" busy={go.isPending} disabled={!email || !password || code.length !== 6}>{t('console.signIn')}</Button>
+          <Button kind="primary" type="submit" busy={go.isPending} disabled={code.length !== 6}>{t('console.signIn')}</Button>
         </div>
       </form>
     </div>

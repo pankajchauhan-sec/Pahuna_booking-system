@@ -4,7 +4,7 @@
  * Companies: accounts billed on credit (city ledger), what each owes, and payments received with TDS.
  * Leak report: where money can quietly go missing, with who did it and who approved (owner and manager).
  */
-import { DENOMINATIONS, tdsOn } from '@pahuna/domain';
+import { BIG_MONEY_MAX_PAISE, checkGstin, checkPercent, checkRupees, checkText, DENOMINATIONS, MONEY_LINE_MAX_PAISE, optional, tdsOn, typeDigits } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +12,8 @@ import { api, type Me } from '../api';
 import { fmtDay, fmtTime, inr } from '../format';
 import { shown, useApproved } from '../ui/Approval';
 import { Icon } from '../ui/Icon';
-import { Button, errText, Field, Input, Modal, Note, Seg, useToast } from '../ui/kit';
+import { CodeInput, FormField, MoneyInput, TextInput, useForm } from '../ui/form';
+import { Button, errText, Input, Modal, Note, Seg, useToast } from '../ui/kit';
 
 interface Shifts { open: { id: string; openedAt: string; openingPaise: number; expectedPaise: number } | null; tolerancePaise: number;
   recent: { id: string; name: string; openedAt: string; closedAt: string; openingPaise: number; expectedPaise: number; countedPaise: number; variancePaise: number; note: string | null; approvedBy: string | null }[] }
@@ -23,10 +24,12 @@ export function ShiftPanel({ me }: { me: Me }) {
   const [opening, setOpening] = useState('2000'), [counts, setCounts] = useState<Record<string, string>>({}), [note, setNote] = useState(''), [busy, setBusy] = useState(false);
   const qc = useQueryClient(), toast = useToast(), approved = useApproved();
   const counted = DENOMINATIONS.reduce((a, d) => a + d * 100 * (Number(counts[d]) || 0), 0);
+  // The float can be ₹0; a note is optional (at most 200 characters). Counts are digits only, at most 9,999 of a note.
+  const form = useForm(), openingOk = checkRupees(opening, { min: 0, allowZero: true, max: MONEY_LINE_MAX_PAISE }), noteOk = checkText(note, 200);
   const s = q.data;
   const openShift = async () => {
     setBusy(true);
-    try { await api('/shifts/open', { method: 'POST', body: { openingPaise: Math.round(Number(opening) * 100) } }); toast(t('shift.opened')); void qc.invalidateQueries({ queryKey: ['shifts'] }); }
+    try { await api('/shifts/open', { method: 'POST', body: { openingPaise: openingOk.ok ? openingOk.value : 0 } }); toast(t('shift.opened')); void qc.invalidateQueries({ queryKey: ['shifts'] }); }
     catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); }
   };
   const close = async () => {
@@ -47,15 +50,15 @@ export function ShiftPanel({ me }: { me: Me }) {
           <h2 className="mb-1 text-lg font-bold">{t('shift.openTitle')}</h2>
           <p className="mb-4 text-sm text-muted">{t('shift.openSub')}</p>
           <div className="flex items-end gap-3">
-            <Field label={t('shift.float')}>{id => <Input id={id} value={opening} onChange={e => setOpening(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" className="num w-36" />}</Field>
-            <Button kind="primary" className="shrink-0 whitespace-nowrap" busy={busy} disabled={me.access.mode === 'read_only'} onClick={() => void openShift()}>{t('shift.open')}</Button>
+            <div className="w-40"><FormField form={form} name="openingPaise" label={t('shift.float')} check={openingOk}>{p => <MoneyInput {...p} value={opening} onValue={setOpening} />}</FormField></div>
+            <Button kind="primary" className="shrink-0 whitespace-nowrap" busy={busy} disabled={me.access.mode === 'read_only'} onClick={() => form.submit(openShift)}>{t('shift.open')}</Button>
           </div>
         </> : <>
           <h2 className="mb-1 text-lg font-bold">{t('shift.closeTitle')}</h2>
           <p className="mb-4 text-sm text-muted">{t('shift.since', { time: `${fmtDay(new Date(Date.parse(s!.open.openedAt) + 330 * 60_000).toISOString().slice(0, 10), i18n.language)} ${fmtTime(s!.open.openedAt, i18n.language)}` })} · {t('shift.floatWas', { amount: inr(s!.open.openingPaise) })}</p>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{DENOMINATIONS.map(d => (
             <label key={d} className="flex flex-col gap-1 rounded-lg border border-line p-2 text-center"><span className="num text-sm font-semibold">₹{d}</span>
-              <input value={counts[d] ?? ''} onChange={e => setCounts(c => ({ ...c, [d]: e.target.value.replace(/\D/g, '').slice(0, 4) }))} inputMode="numeric" aria-label={`₹${d}`}
+              <input value={counts[d] ?? ''} onChange={e => setCounts(c => ({ ...c, [d]: typeDigits(e.target.value, 4) }))} inputMode="numeric" maxLength={4} autoComplete="off" aria-label={`₹${d}`}
                 className="num min-h-10 rounded-md border border-line bg-surface text-center text-lg outline-none focus:border-brand" placeholder="0" /></label>))}</div>
           <div className="mt-4 rounded-xl bg-surface-2 p-3 text-[15px]">
             <p className="flex justify-between"><span>{t('shift.expected')}</span><b className="num">{inr(s!.open.expectedPaise)}</b></p>
@@ -63,8 +66,8 @@ export function ShiftPanel({ me }: { me: Me }) {
             <p className={`flex justify-between font-bold ${diff === 0 ? 'text-vac' : Math.abs(diff) > s!.tolerancePaise ? 'text-red' : 'text-due'}`}><span>{t('shift.difference')}</span><span className="num">{diff > 0 ? '+' : diff < 0 ? '−' : ''}{inr(Math.abs(diff))}</span></p>
           </div>
           {Math.abs(diff) > s!.tolerancePaise && <p className="mt-2 text-sm text-muted">{t('shift.needsManager', { amount: inr(s!.tolerancePaise) })}</p>}
-          <div className="mt-3"><Field label={t('shift.note')}>{id => <Input id={id} value={note} onChange={e => setNote(e.target.value)} maxLength={200} />}</Field></div>
-          <Button kind="primary" className="mt-3" busy={busy} onClick={() => void close()}>{t('shift.close')}</Button>
+          <div className="mt-3"><FormField form={form} name="note" label={t('shift.note')} check={noteOk}>{p => <TextInput {...p} value={note} onValue={setNote} max={200} />}</FormField></div>
+          <Button kind="primary" className="mt-3" busy={busy} onClick={() => form.submit(close)}>{t('shift.close')}</Button>
         </>}
       </section>
       <section className="rounded-2xl border border-line bg-surface shadow-card">
@@ -112,24 +115,29 @@ function CompanyForm({ company, onClose }: { company: Partial<Company>; onClose:
   const [v, setV] = useState({ name: company.name ?? '', gstin: company.gstin ?? '', address: company.address ?? '', contact: company.contact ?? '',
     limit: company.creditLimitPaise ? String(company.creditLimitPaise / 100) : '', tds: String((company.tdsBp ?? 200) / 100) });
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  const qc = useQueryClient();
+  const qc = useQueryClient(), form = useForm();
+  // The same limits as the API's CompanyInput: credit limit ₹0 to ₹1 crore, TDS 0 to 30%.
+  const c = {
+    name: checkText(v.name, 100, 2), gstin: optional(checkGstin)(v.gstin), contact: checkText(v.contact, 80), address: checkText(v.address, 200),
+    limit: optional(s => checkRupees(s, { min: 0, allowZero: true, max: BIG_MONEY_MAX_PAISE }))(v.limit), tds: checkPercent(v.tds || '0', 0, 30),
+  };
   const save = async () => {
     setBusy(true); setErr('');
     try {
-      await api(company.id ? `/companies/${company.id}` : '/companies', { method: 'POST', body: { name: v.name, gstin: v.gstin, address: v.address, contact: v.contact,
-        creditLimitPaise: Math.round(Number(v.limit || 0) * 100), tdsBp: Math.round(Number(v.tds || 0) * 100) } });
+      await api(company.id ? `/companies/${company.id}` : '/companies', { method: 'POST', body: { name: v.name.trim(), gstin: c.gstin.ok ? c.gstin.value : '', address: v.address.trim(), contact: v.contact.trim(),
+        creditLimitPaise: c.limit.ok ? c.limit.value || 0 : 0, tdsBp: c.tds.ok ? c.tds.value : 0 } });
       void qc.invalidateQueries({ queryKey: ['companies'] }); onClose();
-    } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+    } catch (e) { if (!form.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
   };
   return (
-    <Modal title={company.id ? company.name ?? '' : t('company.add')} onClose={onClose} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" busy={busy} onClick={() => void save()}>{t('common.save')}</Button></>}>
+    <Modal title={company.id ? company.name ?? '' : t('company.add')} onClose={onClose} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" busy={busy} onClick={() => form.submit(save)}>{t('common.save')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="sm:col-span-2"><Field label={t('company.name')}>{id => <Input id={id} value={v.name} onChange={e => setV({ ...v, name: e.target.value })} autoFocus />}</Field></div>
-        <Field label="GSTIN">{id => <Input id={id} value={v.gstin} onChange={e => setV({ ...v, gstin: e.target.value.toUpperCase().slice(0, 15) })} className="num uppercase" />}</Field>
-        <Field label={t('company.contact')}>{id => <Input id={id} value={v.contact} onChange={e => setV({ ...v, contact: e.target.value })} />}</Field>
-        <div className="sm:col-span-2"><Field label={t('checkout.address')}>{id => <Input id={id} value={v.address} onChange={e => setV({ ...v, address: e.target.value })} />}</Field></div>
-        <Field label={t('company.creditLimit')} hint={t('company.creditLimitHint')}>{(id, d) => <Input id={id} aria-describedby={d} value={v.limit} onChange={e => setV({ ...v, limit: e.target.value.replace(/[^\d.]/g, '') })} inputMode="decimal" className="num" />}</Field>
-        <Field label={t('company.tds')} hint={t('company.tdsHint')}>{(id, d) => <Input id={id} aria-describedby={d} value={v.tds} onChange={e => setV({ ...v, tds: e.target.value.replace(/[^\d.]/g, '') })} inputMode="decimal" className="num" />}</Field>
+        <div className="sm:col-span-2"><FormField form={form} name="name" label={t('company.name')} check={c.name}>{p => <TextInput {...p} value={v.name} onValue={x => setV({ ...v, name: x })} max={100} autoComplete="organization" autoFocus />}</FormField></div>
+        <FormField form={form} name="gstin" label="GSTIN" check={c.gstin}>{p => <CodeInput {...p} length={15} value={v.gstin} onValue={x => setV({ ...v, gstin: x })} placeholder="05AAACR5055K1Z9" />}</FormField>
+        <FormField form={form} name="contact" label={t('company.contact')} check={c.contact}>{p => <TextInput {...p} value={v.contact} onValue={x => setV({ ...v, contact: x })} max={80} />}</FormField>
+        <div className="sm:col-span-2"><FormField form={form} name="address" label={t('checkout.address')} check={c.address}>{p => <TextInput {...p} value={v.address} onValue={x => setV({ ...v, address: x })} max={200} autoComplete="street-address" />}</FormField></div>
+        <FormField form={form} name="creditLimitPaise" label={t('company.creditLimit')} hint={t('company.creditLimitHint')} check={c.limit}>{p => <MoneyInput {...p} value={v.limit} onValue={x => setV({ ...v, limit: x })} />}</FormField>
+        <FormField form={form} name="tdsBp" label={t('company.tds')} hint={t('company.tdsHint')} check={c.tds}>{p => <Input {...p} value={v.tds} onChange={e => setV({ ...v, tds: e.target.value.replace(/[^\d.]/g, '').slice(0, 5) })} inputMode="decimal" maxLength={5} autoComplete="off" className="num" />}</FormField>
       </div>
       {err && <div className="mt-3"><Note tone="danger">{err}</Note></div>}
     </Modal>
@@ -141,8 +149,12 @@ function StatementView({ id, onClose, onEdit, companies }: { id: string; onClose
   const q = useQuery({ queryKey: ['company', id], queryFn: () => api<Statement>(`/companies/${id}`) });
   const [pay, setPay] = useState(false), [amount, setAmount] = useState(''), [tds, setTds] = useState(''), [mode, setMode] = useState<'bank' | 'upi' | 'cash' | 'card'>('bank'), [ref, setRef] = useState('');
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  const qc = useQueryClient(), toast = useToast();
+  const qc = useQueryClient(), toast = useToast(), form = useForm();
   const s = q.data;
+  // ₹0 to ₹1 crore each (the API's CompanyPaymentInput); something must be received or deducted.
+  const big = (x: string) => checkRupees(x || '0', { min: 0, allowZero: true, max: BIG_MONEY_MAX_PAISE });
+  const amountOk = big(amount), tdsOk = big(tds), refOk = checkText(ref, 60);
+  const amountCheck = amountOk.ok && tdsOk.ok && amountOk.value + tdsOk.value === 0 ? checkRupees('0') : amountOk;
   const startPay = () => {
     const taxable = (s?.entries ?? []).filter(e => e.kind === 'invoice').reduce((a, e) => a + (e.taxablePaise ?? 0), 0);
     const suggested = Math.min(s!.owedPaise, tdsOn(taxable, s!.tdsBp));
@@ -151,21 +163,21 @@ function StatementView({ id, onClose, onEdit, companies }: { id: string; onClose
   const receive = async () => {
     setBusy(true); setErr('');
     try {
-      await api(`/companies/${id}/payments`, { method: 'POST', body: { amountPaise: Math.round(Number(amount || 0) * 100), tdsPaise: Math.round(Number(tds || 0) * 100), mode, reference: ref } });
+      await api(`/companies/${id}/payments`, { method: 'POST', body: { amountPaise: amountOk.ok ? amountOk.value : 0, tdsPaise: tdsOk.ok ? tdsOk.value : 0, mode, reference: ref.trim() } });
       toast(t('company.received')); setPay(false); void qc.invalidateQueries({ queryKey: ['company', id] }); void qc.invalidateQueries({ queryKey: ['companies'] });
-    } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+    } catch (e) { if (!form.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
   };
   return (
     <Modal wide title={s?.name ?? t('common.loading')} sub={s ? t('company.owes', { amount: inr(s.owedPaise) }) : undefined} onClose={onClose}
       footer={<><Button onClick={() => onEdit(companies.find(c => c.id === id)!)}>{t('company.edit')}</Button><span className="flex-1" /><Button onClick={onClose}>{t('common.close')}</Button>
         {s && s.owedPaise > 0 && !pay && <Button kind="primary" icon="rupee" onClick={startPay}>{t('company.receive')}</Button>}</>}>
       {pay && <div className="mb-4 grid gap-3 rounded-xl border border-brand/40 bg-brand-soft/40 p-4 sm:grid-cols-2">
-        <Field label={t('company.amountReceived')}>{fid => <Input id={fid} value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" className="num" autoFocus />}</Field>
-        <Field label={t('company.tdsDeducted')} hint={t('company.tdsSuggest', { pct: (s!.tdsBp / 100).toString() })}>{(fid, d) => <Input id={fid} aria-describedby={d} value={tds} onChange={e => setTds(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" className="num" />}</Field>
+        <FormField form={form} name="amountPaise" label={t('company.amountReceived')} check={amountCheck}>{p => <MoneyInput {...p} value={amount} onValue={setAmount} autoFocus />}</FormField>
+        <FormField form={form} name="tdsPaise" label={t('company.tdsDeducted')} hint={t('company.tdsSuggest', { pct: (s!.tdsBp / 100).toString() })} check={tdsOk}>{p => <MoneyInput {...p} value={tds} onValue={setTds} />}</FormField>
         <Seg label={t('pay.mode')} value={mode} onChange={setMode} options={(['bank', 'upi', 'card', 'cash'] as const).map(m => ({ v: m, label: t(`pay.${m}`) }))} />
-        <Field label={t('company.reference')}>{fid => <Input id={fid} value={ref} onChange={e => setRef(e.target.value)} maxLength={60} placeholder="NEFT / cheque no." />}</Field>
+        <FormField form={form} name="reference" label={t('company.reference')} check={refOk}>{p => <TextInput {...p} value={ref} onValue={setRef} max={60} placeholder="NEFT / cheque no." />}</FormField>
         {err && <div className="sm:col-span-2"><Note tone="danger">{err}</Note></div>}
-        <div className="flex gap-2 sm:col-span-2"><Button onClick={() => setPay(false)}>{t('common.cancel')}</Button><Button kind="primary" busy={busy} onClick={() => void receive()}>{t('company.record')}</Button></div>
+        <div className="flex gap-2 sm:col-span-2"><Button onClick={() => setPay(false)}>{t('common.cancel')}</Button><Button kind="primary" busy={busy} onClick={() => form.submit(receive)}>{t('company.record')}</Button></div>
       </div>}
       {s && <table className="w-full text-sm"><thead><tr className="border-b border-line text-left text-xs uppercase text-muted"><th className="py-2">{t('folio.date')}</th><th>{t('company.entry')}</th><th className="text-right">{t('folio.amount')}</th><th className="text-right">{t('company.balance')}</th></tr></thead>
         <tbody>{s.entries.map(e => <tr key={e.id} className="border-b border-line last:border-0">

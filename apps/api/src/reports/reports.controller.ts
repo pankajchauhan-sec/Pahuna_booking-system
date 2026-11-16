@@ -5,7 +5,7 @@
  */
 import { Controller, Get, Inject, Param, Query, Req as R } from '@nestjs/common';
 import { withTenant, type Db } from '@pahuna/db';
-import { auditSummary, daysBetween, hasModule, istDate, MAX_REPORT_DAYS, REPORT_KEYS, reportInfo, safeAuditData, type ReportResult, type ReportTable } from '@pahuna/domain';
+import { auditSummary, daysBetween, hasModule, istDate, MAX_REPORT_DAYS, REPORT_KEYS, reportInfo, safeAuditData, zDay, type ReportResult, type ReportTable } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
@@ -14,7 +14,7 @@ import { advances, collection, exceptions, gstRegister, gstr1, outstanding } fro
 import { captains, items, kot } from './restaurant.js';
 import { bookings, frontDesk, guests, housekeeping, occupancy } from './rooms.js';
 
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date');
+const Day = zDay;
 const Query_ = z.object({
   from: Day.optional(), to: Day.optional(), date: Day.optional(),
   staff: z.string().uuid().optional(), action: z.string().regex(/^[a-z_]{2,30}(\.[a-z_]{2,30})?$/).optional(), outlet: z.string().uuid().optional(),

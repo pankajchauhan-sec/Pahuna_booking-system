@@ -4,17 +4,25 @@
  * On the offline PC the request goes by WhatsApp or email instead (it can't reach Cynatech from here).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { isValidGstin } from '@pahuna/domain';
+import { checkGstin, checkInvoicePrefix, checkText, checkUrl, optional, type Check } from '@pahuna/domain';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, download, type Me } from '../api';
+import { CodeInput, FormField, TextInput, useForm } from '../ui/form';
 import { Icon } from '../ui/Icon';
-import { Button, errText, Field, Input, Modal, Note, useToast } from '../ui/kit';
+import { Button, errText, Input, Modal, Note, useToast } from '../ui/kit';
 import { AdminTabs } from './AdminTabs';
 
 interface Identity { name: string; legalName: string; address: string; city: string; gstin: string | null; regime: string; stateCode: string; invoicePrefix: string; logoUrl: string | null }
 interface Req { id: number; at: string; by: string; changes: Record<string, string>; note: string | null; status: 'open' | 'done' | 'declined'; handled_at: string | null; reply: string | null }
 const FIELDS = ['name', 'legalName', 'address', 'city', 'gstin', 'invoicePrefix', 'logoUrl'] as const;
+type Field = (typeof FIELDS)[number];
+const IDENTITY_MAX: Record<string, number> = { name: 80, legalName: 120, address: 300, city: 80, logoUrl: 300 };
+/** A logo is a web address (https://…), or blank to remove it. */
+const IDENTITY_RULE: Record<Field, (s: string) => Check<unknown>> = {
+  name: s => checkText(s, 80, 2), legalName: s => checkText(s, 120, 2), address: s => checkText(s, 300), city: s => checkText(s, 80),
+  gstin: optional(checkGstin), invoicePrefix: checkInvoicePrefix, logoUrl: optional(checkUrl),
+};
 export const CYNATECH = { phone: '9411134142', phoneText: '+91 94111 34142', email: 'support@cynatech.in' };
 
 export function BusinessDetails({ me }: { me: Me }) {
@@ -64,24 +72,30 @@ function AskDialog({ id, offlinePc, name, onClose }: { id: Identity; offlinePc: 
   const [f, setF] = useState<Record<string, string>>(Object.fromEntries(FIELDS.map(k => [k, (id[k] ?? '') as string]))), [note, setNote] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const qc = useQueryClient(), toast = useToast();
   const changes = Object.fromEntries(FIELDS.filter(k => (f[k] ?? '').trim() !== ((id[k] ?? '') as string)).map(k => [k, k === 'gstin' || k === 'invoicePrefix' ? f[k]!.trim().toUpperCase() : f[k]!.trim()]));
-  const gstBad = !!changes.gstin && !isValidGstin(changes.gstin);
+  const form = useForm();
+  // Only what changes is checked, with the same limits as Cynatech's identity form (IdentityFields).
+  const checks = Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, IDENTITY_RULE[k as Field]!(v)])) as Record<string, Check<unknown>>;
+  const noteOk = checkText(note, 500);
   const text = `${t('business.waText', { hotel: name })}\n${Object.entries(changes).map(([k, v]) => `${t(`business.f.${k}`)}: ${v}`).join('\n')}${note ? `\n${note}` : ''}`;
   const send = async () => {
     setBusy(true); setErr('');
-    try { await api('/admin/identity/requests', { method: 'POST', body: { changes, ...(note ? { note } : {}) } }); toast(t('business.sent')); void qc.invalidateQueries({ queryKey: ['business'] }); onClose(); }
-    catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+    try { await api('/admin/identity/requests', { method: 'POST', body: { changes, ...(note.trim() ? { note: note.trim() } : {}) } }); toast(t('business.sent')); void qc.invalidateQueries({ queryKey: ['business'] }); onClose(); }
+    catch (e) { if (!form.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
   };
+  const allOk = Object.values(checks).every(c => c.ok) && noteOk.ok;
   return (
     <Modal title={t('business.ask')} sub={t('business.askSub')} onClose={onClose} wide footer={<>
       <Button onClick={onClose}>{t('common.cancel')}</Button>
-      {offlinePc ? <a className={`btn-primary inline-flex min-h-10 items-center gap-2 rounded-[10px] px-4 font-semibold ${!Object.keys(changes).length ? 'pointer-events-none opacity-60' : ''}`}
+      {offlinePc ? <a className={`btn-primary inline-flex min-h-10 items-center gap-2 rounded-[10px] px-4 font-semibold ${!Object.keys(changes).length || !allOk ? 'pointer-events-none opacity-60' : ''}`}
         href={`https://wa.me/91${CYNATECH.phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={18} />{t('business.sendWa')}</a>
-        : <Button kind="primary" busy={busy} disabled={!Object.keys(changes).length || gstBad} onClick={() => void send()}>{t('business.send')}</Button>}</>}>
+        : <Button kind="primary" busy={busy} disabled={!Object.keys(changes).length} onClick={() => form.submit(send)}>{t('business.send')}</Button>}</>}>
       <div className="grid gap-4 sm:grid-cols-2">
         {FIELDS.map(k => <div key={k} className={k === 'address' || k === 'logoUrl' ? 'sm:col-span-2' : ''}>
-          <Field label={t(`business.f.${k}`)} error={k === 'gstin' && gstBad ? t('cn.new.gstinBad') : undefined} hint={k === 'invoicePrefix' ? t('cn.new.prefixHint') : undefined}>{fid =>
-            <Input id={fid} value={f[k] ?? ''} onChange={e => setF(x => ({ ...x, [k]: e.target.value }))} maxLength={k === 'invoicePrefix' ? 5 : k === 'gstin' ? 15 : 300} />}</Field></div>)}
-        <div className="sm:col-span-2"><Field label={t('business.note')}>{fid => <Input id={fid} value={note} onChange={e => setNote(e.target.value)} maxLength={500} />}</Field></div>
+          <FormField form={form} name={`changes.${k}`} label={t(`business.f.${k}`)} hint={k === 'invoicePrefix' ? t('cn.new.prefixHint') : undefined} check={checks[k] ?? null}>{p =>
+            k === 'gstin' ? <CodeInput {...p} length={15} value={f[k] ?? ''} onValue={v => setF(x => ({ ...x, [k]: v }))} />
+              : k === 'invoicePrefix' ? <Input {...p} value={f[k] ?? ''} onChange={e => setF(x => ({ ...x, [k]: e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5) }))} maxLength={5} autoComplete="off" autoCapitalize="characters" className="num uppercase" />
+              : <TextInput {...p} value={f[k] ?? ''} onValue={v => setF(x => ({ ...x, [k]: v }))} max={IDENTITY_MAX[k] ?? 300} autoComplete="off" inputMode={k === 'logoUrl' ? 'url' : undefined} />}</FormField></div>)}
+        <div className="sm:col-span-2"><FormField form={form} name="note" label={t('business.note')} check={noteOk}>{p => <TextInput {...p} value={note} onValue={setNote} max={500} autoComplete="off" />}</FormField></div>
       </div>
       {offlinePc && <div className="mt-4"><Note>{t('business.offlineNote', { phone: CYNATECH.phoneText, email: CYNATECH.email })}</Note></div>}
       {err && <div className="mt-4"><Note tone="danger">{err}</Note></div>}

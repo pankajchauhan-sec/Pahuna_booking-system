@@ -2,7 +2,7 @@
  * Sign-in for this web address (or this computer, in the offline edition). Always dark: aurora, stars, the ridge.
  * A wrong PC clock or an expiring licence is shown here, before anyone signs in, so it is fixed first.
  */
-import { isResetCodeShape, NewPassword, parseLoginId } from '@pahuna/domain';
+import { checkPassword, isResetCodeShape, parseLoginId, showMobile, typeEmail, typeMobile } from '@pahuna/domain';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
@@ -10,8 +10,10 @@ import { api, ApiError, type Me, type Site } from '../api';
 import { homePath } from '../areas';
 import { setLang } from '../i18n';
 import { useSignedIn, useSite } from '../session';
+import { FormField, useForm } from '../ui/form';
 import { Icon } from '../ui/Icon';
 import { Button, Field, Input, Note, Rich } from '../ui/kit';
+import { sameAs } from './Invite';
 
 export function AuthFrame({ children }: { children: ReactNode }) {
   const { t, i18n } = useTranslation();
@@ -67,6 +69,7 @@ export function SignIn() {
   const [id, setId] = useState(''), [pw, setPw] = useState(''), [show, setShow] = useState(false);
   const [err, setErr] = useState<{ id?: string; pw?: string; form?: string }>({}), [busy, setBusy] = useState(false), [shake, setShake] = useState(0);
   const [resetting, setResetting] = useState(false);
+  const f = useForm();
 
   if (site.isPending) return <AuthFrame><p className="text-center text-[#A6ABCB]">{t('common.loading')}</p></AuthFrame>;
   if (site.isError) {
@@ -76,11 +79,11 @@ export function SignIn() {
   }
   const s = site.data, local = s.mode === 'local', emailOnly = !s.signIn.includes('mobile'), lang = i18n.language;
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const parsed = parseLoginId(id);
-    const bad = { id: !parsed || (emailOnly && parsed.kind !== 'email') ? t(emailOnly ? 'auth.badIdLocal' : 'auth.badId') : undefined, pw: pw ? undefined : t('auth.noPassword') };
-    if (bad.id || bad.pw) { setErr(bad); setShake(n => n + 1); return; }
+  // The same rule as the API's LoginInput: a 10-digit mobile (6–9 first) or a complete email; the offline PC: email only.
+  const parsed = parseLoginId(id);
+  const idErr = f.error('id', parsed && (!emailOnly || parsed.kind === 'email') ? { ok: true, value: id } : { ok: false, code: 'required' }) ? t(emailOnly ? 'auth.badIdLocal' : 'auth.badId') : err.id ?? null;
+  const pwErr = f.error('password', pw ? { ok: true, value: pw } : { ok: false, code: 'required' }) ? t('auth.noPassword') : err.pw ?? null;
+  const save = async () => {
     setBusy(true); setErr({});
     try {
       const me = await api<Me>('/auth/login', { method: 'POST', body: { id, password: pw } });
@@ -91,11 +94,15 @@ export function SignIn() {
       setErr({ form: e instanceof ApiError ? e.message : String(e) }); setShake(n => n + 1); setPw('');
     } finally { setBusy(false); }
   };
+  // No shake on a field error: the form would be re-created and focus would leave the field that needs fixing.
+  const submit = (e: FormEvent) => { e.preventDefault(); f.submit(save); };
+  /** Digits are a mobile number (kept to 10, shown 98370 10001); a letter or @ makes it an email (no spaces). */
+  const typeId = (raw: string) => (/[a-z@]/i.test(raw) ? typeEmail(raw) : showMobile(typeMobile(raw)));
 
   if (resetting) return <AuthFrame><PcReset site={s} onBack={() => setResetting(false)} /></AuthFrame>;
   return (
     <AuthFrame>
-      <form onSubmit={e => void submit(e)} noValidate key={shake} className={`glass rounded-2xl p-7 shadow-2xl ${shake ? 'shake' : ''}`}>
+      <form onSubmit={submit} noValidate key={shake} className={`glass rounded-2xl p-7 shadow-2xl ${shake ? 'shake' : ''}`}>
         <div className="mb-6 flex items-center gap-4">
           <PropertyMark site={s} />
           <div><h1 className="text-2xl font-bold text-white">{t('auth.title')}</h1>
@@ -109,13 +116,14 @@ export function SignIn() {
           {err.form && <Note tone="danger"><span className="text-[#F8D4D0]">{err.form}</span></Note>}
         </div>
         <div className="flex flex-col gap-4 [&_label]:text-[#D6D8EE]">
-          <Field label={t(emailOnly ? 'auth.idEmail' : 'auth.id')} error={err.id} hint={emailOnly ? t('auth.idHintLocal') : undefined}>
-            {(fid, d) => <Input id={fid} aria-describedby={d} value={id} onChange={e => setId(e.target.value)} invalid={!!err.id}
-              autoComplete="username" inputMode={emailOnly ? 'email' : 'text'} autoFocus placeholder={emailOnly ? 'name@example.com' : '98XXX XXXXX'} />}
+          <Field label={t(emailOnly ? 'auth.idEmail' : 'auth.id')} error={idErr} hint={emailOnly ? t('auth.idHintLocal') : undefined}>
+            {(fid, d) => <Input id={fid} aria-describedby={d} {...f.bind('id')} invalid={!!idErr} value={id} onChange={e => setId(emailOnly ? typeEmail(e.target.value) : typeId(e.target.value))}
+              onPaste={e => { e.preventDefault(); const v = e.clipboardData.getData('text').trim(); setId(emailOnly || /[a-z@]/i.test(v) ? typeEmail(v) : showMobile(typeMobile(v))); }}
+              autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={120} inputMode={emailOnly ? 'email' : 'text'} autoFocus placeholder={emailOnly ? 'name@example.com' : '98XXX XXXXX'} />}
           </Field>
-          <Field label={t('auth.password')} error={err.pw}>
+          <Field label={t('auth.password')} error={pwErr}>
             {(fid, d) => <div className="relative">
-              <Input id={fid} aria-describedby={d} type={show ? 'text' : 'password'} value={pw} onChange={e => setPw(e.target.value)} invalid={!!err.pw} autoComplete="current-password" className="pr-20" />
+              <Input id={fid} aria-describedby={d} {...f.bind('password')} invalid={!!pwErr} type={show ? 'text' : 'password'} value={pw} onChange={e => setPw(e.target.value)} maxLength={128} autoComplete="current-password" className="pr-20" />
               <button type="button" onClick={() => setShow(v => !v)} className="absolute right-1 top-1 min-h-9 rounded-md px-3 text-sm font-semibold text-[#C9C6F5] hover:bg-white/10">{t(show ? 'auth.hide' : 'auth.show')}</button>
             </div>}
           </Field>
@@ -125,7 +133,7 @@ export function SignIn() {
             : <p className="text-center text-sm text-[#A6ABCB]">{t('auth.forgot')}</p>}
         </div>
       </form>
-      {s.demo && <DemoLogins demo={s.demo} lang={lang} onPick={l => { setId(l.id); setPw(s.demo!.password); setErr({}); }} />}
+      {s.demo && <DemoLogins demo={s.demo} lang={lang} onPick={l => { setId(l.id); setPw(s.demo!.password); setErr({}); f.reset(); }} />}
       <p className="mt-6 flex items-center justify-center gap-2 text-sm text-[#8C91B5]"><img src="/mark.svg" alt="" className="size-5" />{t('common.poweredBy')}</p>
     </AuthFrame>
   );
@@ -139,23 +147,24 @@ function PcReset({ site, onBack }: { site: Site; onBack: () => void }) {
   const { t } = useTranslation();
   const signedIn = useSignedIn(), nav = useNavigate();
   const [code, setCode] = useState(''), [pw, setPw] = useState(''), [again, setAgain] = useState(''), [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<{ code?: string; pw?: string; again?: string; form?: string }>({});
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const rule = NewPassword.safeParse(pw);
-    const bad = { code: isResetCodeShape(code) ? undefined : t('pcreset.badCode'), pw: rule.success ? undefined : t('invite.rules'), again: rule.success && pw !== again ? t('invite.mismatch') : undefined };
-    if (bad.code || bad.pw || bad.again) { setErr(bad); return; }
+  const [err, setErr] = useState<{ code?: string; form?: string }>({});
+  const f = useForm(), pwOk = checkPassword(pw);
+  const codeErr = f.error('code', isResetCodeShape(code) ? { ok: true, value: code } : { ok: false, code: 'required' }) ? t('pcreset.badCode') : err.code ?? null;
+  const againErr = f.error('again', sameAs(pw, again)) ? t('invite.mismatch') : null;
+  const submit = (e: FormEvent) => { e.preventDefault(); f.submit(save); };
+  const save = async () => {
     setBusy(true); setErr({});
     try {
       const me = await api<Me>('/auth/pc-reset', { method: 'POST', body: { code, password: pw } });
       signedIn(me); void nav(homePath(me), { replace: true });
     } catch (e2) {
       const c = e2 instanceof ApiError ? e2.code : '';
-      setErr(['wrong_code', 'code_used', 'code_expired'].includes(c) ? { code: (e2 as Error).message } : { form: e2 instanceof Error ? e2.message : String(e2) });
+      if (['wrong_code', 'code_used', 'code_expired'].includes(c)) setErr({ code: (e2 as Error).message });
+      else if (!f.fromServer(e2)) setErr({ form: e2 instanceof Error ? e2.message : String(e2) });
     } finally { setBusy(false); }
   };
   return (
-    <form onSubmit={e => void submit(e)} noValidate className="glass rounded-2xl p-7 shadow-2xl">
+    <form onSubmit={submit} noValidate className="glass rounded-2xl p-7 shadow-2xl">
       <div className="mb-5 flex items-center gap-4">
         <PropertyMark site={site} />
         <div><h1 className="text-2xl font-bold text-white">{t('pcreset.title')}</h1><p className="text-[#A6ABCB]">{site.name}</p></div>
@@ -165,15 +174,15 @@ function PcReset({ site, onBack }: { site: Site; onBack: () => void }) {
       </ol>
       <div className="flex flex-col gap-4 [&_label]:text-[#D6D8EE]">
         {err.form && <Note tone="danger"><span className="text-[#F8D4D0]">{err.form}</span></Note>}
-        <Field label={t('pcreset.code')} error={err.code} hint={t('pcreset.codeHint')}>
-          {(id, d) => <Input id={id} aria-describedby={d} value={code} onChange={e => setCode(e.target.value.toUpperCase())} invalid={!!err.code} autoFocus autoComplete="one-time-code"
-            className="num text-lg tracking-[0.2em]" placeholder="XXXXX-XXXXX" maxLength={14} />}
+        <Field label={t('pcreset.code')} error={codeErr} hint={t('pcreset.codeHint')}>
+          {(id, d) => <Input id={id} aria-describedby={d} {...f.bind('code')} invalid={!!codeErr} value={code} onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-\s]/g, ''))} autoFocus autoComplete="one-time-code"
+            autoCapitalize="characters" spellCheck={false} className="num text-lg tracking-[0.2em]" placeholder="XXXXX-XXXXX" maxLength={14} />}
         </Field>
-        <Field label={t('invite.password')} error={err.pw} hint={t('invite.rules')}>
-          {(id, d) => <Input id={id} aria-describedby={d} type="password" value={pw} onChange={e => setPw(e.target.value)} invalid={!!err.pw} autoComplete="new-password" />}
-        </Field>
-        <Field label={t('invite.confirm')} error={err.again}>
-          {(id, d) => <Input id={id} aria-describedby={d} type="password" value={again} onChange={e => setAgain(e.target.value)} invalid={!!err.again} autoComplete="new-password" />}
+        <FormField form={f} name="password" label={t('invite.password')} hint={t('invite.rules')} check={pwOk}>
+          {p => <Input {...p} type="password" value={pw} onChange={e => setPw(e.target.value)} maxLength={128} autoComplete="new-password" />}
+        </FormField>
+        <Field label={t('invite.confirm')} error={againErr}>
+          {(id, d) => <Input id={id} aria-describedby={d} {...f.bind('again')} type="password" value={again} onChange={e => setAgain(e.target.value)} maxLength={128} autoComplete="new-password" />}
         </Field>
         <Button kind="primary" type="submit" busy={busy} className="mt-1 min-h-12 w-full text-base">{t('pcreset.submit')}</Button>
         <button type="button" onClick={onBack} className="min-h-10 text-sm font-semibold text-[#C9C6F5] hover:underline">← {t('pcreset.back')}</button>

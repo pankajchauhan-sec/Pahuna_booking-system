@@ -3,7 +3,7 @@
  * Rules kept here so screens can't drift: labels above fields, the hint is replaced by the error, never colour alone,
  * one primary button per view, targets of at least 40px.
  */
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type ReactNode } from 'react';
 import { Icon, type IconName } from './Icon';
 
 type Kind = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -36,9 +36,10 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
   );
 }
 
-export function Input({ invalid, className = '', ...rest }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
-  return <input {...rest} aria-invalid={invalid || undefined}
-    className={`min-h-11 w-full rounded-lg border bg-surface px-3 text-[15px] text-ink outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15 ${invalid ? 'border-red' : 'border-line'} ${className}`} />;
+export function Input({ invalid, className = '', ...rest }: ComponentProps<'input'> & { invalid?: boolean }) {
+  const bad = !!invalid || rest['aria-invalid'] === true || rest['aria-invalid'] === 'true';
+  return <input {...rest} aria-invalid={bad || undefined}
+    className={`min-h-11 w-full rounded-lg border bg-surface px-3 text-[15px] text-ink outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15 ${bad ? 'border-red' : 'border-line'} ${className}`} />;
 }
 
 /** Strings from the catalogues may contain <b>…</b> and nothing else; render that without innerHTML. */

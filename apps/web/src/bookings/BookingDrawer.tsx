@@ -2,7 +2,7 @@
  * One booking: the guest, each room (choose or change the room, new dates), and the booking's actions: confirm a
  * hold, check in (on the day, at the front desk), cancel or mark a no-show (any advance is given back and recorded).
  */
-import { addDays, daysBetween, PAY_MODES, PLAN_NAMES, type PayMode } from '@pahuna/domain';
+import { addDays, checkDate, checkStayDates, checkText, daysBetween, PAY_MODES, PLAN_NAMES, type PayMode } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import { api } from '../api';
 import { typeName, type StayFacts } from '../desk/types';
 import { fmtDay, fmtTime, inr } from '../format';
 import { Icon } from '../ui/Icon';
+import { FormField, TextInput, useForm } from '../ui/form';
 import { Button, errText, Field, Input, Modal, Note, Seg, Stepper, useToast } from '../ui/kit';
 import type { Booking, Tape } from './types';
 
@@ -65,6 +66,7 @@ function StayCard({ s, tape, today, focus, readOnly, onChanged }: { s: StayFacts
   const [editing, setEditing] = useState(false), [arrival, setArrival] = useState(s.arrival), [n, setN] = useState(nights), [busy, setBusy] = useState(false);
   const canChange = !readOnly && (s.status === 'confirmed' || s.status === 'hold');
   const rooms = tape.rooms.filter(r => r.typeId === s.typeId);
+  const f = useForm(), arrivalOk = checkDate(arrival), datesOk = !arrivalOk.ok ? arrivalOk : arrival < today ? { ok: false as const, code: 'date_past' as const } : checkStayDates(arrival, addDays(arrival, n), 30);
 
   const post = async (url: string, body: unknown, msg: string) => {
     setBusy(true);
@@ -88,11 +90,11 @@ function StayCard({ s, tape, today, focus, readOnly, onChanged }: { s: StayFacts
         {!editing ? <p className="pb-2.5 text-[15px]">{fmtDay(s.arrival, lang)} → {fmtDay(s.departure, lang)} · {t('desk.nights', { count: nights })}
           {canChange && <button type="button" className="ml-2 font-semibold text-brand" onClick={() => setEditing(true)}>{t('booking.changeDates')}</button>}</p>
           : <>
-            <Field label={t('booking.arrival')}>{id => <Input id={id} type="date" min={today} value={arrival} onChange={e => e.target.value && setArrival(e.target.value)} className="w-44" />}</Field>
+            <FormField form={f} name="arrival" label={t('booking.arrival')} check={datesOk}>{p => <Input {...p} type="date" min={today} value={arrival} onChange={e => e.target.value && setArrival(e.target.value)} className="w-44" />}</FormField>
             <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('checkin.nights')}</span><Stepper label={t('checkin.nights')} value={n} min={1} max={30} onChange={setN} /></div>
             <span className="pb-2.5 text-sm text-muted">→ {fmtDay(addDays(arrival, n), lang)}</span>
             <Button onClick={() => { setEditing(false); setArrival(s.arrival); setN(nights); }}>{t('common.cancel')}</Button>
-            <Button kind="primary" busy={busy} onClick={() => void post(`/bookings/stays/${s.id}/dates`, { arrival, nights: n }, t('booking.datesSet'))}>{t('rooms.save')}</Button>
+            <Button kind="primary" busy={busy} onClick={() => f.submit(() => post(`/bookings/stays/${s.id}/dates`, { arrival, nights: n }, t('booking.datesSet')))}>{t('rooms.save')}</Button>
           </>}
       </div>
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-2.5 text-sm">
@@ -109,23 +111,24 @@ function CancelPanel({ booking, noShow, onCancel, onDone }: { booking: Booking; 
   const open = booking.stays.filter(s => (s.status === 'confirmed' || s.status === 'hold') && (!noShow || s.arrival <= booking.today));
   const paid = open.reduce((a, s) => a + s.paidPaise, 0);
   const [reason, setReason] = useState(''), [mode, setMode] = useState<PayMode>('upi'), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const f = useForm(), reasonOk = checkText(reason, 200, 3);
   const go = async () => {
     setBusy(true); setErr('');
     try {
       await api(`/bookings/${booking.id}/cancel`, { method: 'POST', body: { reason: reason.trim(), noShow, refundMode: paid > 0 ? mode : null } });
       onDone(t(noShow ? 'booking.noShowDone' : 'booking.cancelled', { ref: booking.ref }));
-    } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+    } catch (e) { if (!f.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
   };
   return (
-    <form className="flex flex-col gap-3 rounded-xl border border-red/40 bg-red-soft/40 p-4" onSubmit={e => { e.preventDefault(); if (reason.trim().length >= 3) void go(); }}>
+    <form className="flex flex-col gap-3 rounded-xl border border-red/40 bg-red-soft/40 p-4" noValidate onSubmit={e => { e.preventDefault(); f.submit(go); }}>
       <h3 className="font-bold">{t(noShow ? 'booking.noShowTitle' : 'booking.cancelTitle', { count: open.length })}</h3>
-      <Field label={t('folio.reason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={200} autoFocus placeholder={t(noShow ? 'booking.noShowHint' : 'booking.cancelHint')} />}</Field>
+      <FormField form={f} name="reason" label={t('folio.reason')} check={reasonOk}>{p => <TextInput {...p} value={reason} onValue={setReason} max={200} autoFocus autoComplete="off" placeholder={t(noShow ? 'booking.noShowHint' : 'booking.cancelHint')} />}</FormField>
       {paid > 0 && <div className="flex flex-col gap-2"><span className="text-sm">{t('booking.refundAdvance', { amount: inr(paid) })}</span>
         <Seg label={t('checkout.refundBy')} value={mode} onChange={setMode} options={PAY_MODES.map(v => ({ v, label: t(`pay.${v}`) }))} /></div>}
       {paid > 0 && <p className="flex items-start gap-1.5 text-xs text-muted"><Icon name="alert" size={14} className="mt-0.5" />{t('booking.feeLater')}</p>}
       {err && <Note tone="danger">{err}</Note>}
       <div className="flex justify-end gap-2"><Button onClick={onCancel}>{t('common.back')}</Button>
-        <Button kind="danger" type="submit" busy={busy} disabled={reason.trim().length < 3}>{t(noShow ? 'booking.noShow' : 'booking.cancel')}</Button></div>
+        <Button kind="danger" type="submit" busy={busy}>{t(noShow ? 'booking.noShow' : 'booking.cancel')}</Button></div>
     </form>
   );
 }

@@ -3,11 +3,12 @@
  * main guest (Aadhaar masked only, never photographed; passport checked against its MRZ, Form C for every foreigner).
  * An Indian child may come without an ID. Only masked numbers stay in memory here, except a passport's (for Form C).
  */
-import { ADULT_AGE, CompanionInput, RELATIONS, type Relation } from '@pahuna/domain';
+import { ADULT_AGE, AGE_MAX, checkInt, checkPersonName, CompanionInput, optional, RELATIONS, type Check, type Relation } from '@pahuna/domain';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../ui/Icon';
-import { Button, Chip, Field, Input, Modal, Note, Seg } from '../ui/kit';
+import { FormField, IntInput, TextInput, useForm } from '../ui/form';
+import { Button, Chip, Field, Modal, Note, Seg } from '../ui/kit';
 import { CountrySelect, emptyId, IdCapture, type IdFill, type IdValue } from './IdCapture';
 import { emptyFormC, FormCFields, type FormCDraft } from './Registration';
 
@@ -62,20 +63,26 @@ export function CompanionSheet({ initial, today, busy, error, onClose, onSave }:
   const onFill = (f: IdFill) => setC(x => ({ ...x, name: x.name.trim() ? x.name : f.name ?? x.name, gender: f.gender ?? x.gender, nationality: f.nationality ?? x.nationality,
     formC: f.birthDate ? { ...x.formC, birthDate: f.birthDate } : x.formC,
     age: !x.age && f.birthDate ? String(Math.max(0, Number(today.slice(0, 4)) - Number(f.birthDate.slice(0, 4)) - (today.slice(5) < f.birthDate.slice(5) ? 1 : 0))) : x.age }));
-  const ageErr = c.age && (child ? Number(c.age) >= ADULT_AGE : Number(c.age) < ADULT_AGE) ? t(child ? 'companions.childAge' : 'companions.adultAge') : null;
+  const f = useForm(), [tried, setTried] = useState(false);
+  const nameOk = checkPersonName(c.name);
+  // A child is under 18, an adult 18 to 120 (the server says the same).
+  const ageOk: Check<unknown> = c.age && (child ? Number(c.age) >= ADULT_AGE : Number(c.age) < ADULT_AGE)
+    ? { ok: false, code: 'age_range', params: child ? { min: 0, max: ADULT_AGE - 1 } : { min: ADULT_AGE, max: AGE_MAX } }
+    : optional(v => checkInt(v, 0, AGE_MAX))(c.age);
+  const save = () => { setTried(true); if (!out.problem) onSave(nameOk.ok ? { ...c, name: nameOk.value } : c, out.body); };
   return (
     <Modal wide="xl" title={initial ? t('companions.edit') : t('companions.addTitle')} sub={t('companions.sub')} onClose={onClose}
-      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" icon="check" busy={busy} disabled={!!out.problem} onClick={() => onSave(c, out.body)}>{t('companions.save')}</Button></>}>
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" icon="check" busy={busy} onClick={() => { if (!f.submit(save)) setTried(true); }}>{t('companions.save')}</Button></>}>
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('checkin.name')}>{id => <Input id={id} autoFocus value={c.name} onChange={e => set('name', e.target.value)} maxLength={80} autoComplete="off" />}</Field>
+          <FormField form={f} name="name" label={t('checkin.name')} check={nameOk}>{p => <TextInput {...p} autoFocus value={c.name} onValue={v => set('name', v)} max={80} autoComplete="off" />}</FormField>
           <Field label={t('reg.nationality')}>{(id, d) => <CountrySelect id={id} describedBy={d} value={c.nationality} onChange={v => setC(x => ({ ...x, nationality: v, id: v !== 'IND' ? emptyId('passport') : x.id, noId: v !== 'IND' ? false : x.noId }))} lang={lang} />}</Field>
         </div>
         <div className="flex flex-wrap items-end gap-5">
           <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('companions.ageGroup')}</span>
             <Seg label={t('companions.ageGroup')} value={c.ageGroup} onChange={v => setC(x => ({ ...x, ageGroup: v, noId: v === 'adult' ? false : x.noId }))}
               options={[{ v: 'adult', label: t('companions.adult') }, { v: 'child', label: t('companions.child') }]} /></div>
-          <div className="w-28"><Field label={t('companions.age')} error={ageErr}>{id => <Input id={id} value={c.age} onChange={e => set('age', e.target.value.replace(/\D/g, '').slice(0, 3))} inputMode="numeric" className="num" invalid={!!ageErr} />}</Field></div>
+          <div className="w-28"><FormField form={f} name="age" label={t('companions.age')} check={ageOk}>{p => <IntInput {...p} digits={3} value={c.age} onValue={v => set('age', v)} />}</FormField></div>
           <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('reg.gender')}</span>
             <Seg label={t('reg.gender')} value={c.gender ?? ''} onChange={v => set('gender', (v || null) as CompanionDraft['gender'])}
               options={[{ v: 'M', label: t('reg.male') }, { v: 'F', label: t('reg.female') }, { v: 'T', label: t('reg.trans') }]} /></div>
@@ -86,12 +93,12 @@ export function CompanionSheet({ initial, today, busy, error, onClose, onSave }:
         <section className="rounded-xl border border-line p-3">
           <h4 className="mb-2 font-bold">{t('checkin.idProof')}</h4>
           {child && !foreign && <label className="mb-3 flex cursor-pointer items-center gap-2.5 text-sm"><input type="checkbox" checked={c.noId} onChange={e => set('noId', e.target.checked)} className="size-5 accent-[var(--brand)]" />{t('companions.noId')}</label>}
-          {!c.noId && <IdCapture value={c.id} onChange={v => set('id', v)} onFill={onFill} today={today} photos={false} />}
+          {!c.noId && <IdCapture value={c.id} onChange={v => set('id', v)} onFill={onFill} today={today} photos={false} form={f} />}
         </section>
 
-        {foreign && <FormCFields nationality={c.nationality} formC={c.formC} onFormC={f => set('formC', f)} />}
+        {foreign && <FormCFields nationality={c.nationality} formC={c.formC} onFormC={x => set('formC', x)} form={f} prefix="formC" today={today} />}
         {error && <Note tone="danger">{error}</Note>}
-        {out.problem && c.name.trim().length > 1 && <p className="text-sm text-muted">{t('checkin.stillNeeded')}: <b className="text-due">{problemText(out.problem, t)}</b></p>}
+        {out.problem && (tried || c.name.trim().length > 1) && <p className="text-sm text-muted">{t('checkin.stillNeeded')}: <b className="text-due">{problemText(out.problem, t)}</b></p>}
       </div>
     </Modal>
   );

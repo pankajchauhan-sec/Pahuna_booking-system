@@ -8,7 +8,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { Qr } from '../ui/Qr';
-import { Button, errText, Field, Input, Modal, Note, Seg, useToast } from '../ui/kit';
+import { checkEmail, checkPersonName } from '@pahuna/domain';
+import { EmailInput, FormField, TextInput, useForm } from '../ui/form';
+import { Button, errText, Field, Modal, Note, Seg, useToast } from '../ui/kit';
 import { useAct } from './ClientPage';
 import { ago, fmtDate, type ConsoleMe } from './data';
 import { PageHead, Panel, ShownOnce, Tag } from './parts';
@@ -21,10 +23,12 @@ export function Users({ me }: { me: ConsoleMe }) {
   const q = useQuery({ queryKey: ['console', 'users'], queryFn: () => api<{ users: CUser[] }>('/platform/users') });
   const [email, setEmail] = useState(''), [name, setName] = useState(''), [role, setRole] = useState<'admin' | 'support' | 'sales'>('support'), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const [added, setAdded] = useState<Added | null>(null), [leaving, setLeaving] = useState<CUser | null>(null);
-  const act = useAct(), toast = useToast();
+  const act = useAct(), toast = useToast(), form = useForm(), nameOk = checkPersonName(name, 60), emailOk = checkEmail(email);
   const add = async () => {
+    if (!nameOk.ok || !emailOk.ok) return;
     setBusy(true); setErr('');
-    try { setAdded(await act<Added>('/platform/users', { email, name, role })); setEmail(''); setName(''); } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+    try { setAdded(await act<Added>('/platform/users', { email: emailOk.value, name: nameOk.value, role })); setEmail(''); setName(''); form.reset(); }
+    catch (e) { if (!form.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
   };
   return (
     <>
@@ -42,12 +46,12 @@ export function Users({ me }: { me: ConsoleMe }) {
             </li>))}</ul>
         </Panel>
         <Panel title={t('cn.users.add')} icon="plus">
-          <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); void add(); }}>
-            <Field label={t('cn.users.name')}>{id => <Input id={id} value={name} onChange={e => setName(e.target.value)} maxLength={60} />}</Field>
-            <Field label={t('console.email')}>{id => <Input id={id} type="email" value={email} onChange={e => setEmail(e.target.value)} maxLength={120} />}</Field>
+          <form className="flex flex-col gap-4" noValidate onSubmit={e => { e.preventDefault(); form.submit(add); }}>
+            <FormField form={form} name="name" label={t('cn.users.name')} check={nameOk}>{p => <TextInput {...p} value={name} onValue={setName} max={60} autoComplete="off" />}</FormField>
+            <FormField form={form} name="email" label={t('console.email')} check={emailOk}>{p => <EmailInput {...p} value={email} onValue={setEmail} autoComplete="off" />}</FormField>
             <Field label={t('cn.users.role')} hint={t(`cn.roleHint.${role}`)}>{() => <Seg label={t('cn.users.role')} value={role} onChange={setRole} options={(['admin', 'support', 'sales'] as const).map(r => ({ v: r, label: t(`cn.role.${r}`) }))} />}</Field>
             {err && <Note tone="danger">{err}</Note>}
-            <Button kind="primary" type="submit" busy={busy} disabled={name.trim().length < 2 || !email.includes('@')}>{t('cn.users.create')}</Button>
+            <Button kind="primary" type="submit" busy={busy}>{t('cn.users.create')}</Button>
           </form>
         </Panel>
       </div>

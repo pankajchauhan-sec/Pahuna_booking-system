@@ -5,12 +5,13 @@
  * Licence / voter ID: the number (last 4 kept) and, if the hotel wants, a photo of the card.
  * No photos of Aadhaar cards: hotels shouldn't keep copies of them.
  */
-import { COUNTRIES, countryName, isValidAadhaar, maskIdNumber, parsePassportMrz, PASSPORT_NO_RE, type IdType } from '@pahuna/domain';
+import { checkAadhaar, checkDate, checkPassportNo, COUNTRIES, countryName, isValidAadhaar, maskIdNumber, parsePassportMrz, PASSPORT_NO_RE, type Check, type IdType } from '@pahuna/domain';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { Camera, canScanQr, type Photo } from '../ui/Camera';
 import { Icon } from '../ui/Icon';
+import type { Form } from '../ui/form';
 import { Button, errText, Field, Input, Note, Seg } from '../ui/kit';
 
 const ID_TYPES: IdType[] = ['aadhaar', 'passport', 'driving_licence', 'voter_id'];
@@ -42,8 +43,15 @@ export function CountrySelect({ id, value, onChange, lang, describedBy }: { id: 
   );
 }
 
-/** `photos`: false where photos can't be uploaded with the ID (others in the room, D-60). */
-export function IdCapture({ value, onChange, onFill, today, photos = true }: { value: IdValue; onChange: (v: IdValue) => void; onFill: (f: IdFill) => void; today: string; photos?: boolean }) {
+const OTHER_ID_RE = /^[A-Z0-9]{5,20}$/;
+/** Licence / voter ID as typed: 5 to 20 letters and digits (spaces and dashes ignored). */
+const checkOtherId = (s: string): Check => (!s.trim() ? { ok: false, code: 'required' } : OTHER_ID_RE.test(s.replace(/[\s-]/g, '')) ? { ok: true, value: s } : { ok: false, code: 'text_short', params: { min: 5 } });
+
+/**
+ * `photos`: false where photos can't be uploaded with the ID (others in the room, D-60).
+ * `form` (S14): the screen's checked form, so a missing or wrong ID number is shown inline and gets the focus on submit.
+ */
+export function IdCapture({ value, onChange, onFill, today, photos = true, form }: { value: IdValue; onChange: (v: IdValue) => void; onFill: (f: IdFill) => void; today: string; photos?: boolean; form?: Form }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'en' | 'hi';
   const [raw, setRaw] = useState(''), [bad, setBad] = useState(false);
@@ -102,6 +110,13 @@ export function IdCapture({ value, onChange, onFill, today, photos = true }: { v
     onChange({ ...value, photos: [...value.photos.filter(p => p.side !== side), { side, photo }] }); setCamera(null);
   };
   const expired = value.type === 'passport' && pExpires && pExpires < today;
+  /** Records a check with the screen's form (when there is one) and gives the message to show plus the input's props. */
+  // Only the fields on screen for this ID type are checked (a hidden field must never block the form).
+  const chk = (name: string, c: Check<unknown>, on: boolean) => (form && on ? { err: form.error(name, c), bind: form.bind(name) } : { err: null, bind: {} });
+  const isA = value.type === 'aadhaar', isP = value.type === 'passport', isO = !isA && !isP;
+  const aad = chk('idProof.masked', value.masked ? { ok: true, value: value.masked } : raw.replace(/\D/g, '').length > 12 ? { ok: true, value: '' } : checkAadhaar(raw), isA);
+  const pno = chk('idProof.passport.number', checkPassportNo(pNo), isP), pexp = chk('idProof.passport.expires', checkDate(pExpires), isP);
+  const other = chk('idProof.number', value.masked ? { ok: true, value: value.masked } : checkOtherId(raw), isO);
 
   return (
     <div>
@@ -110,14 +125,14 @@ export function IdCapture({ value, onChange, onFill, today, photos = true }: { v
       {value.type === 'aadhaar' && (
         <div className="mt-3 flex flex-wrap items-start gap-3">
           <div className="w-full max-w-sm">
-            <Field label={t('checkin.aadhaarScan')} error={bad ? t('checkin.aadhaarBad') : scanErr || null}
+            <Field label={t('checkin.aadhaarScan')} error={bad ? t('checkin.aadhaarBad') : scanErr || aad.err}
               hint={value.masked ? <Verified v={value} /> : scanning ? t('checkin.qrReading') : t('checkin.aadhaarScanHint')}>
-              {(id, d) => <Input id={id} aria-describedby={d} value={value.masked || (raw.length > 14 ? `${raw.slice(0, 18)}…` : raw)}
+              {(id, d) => <Input {...aad.bind} id={id} aria-describedby={d} maxLength={value.masked ? undefined : 2000} value={value.masked || (raw.length > 14 ? `${raw.slice(0, 18)}…` : raw)}
                 onChange={e => onAadhaar(raw.length > 14 ? raw + e.target.value.replace(/^\d{18}…/, '') : e.target.value)}
                 onPaste={e => { const d = e.clipboardData.getData('text').replace(/\D/g, ''); if (d.length > 12) { e.preventDefault(); clearTimeout(timer.current); void scan(d); } }}
                 onKeyDown={e => { if (e.key === 'Enter' && raw.replace(/\D/g, '').length > 12) { e.preventDefault(); e.stopPropagation(); clearTimeout(timer.current); void scan(raw); } }}
                 onFocus={() => { if (value.masked) { onChange(emptyId('aadhaar')); setRaw(''); } }}
-                inputMode="numeric" autoComplete="off" invalid={bad || !!scanErr} className={`num text-lg tracking-wider ${value.masked ? 'border-vac' : ''}`} placeholder="0000 0000 0000" />}
+                inputMode="numeric" autoComplete="off" invalid={bad || !!scanErr || !!aad.err} className={`num text-lg tracking-wider ${value.masked ? 'border-vac' : ''}`} placeholder="0000 0000 0000" />}
             </Field>
           </div>
           {canScanQr() && <Button icon="qr" className="mt-7" onClick={() => setCamera('qr')}>{t('checkin.scanCamera')}</Button>}
@@ -135,15 +150,15 @@ export function IdCapture({ value, onChange, onFill, today, photos = true }: { v
                 placeholder="P<GBRSMITH<<JANE<<<<<<<<<<<<<<<<<<<<<<<<<<<&#10;1234567897GBR8501019F3001019<<<<<<<<<<<<<<<8" />}
             </Field>
           </div>
-          <Field label={t('checkin.passportNo')}>{id => <Input id={id} value={pNo} onChange={e => setPNo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))} autoComplete="off" className="num tracking-wider" />}</Field>
+          <Field label={t('checkin.passportNo')} error={pno.err}>{(id, d) => <Input {...pno.bind} id={id} aria-describedby={d} maxLength={12} autoCapitalize="characters" spellCheck={false} value={pNo} onChange={e => setPNo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))} autoComplete="off" className="num tracking-wider" />}</Field>
           <Field label={t('checkin.passportCountry')}>{(id, d) => <CountrySelect id={id} describedBy={d} value={pCountry} onChange={setPCountry} lang={lang} />}</Field>
-          <Field label={t('checkin.passportExpires')} error={expired ? t('checkin.passportExpired') : null}>{id => <Input id={id} type="date" value={pExpires} onChange={e => setPExpires(e.target.value)} />}</Field>
+          <Field label={t('checkin.passportExpires')} error={expired ? t('checkin.passportExpired') : pexp.err}>{(id, d) => <Input {...pexp.bind} id={id} aria-describedby={d} type="date" min={today} max="2199-12-31" value={pExpires} onChange={e => setPExpires(e.target.value)} />}</Field>
         </div>
       )}
 
       {(value.type === 'driving_licence' || value.type === 'voter_id') && (
         <div className="mt-3 max-w-sm">
-          <Field label={t('checkin.idNumber')} hint={t('checkin.idHint')}>{(id, d) => <Input id={id} aria-describedby={d} value={raw} onChange={e => onOther(e.target.value)} autoComplete="off" className="num text-lg tracking-wider" />}</Field>
+          <Field label={t('checkin.idNumber')} hint={t('checkin.idHint')} error={other.err}>{(id, d) => <Input {...other.bind} id={id} aria-describedby={d} value={raw} onChange={e => onOther(e.target.value)} maxLength={20} autoCapitalize="characters" spellCheck={false} autoComplete="off" className="num text-lg tracking-wider" />}</Field>
         </div>
       )}
 

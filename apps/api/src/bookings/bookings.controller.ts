@@ -1,9 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
 import { audit, emit, nextCounter, withTenant, type Db, type Tx } from '@pahuna/db';
-import {
-  addDays, AssignRoomInput, billFor, CancelInput, freeForStay, istDate, nightsOf, NewBookingInput, PAY_MODES, pendingRoomNights, StayDatesInput,
-  type PayMode,
-} from '@pahuna/domain';
+import { addDays, AssignRoomInput, billFor, CancelInput, freeForStay, istDate, NewBookingInput, nightsOf, PAY_MODES, pendingRoomNights, StayDatesInput, zDay, type PayMode } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
@@ -11,7 +8,7 @@ import { addLine, linesOf, pgConstraint, propertyOf, stayById, staysOfBooking, s
 import { billing, findOrAddGuest, plannedNights, stayFacts } from '../desk/desk.controller.js';
 import { freeNights, lockTypes } from './inventory.js';
 
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const Day = zDay;
 const SOURCE_NAMES: Record<string, string> = { phone: 'Phone', website: 'Website', ota: 'OTA', corporate: 'Company', walk_in: 'Walk-in' };
 const ROOM_BOOKED = 'That room is already booked for one of those nights. Leave the room unchosen, or pick another.';
 

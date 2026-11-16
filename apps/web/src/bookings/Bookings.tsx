@@ -3,7 +3,7 @@
  * every night, and a "no room yet" lane for bookings made by type. Drag a booking to another room or day; click an
  * empty day to book it; click a booking to manage it. Keyboard: N new booking, ← → move a week.
  */
-import { addDays, daysBetween } from '@pahuna/domain';
+import { addDays, daysBetween, isRealDate } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -73,7 +73,7 @@ export function Bookings({ me }: { me: Me }) {
         <Button onClick={() => setFrom(null)}>{t('billing.today')}</Button>
         <Button icon="arrow" aria-label={t('tape.next')} onClick={() => setFrom(addDays(start, 7))}>{''}</Button>
         <label className="flex min-h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3 text-sm"><Icon name="calendar" size={16} className="text-muted" />
-          <input type="date" value={start} onChange={e => e.target.value && setFrom(e.target.value)} aria-label={t('tape.jump')} className="bg-transparent outline-none" /></label>
+          <input type="date" value={start} onChange={e => isRealDate(e.target.value) && setFrom(e.target.value)} aria-label={t('tape.jump')} className="bg-transparent outline-none" /></label>
         <span className="flex-1" />
         <Legend />
         <Button kind="primary" icon="plus" disabled={readOnly} onClick={() => setSeed({})}>{t('tape.new')} <kbd className="rounded border border-white/40 px-1.5 text-xs">N</kbd></Button>

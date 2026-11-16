@@ -3,15 +3,17 @@
  * picks the language Pahuna opens in. The owner and managers also see the counter PINs of the team and can reset one;
  * the person then sets a new PIN themselves, so nobody else ever knows it.
  */
-import { isTrivialPin, NewPassword, type Role } from '@pahuna/domain';
+import { checkMessage, checkNewPin, checkPassword, type Role } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, type Bilingual, type Me } from '../api';
 import { setLang } from '../i18n';
 import { initials } from '../shell/Shell';
+import { FormField, useForm } from '../ui/form';
 import { Icon } from '../ui/Icon';
 import { Button, errText, Field, Input, Modal, Note, Seg, useToast } from '../ui/kit';
+import { sameAs } from './Invite';
 import { PinPad } from '../ui/PinPad';
 
 interface Profile { id: string; name: string; mobile: string | null; email: string | null; role: Role; roleName: Bilingual; lang: 'en' | 'hi' | null; hasPin: boolean; hasPassword: boolean; counter: boolean; mode: 'cloud' | 'local' }
@@ -74,24 +76,24 @@ export function ProfilePage({ me }: { me: Me }) {
 function PasswordForm({ disabled }: { disabled: boolean }) {
   const { t } = useTranslation();
   const [cur, setCur] = useState(''), [pw, setPw] = useState(''), [again, setAgain] = useState(''), [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<{ cur?: string; pw?: string; again?: string; form?: string }>({});
+  const [err, setErr] = useState<{ cur?: string; form?: string }>({});
   const toast = useToast();
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const rule = NewPassword.safeParse(pw);
-    const bad = { cur: cur ? undefined : t('profile.curNeeded'), pw: rule.success ? undefined : t('invite.rules'), again: rule.success && pw !== again ? t('invite.mismatch') : undefined };
-    if (bad.cur || bad.pw || bad.again) { setErr(bad); return; }
+  const f = useForm(), pwOk = checkPassword(pw);
+  const curErr = f.error('current', cur ? { ok: true, value: cur } : { ok: false, code: 'required' }) ? t('profile.curNeeded') : err.cur ?? null;
+  const againErr = f.error('again', sameAs(pw, again)) ? t('invite.mismatch') : null;
+  const save = async () => {
     setBusy(true); setErr({});
-    try { await api('/profile/password', { method: 'POST', body: { current: cur, password: pw } }); toast(t('profile.passwordChanged')); setCur(''); setPw(''); setAgain(''); }
-    catch (e2) { setErr(e2 instanceof ApiError && e2.code === 'wrong_password' ? { cur: e2.message } : { form: errText(e2) }); }
+    try { await api('/profile/password', { method: 'POST', body: { current: cur, password: pw } }); toast(t('profile.passwordChanged')); setCur(''); setPw(''); setAgain(''); f.reset(); }
+    catch (e2) { if (e2 instanceof ApiError && e2.code === 'wrong_password') setErr({ cur: e2.message }); else if (!f.fromServer(e2)) setErr({ form: errText(e2) }); }
     finally { setBusy(false); }
   };
+  const submit = (e: FormEvent) => { e.preventDefault(); f.submit(save); };
   return (
-    <form onSubmit={e => void submit(e)} noValidate className="grid gap-4 sm:grid-cols-3 sm:items-start">
+    <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-3 sm:items-start">
       {err.form && <div className="sm:col-span-3"><Note tone="danger">{err.form}</Note></div>}
-      <Field label={t('profile.current')} error={err.cur}>{(id, d) => <Input id={id} aria-describedby={d} type="password" value={cur} onChange={e => setCur(e.target.value)} invalid={!!err.cur} autoComplete="current-password" disabled={disabled} />}</Field>
-      <Field label={t('invite.password')} error={err.pw}>{(id, d) => <Input id={id} aria-describedby={d} type="password" value={pw} onChange={e => setPw(e.target.value)} invalid={!!err.pw} autoComplete="new-password" disabled={disabled} />}</Field>
-      <Field label={t('invite.confirm')} error={err.again}>{(id, d) => <Input id={id} aria-describedby={d} type="password" value={again} onChange={e => setAgain(e.target.value)} invalid={!!err.again} autoComplete="new-password" disabled={disabled} />}</Field>
+      <Field label={t('profile.current')} error={curErr}>{(id, d) => <Input id={id} aria-describedby={d} {...f.bind('current')} aria-invalid={!!curErr || undefined} type="password" value={cur} onChange={e => setCur(e.target.value)} maxLength={128} autoComplete="current-password" disabled={disabled} />}</Field>
+      <FormField form={f} name="password" label={t('invite.password')} check={pwOk}>{p => <Input {...p} type="password" value={pw} onChange={e => setPw(e.target.value)} maxLength={128} autoComplete="new-password" disabled={disabled} />}</FormField>
+      <Field label={t('invite.confirm')} error={againErr}>{(id, d) => <Input id={id} aria-describedby={d} {...f.bind('again')} type="password" value={again} onChange={e => setAgain(e.target.value)} maxLength={128} autoComplete="new-password" disabled={disabled} />}</Field>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3"><p className="flex-1 text-sm text-muted">{t('invite.rules')} {t('profile.othersOut')}</p>
         <Button kind="primary" type="submit" busy={busy} disabled={disabled}>{t('profile.changePassword')}</Button></div>
     </form>
@@ -100,14 +102,15 @@ function PasswordForm({ disabled }: { disabled: boolean }) {
 
 /** New PIN twice on the keypad (and the current PIN or password first, when changing one). */
 export function SetPinDialog({ hasPin, onClose, onDone, later }: { hasPin: boolean; onClose: () => void; onDone: () => void; later?: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [phase, setPhase] = useState<'current' | 'new' | 'again'>(hasPin ? 'current' : 'new');
   const [current, setCurrent] = useState(''), [pin, setPin] = useState(''), [first, setFirst] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [shake, setShake] = useState(0);
   const toast = useToast();
   const wrong = (m: string) => { setErr(m); setPin(''); setShake(n => n + 1); };
   const submit = async (v: string) => {
     if (phase === 'new') {
-      if (isTrivialPin(v)) return wrong(t('profile.pinTrivial'));
+      const r = checkNewPin(v); // the same rule as the API: 4 to 6 digits, not 1111 / 1234 / 1212 …
+      if (!r.ok) return wrong(r.code === 'pin_trivial' ? t('profile.pinTrivial') : checkMessage(r, i18n.language.startsWith('hi') ? 'hi' : 'en')!);
       setFirst(v); setPin(''); setErr(''); setPhase('again'); return;
     }
     if (v !== first) { setPhase('new'); setFirst(''); return wrong(t('profile.pinMismatch')); }
@@ -125,7 +128,7 @@ export function SetPinDialog({ hasPin, onClose, onDone, later }: { hasPin: boole
         {phase === 'current' ? (
           <form className="flex w-full flex-col gap-4" onSubmit={e => { e.preventDefault(); if (current) { setErr(''); setPhase('new'); } }}>
             <p className="text-muted">{t('profile.currentFirst')}</p>
-            <Field label={t('profile.currentPinOrPw')} error={err || null}>{(id, d) => <Input id={id} aria-describedby={d} type="password" value={current} onChange={e => setCurrent(e.target.value)} autoFocus autoComplete="off" />}</Field>
+            <Field label={t('profile.currentPinOrPw')} error={err || null}>{(id, d) => <Input id={id} aria-describedby={d} type="password" value={current} onChange={e => setCurrent(e.target.value)} maxLength={128} autoFocus autoComplete="off" />}</Field>
             <Button kind="primary" type="submit" disabled={!current}>{t('setup.next')}</Button>
           </form>
         ) : (<>

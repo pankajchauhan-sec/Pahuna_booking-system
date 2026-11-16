@@ -4,6 +4,7 @@
  * premises", D-45), from its own invoice series per outlet.
  */
 import { z } from 'zod';
+import { MONEY_LINE_MAX_PAISE, zLabel, zOptionalGstin, zOptionalMobile, zOptionalPrinterAddress, zPaise, zText } from './validation.js';
 import type { LocalDate, TaxRule } from './gst.js';
 import { CHARS, EscPos, type PaperWidth } from './escpos.js';
 import { applyRate, divRound } from './money.js';
@@ -36,13 +37,13 @@ export const MenuItemInput = z.object({
   sort: z.number().int().min(0).max(999).default(0),
 });
 export type MenuItemInput = z.infer<typeof MenuItemInput>;
-export const TableInput = z.object({ name: z.string().trim().min(1).max(12), area: z.string().trim().max(30).default(''), seats: z.number().int().min(1).max(30).default(4) });
+export const TableInput = z.object({ name: zLabel(12), area: zText(30).default(''), seats: z.number().int().min(1).max(30).default(4) });
 export const PrinterInput = z.object({
   name: Name, kind: z.enum(['network', 'hub', 'browser']),
   /** Network printers: the IP address on the hotel's network (port 9100). */
-  address: z.string().trim().regex(/^(\d{1,3}\.){3}\d{1,3}(:\d{2,5})?$/, 'An address like 192.168.1.50').or(z.literal('')).default(''),
+  address: zOptionalPrinterAddress.default(''),
   width: z.union([z.literal(58), z.literal(80)]).default(80),
-});
+}).refine(p => p.kind !== 'network' || p.address !== '', { path: ['address'], message: 'Type the printer’s address, like 192.168.1.50' });
 export const OutletSettingsInput = z.object({
   nameEn: Name, nameHi: HiName,
   /** Restaurant bills have their own series (D-31: prefix + FY + number ≤ 16 characters). */
@@ -65,8 +66,9 @@ export const NewOrderInput = z.object({
   tableId: z.string().uuid().nullable().default(null),
   stayId: z.string().uuid().nullable().default(null),
   covers: z.number().int().min(1).max(60).default(2),
-  guestName: z.string().trim().max(60).default(''),
-  phone: z.string().trim().max(15).default(''),
+  guestName: zText(60).default(''),
+  /** S14: blank, or a 10-digit mobile (a pasted +91 is fine). */
+  phone: zOptionalMobile.default(''),
 }).refine(o => o.kind !== 'dine_in' || !!o.tableId, { message: 'Pick a table', path: ['tableId'] })
   .refine(o => o.kind !== 'room_service' || !!o.stayId, { message: 'Pick the room', path: ['stayId'] });
 export const AddLinesInput = z.object({ lines: z.array(OrderLineInput).min(1, 'Add at least one item').max(60), sendKot: z.boolean().default(true) });
@@ -76,8 +78,8 @@ export const MoveTableInput = z.object({ tableId: z.string().uuid() });
 export const MergeInput = z.object({ fromOrderId: z.string().uuid() });
 export const SplitInput = z.object({ lineIds: z.array(z.string().uuid()).min(1, 'Pick the items to split off') });
 export const SettleInput = z.object({
-  payments: z.array(z.object({ mode: z.enum(PAY_MODES as [PayMode, ...PayMode[]]), amountPaise: z.number().int().min(1) })).min(1).max(4),
-  customer: z.object({ name: z.string().trim().max(60).default(''), gstin: z.string().trim().toUpperCase().max(15).default('') }).default({}),
+  payments: z.array(z.object({ mode: z.enum(PAY_MODES as [PayMode, ...PayMode[]]), amountPaise: zPaise(1, MONEY_LINE_MAX_PAISE) })).min(1).max(4),
+  customer: z.object({ name: zText(60).default(''), gstin: zOptionalGstin.default('') }).default({}),
 });
 export const PostToRoomInput = z.object({ stayId: z.string().uuid('Pick the room') });
 export const AvailabilityInput = z.object({ available: z.boolean() });

@@ -4,6 +4,7 @@
  * up one room of that type for each of its nights, so the hotel never sells more rooms of a type than it has.
  */
 import { z } from 'zod';
+import { zDay, zPersonName } from './validation.js';
 import { Companions, foreignGuestProblem, IdProof, MobileNumber, PaymentInput, RegistrationInput } from './schemas.js';
 import { addDays, MEAL_PLANS, nightsOf } from './stay.js';
 import type { LocalDate } from './gst.js';
@@ -39,8 +40,8 @@ export const freeForStay = (free: Record<LocalDate, number> | undefined, nights:
   free ? Math.min(...nights.map(n => free[n] ?? 0)) : 0;
 
 // ---- inputs ----------------------------------------------------------------------------------------
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date');
-const PersonName = z.string().trim().min(2, 'Enter the guest’s name').max(80).refine(s => /\p{L}.*\p{L}/u.test(s), 'Enter the guest’s name');
+const Day = zDay;
+const PersonName = zPersonName();
 export const BOOKING_SOURCES = ['phone', 'website', 'ota', 'corporate', 'walk_in'] as const;
 export type BookingSource = (typeof BOOKING_SOURCES)[number];
 

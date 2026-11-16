@@ -3,11 +3,13 @@
  * Start → Done (the desk sees the room turn Ready), and "Report a problem" for anything broken. Touch-first, large type,
  * works in Hindi. Updates live, and when the phone comes back to the page.
  */
+import { checkText } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, type Me } from '../api';
 import { Icon } from '../ui/Icon';
+import { FormField, NoteInput, useForm } from '../ui/form';
 import { Button, errText, Note, useToast } from '../ui/kit';
 import { minsSince, NEED_STYLE, type HkRoom, type MyWork as Work } from './types';
 
@@ -16,6 +18,7 @@ export function MyWork({ me }: { me: Me }) {
   const lang = i18n.language as 'en' | 'hi';
   const q = useQuery({ queryKey: ['my-work'], queryFn: () => api<Work>('/my-work'), refetchInterval: 60_000 });
   const [busy, setBusy] = useState<string | null>(null), [reporting, setReporting] = useState<HkRoom | null>(null), [note, setNote] = useState('');
+  const form = useForm(), noteOk = checkText(note, 200, 3);
   const qc = useQueryClient(), toast = useToast();
   const readOnly = me.access.mode === 'read_only';
 
@@ -52,12 +55,11 @@ export function MyWork({ me }: { me: Me }) {
           {r.issue && <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-red"><Icon name="wrench" size={15} />{r.issue}</p>}
 
           {reporting?.id === r.id ? (
-            <form className="mt-3 flex flex-col gap-2" onSubmit={e => { e.preventDefault(); if (note.trim().length >= 3) void act(r, 'issue', { note: note.trim() }, t('mywork.reported')); }}>
-              <label className="text-sm font-semibold" htmlFor={`issue-${r.id}`}>{t('mywork.whatsWrong')}</label>
-              <textarea id={`issue-${r.id}`} value={note} onChange={e => setNote(e.target.value)} maxLength={200} rows={2} autoFocus
-                className="rounded-lg border border-line bg-surface p-3 text-[15px] outline-none focus:border-brand" placeholder={t('mywork.issueHint')} />
+            <form className="mt-3 flex flex-col gap-2" noValidate onSubmit={e => { e.preventDefault(); form.submit(() => act(r, 'issue', { note: note.trim() }, t('mywork.reported'))); }}>
+              <FormField form={form} name="note" label={t('mywork.whatsWrong')} check={noteOk}>{p =>
+                <NoteInput {...p} value={note} onValue={setNote} max={200} rows={2} autoFocus placeholder={t('mywork.issueHint')} />}</FormField>
               <div className="flex gap-2"><Button className="flex-1" onClick={() => setReporting(null)}>{t('common.cancel')}</Button>
-                <Button kind="danger" type="submit" className="flex-1" busy={busy === r.id} disabled={note.trim().length < 3}>{t('mywork.send')}</Button></div>
+                <Button kind="danger" type="submit" className="flex-1" busy={busy === r.id}>{t('mywork.send')}</Button></div>
             </form>
           ) : !readOnly && (
             <div className="mt-4 flex flex-col gap-2">
@@ -65,7 +67,7 @@ export function MyWork({ me }: { me: Me }) {
                 : r.startedAt ? <Button kind="primary" icon="check" className="!min-h-14 text-lg" busy={busy === r.id} onClick={() => void act(r, 'done', undefined, t('hk.doneToast', { room: r.number }))}>
                   {t('mywork.done')} · {t('hk.minutes', { mins: minsSince(r.startedAt) })}</Button>
                 : <Button kind="primary" icon="sparkle" className="!min-h-14 text-lg" busy={busy === r.id} onClick={() => void act(r, 'start', undefined, t('hk.started', { room: r.number }))}>{t('mywork.start')}</Button>}
-              <Button icon="wrench" className="!min-h-11" onClick={() => { setReporting(r); setNote(''); }}>{t('mywork.report')}</Button>
+              <Button icon="wrench" className="!min-h-11" onClick={() => { setReporting(r); setNote(''); form.reset(); }}>{t('mywork.report')}</Button>
             </div>
           )}
         </article>

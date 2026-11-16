@@ -1,8 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
 import { audit, emit, withTenant, type Db, type Tx } from '@pahuna/db';
-import {
-  addDays, CompanyInput, CompanyPaymentInput, countPaise, CreditNoteInput, gstinStateCode, istDate, ShiftCloseInput, ShiftOpenInput, type Role,
-} from '@pahuna/domain';
+import { addDays, CompanyInput, CompanyPaymentInput, countPaise, CreditNoteInput, gstinStateCode, istDate, ShiftCloseInput, ShiftOpenInput, zDay, zPaise, zQty, type Role } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
@@ -10,7 +8,7 @@ import { approve, approvers } from './approvals.js';
 import { issueCreditNote, type DocRow } from './credit.js';
 
 type Row = Record<string, unknown>;
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const Day = zDay;
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const CASHIERS: Role[] = ['owner', 'manager', 'frontdesk', 'captain'];
 
@@ -261,7 +259,7 @@ export class ControlSettingsController {
   }
   @Post() @HttpCode(200)
   save(@R() req: Req, @Body() body: unknown) {
-    const i = parse(z.object({ discountPctDesk: z.number().int().min(0).max(100), cashTolerancePaise: z.number().int().min(0).max(10_000_000), kotCancelApproval: z.boolean() }), body);
+    const i = parse(z.object({ discountPctDesk: zQty(0, 100), cashTolerancePaise: zPaise(0, 10_000_000), kotCancelApproval: z.boolean() }), body);
     return withTenant(this.db, req.tenant!.id, async tx => {
       await tx.execute(sql`insert into property_setting (property_id, discount_pct_desk, cash_tolerance, kot_cancel_approval) values (current_property_id(), ${i.discountPctDesk}, ${i.cashTolerancePaise}, ${i.kotCancelApproval})
         on conflict (property_id) do update set discount_pct_desk = excluded.discount_pct_desk, cash_tolerance = excluded.cash_tolerance, kot_cancel_approval = excluded.kot_cancel_approval, updated_at = now()`);

@@ -89,7 +89,7 @@ function StockSheet({ setup, onClose }: { setup: PosSetup; onClose: () => void }
   };
   return (
     <Modal wide title={t('kds.stock')} sub={t('kds.stockSub')} onClose={onClose} footer={<Button onClick={onClose}>{t('common.close')}</Button>}>
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder={t('pos.search')} aria-label={t('pos.search')} autoFocus className="mb-3 min-h-11 w-full rounded-lg border border-line bg-surface px-3 outline-none focus:border-brand" />
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder={t('pos.search')} maxLength={40} type="search" autoComplete="off" aria-label={t('pos.search')} autoFocus className="mb-3 min-h-11 w-full rounded-lg border border-line bg-surface px-3 outline-none focus:border-brand" />
       <ul className="grid gap-1.5 sm:grid-cols-2">{items.map(i => (
         <li key={i.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2">
           <span className={`flex-1 ${i.available ? '' : 'text-muted line-through'}`}>{itemName(i, i18n.language)}</span>

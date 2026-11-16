@@ -14,10 +14,10 @@
  */
 import { startEmbedded } from '@pahuna/db/embedded';
 import { generateKeyPairSync } from 'node:crypto';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NewPassword } from '@pahuna/domain';
+import { checkPassword, formatKey, isValidKey, keyBody, ruleMessage } from '@pahuna/domain';
 import { activate } from './activate.js';
 import { backup, newestBackup, restore } from './backup.js';
 import { OfflineError } from './errors.js';
@@ -68,6 +68,9 @@ async function main(): Promise<void> {
   switch (cmd) {
     case 'activate': {
       if (!arg) throw new OfflineError('usage', 'Usage: pahuna-local activate PHN-XXXX-XXXX-XXXX-XXXX');
+      // S14: a typo is caught here, before the PC calls the cloud.
+      if (!isValidKey(arg)) throw new OfflineError('invalid_key', `"${arg}" is not a Pahuna key. A key looks like PHN-XXXX-XXXX-XXXX-XXXX (16 letters and digits, never 0, O, 1 or I). Check each character again.`);
+      if (formatKey(keyBody(arg)) !== arg.trim().toUpperCase()) console.log(`Using the key ${formatKey(keyBody(arg))}.`);
       let r: Awaited<ReturnType<typeof activate>>;
       try { r = await activate({ key: arg, cloudUrl, home, publicKeyPem: publicKey() }); }
       catch (e) {
@@ -122,12 +125,14 @@ async function main(): Promise<void> {
     case 'backup-copy': {
       if (!arg) throw new OfflineError('usage', 'Usage: pahuna-local backup-copy <folder on another disk or a USB drive> | off');
       if (arg === 'off') { saveSettings(home, { backupCopyDir: undefined }); console.log('Second backup copy turned off.'); break; }
+      if (!isFolder(arg)) throw new OfflineError('usage', `${arg} is not a folder this PC can see. Plug in the drive, then give its folder, like E:\PahunaBackup.`);
       saveSettings(home, { backupCopyDir: arg });
       console.log(`Every nightly backup will also be copied to ${arg}, with the key for guest IDs. Keep that drive safe.`);
       break;
     }
     case 'update': {
       if (!arg) throw new OfflineError('usage', 'Usage: pahuna-local update <USB drive or folder, e.g. E:\\>');
+      if (!isFolder(arg)) throw new OfflineError('usage', `${arg} is not a drive or folder this PC can see. Plug in the USB drive and try again.`);
       const u = await checkUpdate(arg, RELEASE_PUBLIC_KEY, install?.ok ? install.version : '0.0.0');
       console.log(`Installing Pahuna ${u.version}. Pahuna stops for a minute and starts again by itself; the hotel's data is kept.`);
       runInstaller(u.installer);
@@ -153,13 +158,17 @@ async function main(): Promise<void> {
   }
 }
 
-/** Asks twice on the console, without showing what is typed. */
+const isFolder = (p: string) => { try { return statSync(p).isDirectory(); } catch { return false; } };
+
+/** Asks twice on the console, without showing what is typed. The same password policy as everywhere (validation.ts). */
 async function askNewPassword(): Promise<string> {
-  for (;;) {
-    const a = await askHidden('Owner’s new password for this PC (8+ characters, letters too): '), b = await askHidden('Type it again: ');
-    const ok = NewPassword.safeParse(a);
-    if (!ok.success) console.log(ok.error.issues[0]?.message ?? 'Choose a longer password.');
-    else if (a !== b) console.log('The two did not match. Try again.');
+  for (let tries = 0; ; tries++) {
+    if (tries >= 5) throw new OfflineError('usage', 'No password was set. Run the activation again when you are ready.');
+    const a = await askHidden('Owner’s new password for this PC (8+ characters, letters too): ');
+    const ok = checkPassword(a);
+    if (!ok.ok) { console.log(ruleMessage(ok.code, 'en', ok.params)); continue; }
+    const b = await askHidden('Type it again: ');
+    if (a !== b) console.log('The two did not match. Try again.');
     else return a;
   }
 }

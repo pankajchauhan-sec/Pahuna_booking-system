@@ -4,9 +4,9 @@
  * keeps the two equal. The UI only hides what the API and the database would refuse anyway.
  */
 import { z } from 'zod';
+import { zDay, zMobile, zOptionalEmail, zOptionalUrl, zPersonName } from './validation.js';
 import { isValidGstin, normaliseGstin, STATE_NAMES } from './ids.js';
 import { isValidSlug } from './access.js';
-import { normaliseMobile } from './contact.js';
 
 /** admin: everything. support: clients and their accounts, no money or plan changes. sales: enquiries and new clients. */
 export type ConsoleRole = 'admin' | 'support' | 'sales';
@@ -40,7 +40,7 @@ export const gstinState = (g: string): { code: string; name: string } | null => 
 };
 
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date');
+const isoDate = zDay;
 
 /** Identity fields only Cynatech sets (D-31: an invoice prefix of at most 5 letters). */
 export const IdentityFields = z.object({
@@ -48,7 +48,7 @@ export const IdentityFields = z.object({
   gstin: z.string().trim().toUpperCase().refine(g => g === '' || isValidGstin(g), 'This GSTIN is not valid. Check the 15 characters.'),
   regime: z.enum(['regular', 'composition', 'unregistered']),
   invoicePrefix: z.string().trim().toUpperCase().regex(/^[A-Z]{1,5}$/, 'One to five capital letters'),
-  logoUrl: z.union([z.literal(''), z.string().trim().url().max(300)]),
+  logoUrl: zOptionalUrl,
 });
 export type IdentityFields = z.infer<typeof IdentityFields>;
 export const identityProblem = (f: Partial<IdentityFields>): string | null =>
@@ -62,9 +62,9 @@ export const NewClientInput = IdentityFields.omit({ logoUrl: true }).extend({
   trialDays: z.number().int().min(0).max(60),
   validUntil: isoDate.optional(),
   owner: z.object({
-    name: text(2, 60),
-    mobile: z.string().transform((v, ctx) => { const m = normaliseMobile(v); if (!m) ctx.addIssue({ code: 'custom', message: 'Enter a 10-digit mobile number' }); return m ?? ''; }),
-    email: z.union([z.literal(''), z.string().trim().toLowerCase().email().max(120)]),
+    name: zPersonName(60),
+    mobile: zMobile,
+    email: zOptionalEmail,
   }),
   enquiryId: z.number().int().positive().optional(),
 }).strict().superRefine((v, ctx) => {

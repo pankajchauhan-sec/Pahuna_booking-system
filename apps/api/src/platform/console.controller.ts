@@ -7,7 +7,7 @@
  */
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
 import { newActivationKey, newConsoleCredentials, type Db } from '@pahuna/db';
-import { CONSOLE_ROLES, consoleCan, IdentityFields, identityProblem, NewClientInput, SUPPORT_MINUTES, type ConsoleAction } from '@pahuna/domain';
+import { CONSOLE_ROLES, consoleCan, IdentityFields, identityProblem, NewClientInput, SUPPORT_MINUTES, zDay, zEmail, zPersonName, type ConsoleAction } from '@pahuna/domain';
 import { z } from 'zod';
 import { newToken, sha256 } from '../auth/sessions.js';
 import { CONFIG, DB, fail, NoTenant, parse, type Req } from '../common.js';
@@ -18,7 +18,7 @@ import { createPrivateKey } from 'node:crypto';
 import { consoleWho, fleetWarnings, type ConsoleUser } from './platform.controller.js';
 
 const reason = z.string().trim().min(5, 'Say why, in a few words').max(300);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date');
+const isoDate = zDay;
 const PlanInput = z.object({ plan: z.enum(['rooms', 'rest', 'both']), reason: z.string().trim().max(300).optional() }).strict();
 const TrialInput = z.object({ days: z.number().int().min(1).max(60) }).strict();
 const PaymentInput = z.object({
@@ -34,7 +34,7 @@ const AnnounceInput = z.object({
   en: z.string().trim().min(3).max(300), hi: z.string().trim().max(300).optional(), tone: z.enum(['info', 'warn']).default('info'),
   properties: z.array(z.string().uuid()).min(1).max(500).nullable(), until: isoDate,
 }).strict();
-const UserInput = z.object({ email: z.string().trim().toLowerCase().email().max(120), name: z.string().trim().min(2).max(60), role: z.enum(CONSOLE_ROLES as [string, ...string[]]) }).strict();
+const UserInput = z.object({ email: zEmail, name: zPersonName(60), role: z.enum(CONSOLE_ROLES as [string, ...string[]]) }).strict();
 const ReleaseInput = z.object({
   version: z.string().trim().regex(/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/, 'A version like 1.0.3'),
   hash: z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/, 'The 64-character SHA-256 from the build sheet'),

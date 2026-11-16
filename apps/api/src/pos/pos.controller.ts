@@ -1,10 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
 import { audit, emit, nextCounter, nextDocSeq, withTenant, type Db, type Tx } from '@pahuna/db';
-import {
-  AddLinesInput, AvailabilityInput, billEscPos, CancelSentInput, serviceChargeLabel, EscPos, PosDiscountInput, PosRefundInput, refundBill, restaurantBill, ServiceChargeInput, financialYear, formatInvoiceNo, gstinStateCode, isValidGstin, kotEscPos, lineAmount, MergeInput,
-  MoveTableInput, NewOrderInput, PostToRoomInput, posDay, routeKots, rupeesInWords, SettleInput, SplitInput, STATE_NAMES, tableLabel,
-  type InvoiceSnapshot, type KotSlip, type OrderKind, type QuickNote, type Recipient,
-} from '@pahuna/domain';
+import { AddLinesInput, AvailabilityInput, billEscPos, CancelSentInput, EscPos, financialYear, formatInvoiceNo, gstinStateCode, isValidGstin, kotEscPos, lineAmount, MergeInput, MoveTableInput, NewOrderInput, posDay, PosDiscountInput, PosRefundInput, PostToRoomInput, refundBill, restaurantBill, routeKots, rupeesInWords, ServiceChargeInput, serviceChargeLabel, SettleInput, SplitInput, STATE_NAMES, tableLabel, zDay, type InvoiceSnapshot, type KotSlip, type OrderKind, type QuickNote, type Recipient } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { CONFIG, DB, fail, parse, RequiresArea, type Req } from '../common.js';
@@ -555,7 +551,7 @@ export class PosController {
   /** The day's bills (restaurant business day): to reprint, email or refund one after the table has gone. */
   @Get('bills')
   bills(@R() req: Req, @Query('date') date?: string, @Query('outletId') outletId?: string) {
-    const day = parse(z.string().regex(/^\d{4}-\d{2}-\d{2}$/).default(posDay()), date);
+    const day = parse(zDay.default(posDay()), date);
     return this.tx(req, async tx => {
       const rows = (await tx.execute(sql`select o.id, o.ref, o.status, d.id as document_id, d.number, d.total_paise::text as total, d.recipient_name, d.created_at,
           coalesce((select sum(r.amount_paise) from pos_refund r where r.order_id = o.id), 0)::text as refunded,

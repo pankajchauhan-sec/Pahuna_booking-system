@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
 import { audit, withTenant, type Db } from '@pahuna/db';
-import { istDate, addDays } from '@pahuna/domain';
+import { addDays, istDate, zDay } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { AllowWhenReadOnly, AllowForSupport } from '../auth/access.guard.js';
@@ -9,7 +9,7 @@ import type { Config } from '../config.js';
 import { sendQueued } from '../audit/notify.js';
 import { EmailInvoiceInput, emailsOf, queueInvoiceEmail } from './mail.js';
 
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const Day = zDay;
 
 /** Billing → invoices: the list for a date range, one invoice as issued, and a log of every print. */
 @Controller('documents') @RequiresArea('billing')

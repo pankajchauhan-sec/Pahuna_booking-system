@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Query, Req as R, Res } from '@nestjs/common';
 import { audit, withTenant, type Db } from '@pahuna/db';
-import { addDays, auditDatesDue, DEFAULT_TALLY_LEDGERS, istDate, kpiRates, normaliseMobile, tallyBalanced, tallyXml, type TallyLedgers, type TallyVoucher } from '@pahuna/domain';
+import { addDays, auditDatesDue, DEFAULT_TALLY_LEDGERS, istDate, kpiRates, normaliseMobile, ruleMessage, tallyBalanced, tallyXml, zDay, zEmail, zMobile, type TallyLedgers, type TallyVoucher } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -9,7 +9,7 @@ import type { Config } from '../config.js';
 import { AuditJob } from './audit.job.js';
 import { channelsReady } from './notify.js';
 
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const Day = zDay;
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 type Row = Record<string, unknown>;
 /** A Postgres array literal: Drizzle would spread a JS array into separate parameters. */
@@ -64,8 +64,8 @@ export class AuditController {
 const SummaryInput = z.object({
   auditHour: z.number().int().min(0).max(8),
   enabled: z.boolean(),
-  phones: z.array(z.string()).max(5).transform((a, ctx) => a.map(p => { const m = normaliseMobile(p); if (!m) ctx.addIssue({ code: 'custom', message: `${p} is not a mobile number` }); return m ?? ''; })),
-  emails: z.array(z.string().trim().toLowerCase().email('Not an email address')).max(5),
+  phones: z.array(zMobile).max(5, ruleMessage('list_max', 'en', { max: 5 })),
+  emails: z.array(zEmail).max(5, ruleMessage('list_max', 'en', { max: 5 })),
   lang: z.enum(['en', 'hi']),
 });
 

@@ -3,7 +3,7 @@
  * Excel/CSV, in English or Hindi), and Form C for every foreign guest: each field in the FRRO portal's order with a
  * copy button, then "Mark as submitted". Registers show masked ID numbers only; downloads are logged.
  */
-import { addDays, istDate, type RegisterKind } from '@pahuna/domain';
+import { addDays, checkText, istDate, type RegisterKind } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -11,7 +11,8 @@ import { useTranslation } from 'react-i18next';
 import { api, type Me } from '../api';
 import { fmtDay, fmtTime } from '../format';
 import { Icon } from '../ui/Icon';
-import { Button, errText, Field, Input, Modal, Note, Seg, useToast } from '../ui/kit';
+import { FormField, useForm } from '../ui/form';
+import { Button, errText, Input, Modal, Note, Seg, useToast } from '../ui/kit';
 
 type Tab = RegisterKind | 'formc';
 type Preset = 'today' | '7' | '30' | 'custom';
@@ -135,19 +136,20 @@ function FormCSheet({ id, readOnly, onClose }: { id: string; readOnly: boolean; 
   const lang = i18n.language as 'en' | 'hi';
   const q = useQuery({ queryKey: ['form-c', id], queryFn: () => api<FormCDetail>(`/registers/form-c/${id}`), staleTime: Infinity });
   const [ref, setRef] = useState(''), [busy, setBusy] = useState(false), [copied, setCopied] = useState('');
+  const form = useForm(), refOk = checkText(ref, 40);
   const qc = useQueryClient(), toast = useToast();
   const copy = (k: string, v: string) => { void navigator.clipboard?.writeText(v).then(() => { setCopied(k); setTimeout(() => setCopied(''), 1500); }); };
   const submit = async () => {
     setBusy(true);
-    try { await api(`/registers/form-c/${id}/submitted`, { method: 'POST', body: { frroRef: ref } }); toast(t('registers.markedDone')); void qc.invalidateQueries({ queryKey: ['form-c'] }); onClose(); }
-    catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); }
+    try { await api(`/registers/form-c/${id}/submitted`, { method: 'POST', body: { frroRef: ref.trim() } }); toast(t('registers.markedDone')); void qc.invalidateQueries({ queryKey: ['form-c'] }); onClose(); }
+    catch (e) { if (!form.fromServer(e)) toast(errText(e), 'error'); } finally { setBusy(false); }
   };
   const d = q.data;
   return (
     <Modal wide title={t('registers.formCFor', { name: d?.name ?? '' })} sub={t('registers.formCSub')} onClose={onClose} footer={<>
       <Button onClick={onClose}>{t('common.close')}</Button>
       {d && <Button icon="print" onClick={() => window.print()}>{t('invoice.print')}</Button>}
-      {d?.status === 'pending' && !readOnly && <Button kind="primary" icon="check" busy={busy} onClick={() => void submit()}>{t('registers.markSubmitted')}</Button>}
+      {d?.status === 'pending' && !readOnly && <Button kind="primary" icon="check" busy={busy} onClick={() => form.submit(submit)}>{t('registers.markSubmitted')}</Button>}
     </>}>
       {q.isError && <Note tone="danger">{errText(q.error)}</Note>}
       {!d ? <p className="text-muted">{t('common.loading')}</p> : <>
@@ -161,7 +163,7 @@ function FormCSheet({ id, readOnly, onClose }: { id: string; readOnly: boolean; 
             </li>
           ))}
         </ol>
-        {d.status === 'pending' && !readOnly && <div className="mt-4 max-w-xs"><Field label={t('registers.frroRef')} hint={t('registers.frroRefHint')}>{fid => <Input id={fid} value={ref} onChange={e => setRef(e.target.value)} maxLength={40} />}</Field></div>}
+        {d.status === 'pending' && !readOnly && <div className="mt-4 max-w-xs"><FormField form={form} name="frroRef" label={t('registers.frroRef')} hint={t('registers.frroRefHint')} check={refOk}>{p => <Input {...p} value={ref} onChange={e => setRef(e.target.value.toUpperCase().replace(/[^A-Z0-9/ -]/g, '').slice(0, 40))} maxLength={40} autoComplete="off" autoCapitalize="characters" className="num" />}</FormField></div>}
         {d.status === 'submitted' && <div className="mt-4"><Note icon="check">{t('registers.alreadyDone')}{d.frroRef ? ` · ${d.frroRef}` : ''}</Note></div>}
         {createPortal(<div className="paper a4"><h1 className="mb-3 text-lg font-bold">Form C · {d.name}</h1>
           <table className="w-full border-collapse text-sm"><tbody>{d.fields.map((f, i) => <tr key={f.key} className="border-b"><td className="py-1.5 pr-3 text-gray-600">{i + 1}. {f.en}</td><td className="py-1.5 font-semibold">{f.value}</td></tr>)}</tbody></table></div>,

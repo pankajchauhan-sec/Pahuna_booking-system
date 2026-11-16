@@ -4,6 +4,7 @@
  * puts them in the kitchen (one slip per station). Then Bill (GST invoice from the outlet's series), Settle (split
  * across cash / UPI / card), or put it on a guest's room. Out-of-stock items are greyed out live.
  */
+import { checkGstin, checkPercent, checkRupees, checkText, optional } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +13,8 @@ import { InvoiceView } from '../docs/InvoiceView';
 import { inr } from '../format';
 import { Icon } from '../ui/Icon';
 import { shown as worthShowing, useApproved } from '../ui/Approval';
-import { Button, Chip, errText, Field, Input, Modal, Note, Seg, Stepper, useToast } from '../ui/kit';
+import { CodeInput, FormField, MoneyInput, TextInput, useForm } from '../ui/form';
+import { Button, Chip, errText, Modal, Note, Seg, Stepper, useToast } from '../ui/kit';
 import { kotPicture } from './kotPicture';
 import { itemName, type Order, type PosItem, type PosSetup } from './types';
 
@@ -90,7 +92,7 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
     <div className="flex min-h-0 flex-1 flex-col">
       <label className="mb-3 flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 focus-within:border-brand">
         <Icon name="search" size={18} className="text-muted" />
-        <input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)} placeholder={t('pos.search')} aria-label={t('pos.search')} className="flex-1 bg-transparent outline-none"
+        <input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)} placeholder={t('pos.search')} maxLength={40} type="search" autoComplete="off" aria-label={t('pos.search')} className="flex-1 bg-transparent outline-none"
           onKeyDown={e => { if (e.key === 'Enter' && shown[0]) { add(shown[0]); setSearch(''); } }} />
       </label>
       <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
@@ -133,7 +135,7 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
                     <button key={n.en} type="button" onClick={() => setPending(ps => ps.map(x => (x.key === p.key ? { ...x, notes: on ? x.notes.filter(z => z !== n.en) : [...x.notes, n.en] } : x)))}
                       className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${on ? 'border-red bg-red-soft text-red' : 'border-line bg-surface text-muted'}`}>
                       {lang === 'hi' && n.hi ? n.hi : n.en}{n.pricePaise ? ` +${inr(n.pricePaise)}` : ''}</button>); })}
-                  <input value={p.text} onChange={e => setPending(ps => ps.map(x => (x.key === p.key ? { ...x, text: e.target.value.slice(0, 80) } : x)))} placeholder={t('pos.noteForKitchen')}
+                  <input value={p.text} onChange={e => setPending(ps => ps.map(x => (x.key === p.key ? { ...x, text: e.target.value.slice(0, 80) } : x)))} maxLength={80} autoComplete="off" placeholder={t('pos.noteForKitchen')} aria-label={t('pos.noteForKitchen')}
                     className="min-h-8 min-w-0 flex-1 rounded-full border border-line bg-surface px-3 text-xs outline-none focus:border-brand" />
                 </div>
               </div>
@@ -278,11 +280,12 @@ function RefundSheet({ order, busy, onClose, onRefund }: { order: Order; busy: b
   const picked = lines.filter(l => (qty[l.id] ?? 0) > 0);
   const value = picked.reduce((a, l) => a + (l.amountPaise / l.qty) * qty[l.id]!, 0);
   const all = () => setQty(Object.fromEntries(lines.map(l => [l.id, l.qty - l.refundedQty])));
+  const f = useForm(), reasonOk = checkText(reason, 200, 3);
   return (
     <Modal title={t('pos.refund.title')} sub={t('pos.refund.sub')} onClose={onClose} wide
       footer={<><Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button kind="primary" icon="undo" busy={busy} disabled={!picked.length || reason.trim().length < 3}
-          onClick={() => onRefund({ items: picked.map(l => ({ lineId: l.id, qty: qty[l.id]! })), mode, reason: reason.trim() })}>{t('pos.refund.go')}</Button></>}>
+        <Button kind="primary" icon="undo" busy={busy} disabled={!picked.length}
+          onClick={() => f.submit(() => onRefund({ items: picked.map(l => ({ lineId: l.id, qty: Math.min(qty[l.id]!, l.qty - l.refundedQty) })), mode, reason: reason.trim() }))}>{t('pos.refund.go')}</Button></>}>
       <div className="mb-2 flex items-center justify-between"><span className="text-sm font-semibold">{t('pos.refund.items')}</span><Button className="!min-h-9" onClick={all}>{t('pos.refund.all')}</Button></div>
       <ul className="mb-4 divide-y divide-line rounded-xl border border-line">
         {lines.map(l => (
@@ -295,7 +298,7 @@ function RefundSheet({ order, busy, onClose, onRefund }: { order: Order; busy: b
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('pos.refund.how')}</span>
           <Seg label={t('pos.refund.how')} value={mode} onChange={setMode} options={['cash', 'upi', 'card'].map(v => ({ v, label: t(`pay.${v}`) }))} /></div>
-        <Field label={t('folio.reason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={200} placeholder={t('pos.refund.why')} />}</Field>
+        <FormField form={f} name="reason" label={t('folio.reason')} check={reasonOk}>{p => <TextInput {...p} value={reason} onValue={setReason} max={200} autoComplete="off" placeholder={t('pos.refund.why')} />}</FormField>
         {picked.length > 0 && <Note>{t('pos.refund.value', { amount: inr(value) })}</Note>}
       </div>
     </Modal>
@@ -305,28 +308,34 @@ function RefundSheet({ order, busy, onClose, onRefund }: { order: Order; busy: b
 function DiscountSheet({ food, current, onClose, onSave }: { food: number; current: number; onClose: () => void; onSave: (amountPaise: number, reason: string) => void }) {
   const { t } = useTranslation();
   const [pct, setPct] = useState(current ? String(Math.round((current / food) * 100)) : ''), [reason, setReason] = useState('');
-  const amount = Math.round((food * Math.min(100, Number(pct) || 0)) / 100 / 100) * 100;
+  const f = useForm(), pctOk = checkPercent(pct, 0, 100);
+  const amount = pctOk.ok ? Math.round((food * pctOk.value) / 10_000 / 100) * 100 : 0;
+  const reasonOk = checkText(reason, 200, 3), amountOk = pctOk.ok && amount < 100 ? { ok: false as const, code: 'money_min' as const, params: { min: 1 } } : pctOk;
   return (
     <Modal title={t('pos.discount')} sub={t('pos.discountSub', { amount: inr(food) })} onClose={onClose}
       footer={<><Button onClick={onClose}>{t('common.cancel')}</Button>{current > 0 && <Button onClick={() => onSave(0, '')}>{t('pos.removeDiscount')}</Button>}
-        <Button kind="primary" disabled={amount < 100 || reason.trim().length < 3} onClick={() => onSave(amount, reason.trim())}>{amount ? t('folio.giveDiscount', { amount: inr(amount) }) : t('pos.discount')}</Button></>}>
+        <Button kind="primary" onClick={() => f.submit(() => onSave(amount, reason.trim()))}>{amount ? t('folio.giveDiscount', { amount: inr(amount) }) : t('pos.discount')}</Button></>}>
       <div className="mb-3 flex flex-wrap gap-2">{[5, 10, 15, 20].map(p => <Chip key={p} on={pct === String(p)} onClick={() => setPct(String(p))}>{p}%</Chip>)}</div>
       <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
-        <Field label="%">{id => <Input id={id} value={pct} onChange={e => setPct(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" className="num" />}</Field>
-        <Field label={t('folio.reason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={200} placeholder={t('pos.discountHint')} autoFocus />}</Field>
+        <FormField form={f} name="amountPaise" label="%" check={amountOk}>{p => <TextInput {...p} value={pct} onValue={v => setPct(typePct(v))} max={6} inputMode="decimal" autoComplete="off" className="num" />}</FormField>
+        <FormField form={f} name="reason" label={t('folio.reason')} check={reasonOk}>{p => <TextInput {...p} value={reason} onValue={setReason} max={200} autoComplete="off" placeholder={t('pos.discountHint')} autoFocus />}</FormField>
       </div>
     </Modal>
   );
 }
 
+/** A percentage as typed: digits and one point, at most 2 decimals and 3 digits before it. */
+const typePct = (raw: string) => { const [w = '', ...d] = raw.replace(/[^\d.]/g, '').split('.'); return d.length ? `${w.slice(0, 3)}.${d.join('').slice(0, 2)}` : w.slice(0, 3); };
+
 function BillSheet({ onClose, onBill, busy }: { onClose: () => void; onBill: (c: { name: string; gstin: string }) => void; busy: boolean }) {
   const { t } = useTranslation();
   const [name, setName] = useState(''), [gstin, setGstin] = useState('');
+  const f = useForm(), nameOk = checkText(name, 60), gstinOk = optional(checkGstin)(gstin);
   return (
-    <Modal title={t('pos.bill')} sub={t('pos.billSub')} onClose={onClose} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" icon="receipt" busy={busy} onClick={() => onBill({ name, gstin })}>{t('pos.makeBill')}</Button></>}>
+    <Modal title={t('pos.bill')} sub={t('pos.billSub')} onClose={onClose} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" icon="receipt" busy={busy} onClick={() => f.submit(() => onBill({ name: name.trim(), gstin }))}>{t('pos.makeBill')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t('pos.customerName')}>{id => <Input id={id} value={name} onChange={e => setName(e.target.value)} maxLength={60} />}</Field>
-        <Field label="GSTIN" hint={t('pos.gstinHint')}>{(id, d) => <Input id={id} aria-describedby={d} value={gstin} onChange={e => setGstin(e.target.value.toUpperCase())} maxLength={15} className="num" />}</Field>
+        <FormField form={f} name="customer.name" label={t('pos.customerName')} check={nameOk}>{p => <TextInput {...p} value={name} onValue={setName} max={60} autoComplete="off" />}</FormField>
+        <FormField form={f} name="customer.gstin" label="GSTIN" hint={t('pos.gstinHint')} check={gstinOk}>{p => <CodeInput {...p} value={gstin} onValue={setGstin} length={15} />}</FormField>
       </div>
     </Modal>
   );
@@ -335,17 +344,19 @@ function BillSheet({ onClose, onBill, busy }: { onClose: () => void; onBill: (c:
 function SettleSheet({ total, onClose, onSettle, busy }: { total: number; onClose: () => void; onSettle: (p: { mode: string; amountPaise: number }[]) => void; busy: boolean }) {
   const { t } = useTranslation();
   const [amt, setAmt] = useState<Record<string, string>>({ cash: String(total / 100), upi: '', card: '' });
-  const paise = (s: string) => Math.round(Number(s || 0) * 100);
+  const f = useForm(), rule = optional(s => checkRupees(s, { allowZero: true }));
+  const checks = { cash: rule(amt.cash ?? ''), upi: rule(amt.upi ?? ''), card: rule(amt.card ?? '') };
+  const paise = (s: string) => { const c = rule(s); return c.ok && c.value ? c.value : 0; };
   const sum = Object.values(amt).reduce((a, v) => a + paise(v), 0);
   const only = (mode: string) => setAmt({ cash: '', upi: '', card: '', [mode]: String(total / 100) });
   return (
     <Modal title={t('pos.settle')} sub={<span className="num text-lg font-bold text-ink">{inr(total)}</span>} onClose={onClose}
       footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" icon="check" busy={busy} disabled={sum !== total}
-        onClick={() => onSettle(Object.entries(amt).filter(([, v]) => paise(v) > 0).map(([mode, v]) => ({ mode, amountPaise: paise(v) })))}>{t('pos.settleNow')}</Button></>}>
+        onClick={() => f.submit(() => onSettle(Object.entries(amt).filter(([, v]) => paise(v) > 0).map(([mode, v]) => ({ mode, amountPaise: paise(v) }))))}>{t('pos.settleNow')}</Button></>}>
       <div className="flex flex-col gap-3">
         {(['cash', 'upi', 'card'] as const).map(m => (
           <div key={m} className="flex items-end gap-2">
-            <div className="flex-1"><Field label={t(`pay.${m}`)}>{id => <Input id={id} inputMode="decimal" value={amt[m]} onChange={e => setAmt(a => ({ ...a, [m]: e.target.value.replace(/[^\d.]/g, '') }))} className="num text-lg" />}</Field></div>
+            <div className="flex-1"><FormField form={f} name={`payments.${m}`} label={t(`pay.${m}`)} check={checks[m]}>{p => <MoneyInput {...p} value={amt[m] ?? ''} onValue={v => setAmt(a => ({ ...a, [m]: v }))} className="text-lg" />}</FormField></div>
             <Button className="!min-h-11" onClick={() => only(m)}>{t('pos.all')}</Button>
           </div>
         ))}

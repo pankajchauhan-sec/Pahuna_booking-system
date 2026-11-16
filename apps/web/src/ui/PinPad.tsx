@@ -2,18 +2,19 @@
  * A keypad for counter PINs (4 to 6 digits, S10): dots, big keys, the keyboard works too. OK (or Enter) sends it;
  * the sixth digit sends it by itself.
  */
+import { PIN_MAX, PIN_MIN } from '@pahuna/domain';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from './Icon';
 
-export const PIN_MAX = 6, PIN_MIN = 4;
+export { PIN_MAX, PIN_MIN };
 
 export function PinPad({ value, onChange, onSubmit, busy, shake = 0, label }: {
   value: string; onChange: (v: string) => void; onSubmit: (v: string) => void; busy?: boolean; shake?: number; label?: string;
 }) {
   const { t } = useTranslation();
   const press = (d: string) => {
-    if (busy || value.length >= PIN_MAX) return;
+    if (busy || value.length >= PIN_MAX || !/^\d$/.test(d)) return;
     const next = value + d;
     onChange(next);
     if (next.length === PIN_MAX) onSubmit(next);
