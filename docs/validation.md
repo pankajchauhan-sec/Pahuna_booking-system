@@ -39,7 +39,7 @@ Pahuna checks every value the same way wherever someone types it: the web app (w
 | Aadhaar | `checkAadhaar` (reuses Verhoeff); the API only ever receives the masked form (`MASKED_ID_RE`) | 12 digits, first digit 2–9, Verhoeff | the full number is never sent or kept |
 | Passport | `checkPassportNo` (same as `PASSPORT_NO_RE`) | 6–12 letters and digits | |
 | Money | `checkRupees({min, max, allowZero})`, `typeRupees`, `zPaise(min, max)` | rupees with at most 2 decimals, never negative; ₹1 to ₹10,00,000 per line or payment by default | 0 (unless allowed), negatives, `10.555`, `1e5`, over the maximum |
-| Room rate | `ROOM_RATE_MAX_PAISE` | ₹1 to ₹5,00,000 a night (D-95) | |
+| Room rate | `ROOM_RATE_MAX_PAISE` | ₹1 to ₹5,00,000 a night (confirmed by the owner, D-95) | |
 | Menu price | `MENU_PRICE_MAX_PAISE` | ₹1 to ₹1,00,000 | |
 | Credit limit / company payment | `BIG_MONEY_MAX_PAISE` | ₹0 to ₹1,00,00,000 | |
 | Quantity | `checkInt`, `zQty(min, max)` | whole numbers 1–99 | `1.5`, `0`, `100` |
@@ -84,7 +84,7 @@ Every row uses a kit input and a shared rule on the screen, and the matching zod
 | | `passportIssuedOn`, `arrivedIndiaOn`, `visaIssuedOn` | date | checkPastDate | not after today |
 | | `visaExpires` | date | checkDate; must be after the issue date | refine |
 | | `visaNumber` | capitals input 20 | checkText | letters, digits, `/` and `-` |
-| | `contactIndia` | PhoneInput | optional checkMobile | zOptionalMobile |
+| | `contactIndia` | IndianPhoneInput | optional checkIndianPhone (a mobile, or a landline with its STD code) | zOptionalIndianPhone |
 | | `passportIssuedAt`, `portOfArrival`, `arrivedFrom`, `nextDestination`, `addressAbroad` | TextInput | checkText 60 / 60 / 80 / 80 / 5–200 | FormCInput |
 | Companions | `name`, `age` | TextInput / IntInput | checkPersonName / 0–120, child under 18 | CompanionInput |
 | Folio: charge | `description`, `quantity`, `unitPaise` | TextInput 60 / IntInput / MoneyInput | checkText / 1–99 / ₹1–₹10L | ChargeInput; quantity × price ≤ ₹10L |
@@ -182,7 +182,7 @@ Every row uses a kit input and a shared rule on the screen, and the matching zod
 - **Dates:** every query or body date that was a bare `\d{4}-\d{2}-\d{2}` regex is now `zDay`. That covers audit, documents, bookings, controls, registers, reports, the POS day and the console.
 - **People and contact:**
   - Person names everywhere use `zPersonName`: guests, companions, staff, the new client's owner, console users, enquiries.
-  - Mobiles everywhere use `zMobile`: the day-end summary list, enquiries, Form C contact, a POS order's phone.
+  - Mobiles everywhere use `zMobile`: the day-end summary list, enquiries, a POS order's phone. Form C's contact in India also takes a landline with its STD code (D-95: a foreign guest often gives the hotel's or a host's landline).
   - Emails use `zEmail`: the day-end summary, console users, the new client's owner.
 - **Money:**
   - Every amount uses `zPaise`; room rates are capped at ₹5,00,000.

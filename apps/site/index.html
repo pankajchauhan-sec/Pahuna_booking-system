@@ -18,8 +18,9 @@
 <body>
 <div class="scrollbar" aria-hidden="true"><i></i></div>
 
-<!-- Welcome at the door: first visit only (site.js). The carved doors open onto the Garhwal Himalaya, then the page.
-     About 2.4 s; a click, Esc or "Come in" skips it; never shown with reduced motion. -->
+<!-- Welcome at the door: first visit only (site.js). Two hosts in Garhwali dress greet with a namaste and the carved
+     doors open onto the Garhwal Himalaya. It stays until the visitor scrolls down, swipes up, or presses "Come in";
+     Esc skips it; never shown with reduced motion. -->
 <div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" hidden>
   <div class="intro-glow" aria-hidden="true"></div>
   <div class="portal" aria-hidden="true">
@@ -70,11 +71,78 @@
     <i class="spill"></i>
     <span class="diya dl"><i class="halo"></i><i class="flame"></i><svg viewBox="0 0 40 16"><path d="M2 3h36q-2 12-18 12T2 3z" fill="#9A4A1F"/><path d="M2 3h36" stroke="#C9733A" stroke-width="2.4" stroke-linecap="round"/></svg></span>
     <span class="diya dr"><i class="halo"></i><i class="flame"></i><svg viewBox="0 0 40 16"><path d="M2 3h36q-2 12-18 12T2 3z" fill="#9A4A1F"/><path d="M2 3h36" stroke="#C9733A" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+    <!-- Hostess in Garhwali dress: red dhantu over the head, nath, gulobandh and hansuli, green angra, pleated ghagri with a gold border; namaste -->
+    <svg class="host woman" viewBox="0 0 200 460" focusable="false">
+      <defs>
+        <linearGradient id="hw-skirt" x1="0" x2="1"><stop offset="0" stop-color="#4E0C1D"/><stop offset=".5" stop-color="#8A1A33"/><stop offset="1" stop-color="#4E0C1D"/></linearGradient>
+        <linearGradient id="hw-scarf" x1="0" x2="1"><stop offset="0" stop-color="#9B1530"/><stop offset=".5" stop-color="#D02845"/><stop offset="1" stop-color="#9B1530"/></linearGradient>
+        <linearGradient id="hw-blouse" x1="0" x2="1"><stop offset="0" stop-color="#145240"/><stop offset=".5" stop-color="#1F7458"/><stop offset="1" stop-color="#145240"/></linearGradient>
+      </defs>
+      <ellipse cx="100" cy="452" rx="62" ry="7" fill="#000" opacity=".35"/>
+      <path d="M72 62Q100 22 128 62L150 236Q100 250 50 236Z" fill="url(#hw-scarf)"/>
+      <path d="M64 204H136L160 440Q100 454 40 440Z" fill="url(#hw-skirt)"/>
+      <path d="M83 212 72 444M92 212 86 447M100 212V449M108 212 114 447M117 212 128 444" stroke="#3A0814" stroke-width="1.6" opacity=".55"/>
+      <path d="M44 404Q100 418 156 404L159 424Q100 438 41 424Z" fill="#D9A441"/>
+      <path d="M46 414Q100 427 154 414" fill="none" stroke="#8A1A33" stroke-width="2" stroke-dasharray="4 3"/>
+      <ellipse cx="86" cy="447" rx="11" ry="5" fill="#C48558"/><ellipse cx="114" cy="447" rx="11" ry="5" fill="#C48558"/>
+      <path d="M66 116Q100 104 134 116L138 208H62Z" fill="url(#hw-blouse)"/>
+      <rect x="60" y="198" width="80" height="14" rx="5" fill="#D9A441"/><path d="M62 205h76" stroke="#8A1A33" stroke-width="2" stroke-dasharray="5 4"/>
+      <path d="M92 88h16v22q-8 6-16 0Z" fill="#B97A4E"/>
+      <path d="M82 116Q100 136 118 116" fill="none" stroke="#E6B54A" stroke-width="5" stroke-linecap="round"/>
+      <rect x="89" y="102" width="22" height="8" rx="3" fill="#2B0F14"/><g fill="#E6B54A"><rect x="91.5" y="104" width="4" height="4" rx="1"/><rect x="98" y="104" width="4" height="4" rx="1"/><rect x="104.5" y="104" width="4" height="4" rx="1"/></g>
+      <ellipse cx="100" cy="70" rx="20" ry="24" fill="#C98A5E"/>
+      <path d="M80 70Q80 46 100 45Q120 46 120 70Q116 56 100 55Q84 56 80 70Z" fill="#1B120D"/>
+      <path d="M73 80Q70 36 100 32Q130 36 127 80Q125 50 100 46Q75 50 73 80Z" fill="url(#hw-scarf)"/>
+      <path d="M76 78Q75 42 100 38Q125 42 124 78" fill="none" stroke="#E6B54A" stroke-width="2.6"/>
+      <circle cx="100" cy="59" r="2.4" fill="#B3122E"/>
+      <path d="M88 69q4 3 8 0M104 69q4 3 8 0" stroke="#3B2416" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <path d="M100 71v8q-1 2-3 2" stroke="#9E6440" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+      <path d="M94 87q6 4 12 0" stroke="#8A3B2A" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <circle cx="94.5" cy="86" r="8.5" fill="none" stroke="#E6B54A" stroke-width="1.8"/><circle cx="87" cy="88" r="1.6" fill="#B3122E"/>
+      <path d="M86.5 84Q80 74 80 62" stroke="#E6B54A" stroke-width="1" fill="none"/>
+      <circle cx="80.5" cy="80" r="2.4" fill="#E6B54A"/><circle cx="119.5" cy="80" r="2.4" fill="#E6B54A"/>
+      <path d="M73 78Q64 100 66 120L78 124Q78 102 82 88Z" fill="url(#hw-scarf)"/><path d="M127 78Q136 100 134 120L122 124Q122 102 118 88Z" fill="url(#hw-scarf)"/>
+      <path d="M68 118Q55 152 62 188Q67 198 78 192L98 172 94 158 78 172Q75 150 81 126Z" fill="url(#hw-blouse)"/>
+      <path d="M132 118Q145 152 138 188Q133 198 122 192L102 172 106 158 122 172Q125 150 119 126Z" fill="url(#hw-blouse)"/>
+      <path d="M92 156 97 170M89 159 94 173M108 156 103 170M111 159 106 173" stroke="#E6B54A" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M100 134Q92 148 93 168L100 176 107 168Q108 148 100 134Z" fill="#C98A5E"/><path d="M100 137V172" stroke="#9E6440" stroke-width="1"/>
+    </svg>
+    <!-- Host in Garhwali dress: Pahadi topi with the coloured band, white kurta and churidar, brown sadri, juttis; namaste -->
+    <svg class="host man" viewBox="0 0 200 460" focusable="false">
+      <defs>
+        <linearGradient id="hm-kurta" x1="0" x2="1"><stop offset="0" stop-color="#E3DCCB"/><stop offset=".5" stop-color="#FAF7F0"/><stop offset="1" stop-color="#E3DCCB"/></linearGradient>
+        <linearGradient id="hm-sadri" x1="0" x2="1"><stop offset="0" stop-color="#2E2018"/><stop offset=".5" stop-color="#4A3426"/><stop offset="1" stop-color="#2E2018"/></linearGradient>
+      </defs>
+      <ellipse cx="100" cy="452" rx="58" ry="7" fill="#000" opacity=".35"/>
+      <path d="M79 318 77 444H96L99 318ZM101 318 104 444H123L121 318Z" fill="url(#hm-kurta)"/>
+      <path d="M78 424h18M78 430h18M78 436h18M104 424h18M104 430h18M104 436h18" stroke="#CFC6B2" stroke-width="1.4"/>
+      <path d="M72 442h25q3 9-6 11H70q-5-7 2-11ZM103 442h25q7 4 2 11h-21q-9-2-6-11Z" fill="#6B4221"/>
+      <path d="M64 114Q100 102 136 114L146 336Q100 346 54 336Z" fill="url(#hm-kurta)"/>
+      <path d="M100 118V300" stroke="#D4CBB8" stroke-width="1.4"/>
+      <path d="M66 116Q82 107 95 112L98 252 70 248Q63 180 66 116ZM134 116Q118 107 105 112L102 252 130 248Q137 180 134 116Z" fill="url(#hm-sadri)"/>
+      <g fill="#D9A441"><circle cx="96" cy="140" r="2.2"/><circle cx="96.5" cy="170" r="2.2"/><circle cx="97" cy="200" r="2.2"/><circle cx="97.5" cy="230" r="2.2"/></g>
+      <path d="M90 90h20v22q-10 7-20 0Z" fill="#AD7146"/>
+      <path d="M88 108q12 8 24 0v8q-12 7-24 0Z" fill="#EDE7DA"/>
+      <ellipse cx="100" cy="70" rx="21" ry="24" fill="#B87B4F"/>
+      <ellipse cx="79" cy="72" rx="3.5" ry="6.5" fill="#A86C43"/><ellipse cx="121" cy="72" rx="3.5" ry="6.5" fill="#A86C43"/>
+      <path d="M80 62Q80 54 86 52H114Q120 54 120 62Q114 58 100 58Q86 58 80 62Z" fill="#1E140E"/>
+      <path d="M78 56 81 30Q100 22 119 30L122 56Z" fill="#2A2D3A"/>
+      <path d="M78.6 48h42.8" stroke="#C81E3A" stroke-width="2.4"/><path d="M78.2 51.5h43.6" stroke="#E6B54A" stroke-width="2.4"/><path d="M77.8 55h44.4" stroke="#1F7458" stroke-width="2.4"/>
+      <g transform="translate(110 40)"><g fill="#F2EEE4"><ellipse cy="-3.2" rx="1.6" ry="3.2"/><ellipse cy="-3.2" rx="1.6" ry="3.2" transform="rotate(50)"/><ellipse cy="-3.2" rx="1.6" ry="3.2" transform="rotate(-50)"/></g><circle r="1.2" fill="#E6B54A"/></g>
+      <path d="M88 69q4 3 8 0M104 69q4 3 8 0" stroke="#2A170C" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <path d="M100 71v8q-1 2-3 2" stroke="#8E5A35" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+      <path d="M89 84Q100 78 111 84Q105 88 100 86Q95 88 89 84Z" fill="#1E140E"/>
+      <path d="M95 90q5 3 10 0" stroke="#6A2E1A" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <path d="M68 118Q55 152 62 188Q67 198 78 192L98 172 94 158 78 172Q75 150 81 126Z" fill="url(#hm-kurta)" stroke="#D4CBB8" stroke-width="1"/>
+      <path d="M132 118Q145 152 138 188Q133 198 122 192L102 172 106 158 122 172Q125 150 119 126Z" fill="url(#hm-kurta)" stroke="#D4CBB8" stroke-width="1"/>
+      <path d="M100 134Q92 148 93 168L100 176 107 168Q108 148 100 134Z" fill="#B87B4F"/><path d="M100 137V172" stroke="#8E5A35" stroke-width="1"/>
+    </svg>
   </div>
   <div class="intro-copy">
     <p class="mantra" lang="sa">अतिथि देवो भव</p>
     <p class="mantra-sub"><span class="latin">Atithi Devo Bhava</span> <span class="sep" aria-hidden="true"></span> <span data-hi="मेहमान भगवान का रूप है">the guest is God</span></p>
     <button class="intro-enter" type="button" id="intro-enter"><span data-hi="अंदर आइए">Come in</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <p class="intro-hint" aria-hidden="true"><i class="wheel"></i><span data-hi="या नीचे स्क्रॉल करें">or scroll down</span></p>
   </div>
   <h2 id="intro-title" class="sr-only" data-hi="अतिथि देवो भव: Pahuna में आपका स्वागत है">Atithi Devo Bhava: welcome to Pahuna</h2>
 </div>
@@ -213,13 +281,13 @@
     <div class="scenes">
       <article class="scene reveal" data-reveal="left">
         <figure class="photo">
-          <!-- Owner's own photo: replace img/photos/stay(.webp/.jpg) and stay-800(.webp/.jpg), 16:10 (see img/CREDITS.md) -->
+          <!-- Owner's own photo: replace img/photos/stay(.webp/.jpg) and stay-800(.webp/.jpg), 16:10 (see img/PHOTOS.md) -->
           <picture>
             <source type="image/webp" srcset="/img/photos/stay-800.webp 800w, /img/photos/stay.webp 1600w" sizes="(max-width:1000px) 100vw, 590px">
             <img src="/img/photos/stay.jpg" srcset="/img/photos/stay-800.jpg 800w, /img/photos/stay.jpg 1600w" sizes="(max-width:1000px) 100vw, 590px" width="1600" height="1000" loading="lazy" decoding="async"
-              alt="Wooden village houses under fresh snow at Dhara, near Jakhol in Uttarkashi, with a snow-covered Garhwal mountain behind" data-hi-alt="उत्तरकाशी में जखोल के पास धारा गाँव: ताज़ा बर्फ़ के नीचे लकड़ी के घर, पीछे बर्फ़ से ढका गढ़वाल का पहाड़">
+              alt="Houses of Lohajung village in Chamoli dusted with January snow, clouds in the valley and Garhwal peaks behind" data-hi-alt="चमोली का लोहाजंग गाँव: जनवरी की बर्फ़ से ढके घर, घाटी में बादल और पीछे गढ़वाल की चोटियाँ">
           </picture>
-          <figcaption><span data-hi="धारा गाँव, जखोल · उत्तरकाशी">Dhara village, Jakhol · Uttarkashi</span> <a href="/credits.html" data-hi="फ़ोटो: Mamdesh Panwar, CC BY-SA 4.0">Photo: Mamdesh Panwar, CC BY-SA 4.0</a></figcaption>
+          <figcaption><span data-hi="लोहाजंग गाँव · चमोली">Lohajung village · Chamoli</span></figcaption>
         </figure>
 <div class="scene-body">
           <span class="tag" data-hi="कमरे">Rooms</span>
@@ -235,13 +303,13 @@
 
       <article class="scene reveal" data-reveal="right">
         <figure class="photo">
-          <!-- Owner's own photo: replace img/photos/food(.webp/.jpg) and food-800(.webp/.jpg), 16:10 (see img/CREDITS.md) -->
+          <!-- Owner's own photo: replace img/photos/food(.webp/.jpg) and food-800(.webp/.jpg), 16:10 (see img/PHOTOS.md) -->
           <picture>
             <source type="image/webp" srcset="/img/photos/food-800.webp 800w, /img/photos/food.webp 1600w" sizes="(max-width:1000px) 100vw, 590px">
             <img src="/img/photos/food.jpg" srcset="/img/photos/food-800.jpg 800w, /img/photos/food.jpg 1600w" sizes="(max-width:1000px) 100vw, 590px" width="1600" height="1000" loading="lazy" decoding="async"
-              alt="A Pahadi meal on malu leaves: mandua roti with white butter, rice, green kafuli and hill pulses in steel bowls" data-hi-alt="मालू के पत्तों पर पहाड़ी खाना: सफ़ेद मक्खन के साथ मंडुए की रोटी, भात, हरी काफुली और पहाड़ी दालें">
+              alt="A restaurant plate: paneer butter masala and a butter naan with coriander, served on a banana leaf" data-hi-alt="रेस्टोरेंट की प्लेट: केले के पत्ते पर पनीर बटर मसाला और धनिया वाला बटर नान">
           </picture>
-          <figcaption><span data-hi="पहाड़ी खाना: मंडुए की रोटी, काफुली, भात">A Pahadi meal: mandua roti, kafuli, bhaat</span> <a href="/credits.html" data-hi="फ़ोटो: Reetu Thuwal, CC BY-SA 4.0">Photo: Reetu Thuwal, CC BY-SA 4.0</a></figcaption>
+          <figcaption><span data-hi="पनीर बटर मसाला और बटर नान">Paneer butter masala, butter naan</span></figcaption>
         </figure>
 <div class="scene-body">
           <span class="tag" data-hi="रेस्टोरेंट">Restaurant</span>
@@ -530,7 +598,7 @@
     <img src="/brand/pahuna-logo-dark.svg" alt="Pahuna" width="140" height="29">
     <p data-hi="Pahuna, <a href='https://cynatech.in'>Cynatech</a> का प्रोडक्ट। उत्तराखंड में बना।">Pahuna is made by <a href="https://cynatech.in">Cynatech</a> in Uttarakhand.</p>
     <p class="foot-contact"><a href="tel:+919411134142">+91 94111 34142</a> · <a href="https://wa.me/919411134142" target="_blank" rel="noopener">WhatsApp</a> · <a href="mailto:support@cynatech.in">support@cynatech.in</a></p>
-    <p class="foot-contact foot-legal"><a href="/terms.html" data-hi="शर्तें">Terms</a> · <a href="/privacy.html" data-hi="प्राइवेसी">Privacy</a> · <a href="/credits.html" data-hi="फ़ोटो क्रेडिट">Photo credits</a></p>
+    <p class="foot-contact foot-legal"><a href="/terms.html" data-hi="शर्तें">Terms</a> · <a href="/privacy.html" data-hi="प्राइवेसी">Privacy</a></p>
   </div>
 </footer>
 <script src="/site.js"></script>

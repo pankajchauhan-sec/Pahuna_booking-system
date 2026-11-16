@@ -35,6 +35,7 @@ export const GST_SLABS_BP = [0, 500, 1200, 1800, 2800, 4000] as const;
 export const RULE_MESSAGES = {
   required: { en: 'This is needed', hi: 'यह भरना ज़रूरी है' },
   mobile: { en: 'Enter a 10-digit mobile number starting with 6, 7, 8 or 9', hi: '10 अंकों का मोबाइल नंबर लिखें, जो 6, 7, 8 या 9 से शुरू हो' },
+  phone_in: { en: 'Enter a 10-digit mobile, or a landline with its STD code (like 0135 2712345)', hi: '10 अंकों का मोबाइल, या STD कोड के साथ लैंडलाइन लिखें (जैसे 0135 2712345)' },
   name_short: { en: 'Write at least 2 letters', hi: 'कम से कम 2 अक्षर लिखें' },
   name_long: { en: 'At most {max} characters', hi: 'ज़्यादा से ज़्यादा {max} अक्षर' },
   name_digits: { en: 'A name has no digits', hi: 'नाम में अंक नहीं होते' },
@@ -108,6 +109,34 @@ export function typeMobile(raw: string): string {
   if (d.length > 10) { const m = normaliseMobile(raw); if (m) return m; }
   return d.replace(/^0+/, '').slice(0, 10);
 }
+/**
+ * An Indian phone: a mobile (as checkMobile) or a landline with its STD code. A landline is 10 digits after the
+ * leading 0 (STD code + number) and starts with 1–5; it is kept as 0 + 10 digits ("01352712345"). Form C's
+ * "contact in India" uses this: a foreign guest often gives the hotel's or a host's landline.
+ */
+export function checkIndianPhone(input: string): Check {
+  if (!input.trim()) return bad('required');
+  const m = normaliseMobile(input);
+  if (m) return ok(m);
+  let d = input.replace(/[\s().-]/g, '');
+  if (!/^\+?\d+$/.test(d)) return bad('phone_in');
+  d = d.replace(/^\+/, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return d.length === 10 && /^[1-5]/.test(d) ? ok(`0${d}`) : bad('phone_in');
+}
+/** What an Indian phone field keeps while typing: digits only, 11 with a leading 0 (landline), else 10. */
+export function typeIndianPhone(raw: string): string {
+  const d = raw.replace(/\D/g, '');
+  if (d.length > 11) { const c = checkIndianPhone(raw); if (c.ok) return c.value; }
+  return d.slice(0, d.startsWith('0') ? 11 : 10);
+}
+/** A mobile shows as 98370 10001; a landline as 0135 2712345 (the STD code split off by its usual length). */
+export const showIndianPhone = (digits: string) => {
+  if (!digits.startsWith('0')) return showMobile(digits);
+  const std = /^0(11|20|22|33|40|44|79|80)/.test(digits) ? 3 : 4; // metros have 2-digit STD codes
+  return digits.length > std ? `${digits.slice(0, std)} ${digits.slice(std)}` : digits;
+};
 /** 98370 10001, also part-typed: 9837 → 9837, 983701 → 98370 1. */
 export const showMobile = (digits: string) => (digits.length > 5 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : digits);
 export { formatMobile };
@@ -362,6 +391,8 @@ export const zRule = <T>(rule: (s: string) => Check<T>) => z.string({ required_e
     return r.value;
   });
 export const zMobile = zRule(checkMobile);
+/** Optional Indian phone (mobile or landline): '' stays ''. */
+export const zOptionalIndianPhone = zRule(optional(checkIndianPhone));
 /** Optional mobile: '' stays ''. */
 export const zOptionalMobile = zRule(optional(checkMobile));
 export const zPersonName = (max = NAME_MAX) => zRule(s => checkPersonName(s, max));

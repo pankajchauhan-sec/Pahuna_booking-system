@@ -12,7 +12,7 @@
  * and moves focus to the first bad field. `f.fromServer(e)` shows the API's per-field errors (field name = the API path).
  * Messages come in English or Hindi from the shared rule table; the API's English messages are translated back too.
  */
-import { checkMessage, RULE_MESSAGES, showMobile, typeCode, typeDigits, typeEmail, typeMobile, typeRupees, type Check, type RuleCode } from '@pahuna/domain';
+import { checkMessage, RULE_MESSAGES, showIndianPhone, showMobile, typeCode, typeDigits, typeEmail, typeIndianPhone, typeMobile, typeRupees, type Check, type RuleCode } from '@pahuna/domain';
 import { useCallback, useRef, useState, type ClipboardEvent, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api';
@@ -138,6 +138,13 @@ export function PhoneInput({ value, onValue, className = '', ...rest }: Valued) 
   const paste = (e: ClipboardEvent<HTMLInputElement>) => { e.preventDefault(); onValue(typeMobile(e.clipboardData.getData('text'))); };
   return <Input {...rest} type="text" inputMode="numeric" autoComplete={rest.autoComplete ?? 'tel-national'} maxLength={11} placeholder={rest.placeholder ?? '98370 10001'}
     value={showMobile(value)} onChange={e => onValue(typeMobile(e.target.value))} onPaste={paste} className={`num ${className}`} />;
+}
+
+/** A mobile or a landline with its STD code (Form C's contact in India). */
+export function IndianPhoneInput({ value, onValue, className = '', ...rest }: Valued) {
+  const paste = (e: ClipboardEvent<HTMLInputElement>) => { e.preventDefault(); onValue(typeIndianPhone(e.clipboardData.getData('text'))); };
+  return <Input {...rest} type="text" inputMode="numeric" autoComplete={rest.autoComplete ?? 'tel-national'} maxLength={12} placeholder={rest.placeholder ?? '98370 10001'}
+    value={showIndianPhone(value)} onChange={e => onValue(typeIndianPhone(e.target.value))} onPaste={paste} className={`num ${className}`} />;
 }
 
 /** Rupees: digits and one decimal point, at most 2 decimals. The value stays text; checkRupees turns it into paise. */

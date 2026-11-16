@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed (S14 site, second review)
+- 2026-11-16: **Owner's second site review.**
+  - **Welcome:** the two hosts are back, redrawn, standing either side of the carved door in Garhwali dress (she in a red dhantu with nath, gulobandh and hansuli, green angra and a pleated ghagri; he in a Pahadi topi, white kurta and churidar and a brown sadri), greeting with a namaste and bowing now and then. The welcome no longer moves on by itself: it waits until the visitor scrolls down, swipes up, presses Enter or the arrow keys, or taps "Come in"; Esc still skips. A small "or scroll down" hint sits under the button.
+  - **Photos:** all three are now public domain (CC0 or "public domain" on Wikimedia Commons), so no credit line is needed: Lohajung village in Chamoli under snow, paneer butter masala with butter naan, and Kedarnath and Neelkanth peaks from Ukhimath through the door. `/credits.html`, the footer link and the caption credits are removed; sources stay on record in `apps/site/img/PHOTOS.md`.
+- 2026-11-16: **Form C "contact in India" takes a landline too** (D-95): a 10-digit mobile, or a landline with its STD code (stored as 0 + 10 digits, shown as 0135 2712345). Same rule on the screen and the API.
+
 ### Changed (S14 product site)
 - 2026-11-16: **The product site's owner review, applied** (pahuna.cynatech.in, `apps/site/`). Every new text has its Hindi in `data-hi`; nothing claimed is new.
   - **Welcome intro, redrawn:** a carved Garhwali kholi door (rosette, rope and bead bands, a cusped lintel with a lotus, a slate drip roof) whose leaves swing inward in 3D onto Kedar peak at sunrise, with warm light spilling over the threshold and two flickering diyas; "अतिथि देवो भव / Atithi Devo Bhava" in Tiro Devanagari and Fraunces. The cartoon hosts, petals and the flat orange doorway are gone. About 2.4 s, once per visitor; a click, Esc or "Come in" skips it; never shown with reduced motion; the photo loads only when the intro runs, and the page stays hidden until the last fade.

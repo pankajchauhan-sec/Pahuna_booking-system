@@ -155,7 +155,8 @@
   };
 
   /* ---------- welcome at the door: first visit only (?welcome shows it again, ?welcome=0 skips it) ---------- */
-  // About 2.4 s: fade in, the doors swing open onto the peaks, then a step through. Click, Esc or "Come in" skips.
+  // The hosts greet and the doors swing open onto the peaks, then it waits: scrolling down, a swipe up, Enter or
+  // "Come in" steps through the door; Esc skips. It never moves on by itself.
   const intro = $('#intro');
   const wq = new URLSearchParams(location.search).get('welcome');
   const showIntro = intro && !calm && wq !== '0' && (!once.seen('pahuna-welcomed') || wq !== null);
@@ -183,15 +184,23 @@
         introDone();
       }, skip ? 260 : 680);
     };
-    const onKey = e => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); end(true); } else if (e.key === 'Tab') { e.preventDefault(); $('#intro-enter').focus(); } };
+    const onKey = e => {
+      if (e.key === 'Escape') { e.preventDefault(); end(true); }
+      else if (['Enter', ' ', 'ArrowDown', 'PageDown', 'End'].includes(e.key)) { e.preventDefault(); end(false); }
+      else if (e.key === 'Tab') { e.preventDefault(); $('#intro-enter').focus(); }
+    };
     addEventListener('keydown', onKey, true);
-    intro.addEventListener('click', () => end(true));
+    $('#intro-enter').addEventListener('click', () => end(false));
+    // Scroll down (mouse wheel or touchpad) or swipe up on a phone.
+    intro.addEventListener('wheel', e => { if (e.deltaY > 8) end(false); }, { passive: true });
+    let touchY = null;
+    intro.addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passive: true });
+    intro.addEventListener('touchmove', e => { if (touchY !== null && touchY - e.touches[0].clientY > 40) end(false); }, { passive: true });
     $('#intro-enter').focus({ preventScroll: true });
     // Start once the photo is ready (or after 400 ms anyway, the doorway has a dusk gradient behind it).
     const start = () => {
       if (ended || intro.classList.contains('play')) return;
       void intro.offsetWidth; intro.classList.add('play');
-      timers.push(setTimeout(() => end(false), 1750));
     };
     Promise.race([img.decode().catch(() => {}), new Promise(r => setTimeout(r, 400))]).then(start);
   } else { intro?.remove(); introDone(); }

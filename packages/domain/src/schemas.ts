@@ -6,7 +6,7 @@ import { isValidGstin } from './ids.js';
 import { parseRoomNumbers } from './rooms.js';
 import { COUNTRY_RE, needsVisa, PASSPORT_NO_RE, VISA_TYPES, VISIT_PURPOSES } from './guest-id.js';
 import { EXTRA_CHARGES, ID_TYPES, istDate, MASKED_ID_RE, MEAL_PLANS, PAY_MODES, type PayMode } from './stay.js';
-import { AGE_MAX, checkBirthDate, checkUpi, MONEY_LINE_MAX_PAISE, ROOM_RATE_MAX_PAISE, ruleMessage, zDay, zMobile, zOptionalMobile, zPaise, zPersonName, zRule } from './validation.js';
+import { AGE_MAX, checkBirthDate, checkUpi, MONEY_LINE_MAX_PAISE, ROOM_RATE_MAX_PAISE, ruleMessage, zDay, zMobile, zOptionalIndianPhone, zOptionalMobile, zPaise, zPersonName, zRule } from './validation.js';
 
 export const LoginInput = z.object({
   id: z.string().trim().min(1, 'Enter your mobile number or email').max(254)
@@ -86,7 +86,7 @@ export const FormCInput = z.object({
   arrivedFrom: z.string().trim().max(80).default(''),
   nextDestination: z.string().trim().max(80).default(''),
   addressAbroad: z.string().trim().min(5, 'Enter their home address abroad').max(200),
-  contactIndia: zOptionalMobile.default(''),
+  contactIndia: zOptionalIndianPhone.default(''),
   employedInIndia: z.boolean().default(false),
 }).superRefine((f, ctx) => {
   const today = istDate();

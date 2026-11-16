@@ -3,13 +3,13 @@
  * passport MRZ fills most of it; for an Indian guest the extra details are optional and folded away.
  */
 import {
-  checkBirthDate, checkDate, checkInt, checkMobile, checkPastDate, checkText, FormCInput, istDate, needsVisa, optional, typeCode, VISA_TYPES, VISIT_PURPOSES,
+  checkBirthDate, checkDate, checkInt, checkIndianPhone, checkPastDate, checkText, FormCInput, istDate, needsVisa, optional, typeCode, VISA_TYPES, VISIT_PURPOSES,
   type Check, type RegistrationInput,
 } from '@pahuna/domain';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../ui/Icon';
-import { FormField, IntInput, PhoneInput, TextInput, type FieldProps, type Form } from '../ui/form';
+import { FormField, IndianPhoneInput, IntInput, TextInput, type FieldProps, type Form } from '../ui/form';
 import { Chip, Field, Input, Seg } from '../ui/kit';
 import { CountrySelect } from './IdCapture';
 
@@ -114,7 +114,7 @@ export function FormCFields({ nationality, formC, onFormC, form, prefix = 'formC
           {text('portOfArrival', 60, 2, t('reg.portHint'))}
           {text('arrivedFrom', 80)}
           {text('nextDestination', 80)}
-          {F('contactIndia', optional(checkMobile)(v('contactIndia')), p => <PhoneInput {...p} value={v('contactIndia')} onValue={on('contactIndia')} autoComplete="off" />)}
+          {F('contactIndia', optional(checkIndianPhone)(v('contactIndia')), p => <IndianPhoneInput {...p} value={v('contactIndia')} onValue={on('contactIndia')} autoComplete="off" />)}
           <div className="sm:col-span-3">{text('addressAbroad', 200, 5)}</div>
           <label className="flex cursor-pointer items-center gap-2.5 text-sm sm:col-span-3"><input type="checkbox" checked={!!formC.employedInIndia} onChange={e => onFormC({ ...formC, employedInIndia: e.target.checked })} className="size-5 accent-[var(--brand)]" />{t('reg.employed')}</label>
         </div>

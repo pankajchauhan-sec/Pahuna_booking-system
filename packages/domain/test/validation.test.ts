@@ -2,13 +2,35 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  checkAadhaar, checkBirthDate, checkDate, checkDateRange, checkEmail, checkGstin, checkInt, checkInvoicePrefix, checkLabel, checkMobile, checkNewPin, checkPan,
+  checkAadhaar, checkBirthDate, checkDate, checkDateRange, checkEmail, checkGstin, checkIndianPhone, checkInt, checkInvoicePrefix, checkLabel, checkMobile, checkNewPin, checkPan,
   checkPassportNo, checkPassword, checkPercent, checkPersonName, checkPinCode, checkPrinterAddress, checkRoomNo, checkRupees, checkServerAddress, checkSlug,
   checkStayDates, checkText, checkTime, checkUpi, checkUrl, gstinCheckChar, isGstSlab, isRealDate, optional, ROOM_RATE_MAX_PAISE, RULE_MESSAGES, ruleMessage,
-  showMobile, typeMobile, typeRupees, verhoeffDigit, zMobile, zPaise, zPersonName,
+  showIndianPhone, showMobile, typeIndianPhone, typeMobile, typeRupees, verhoeffDigit, zMobile, zPaise, zPersonName,
 } from '../src/index.js';
 
 const code = (c: { ok: boolean; code?: string }) => (c.ok ? 'ok' : c.code);
+
+describe('Indian phone (Form C contact in India): mobile or landline', () => {
+  it('takes a mobile as checkMobile does', () => {
+    expect(checkIndianPhone('+91 98370 10001')).toEqual({ ok: true, value: '9837010001' });
+  });
+  it('takes a landline with its STD code and keeps it as 0 + 10 digits', () => {
+    for (const s of ['0135 2712345', '0135-2712345', '01352712345', '+91 135 2712345', '911352712345', '(011) 2345 6789'])
+      expect(checkIndianPhone(s).ok, s).toBe(true);
+    expect(checkIndianPhone('0135 2712345')).toEqual({ ok: true, value: '01352712345' });
+  });
+  it('refuses short, long, foreign and lettered numbers', () => {
+    for (const s of ['0135 27123', '0135 27123456', '+1 415 555 0100', '0135 27x2345', '0000000000']) expect(code(checkIndianPhone(s)), s).toBe('phone_in');
+    expect(code(optional(checkIndianPhone)(''))).toBe('ok');
+  });
+  it('typing keeps 11 digits with a leading 0, else 10; shows the STD code apart', () => {
+    expect(typeIndianPhone('0135 2712345 9')).toBe('01352712345');
+    expect(typeIndianPhone('98370100019')).toBe('9837010001');
+    expect(showIndianPhone('01352712345')).toBe('0135 2712345');
+    expect(showIndianPhone('01123456789')).toBe('011 23456789');
+    expect(showIndianPhone('9837010001')).toBe('98370 10001');
+  });
+});
 
 describe('Indian mobile', () => {
   it('normalises +91, 91, 0, spaces and dashes to 10 digits', () => {
