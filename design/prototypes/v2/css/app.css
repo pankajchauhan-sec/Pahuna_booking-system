@@ -574,7 +574,9 @@ html[lang="hi"] .au-name{font-family:"Tiro Devanagari Hindi","Fraunces",serif;li
 /* ---------- brand mark in the app ---------- */
 .pmark,.picon{display:block;flex:none}
 .pm-logo{display:grid;place-items:center;flex:none}
-.poweredby{display:flex;align-items:center;gap:6px}
+.poweredby{display:flex;align-items:center;gap:6px;min-width:0}
+.poweredby .pb-t{min-width:0;line-height:1.35}
+.poweredby .pb-t>span{white-space:nowrap}
 
 /* ---------- switch user (PIN) ---------- */
 .sw-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}

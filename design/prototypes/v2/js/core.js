@@ -174,7 +174,7 @@ function renderShell(){
   $('#side').innerHTML = `
     <div class="brand">${logoHTML(HOTEL)}<div><b class="ellip" style="max-width:160px">${esc(HOTEL.n)}</b><small>${esc(HOTEL.city)} · ${L(PLANS[HOTEL.plan].n, PLANS[HOTEL.plan].hi)}</small></div></div>
     ${nav.map(([h, items]) => `<div class="nav-h">${t(h)}</div><nav class="nav">${items.map(([r, l, i]) => `<a href="#${r}" class="${routeOpen(r) ? '' : 'locked'}" ${S.route === r ? 'aria-current="page"' : ''} title="${routeOpen(r) ? t(l) : L('Not in your plan', 'आपके प्लान में नहीं')}">${ic(i)}<span>${t(l)}</span>${badge(r)}</a>`).join('')}</nav>`).join('')}
-    <div class="poweredby">${pahunaMark(14, 'pb')}${L('Powered by', 'द्वारा')} <b>Pahuna</b> · Cynatech</div>
+    <div class="poweredby">${pahunaMark(14, 'pb')}<span class="pb-t"><span>${L('Powered by <b>Pahuna</b>', '<b>Pahuna</b> द्वारा संचालित')}</span> <span>· Cynatech</span></span></div>
     <div class="side-foot">${conn}
       <div class="lang" role="group" aria-label="Language"><button data-act="lang" data-v="en" aria-pressed="${S.lang === 'en'}">EN</button><button data-act="lang" data-v="hi" aria-pressed="${S.lang === 'hi'}">हिंदी</button></div>
       ${S.role === 'cynatech' ? `<button class="me" data-act="soon"><span class="avatar cyna">C</span><span>Cynatech admin<small>${L('Support access · logged', 'सपोर्ट एक्सेस · दर्ज')}</small></span></button>` : `<button class="me" data-act="${counter ? 'switchuser' : 'soon'}" title="${counter ? L('Switch user with PIN', 'PIN से यूज़र बदलें') : ''}"><span class="avatar" style="background:${u.c}">${initials(u.n)}</span><span>${esc(u.n)}<small>${L(...ROLES[u.role].n)}${counter ? ' · ' + L('switch with PIN', 'PIN से बदलें') : ''}</small></span></button>`}
