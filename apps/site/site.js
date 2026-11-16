@@ -318,6 +318,18 @@
     el.addEventListener(n === 'consent' ? 'change' : 'input', () => { if (shown.has(n)) check(n); });
   }
   const showErr = m => { errBox.textContent = m; errBox.hidden = !m; };
+  // When the enquiry can't be saved (the Pahuna server is down or not set up yet: the website runs on its own,
+  // infra/site), offer WhatsApp with the details already typed, so no enquiry is lost.
+  const WA = '919411134142';
+  const offerWhatsApp = (m, b) => {
+    showErr(m);
+    const text = [T('Pahuna enquiry', 'Pahuna पूछताछ'), `${T('Name', 'नाम')}: ${b.name}`, `${T('Mobile', 'मोबाइल')}: ${b.phone}`, b.email && `Email: ${b.email}`,
+      `${T('Property', 'प्रॉपर्टी')}: ${b.hotel}, ${b.city}`, b.rooms && `${T('Rooms', 'कमरे')}: ${b.rooms}`, `${T('Wants', 'चाहिए')}: ${b.wants} · ${b.edition}`, b.message].filter(Boolean).join('\n');
+    const a = document.createElement('a');
+    a.href = `https://wa.me/${WA}?text=${encodeURIComponent(text)}`; a.target = '_blank'; a.rel = 'noopener'; a.className = 'wa-send';
+    a.textContent = T('Send it on WhatsApp instead', 'इसके बजाय WhatsApp पर भेजें');
+    errBox.append(' ', a);
+  };
   const busy = on => { btn.disabled = on; btn.setAttribute('aria-busy', String(on)); btn.firstElementChild.textContent = on ? T('Sending…', 'भेज रहे हैं…') : T('Send, and get a call', 'कॉल के लिए भेजें'); };
   let sending = false;
 
@@ -337,11 +349,15 @@
     try {
       const r = await fetch('/api/enquiry', { method: 'POST', headers: { 'content-type': 'application/json', 'x-pahuna': '1' }, body: JSON.stringify(body) });
       if (r.ok) { done.hidden = false; done.focus(); form.reset(); count(); return; }
+      // The website runs apart from the Pahuna server (infra/site). If that server is down or not set up yet
+      // (503/502/404), offer WhatsApp with the details filled in, so the enquiry isn't lost.
+      if (r.status >= 500 || r.status === 404) {
+        offerWhatsApp(T('We couldn’t send it just now. Call +91 94111 34142, or:', 'अभी भेज नहीं पाए। कॉल करें +91 94111 34142, या:'), body);
+        return;
+      }
       const j = await r.json().catch(() => ({}));
       showErr(r.status === 429 ? T('We already have your enquiry. Cynatech will call you soon.', 'आपकी जानकारी हमें मिल चुकी है। Cynatech जल्द कॉल करेगा।')
         : r.status === 422 ? T('Some details look wrong. Please check the form.', 'कुछ जानकारी सही नहीं लगती। फ़ॉर्म जाँच लें।')
-        // The website runs apart from the Pahuna server (infra/site): if that is down, say so and give the phone.
-        : r.status >= 500 ? T('We couldn’t send it just now. Please try again in a few minutes, or call / WhatsApp +91 94111 34142.', 'अभी भेज नहीं पाए। कुछ मिनट बाद फिर कोशिश करें, या कॉल / WhatsApp करें: +91 94111 34142।')
         : j.message ?? T('Something went wrong. Please try again.', 'कुछ गड़बड़ हुई। फिर से कोशिश करें।'));
     } catch {
       showErr(T('No internet connection. Please try again.', 'इंटरनेट नहीं है। फिर से कोशिश करें।'));

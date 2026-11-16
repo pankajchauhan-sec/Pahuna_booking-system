@@ -291,11 +291,11 @@ On the hotel PC, `pahuna-local renew` renews by hand. Renewal also runs by itsel
 
 ## Product site and enquiries (pahuna.cynatech.in)
 
-- **What it is:** static files in `apps/site`, plus the demo (`design/prototypes/v2`, opened as `/demo/?tour`) and the brand files, on **their own server**, apart from the software (`infra/site`). Publish a change there with `infra/site/deploy.sh`. DNS: an `A` record for `pahuna.cynatech.in` pointing at the website server.
-- **If the website is down:** hotels are not affected (they run on the Pahuna server). On the website server: `docker compose -f infra/site/docker-compose.yml logs site`, then `infra/site/deploy.sh --no-pull`.
-- **If the Pahuna server is down:** the website and demo still open; the enquiry form says it couldn't send.
+- **What it is:** static files in `apps/site`, plus the demo (`design/prototypes/v2`, opened as `/demo/?tour`) and the brand files, on **their own server**, apart from the software (`infra/site`), served by Caddy installed directly on Ubuntu (no Docker). Publish a change: `node infra/site/pack.mjs`, upload `dist/pahuna-website.tar.gz`, run `sudo ./install.sh` from the unpacked folder (`infra/site/README.md`). DNS: an `A` record for `pahuna.cynatech.in` pointing at the website server.
+- **If the website is down:** hotels are not affected (they run on the Pahuna server). On the website server: `systemctl status caddy`, `journalctl -u caddy -n 50`; go back a version by pointing `/var/www/pahuna-website/current` at an older folder in `releases/`.
+- **If the Pahuna server is down:** the website and demo still open; the enquiry form says it couldn't send and offers WhatsApp with the details typed in.
 - **Preview locally:** `node apps/site/serve.mjs` → http://localhost:8090. Start an API on :3000 (`pnpm dev:api`) to try the form.
-- **Not yet run:** neither Caddyfile has been checked with Caddy or Docker yet (neither is on the dev PC). Run `docker compose ... config`, then `caddy validate`, on each server (`infra/Caddyfile` and `infra/site/Caddyfile`).
+- **Not yet run:** neither Caddyfile has been checked with Caddy or Docker yet (neither is on the dev PC). On the Pahuna server run `docker compose ... config` and `caddy validate` (`infra/Caddyfile`); the website's `install.sh` runs `caddy validate` itself before reloading.
 - **New enquiries** (with `DATABASE_OWNER_URL` set):
 
 | Command | What it does |
