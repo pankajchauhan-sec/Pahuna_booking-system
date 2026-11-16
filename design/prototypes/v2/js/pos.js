@@ -32,7 +32,7 @@ register('pos', {
   act(n, el){ posAct(n, el); },
   input(n, el){
     if (n === 'q') { PS.q = el.value; render(); }
-    else if (n === 'cust') { const o = orderOf(PS.oid); const d = el.value.replace(/\D/g, ''); o.custPhone = el.value; o.cust = d.length >= 10 ? (DATA.customers[d.slice(-10)] ? {phone:d.slice(-10), ...DATA.customers[d.slice(-10)]} : {phone:d.slice(-10), name:'', visits:0, points:0, isNew:true}) : null; render(); }
+    else if (n === 'cust') { const o = orderOf(PS.oid); const d = mobileInput(el); o.custPhone = fmtMobile(d); o.cust = d.length >= 10 ? (DATA.customers[d.slice(-10)] ? {phone:d.slice(-10), ...DATA.customers[d.slice(-10)]} : {phone:d.slice(-10), name:'', visits:0, points:0, isNew:true}) : null; render(); }
     else if (n === 'tender') { PS.settle.tender = +el.value.replace(/\D/g, '') || 0; render(); }
     else if (n === 'sroom') { PS.settle.room = el.value; render(); }
     else if (n === 'split') { PS.settle.split[+el.dataset.i].amt = +el.value.replace(/\D/g, '') || 0; render(); }
@@ -96,7 +96,7 @@ function orderView(){
     <aside class="cart">
       <div class="cart-h"><div class="row"><button class="btn ghost icon sm" data-act="pos:back" aria-label="Back">${ic('back')}</button><b class="grow" style="font-size:16px">${esc(labelOf(o))}</b><span class="tag ${o.status === 'printed' ? 't-amber' : 't-occ'}">${o.status === 'printed' ? L('Bill printed', 'बिल प्रिंट') : L('Running', 'चालू')}</span></div>
         <div class="row small muted">${ic('user', 'sm')}${o.waiter} · ${ic('users', 'sm')}${o.covers} ${L('guests', 'मेहमान')} · ${ic('clock', 'sm')}${minsAgo(o.opened)} ${L('min', 'मिनट')}</div>
-        <input class="inp sm num" id="pcust" data-in="pos:cust" value="${esc(o.custPhone || '')}" placeholder="${L('Customer mobile (for e-bill & points)', 'ग्राहक मोबाइल (ई-बिल और पॉइंट्स)')}" inputmode="tel">${custBox}</div>
+        <input class="inp sm num" id="pcust" data-in="pos:cust" inputmode="numeric" maxlength="11" value="${esc(o.custPhone || '')}" placeholder="${L('Customer mobile (for e-bill & points)', 'ग्राहक मोबाइल (ई-बिल और पॉइंट्स)')}" inputmode="tel">${custBox}</div>
       <div class="cart-b" data-scroll="cart">
         ${Object.entries(sent).map(([k, ls]) => `<div class="kot-grp">${ic('chef', 'sm')}KOT #${k} · ${STATIONS[itemById(ls[0].id).st][S.lang === 'hi' ? 1 : 0]}</div>${ls.map(l => line(l, true)).join('')}`).join('')}
         ${fresh.length ? `<div class="kot-grp" style="color:var(--brand)">${ic('plus', 'sm')}${L('New items, not sent yet', 'नए आइटम, अभी नहीं भेजे')}</div>${fresh.map(l => line(l, false)).join('')}` : ''}

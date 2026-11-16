@@ -9,6 +9,8 @@ const RT = {
   PRM:{n:'Premium valley view', hi:'प्रीमियम वैली व्यू', r:{EP:5200, CP:5600, MAP:6300}},
   STE:{n:'Suite', hi:'सुइट', r:{EP:7800, CP:8400, MAP:9200}}
 };
+/** Most guests a room type takes (adults + children), as set in Rooms & rates. */
+const roomCap = k => ({STD:3, DLX:3, PRM:4, STE:5})[k] ?? 3;
 const rtName = k => S.lang === 'hi' ? RT[k].hi : RT[k].n;
 const roomGst = perNight => perNight <= 7500 ? 5 : 18; // product: effective-dated rules in packages/domain/tax
 const PLAN = {EP:['Room only','सिर्फ़ कमरा'], CP:['With breakfast','नाश्ते के साथ'], MAP:['Breakfast + dinner','नाश्ता + डिनर']};

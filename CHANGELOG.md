@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed (owner's demo review)
+- 2026-11-16: **Aadhaar QR by camera on every device.** "Scan with camera" was hidden on Windows PCs because their browsers have no built-in QR detector. The app now carries its own QR reader (ZXing in WebAssembly, `zxing-wasm` 3.1.6, loaded only when the camera opens, works with no internet), so the button shows wherever there is a camera and the page is https or localhost (cloud and the offline PC). Tested end to end with a camera feed of a sample Secure QR: read, decoded and "signed by UIDAI". The app's CSP allows WebAssembly (`'wasm-unsafe-eval'`) and `.wasm` is served as `application/wasm`.
+- 2026-11-16: **The public demo (/demo/) behaves like the product:**
+  - "Scan Aadhaar QR" opens the camera and reads a real Aadhaar card, e-Aadhaar or mAadhaar QR in the browser (name, birth year, place, last 4 digits); nothing is sent or kept. "No card handy? Use a sample" and "Fill a demo number" remain for people without a card.
+  - Phone boxes (check-in, new booking, restaurant customer) keep 10 digits, drop a pasted +91 or 0, and say when a number doesn't start with 6–9.
+  - The room rate can't be typed: it shows the owner's price with a lock, as in the product (discounts need a manager PIN).
+  - Adults and children stop at what the room takes (Standard and Deluxe 3, Premium 4, Suite 5).
+
 ### Changed (S14 site, second review)
 - 2026-11-16: **Owner's second site review.**
   - **Welcome:** the two hosts are back, redrawn, standing either side of the carved door in Garhwali dress (she in a red dhantu with nath, gulobandh and hansuli, green angra and a pleated ghagri; he in a Pahadi topi, white kurta and churidar and a brown sadri), greeting with a namaste and bowing now and then. The welcome no longer moves on by itself: it waits until the visitor scrolls down, swipes up, presses Enter or the arrow keys, or taps "Come in"; Esc still skips. A small "or scroll down" hint sits under the button.

@@ -125,6 +125,11 @@ const siteOf = (p = HOTEL) => `${p.slug || 'yourhotel'}.cynatech.in`;
 const mobileOk = m => /^[6-9]\d{9}$/.test(m);
 const emailOk = e => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e);
 const fmtMobile = d => d.length > 5 ? d.slice(0, 5) + ' ' + d.slice(5) : d;
+// Same rule as the product (packages/domain/validation.ts): digits only, at most 10; a pasted +91 or 0 is dropped.
+const typeMobile = raw => { let d = String(raw).replace(/\D/g, ''); if (d.length > 10 && d.startsWith('91')) d = d.slice(2); return d.replace(/^0+/, '').slice(0, 10); };
+const mobileErr = d => !d || d.length < 10 ? '' : mobileOk(d) ? '' : L('A mobile number starts with 6, 7, 8 or 9.', 'मोबाइल नंबर 6, 7, 8 या 9 से शुरू होता है।');
+/** Keep a phone box to 10 digits as someone types or pastes; returns the digits. */
+function mobileInput(el){ const d = typeMobile(el.value); const f = fmtMobile(d); if (el.value !== f) el.value = f; return d; }
 // Status label + renewal text, shared by the client admin panel and the Cynatech console.
 const statusTag = p => p.status === 'active' ? `<span class="tag t-vac">${L('Active', 'सक्रिय')}</span>`
   : p.status === 'trial' ? `<span class="tag t-amber">${L(`Trial · ${p.trialEnd} days left`, `ट्रायल · ${p.trialEnd} दिन`)}</span>`

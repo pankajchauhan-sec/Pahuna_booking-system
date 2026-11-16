@@ -1,11 +1,13 @@
 /**
  * The camera, two ways: take a photo of an ID (resized and compressed here, so it uploads fast on hill-station
- * internet), or read a QR code (phones and tablets with BarcodeDetector; desk PCs use a USB scanner instead).
+ * internet), or read a QR code (any camera: the phone's own detector, or ZXing in WebAssembly on desk PCs; a USB
+ * scanner still works too).
  * Without a camera, "Choose a photo" opens the phone's camera app or a file picker.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from './Icon';
+import { canUseCamera, qrReader } from './qr-reader';
 import { Button, Modal, Note } from './kit';
 
 const MAX_SIDE = 1400, MAX_BASE64 = 950_000;
@@ -29,8 +31,8 @@ async function fileToJpeg(file: File): Promise<Photo> {
   try { return await toJpeg(bmp); } finally { bmp.close(); }
 }
 
-type Detector = { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
-export const canScanQr = () => typeof window !== 'undefined' && 'BarcodeDetector' in window;
+/** A QR can be read whenever there is a usable camera. */
+export const canScanQr = canUseCamera;
 
 export function Camera({ mode, title, onPhoto, onQr, onClose }: {
   mode: 'photo' | 'qr'; title: string; onPhoto?: (p: Photo) => void; onQr?: (text: string) => void; onClose: () => void;
@@ -40,23 +42,27 @@ export function Camera({ mode, title, onPhoto, onQr, onClose }: {
   const [err, setErr] = useState(''), [ready, setReady] = useState(false);
 
   useEffect(() => {
-    let stream: MediaStream | null = null, timer: ReturnType<typeof setInterval> | undefined, stopped = false;
+    let stream: MediaStream | null = null, timer: ReturnType<typeof setTimeout> | undefined, stopped = false;
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) { setErr(t('camera.none')); return; }
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } }, audio: false });
         if (stopped) { stream.getTracks().forEach(tr => tr.stop()); return; }
         video.current!.srcObject = stream; await video.current!.play(); setReady(true);
-        if (mode === 'qr' && canScanQr()) {
-          const det = new (window as unknown as { BarcodeDetector: new (o: object) => Detector }).BarcodeDetector({ formats: ['qr_code'] });
-          timer = setInterval(() => {
-            if (!video.current) return;
-            void det.detect(video.current).then(codes => { const v = codes[0]?.rawValue; if (v) { clearInterval(timer); onQr?.(v); } }).catch(() => {});
-          }, 300);
+        if (mode === 'qr') {
+          const read = await qrReader();
+          // One frame at a time: the next look starts only after the last one finished (ZXing can take ~100 ms).
+          const look = async () => {
+            if (stopped || !video.current) return;
+            const v = await read(video.current).catch(() => null);
+            if (stopped) return;
+            if (v) onQr?.(v); else timer = setTimeout(() => void look(), 200);
+          };
+          void look();
         }
       } catch { setErr(t('camera.denied')); }
     })();
-    return () => { stopped = true; clearInterval(timer); stream?.getTracks().forEach(tr => tr.stop()); };
+    return () => { stopped = true; clearTimeout(timer); stream?.getTracks().forEach(tr => tr.stop()); };
   }, [mode, onQr, t]);
 
   const snap = async () => {
