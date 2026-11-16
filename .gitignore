@@ -33,7 +33,7 @@ test-results/
 
 # embedded dev database
 .pgdata/
-.pgdata-preview/
+.pgdata-*/
 .pgdata-devdb.log
 .api-dev.log
 *.log
