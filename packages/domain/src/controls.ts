@@ -3,7 +3,7 @@
  * and companies on credit (city ledger with TDS). Schemas shared by the API and the screens.
  */
 import { z } from 'zod';
-import { zText } from './validation.js';
+import { zIndianPhone, zPersonName, zText } from './validation.js';
 import { CHARGE_CODES, type ChargeCode } from './gst.js';
 import { isValidGstin } from './ids.js';
 import type { Role } from './access.js';
@@ -51,7 +51,9 @@ export const CompanyInput = z.object({
   name: zText(100, 2),
   gstin: z.string().trim().toUpperCase().refine(g => g === '' || isValidGstin(g), 'This GSTIN is not valid').default(''),
   address: z.string().trim().max(200).default(''),
-  contact: zText(80).default(''),
+  /** The person to call at the company (D-95): their name and phone, both needed. */
+  contactName: zPersonName(),
+  contactPhone: zIndianPhone,
   creditLimitPaise: z.number().int().min(0).max(1_000_000_000).default(0),
   tdsBp: z.number().int().min(0).max(3000).default(200),
 });

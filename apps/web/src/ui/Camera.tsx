@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from './Icon';
-import { canUseCamera, qrReader } from './qr-reader';
+import { canUseCamera, qrReader, readQrFromFile } from './qr-reader';
 import { Button, Modal, Note } from './kit';
 
 const MAX_SIDE = 1400, MAX_BASE64 = 950_000;
@@ -40,14 +40,17 @@ export function Camera({ mode, title, onPhoto, onQr, onClose }: {
   const { t } = useTranslation();
   const video = useRef<HTMLVideoElement>(null), file = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState(''), [ready, setReady] = useState(false);
+  const qrFile = useRef<HTMLInputElement>(null), [photoMsg, setPhotoMsg] = useState('');
 
   useEffect(() => {
     let stream: MediaStream | null = null, timer: ReturnType<typeof setTimeout> | undefined, stopped = false;
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) { setErr(t('camera.none')); return; }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } }, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
         if (stopped) { stream.getTracks().forEach(tr => tr.stop()); return; }
+        // Keep refocusing (a card held close); cameras that can't simply ignore it.
+        await stream.getVideoTracks()[0]?.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => undefined);
         video.current!.srcObject = stream; await video.current!.play(); setReady(true);
         if (mode === 'qr') {
           const read = await qrReader();
@@ -65,6 +68,12 @@ export function Camera({ mode, title, onPhoto, onQr, onClose }: {
     return () => { stopped = true; clearTimeout(timer); stream?.getTracks().forEach(tr => tr.stop()); };
   }, [mode, onQr, t]);
 
+  const fromPhoto = async (f: File) => {
+    setPhotoMsg(t('camera.qrReading'));
+    const text = await readQrFromFile(f).catch(() => null);
+    if (text) onQr?.(text); else setPhotoMsg(t('camera.qrPhotoNone'));
+  };
+
   const snap = async () => {
     const v = video.current!;
     onPhoto?.(await toJpeg(v, v.videoWidth, v.videoHeight));
@@ -73,6 +82,11 @@ export function Camera({ mode, title, onPhoto, onQr, onClose }: {
   return (
     <Modal title={title} onClose={onClose} footer={<>
       <Button onClick={onClose}>{t('common.cancel')}</Button>
+      {mode === 'qr' && <>
+        <input ref={qrFile} type="file" accept="image/*" capture="environment" className="hidden"
+          onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void fromPhoto(f); }} />
+        <Button icon="idcard" onClick={() => qrFile.current?.click()}>{t('camera.qrPhoto')}</Button>
+      </>}
       {mode === 'photo' && <>
         <input ref={file} type="file" accept="image/*" capture="environment" className="hidden"
           onChange={e => { const f = e.target.files?.[0]; if (f) void fileToJpeg(f).then(p => onPhoto?.(p)); }} />
@@ -80,7 +94,7 @@ export function Camera({ mode, title, onPhoto, onQr, onClose }: {
         <Button kind="primary" icon="idcard" disabled={!ready} onClick={() => void snap()}>{t('camera.take')}</Button>
       </>}
     </>}>
-      {err ? <Note tone="warn">{err}</Note> : (
+      {err && mode === 'qr' ? <Note tone="warn">{err} {t('camera.qrPhotoHint')}</Note> : err ? <Note tone="warn">{err}</Note> : (
         <div className="relative overflow-hidden rounded-xl bg-black">
           <video ref={video} playsInline muted className="aspect-[4/3] w-full object-cover" />
           {mode === 'qr' && <div className="pointer-events-none absolute inset-[18%] rounded-2xl border-4 border-white/80" />}
@@ -88,6 +102,7 @@ export function Camera({ mode, title, onPhoto, onQr, onClose }: {
         </div>
       )}
       <p className="mt-3 flex items-center gap-2 text-sm text-muted"><Icon name="lock" size={15} />{t(mode === 'qr' ? 'camera.qrHint' : 'camera.photoHint')}</p>
+      {mode === 'qr' && <p className={`mt-1 text-sm ${photoMsg && photoMsg !== t('camera.qrReading') ? 'font-semibold text-due' : 'text-muted'}`} role="status">{photoMsg || t('camera.qrPhotoHint')}</p>}
     </Modal>
   );
 }

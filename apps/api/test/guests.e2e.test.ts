@@ -77,6 +77,13 @@ describe('Aadhaar Secure QR', () => {
     expect((await call('pineridge', 'POST', '/guests/aadhaar-qr', desk, { data: secureQr('Fake Person', '1111', fake) })).body.code).toBe('qr_not_genuine');
     expect((await call('pineridge', 'POST', '/guests/aadhaar-qr', desk, { data: '12345678901234567890' })).body.code).toBe('not_secure_qr');
   });
+  it('the old XML QR (cards before 2019) fills the form but is never "verified"', async () => {
+    const xml = '<?xml version="1.0" encoding="UTF-8"?><PrintLetterBarcodeData uid="234567890124" name="Ramesh Negi" gender="M" yob="1979" co="S/O: Bhagwan Singh" vtc="Nainital" dist="Nainital" state="Uttarakhand" pc="263001"/>';
+    const r = await call('pineridge', 'POST', '/guests/aadhaar-qr', desk, { data: xml });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ kind: 'old', masked: 'XXXX XXXX 0124', name: 'Ramesh Negi', gender: 'M', birthYear: 1979, city: 'Nainital', signature: 'not_checked' });
+    expect(JSON.stringify(r.body)).not.toContain('23456789');
+  });
   it('check-in with the scan is "verified by QR"; a made-up receipt is refused', async () => {
     const bad = await call('pineridge', 'POST', '/desk/walk-in', desk, base(freeRoom('106'), { idProof: { type: 'aadhaar', masked: 'XXXX XXXX 4821', qrToken: 'forged.token' } }));
     expect(bad.body.code).toBe('qr_expired');

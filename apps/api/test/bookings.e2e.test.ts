@@ -74,6 +74,12 @@ describe('new bookings', () => {
     const r = await call('POST', '/bookings', booking({ arrival: day(25) }, { roomTypeId: T.Suite, count: 4 }));
     expect(r.body).toMatchObject({ code: 'sold_out', free: 3 });
   });
+  it('books at most a year ahead (D-95): day 365 is fine, day 366 is refused on the arrival field', async () => {
+    expect((await call('POST', '/bookings', booking({ arrival: day(365), nights: 1, guest: { name: 'Far Ahead', phone: '9876500091' } }))).status).toBe(201);
+    const r = await call('POST', '/bookings', booking({ arrival: day(366), nights: 1, guest: { name: 'Too Far', phone: '9876500092' } }));
+    expect(r.status).toBe(422);
+    expect(r.body).toMatchObject({ code: 'invalid_input', fields: { arrival: 'A room can be booked at most 365 days ahead' } });
+  });
   it('two desks race for the last Suite: exactly one wins', async () => {
     const a = day(40);
     expect((await call('POST', '/bookings', booking({ arrival: a }, { roomTypeId: T.Suite, count: 2 }))).status).toBe(201);
@@ -103,6 +109,12 @@ describe('rooms and dates', () => {
     // Fill every Deluxe on day(50), then try to move there.
     expect((await call('POST', '/bookings', booking({ arrival: day(50), nights: 1, guest: { name: 'Big Group', phone: '9876500033' } }, { count: 8 }))).status).toBe(201);
     expect((await call('POST', `/bookings/stays/${stay}/dates`, { arrival: day(50), nights: 1 })).body.code).toBe('sold_out');
+  });
+  it('new dates can’t move a booking more than a year ahead', async () => {
+    const r = await call('POST', `/bookings/stays/${stay}/dates`, { arrival: day(366), nights: 1 });
+    expect(r.status).toBe(422);
+    expect(r.body.fields.arrival).toBe('A room can be booked at most 365 days ahead');
+    expect((await call('POST', `/bookings/stays/${stay}/dates`, { arrival: day(365), nights: 1 })).body).toMatchObject({ arrival: day(365), departure: day(366) });
   });
 });
 

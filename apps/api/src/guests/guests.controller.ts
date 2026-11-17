@@ -1,9 +1,9 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R, Res } from '@nestjs/common';
 import { audit, withTenant, type Db, type Tx } from '@pahuna/db';
-import { ConsentChangeInput, decodeSecureQr, IdImageInput, type Role } from '@pahuna/domain';
+import { ConsentChangeInput, readAadhaarQr, IdImageInput, type Role } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
-import { gunzipSync } from 'node:zlib';
+import { unzipSync } from 'node:zlib';
 import { z } from 'zod';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
 import { CONSENT_TEXT_VERSION, logAccess } from './registration.js';
@@ -71,20 +71,22 @@ export class GuestsController {
   }
 
   /**
-   * The Aadhaar Secure QR, as the scanner typed it. Decoded and checked against UIDAI's signature here; nothing of it is
-   * stored. The answer fills the check-in form, and its receipt lets check-in mark the ID "verified".
+   * The Aadhaar QR, as the scanner or camera read it: the Secure QR (decoded and checked against UIDAI's signature) or
+   * the old XML QR of cards printed before about 2019 (no signature to check). Nothing of it is stored. The answer fills
+   * the check-in form, and its receipt lets check-in mark the ID "verified" (Secure QR with a good signature only).
    */
   @Post('aadhaar-qr') @HttpCode(200)
   scan(@R() req: Req, @Body() body: unknown) {
     const { data } = parse(z.object({ data: z.string().max(12_000) }), body);
-    let q: ReturnType<typeof decodeSecureQr>;
-    try { q = decodeSecureQr(data, b => new Uint8Array(gunzipSync(b, { maxOutputLength: 256 * 1024 }))); }
-    catch { return fail(422, 'not_secure_qr', 'This is not an Aadhaar Secure QR. Scan the large QR code on the Aadhaar letter, e-Aadhaar or the mAadhaar app.'); }
-    const signature = this.vault.checkUidaiSignature(q.signed, q.signature);
+    let q: ReturnType<typeof readAadhaarQr>;
+    // UIDAI compresses with gzip; unzip also takes zlib, which some QR generators use.
+    try { q = readAadhaarQr(data, b => new Uint8Array(unzipSync(b, { maxOutputLength: 256 * 1024 }))); }
+    catch { return fail(422, 'not_secure_qr', 'This is not an Aadhaar QR. Scan the large QR code on the Aadhaar card, letter, e-Aadhaar or the mAadhaar app.'); }
+    const signature = q.kind === 'secure' ? this.vault.checkUidaiSignature(q.signed, q.signature) : null;
     if (signature === false) return fail(422, 'qr_not_genuine', 'This QR code is not signed by UIDAI. The card may be fake: check the original.');
     return {
       masked: `XXXX XXXX ${q.last4}`, name: q.name, gender: q.gender, birthYear: q.birthYear, careOf: q.careOf, address: q.address, city: q.district, state: q.state, pincode: q.pincode,
-      signature: signature ? 'valid' : 'not_checked', token: this.vault.qrReceipt(req.tenant!.id, { last4: q.last4, verified: !!signature }),
+      kind: q.kind, signature: signature ? 'valid' : 'not_checked', token: this.vault.qrReceipt(req.tenant!.id, { last4: q.last4, verified: !!signature }),
     };
   }
 

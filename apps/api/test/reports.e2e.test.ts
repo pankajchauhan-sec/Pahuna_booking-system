@@ -71,7 +71,7 @@ beforeAll(async () => {
   await call('POST', `/desk/stays/${c}/charges`, desk, { chargeCode: 'LAUNDRY', quantity: 1, unitPaise: 50_000 });
   expect((await call('POST', `/desk/stays/${c}/discounts`, desk, { chargeCode: 'LAUNDRY', amountPaise: 20_000, reason: 'Stain not removed', approval: { approverId: pooja, pin: '1234' } })).status).toBe(201);
   // 4. A company on credit: checkout on account, the company pays by bank, then a credit note.
-  const co = (await call('POST', '/companies', boss, { name: 'Garhwal Tours Pvt Ltd', gstin: '07AAACR5055K1Z9', creditLimitPaise: 5_000_000, tdsBp: 0 })).body.id;
+  const co = (await call('POST', '/companies', boss, { name: 'Garhwal Tours Pvt Ltd', gstin: '07AAACR5055K1Z9', contactName: 'Mohan Rawat', contactPhone: '9837055501', creditLimitPaise: 5_000_000, tdsBp: 0 })).body.id;
   const d = await walkIn('108', 'Tour Leader', '9837066604');
   const inv = await call('POST', `/desk/stays/${d}/checkout`, desk, { companyId: co });
   expect(inv.status).toBe(201);

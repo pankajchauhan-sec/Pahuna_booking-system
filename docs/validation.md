@@ -53,6 +53,7 @@ Pahuna checks every value the same way wherever someone types it: the web app (w
 | Date range | `checkDateRange` | `to` on or after `from` | |
 | Date of birth | `checkBirthDate(today, minAge, maxAge)` | not in the future, age 0–120 | |
 | Past date | `checkPastDate` | issue dates and arrival in India: not after today | |
+| Booking arrival | `checkArrival(today)`, `latestArrival`, `BOOKING_HORIZON_DAYS` | today or later, at most 365 days ahead (D-95); walk-ins arrive today | tomorrow + 1 year |
 | Invoice prefix | `checkInvoicePrefix`, `zInvoicePrefix` | 1–5 capital letters (D-31) | |
 | Slug | `checkSlug`, `zSlug` | 3–30 characters: lower-case letters, digits and dashes; not a reserved name | |
 | Counter PIN | `checkNewPin`, `isTrivialPin` (moved here from `golive.ts`) | 4–6 digits | 1111, 1234, 1212, 123321 and the like |
@@ -95,7 +96,8 @@ Every row uses a kit input and a shared rule on the screen, and the matching zod
 | Out of order | `reason` | TextInput 120 | 3–120 | OutOfOrderInput |
 | Cash shift | `openingPaise` | MoneyInput | ₹0–₹10L | ShiftOpenInput |
 | | `counts[note]`, `note` | digits 4 / TextInput 200 | 0–9,999 / ≤200 | Counts, ShiftCloseInput |
-| Companies | `name`, `gstin`, `contact`, `address` | TextInput / CodeInput | 2–100 / optional GSTIN / ≤80 / ≤200 | CompanyInput (zText, GSTIN checksum) |
+| Companies | `name`, `gstin`, `address` | TextInput / CodeInput | 2–100 / optional GSTIN / ≤200 | CompanyInput (zText, GSTIN checksum) |
+| | `contactName`, `contactPhone` (both needed, D-95) | TextInput / IndianPhoneInput | checkPersonName / checkIndianPhone | CompanyInput (zPersonName, zIndianPhone) |
 | | `creditLimitPaise`, `tdsBp` | MoneyInput / percent | ₹0–₹1 crore / 0–30% | CompanyInput |
 | Company payment | `amountPaise`, `tdsPaise`, `reference` | MoneyInput / TextInput 60 | ₹0–₹1 crore, together more than 0 | CompanyPaymentInput |
 | Tally | `company`, `ledgers.*` | TextInput 100 | checkText | TallyInput |
@@ -107,7 +109,7 @@ Every row uses a kit input and a shared rule on the screen, and the matching zod
 
 | Screen | Field (API path) | Input | Rule | Endpoint and schema |
 |---|---|---|---|---|
-| New booking | `arrival` + nights | date + Stepper | checkDate, not before today, checkStayDates (30) | `POST /bookings` NewBookingInput (zDay, 1–30) |
+| New booking | `arrival` + nights | date + Stepper | checkArrival (today to today + 365), checkStayDates (30) | `POST /bookings` NewBookingInput (zDay, 1–30) |
 | | `guest.phone` / `guest.name` / `guest.city` | PhoneInput / TextInput | checkMobile / checkPersonName / ≤60 | zMobile / zPersonName |
 | | `otaRef`, `note` | TextInput 40 / 300 | checkText | max 40 / 300 |
 | | `advance.amountPaise` | MoneyInput | optional ₹1–₹10L | PaymentInput |
@@ -203,8 +205,6 @@ No database constraint was added. Every check is in zod, so existing data, inclu
 
 ## Still loose, on purpose
 
-- **Company "contact"** is free text, up to 80 characters. It holds a person and/or a phone, so neither rule fits.
-- **Bookings:** nothing limits how far ahead a booking can be (D-95). An arrival in the past is refused by both the screen and the server.
 - **Release version, hash and the 2FA code** keep their own checks. No other field uses them.
 - **Room numbers when adding many** (`101-108`) keep `parseRoomNumbers`'s specific English messages.
 - **Search boxes and date-range filters** are never saved. They only have a length limit, or use the calendar.

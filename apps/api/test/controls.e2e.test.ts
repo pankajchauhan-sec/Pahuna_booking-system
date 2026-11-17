@@ -96,9 +96,9 @@ describe('moving a charge to another room', () => {
 describe('a company on credit (city ledger)', () => {
   let company: string, docId: string;
   it('checkout to the company: its GSTIN on the invoice, the balance on its account; the credit limit holds', async () => {
-    company = (await call('POST', '/companies', boss, { name: 'Himalaya Traders Pvt Ltd', gstin: '07AAACR5055K1Z9', address: 'Connaught Place, Delhi', creditLimitPaise: 1_000_000, tdsBp: 200 })).body.id;
+    company = (await call('POST', '/companies', boss, { name: 'Himalaya Traders Pvt Ltd', gstin: '07AAACR5055K1Z9', address: 'Connaught Place, Delhi', contactName: 'Neha Joshi', contactPhone: '98800 78901', creditLimitPaise: 1_000_000, tdsBp: 200 })).body.id;
     const s = await walkInOk('108', 'Sales Exec', '9837077705');
-    const tooSmall = (await call('POST', '/companies', boss, { name: 'Tiny Credit Co', creditLimitPaise: 100 })).body.id;
+    const tooSmall = (await call('POST', '/companies', boss, { name: 'Tiny Credit Co', contactName: 'Ravi Kumar', contactPhone: '9837012345', creditLimitPaise: 100 })).body.id;
     expect((await call('POST', `/desk/stays/${s}/checkout`, desk, { companyId: tooSmall })).body.code).toBe('over_credit_limit');
     const out = await call('POST', `/desk/stays/${s}/checkout`, desk, { companyId: company });
     expect(out.status).toBe(201);
@@ -108,6 +108,8 @@ describe('a company on credit (city ledger)', () => {
     expect(inv.lines[0].cgstPaise).toBeGreaterThan(0); // a hotel room is supplied where the hotel is: CGST + SGST even for a Delhi company
     const st = (await call('GET', `/companies/${company}`, desk)).body;
     expect(st.owedPaise).toBe(inv.totals.grandTotalPaise);
+    expect(st).toMatchObject({ contactName: 'Neha Joshi', contactPhone: '9880078901' });
+    expect((await call('GET', '/companies', desk)).body.companies.find((c: { id: string }) => c.id === company)).toMatchObject({ contactName: 'Neha Joshi', contactPhone: '9880078901' });
   });
   it('the company pays less 2% TDS; the account is clear', async () => {
     const st = (await call('GET', `/companies/${company}`, desk)).body;

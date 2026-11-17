@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
 import { audit, emit, nextCounter, withTenant, type Db, type Tx } from '@pahuna/db';
-import { addDays, AssignRoomInput, billFor, CancelInput, freeForStay, istDate, NewBookingInput, nightsOf, PAY_MODES, pendingRoomNights, StayDatesInput, zDay, type PayMode } from '@pahuna/domain';
+import { addDays, AssignRoomInput, billFor, CancelInput, checkArrival, freeForStay, istDate, NewBookingInput, nightsOf, PAY_MODES, pendingRoomNights, ruleMessage, StayDatesInput, zDay, type PayMode } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
@@ -10,6 +10,14 @@ import { freeNights, lockTypes } from './inventory.js';
 
 const Day = zDay;
 const SOURCE_NAMES: Record<string, string> = { phone: 'Phone', website: 'Website', ota: 'OTA', corporate: 'Company', walk_in: 'Walk-in' };
+/** A booking's arrival must be today or later, and at most a year ahead (D-95). Walk-ins arrive today and skip this. */
+function arrivalAllowed(arrival: string, today: string) {
+  const c = checkArrival(arrival, today);
+  if (c.ok) return;
+  if (c.code === 'date_past') fail(422, 'invalid_input', 'The arrival date has passed.', { fields: { arrival: 'Pick today or a later date' } });
+  const msg = ruleMessage(c.code, 'en', c.params);
+  fail(422, 'invalid_input', msg, { fields: { arrival: msg } });
+}
 const ROOM_BOOKED = 'That room is already booked for one of those nights. Leave the room unchosen, or pick another.';
 
 /**
@@ -65,7 +73,7 @@ export class BookingsController {
   async create(@R() req: Req, @Body() body: unknown) {
     const b = parse(NewBookingInput, body);
     const today = istDate();
-    if (b.arrival < today) return fail(422, 'invalid_input', 'The arrival date has passed.', { fields: { arrival: 'Pick today or a later date' } });
+    arrivalAllowed(b.arrival, today);
     const nights = nightsOf(b.arrival, addDays(b.arrival, b.nights));
     try {
       return await this.tx(req, async tx => {
@@ -177,7 +185,7 @@ export class BookingsController {
   async dates(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
     const d = parse(StayDatesInput, body);
     const today = istDate();
-    if (d.arrival < today) return fail(422, 'invalid_input', 'The arrival date has passed.', { fields: { arrival: 'Pick today or a later date' } });
+    arrivalAllowed(d.arrival, today);
     try {
       return await this.tx(req, async tx => {
         const s = await this.stayToChange(tx, id);

@@ -4,7 +4,7 @@
  * Companies: accounts billed on credit (city ledger), what each owes, and payments received with TDS.
  * Leak report: where money can quietly go missing, with who did it and who approved (owner and manager).
  */
-import { BIG_MONEY_MAX_PAISE, checkGstin, checkPercent, checkRupees, checkText, DENOMINATIONS, MONEY_LINE_MAX_PAISE, optional, tdsOn, typeDigits } from '@pahuna/domain';
+import { BIG_MONEY_MAX_PAISE, checkGstin, checkIndianPhone, checkPercent, checkPersonName, checkRupees, checkText, DENOMINATIONS, MONEY_LINE_MAX_PAISE, optional, showIndianPhone, tdsOn, typeDigits } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +12,7 @@ import { api, type Me } from '../api';
 import { fmtDay, fmtTime, inr } from '../format';
 import { shown, useApproved } from '../ui/Approval';
 import { Icon } from '../ui/Icon';
-import { CodeInput, FormField, MoneyInput, TextInput, useForm } from '../ui/form';
+import { CodeInput, FormField, IndianPhoneInput, MoneyInput, TextInput, useForm } from '../ui/form';
 import { Button, errText, Input, Modal, Note, Seg, useToast } from '../ui/kit';
 
 interface Shifts { open: { id: string; openedAt: string; openingPaise: number; expectedPaise: number } | null; tolerancePaise: number;
@@ -83,9 +83,12 @@ export function ShiftPanel({ me }: { me: Me }) {
   );
 }
 
-interface Company { id: string; name: string; gstin: string | null; address: string; contact: string; creditLimitPaise: number; tdsBp: number; active: boolean; owedPaise: number; oldestAt: string | null }
-interface Statement { id: string; name: string; gstin: string | null; tdsBp: number; owedPaise: number;
+interface Company { id: string; name: string; gstin: string | null; address: string; contactName: string; contactPhone: string; creditLimitPaise: number; tdsBp: number; active: boolean; owedPaise: number; oldestAt: string | null }
+interface Statement { id: string; name: string; gstin: string | null; tdsBp: number; contactName: string; contactPhone: string; owedPaise: number;
   entries: { id: string; kind: string; amountPaise: number; balancePaise: number; mode: string | null; reference: string; at: string; number: string | null; taxablePaise: number | null; by: string }[] }
+
+/** The person to call at a company: name · phone (either may be missing on accounts made before D-95). */
+const contactOf = (c: { contactName?: string; contactPhone?: string }) => [c.contactName, c.contactPhone ? showIndianPhone(c.contactPhone) : ''].filter(Boolean).join(' · ');
 
 export function CompaniesPanel() {
   const { t, i18n } = useTranslation();
@@ -100,7 +103,7 @@ export function CompaniesPanel() {
         <ul className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">{q.data.companies.map(c => (
           <li key={c.id} className="border-b border-line last:border-0"><button type="button" onClick={() => setOpen(c.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2">
             <Icon name="building" size={20} className="text-muted" />
-            <span className="flex-1"><b>{c.name}</b><small className="num block text-muted">{c.gstin ?? t('company.noGstin')}{c.creditLimitPaise ? ` · ${t('company.limit', { amount: inr(c.creditLimitPaise) })}` : ''}</small></span>
+            <span className="flex-1"><b>{c.name}</b><small className="num block text-muted">{c.gstin ?? t('company.noGstin')}{c.creditLimitPaise ? ` · ${t('company.limit', { amount: inr(c.creditLimitPaise) })}` : ''}{contactOf(c) ? ` · ${contactOf(c)}` : ''}</small></span>
             {c.oldestAt && <small className="text-muted">{t('company.since', { date: fmtDay(c.oldestAt.slice(0, 10), i18n.language) })}</small>}
             <b className={`num w-28 text-right ${c.owedPaise > 0 ? 'text-due' : ''}`}>{inr(c.owedPaise)}</b>
           </button></li>))}</ul>))}
@@ -112,19 +115,19 @@ export function CompaniesPanel() {
 
 function CompanyForm({ company, onClose }: { company: Partial<Company>; onClose: () => void }) {
   const { t } = useTranslation();
-  const [v, setV] = useState({ name: company.name ?? '', gstin: company.gstin ?? '', address: company.address ?? '', contact: company.contact ?? '',
+  const [v, setV] = useState({ name: company.name ?? '', gstin: company.gstin ?? '', address: company.address ?? '', contactName: company.contactName ?? '', contactPhone: company.contactPhone ?? '',
     limit: company.creditLimitPaise ? String(company.creditLimitPaise / 100) : '', tds: String((company.tdsBp ?? 200) / 100) });
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const qc = useQueryClient(), form = useForm();
   // The same limits as the API's CompanyInput: credit limit ₹0 to ₹1 crore, TDS 0 to 30%.
   const c = {
-    name: checkText(v.name, 100, 2), gstin: optional(checkGstin)(v.gstin), contact: checkText(v.contact, 80), address: checkText(v.address, 200),
+    name: checkText(v.name, 100, 2), gstin: optional(checkGstin)(v.gstin), contactName: checkPersonName(v.contactName), contactPhone: checkIndianPhone(v.contactPhone), address: checkText(v.address, 200),
     limit: optional(s => checkRupees(s, { min: 0, allowZero: true, max: BIG_MONEY_MAX_PAISE }))(v.limit), tds: checkPercent(v.tds || '0', 0, 30),
   };
   const save = async () => {
     setBusy(true); setErr('');
     try {
-      await api(company.id ? `/companies/${company.id}` : '/companies', { method: 'POST', body: { name: v.name.trim(), gstin: c.gstin.ok ? c.gstin.value : '', address: v.address.trim(), contact: v.contact.trim(),
+      await api(company.id ? `/companies/${company.id}` : '/companies', { method: 'POST', body: { name: v.name.trim(), gstin: c.gstin.ok ? c.gstin.value : '', address: v.address.trim(), contactName: c.contactName.ok ? c.contactName.value : v.contactName.trim(), contactPhone: c.contactPhone.ok ? c.contactPhone.value : v.contactPhone,
         creditLimitPaise: c.limit.ok ? c.limit.value || 0 : 0, tdsBp: c.tds.ok ? c.tds.value : 0 } });
       void qc.invalidateQueries({ queryKey: ['companies'] }); onClose();
     } catch (e) { if (!form.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
@@ -132,9 +135,10 @@ function CompanyForm({ company, onClose }: { company: Partial<Company>; onClose:
   return (
     <Modal title={company.id ? company.name ?? '' : t('company.add')} onClose={onClose} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" busy={busy} onClick={() => form.submit(save)}>{t('common.save')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="sm:col-span-2"><FormField form={form} name="name" label={t('company.name')} check={c.name}>{p => <TextInput {...p} value={v.name} onValue={x => setV({ ...v, name: x })} max={100} autoComplete="organization" autoFocus />}</FormField></div>
+        <FormField form={form} name="name" label={t('company.name')} check={c.name}>{p => <TextInput {...p} value={v.name} onValue={x => setV({ ...v, name: x })} max={100} autoComplete="organization" autoFocus />}</FormField>
         <FormField form={form} name="gstin" label="GSTIN" check={c.gstin}>{p => <CodeInput {...p} length={15} value={v.gstin} onValue={x => setV({ ...v, gstin: x })} placeholder="05AAACR5055K1Z9" />}</FormField>
-        <FormField form={form} name="contact" label={t('company.contact')} check={c.contact}>{p => <TextInput {...p} value={v.contact} onValue={x => setV({ ...v, contact: x })} max={80} />}</FormField>
+        <FormField form={form} name="contactName" label={t('company.contactName')} check={c.contactName}>{p => <TextInput {...p} value={v.contactName} onValue={x => setV({ ...v, contactName: x })} max={80} autoComplete="off" />}</FormField>
+        <FormField form={form} name="contactPhone" label={t('company.contactPhone')} check={c.contactPhone}>{p => <IndianPhoneInput {...p} value={v.contactPhone} onValue={x => setV({ ...v, contactPhone: x })} autoComplete="off" />}</FormField>
         <div className="sm:col-span-2"><FormField form={form} name="address" label={t('checkout.address')} check={c.address}>{p => <TextInput {...p} value={v.address} onValue={x => setV({ ...v, address: x })} max={200} autoComplete="street-address" />}</FormField></div>
         <FormField form={form} name="creditLimitPaise" label={t('company.creditLimit')} hint={t('company.creditLimitHint')} check={c.limit}>{p => <MoneyInput {...p} value={v.limit} onValue={x => setV({ ...v, limit: x })} />}</FormField>
         <FormField form={form} name="tdsBp" label={t('company.tds')} hint={t('company.tdsHint')} check={c.tds}>{p => <Input {...p} value={v.tds} onChange={e => setV({ ...v, tds: e.target.value.replace(/[^\d.]/g, '').slice(0, 5) })} inputMode="decimal" maxLength={5} autoComplete="off" className="num" />}</FormField>
@@ -179,6 +183,7 @@ function StatementView({ id, onClose, onEdit, companies }: { id: string; onClose
         {err && <div className="sm:col-span-2"><Note tone="danger">{err}</Note></div>}
         <div className="flex gap-2 sm:col-span-2"><Button onClick={() => setPay(false)}>{t('common.cancel')}</Button><Button kind="primary" busy={busy} onClick={() => form.submit(receive)}>{t('company.record')}</Button></div>
       </div>}
+      {s && <p className="mb-3 flex items-center gap-2 text-sm text-muted"><Icon name="phone" size={16} />{contactOf(s) || t('company.contactNone')}</p>}
       {s && <table className="w-full text-sm"><thead><tr className="border-b border-line text-left text-xs uppercase text-muted"><th className="py-2">{t('folio.date')}</th><th>{t('company.entry')}</th><th className="text-right">{t('folio.amount')}</th><th className="text-right">{t('company.balance')}</th></tr></thead>
         <tbody>{s.entries.map(e => <tr key={e.id} className="border-b border-line last:border-0">
           <td className="num py-2 text-muted">{fmtDay(new Date(Date.parse(e.at) + 330 * 60_000).toISOString().slice(0, 10), i18n.language)}</td>

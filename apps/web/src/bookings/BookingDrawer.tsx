@@ -2,7 +2,7 @@
  * One booking: the guest, each room (choose or change the room, new dates), and the booking's actions: confirm a
  * hold, check in (on the day, at the front desk), cancel or mark a no-show (any advance is given back and recorded).
  */
-import { addDays, checkDate, checkStayDates, checkText, daysBetween, PAY_MODES, PLAN_NAMES, type PayMode } from '@pahuna/domain';
+import { addDays, checkArrival, checkStayDates, checkText, daysBetween, latestArrival, PAY_MODES, PLAN_NAMES, type PayMode } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -66,7 +66,7 @@ function StayCard({ s, tape, today, focus, readOnly, onChanged }: { s: StayFacts
   const [editing, setEditing] = useState(false), [arrival, setArrival] = useState(s.arrival), [n, setN] = useState(nights), [busy, setBusy] = useState(false);
   const canChange = !readOnly && (s.status === 'confirmed' || s.status === 'hold');
   const rooms = tape.rooms.filter(r => r.typeId === s.typeId);
-  const f = useForm(), arrivalOk = checkDate(arrival), datesOk = !arrivalOk.ok ? arrivalOk : arrival < today ? { ok: false as const, code: 'date_past' as const } : checkStayDates(arrival, addDays(arrival, n), 30);
+  const f = useForm(), arrivalOk = checkArrival(arrival, today), datesOk = !arrivalOk.ok ? arrivalOk : checkStayDates(arrival, addDays(arrival, n), 30);
 
   const post = async (url: string, body: unknown, msg: string) => {
     setBusy(true);
@@ -90,7 +90,7 @@ function StayCard({ s, tape, today, focus, readOnly, onChanged }: { s: StayFacts
         {!editing ? <p className="pb-2.5 text-[15px]">{fmtDay(s.arrival, lang)} → {fmtDay(s.departure, lang)} · {t('desk.nights', { count: nights })}
           {canChange && <button type="button" className="ml-2 font-semibold text-brand" onClick={() => setEditing(true)}>{t('booking.changeDates')}</button>}</p>
           : <>
-            <FormField form={f} name="arrival" label={t('booking.arrival')} check={datesOk}>{p => <Input {...p} type="date" min={today} value={arrival} onChange={e => e.target.value && setArrival(e.target.value)} className="w-44" />}</FormField>
+            <FormField form={f} name="arrival" label={t('booking.arrival')} check={datesOk}>{p => <Input {...p} type="date" min={today} max={latestArrival(today)} value={arrival} onChange={e => e.target.value && setArrival(e.target.value)} className="w-44" />}</FormField>
             <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('checkin.nights')}</span><Stepper label={t('checkin.nights')} value={n} min={1} max={30} onChange={setN} /></div>
             <span className="pb-2.5 text-sm text-muted">→ {fmtDay(addDays(arrival, n), lang)}</span>
             <Button onClick={() => { setEditing(false); setArrival(s.arrival); setN(nights); }}>{t('common.cancel')}</Button>

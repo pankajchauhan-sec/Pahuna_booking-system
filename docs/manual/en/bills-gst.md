@@ -30,7 +30,7 @@ The credit note has its own number and says which invoice it cancels. An unpaid 
 
 **Billing → Companies:**
 
-- **Add company:** name, GSTIN, contact, credit limit, the TDS it deducts.
+- **Add company:** name, GSTIN, the contact person's name and phone, credit limit, the TDS it deducts.
 - At checkout, choose **On (company)'s account**. The invoice goes in the company's name.
 - **Record a payment** when they pay: amount received and TDS deducted (Pahuna suggests the TDS).
 - Each company has a running statement.

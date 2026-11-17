@@ -1,3 +1,5 @@
+import { isValidAadhaar } from './ids.js';
+
 /**
  * Guest identity for registration (S3): the Aadhaar Secure QR decoder, the passport MRZ check, the Form C fields for
  * foreign guests, and the guest / police registers as column templates. Pure: decompression is passed in, and the
@@ -11,7 +13,8 @@
  * UIDAI's RSA-SHA256 signature over everything before it. Only the last 4 digits of the Aadhaar number are in the QR.
  */
 export interface SecureQr {
-  version: 'V1' | 'V2';
+  /** 'V1' (no version mark), or the mark the QR starts with: 'V2', and later versions UIDAI adds. */
+  version: string;
   last4: string;
   name: string;
   dob: string; // DD-MM-YYYY, or YYYY when only the year is known
@@ -40,32 +43,95 @@ export function decimalToBytes(decimal: string): Uint8Array {
   return out;
 }
 
-/** Throws RangeError('not_secure_qr') for anything that is not an Aadhaar Secure QR (old XML QRs included). */
-export function decodeSecureQr(decimal: string, gunzip: (b: Uint8Array) => Uint8Array): SecureQr {
+/**
+ * Throws RangeError('not_secure_qr') for anything that is not an Aadhaar Secure QR (old XML QRs included: see
+ * `readAadhaarQr`). `inflate` undoes the compression (UIDAI uses gzip; zlib is accepted too, see the API).
+ */
+export function decodeSecureQr(decimal: string, inflate: (b: Uint8Array) => Uint8Array): SecureQr {
   let data: Uint8Array;
-  try { data = gunzip(decimalToBytes(decimal)); } catch { throw new RangeError('not_secure_qr'); }
+  try { data = inflate(decimalToBytes(decimal)); } catch { throw new RangeError('not_secure_qr'); }
   if (data.length < SIGNATURE_BYTES + 40) throw new RangeError('not_secure_qr');
-  const v2 = data[0] === 0x56 && data[1] === 0x32 && data[2] === 255; // "V2"
+  // A version mark first ("V2", "V3"...): newer QRs, which add the last 4 digits of the mobile after the fields.
+  let version = 'V1', start = 0;
+  if (data[0] === 0x56 && data[1]! >= 0x30 && data[1]! <= 0x39) {
+    const end = data.indexOf(255);
+    if (end > 1 && end <= 4) { version = latin1(data.subarray(0, end)); start = end + 1; }
+  }
   const text: string[] = [];
-  let start = v2 ? 3 : 0;
-  const want = QR_FIELDS.length + (v2 ? 1 : 0); // V2 adds the last 4 digits of the mobile
+  const want = QR_FIELDS.length + (start ? 1 : 0);
   for (let i = start; i < data.length - SIGNATURE_BYTES && text.length < want; i++) {
     if (data[i] === 255) { text.push(latin1(data.subarray(start, i))); start = i + 1; }
   }
   if (text.length < QR_FIELDS.length) throw new RangeError('not_secure_qr');
   const f = Object.fromEntries(QR_FIELDS.map((k, i) => [k, utf8(text[i]!).trim()])) as Record<(typeof QR_FIELDS)[number], string>;
-  if (!/^\d{4}/.test(f.ref) || !/^[0-3]$/.test(f.indicator)) throw new RangeError('not_secure_qr');
+  if (!/^\d{4}/.test(f.ref) || !/^\d$/.test(f.indicator)) throw new RangeError('not_secure_qr');
   const year = /(\d{4})$/.exec(f.dob)?.[1];
-  const g = f.gender.toUpperCase();
   return {
-    version: v2 ? 'V2' : 'V1', last4: f.ref.slice(0, 4), name: f.name, dob: f.dob, birthYear: year ? Number(year) : null,
-    gender: g === 'M' || g === 'F' || g === 'T' ? g : null, careOf: f.careOf,
-    address: [f.house, f.street, f.landmark, f.location, f.vtc, f.postOffice, f.subDistrict, f.district, f.state, f.pincode].filter(Boolean)
-      .filter((p, i, all) => all.indexOf(p) === i).join(', ').slice(0, 200),
+    version, last4: f.ref.slice(0, 4), name: f.name, dob: f.dob, birthYear: year ? Number(year) : null,
+    gender: genderOf(f.gender), careOf: f.careOf,
+    address: joinAddress([f.house, f.street, f.landmark, f.location, f.vtc, f.postOffice, f.subDistrict, f.district, f.state, f.pincode]),
     district: f.district || f.vtc, state: f.state, pincode: f.pincode,
     signed: data.subarray(0, data.length - SIGNATURE_BYTES), signature: data.subarray(data.length - SIGNATURE_BYTES),
   };
 }
+
+const genderOf = (s: string): 'M' | 'F' | 'T' | null => {
+  const g = s.trim().toUpperCase();
+  return g === 'M' || g === 'MALE' ? 'M' : g === 'F' || g === 'FEMALE' ? 'F' : g === 'T' || g === 'TRANSGENDER' ? 'T' : null;
+};
+const joinAddress = (parts: string[]) => parts.map(p => p.trim()).filter(Boolean).filter((p, i, all) => all.indexOf(p) === i).join(', ').slice(0, 200);
+
+// ---- the old Aadhaar QR ------------------------------------------------------------------------------------
+/**
+ * Cards, letters and e-Aadhaar printed before about 2019 (and many shop-printed PVC cards made from them) carry an older
+ * QR: plain XML, `<PrintLetterBarcodeData uid="…" name="…" …/>` (the oldest e-Aadhaar: `<QPDB u="…" n="…" …/>`). It
+ * has the details but **no UIDAI signature**, so a scan fills the form and the desk still looks at the card. Only the
+ * last 4 digits of the number are kept; a full number must pass the Aadhaar checksum, or it is a misread.
+ */
+export interface OldAadhaarQr {
+  last4: string; name: string; dob: string; birthYear: number | null; gender: 'M' | 'F' | 'T' | null;
+  careOf: string; address: string; district: string; state: string; pincode: string;
+}
+
+const OLD_QR_ROOT = /<\s*(PrintLetterBarcodeData|QPDB|QDB|QDA)(?![\w-])([^>]*)>?/i;
+const xmlText = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|amp|quot|apos|lt|gt);/gi, (_, e: string) => {
+  const k = e.toLowerCase();
+  if (k[0] === '#') { const n = k[1] === 'x' ? parseInt(k.slice(2), 16) : Number(k.slice(1)); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ''; }
+  return ({ amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' } as Record<string, string>)[k]!;
+});
+
+/** Throws RangeError('not_aadhaar_qr') when it isn't one. */
+export function parseOldAadhaarQr(text: string): OldAadhaarQr {
+  const root = OLD_QR_ROOT.exec(text);
+  if (!root) throw new RangeError('not_aadhaar_qr');
+  const a: Record<string, string> = {};
+  for (const m of root[2]!.matchAll(/([A-Za-z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) a[m[1]!.toLowerCase()] = xmlText(m[2] ?? m[3] ?? '').trim();
+  const pick = (...keys: string[]) => keys.map(k => a[k]).find(v => v) ?? '';
+  const uid = pick('uid', 'u').replace(/[\s-]/g, '');
+  const last4 = /(\d{4})$/.exec(uid)?.[1];
+  // A full number must be a real one; a printed mask ("xxxxxxxx1234") gives just the last 4.
+  if (!last4 || (/^\d{12}$/.test(uid) ? !isValidAadhaar(uid) : !/^[x*X]{8}\d{4}$/.test(uid))) throw new RangeError('not_aadhaar_qr');
+  const name = pick('name', 'n');
+  if (!name) throw new RangeError('not_aadhaar_qr');
+  const dob = pick('dob', 'd'), yob = pick('yob', 'y');
+  const year = /^\d{4}$/.test(yob) ? yob : /(?:^|\D)(\d{4})(?:\D|$)/.exec(dob)?.[1];
+  const district = pick('dist', 'district'), vtc = pick('vtc', 'loc');
+  const address = pick('a', 'address') || joinAddress([pick('house'), pick('street'), pick('lm'), pick('loc'), pick('vtc'), pick('po'), pick('subdist'), district, pick('state'), pick('pc')]);
+  return {
+    last4, name, dob, birthYear: year ? Number(year) : null, gender: genderOf(pick('gender', 'g')), careOf: pick('co', 'careof'),
+    address: address.slice(0, 200), district: district || vtc, state: pick('state'), pincode: /^\d{6}$/.test(pick('pc')) ? pick('pc') : '',
+  };
+}
+
+/** Whatever the scanner read: the Secure QR (one long number) or the old XML QR. */
+export type AadhaarQr = ({ kind: 'secure' } & SecureQr) | ({ kind: 'old' } & OldAadhaarQr);
+export function readAadhaarQr(text: string, inflate: (b: Uint8Array) => Uint8Array): AadhaarQr {
+  if (text.includes('<')) {
+    try { return { kind: 'old', ...parseOldAadhaarQr(text) }; } catch { throw new RangeError('not_secure_qr'); }
+  }
+  return { kind: 'secure', ...decodeSecureQr(text.replace(/\D/g, ''), inflate) };
+}
+
 /** Bytes as they are, one character each, so the 255 delimiters split cleanly. */
 function latin1(b: Uint8Array): string {
   let s = '';

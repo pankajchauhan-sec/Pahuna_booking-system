@@ -2,9 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  checkAadhaar, checkBirthDate, checkDate, checkDateRange, checkEmail, checkGstin, checkIndianPhone, checkInt, checkInvoicePrefix, checkLabel, checkMobile, checkNewPin, checkPan,
+  BOOKING_HORIZON_DAYS, checkAadhaar, checkArrival, checkBirthDate, checkDate, checkDateRange, checkEmail, checkGstin, checkIndianPhone, checkInt, checkInvoicePrefix, checkLabel, checkMobile, checkNewPin, checkPan,
   checkPassportNo, checkPassword, checkPercent, checkPersonName, checkPinCode, checkPrinterAddress, checkRoomNo, checkRupees, checkServerAddress, checkSlug,
-  checkStayDates, checkText, checkTime, checkUpi, checkUrl, gstinCheckChar, isGstSlab, isRealDate, optional, ROOM_RATE_MAX_PAISE, RULE_MESSAGES, ruleMessage,
+  checkStayDates, checkText, checkTime, checkUpi, checkUrl, gstinCheckChar, isGstSlab, isRealDate, latestArrival, optional, ROOM_RATE_MAX_PAISE, RULE_MESSAGES, ruleMessage,
   showIndianPhone, showMobile, typeIndianPhone, typeMobile, typeRupees, verhoeffDigit, zMobile, zPaise, zPersonName,
 } from '../src/index.js';
 
@@ -162,6 +162,19 @@ describe('dates', () => {
     expect(code(checkStayDates('2026-11-16', '2026-11-16'))).toBe('date_order');
     expect(code(checkStayDates('2026-11-16', '2027-11-17'))).toBe('stay_long');
     expect(code(checkDateRange('2026-11-16', '2026-11-15'))).toBe('date_range');
+  });
+  it('a booking arrives today or later, at most a year ahead (D-95)', () => {
+    expect(BOOKING_HORIZON_DAYS).toBe(365);
+    expect(latestArrival('2026-11-17')).toBe('2027-11-17');
+    expect(latestArrival('2027-03-01')).toBe('2028-02-29'); // a leap year: still 365 days
+    expect(checkArrival('2026-11-17', '2026-11-17')).toEqual({ ok: true, value: '2026-11-17' });
+    expect(checkArrival('2027-11-17', '2026-11-17').ok).toBe(true);
+    expect(checkArrival('2027-11-18', '2026-11-17')).toEqual({ ok: false, code: 'date_too_far', params: { max: 365 } });
+    expect(code(checkArrival('2026-11-16', '2026-11-17'))).toBe('date_past');
+    expect(code(checkArrival('2026-02-30', '2026-11-17'))).toBe('date');
+    expect(code(checkArrival('', '2026-11-17'))).toBe('required');
+    expect(ruleMessage('date_too_far', 'en', { max: 365 })).toBe('A room can be booked at most 365 days ahead');
+    expect(ruleMessage('date_too_far', 'hi', { max: 365 })).toContain('365 दिन');
   });
   it('date of birth: in the past, age in range', () => {
     expect(checkBirthDate('1990-05-01', '2026-11-16').ok).toBe(true);

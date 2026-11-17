@@ -9,7 +9,7 @@ import { checkAadhaar, checkDate, checkPassportNo, COUNTRIES, countryName, isVal
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
-import { Camera, canScanQr, type Photo } from '../ui/Camera';
+import { Camera, type Photo } from '../ui/Camera';
 import { Icon } from '../ui/Icon';
 import type { Form } from '../ui/form';
 import { Button, errText, Field, Input, Note, Seg } from '../ui/kit';
@@ -22,6 +22,8 @@ export interface IdValue {
   masked: string;
   qrToken?: string;
   qrSignature?: 'valid' | 'not_checked';
+  /** Read from the old XML QR (cards printed before about 2019): it has no UIDAI signature at all. */
+  qrOld?: boolean;
   passport?: { number: string; country: string; expires: string; mrz?: string };
   photos: { side: 'front' | 'back'; photo: Photo }[];
 }
@@ -30,7 +32,7 @@ export const emptyId = (type: IdType = 'aadhaar'): IdValue => ({ type, masked: '
 /** What a scan tells us about the guest, to fill the rest of the form. */
 export interface IdFill { name?: string; gender?: 'M' | 'F' | 'T' | null; birthYear?: number | null; birthDate?: string; careOf?: string; address?: string; city?: string; nationality?: string }
 
-interface QrResult { masked: string; name: string; gender: 'M' | 'F' | 'T' | null; birthYear: number | null; careOf: string; address: string; city: string; signature: 'valid' | 'not_checked'; token: string }
+interface QrResult { masked: string; name: string; gender: 'M' | 'F' | 'T' | null; birthYear: number | null; careOf: string; address: string; city: string; signature: 'valid' | 'not_checked'; token: string; kind?: 'secure' | 'old' }
 const titleCase = (s: string) => s.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
 
 export function CountrySelect({ id, value, onChange, lang, describedBy }: { id: string; value: string; onChange: (v: string) => void; lang: 'en' | 'hi'; describedBy?: string }) {
@@ -64,19 +66,22 @@ export function IdCapture({ value, onChange, onFill, today, photos = true, form 
 
   const setType = (type: IdType) => { setRaw(''); setBad(false); setScanErr(''); setMrz(''); setPNo(''); setPCountry(''); setPExpires(''); onChange(emptyId(type)); };
 
-  // ---- Aadhaar: typed digits or a scanner's long number
-  const scan = async (digits: string) => {
+  // ---- Aadhaar: typed digits, or a QR: the Secure QR's long number, or the old QR's XML text
+  const isQrText = (s: string) => s.includes('<') || s.replace(/\D/g, '').length > 12;
+  const scan = async (text: string) => {
     setScanning(true); setScanErr('');
     try {
-      const r = await api<QrResult>('/guests/aadhaar-qr', { method: 'POST', body: { data: digits } });
-      onChange({ ...emptyId('aadhaar'), masked: r.masked, qrToken: r.token, qrSignature: r.signature });
+      const data = text.includes('<') ? text.trim() : text.replace(/\D/g, '');
+      const r = await api<QrResult>('/guests/aadhaar-qr', { method: 'POST', body: { data } });
+      onChange({ ...emptyId('aadhaar'), masked: r.masked, qrToken: r.token, qrSignature: r.signature, ...(r.kind === 'old' ? { qrOld: true } : {}) });
       onFill({ name: r.name, gender: r.gender, birthYear: r.birthYear, careOf: r.careOf, address: r.address, city: r.city });
     } catch (e) { setScanErr(errText(e)); } finally { setScanning(false); setRaw(''); }
   };
   const onAadhaar = (v: string) => {
     if (value.masked) onChange(emptyId('aadhaar'));
-    const d = v.replace(/\D/g, '');
     clearTimeout(timer.current);
+    if (v.includes('<')) { setRaw(v); setBad(false); timer.current = setTimeout(() => void scan(v), 450); return; } // a scanner is typing the old QR
+    const d = v.replace(/\D/g, '');
     if (d.length > 12) { setRaw(d); setBad(false); timer.current = setTimeout(() => void scan(d), 450); return; } // a scanner is typing the QR
     setRaw(d.replace(/(\d{4})(?=\d)/g, '$1 '));
     if (d.length === 12) {
@@ -113,8 +118,10 @@ export function IdCapture({ value, onChange, onFill, today, photos = true, form 
   /** Records a check with the screen's form (when there is one) and gives the message to show plus the input's props. */
   // Only the fields on screen for this ID type are checked (a hidden field must never block the form).
   const chk = (name: string, c: Check<unknown>, on: boolean) => (form && on ? { err: form.error(name, c), bind: form.bind(name) } : { err: null, bind: {} });
+  // A scanned QR is long: show its start only.
+  const shownAadhaar = value.masked || (raw.length > 14 ? `${raw.slice(0, 18)}…` : raw);
   const isA = value.type === 'aadhaar', isP = value.type === 'passport', isO = !isA && !isP;
-  const aad = chk('idProof.masked', value.masked ? { ok: true, value: value.masked } : raw.replace(/\D/g, '').length > 12 ? { ok: true, value: '' } : checkAadhaar(raw), isA);
+  const aad = chk('idProof.masked', value.masked ? { ok: true, value: value.masked } : isQrText(raw) ? { ok: true, value: '' } : checkAadhaar(raw), isA);
   const pno = chk('idProof.passport.number', checkPassportNo(pNo), isP), pexp = chk('idProof.passport.expires', checkDate(pExpires), isP);
   const other = chk('idProof.number', value.masked ? { ok: true, value: value.masked } : checkOtherId(raw), isO);
 
@@ -127,15 +134,15 @@ export function IdCapture({ value, onChange, onFill, today, photos = true, form 
           <div className="w-full max-w-sm">
             <Field label={t('checkin.aadhaarScan')} error={bad ? t('checkin.aadhaarBad') : scanErr || aad.err}
               hint={value.masked ? <Verified v={value} /> : scanning ? t('checkin.qrReading') : t('checkin.aadhaarScanHint')}>
-              {(id, d) => <Input {...aad.bind} id={id} aria-describedby={d} maxLength={value.masked ? undefined : 2000} value={value.masked || (raw.length > 14 ? `${raw.slice(0, 18)}…` : raw)}
-                onChange={e => onAadhaar(raw.length > 14 ? raw + e.target.value.replace(/^\d{18}…/, '') : e.target.value)}
-                onPaste={e => { const d = e.clipboardData.getData('text').replace(/\D/g, ''); if (d.length > 12) { e.preventDefault(); clearTimeout(timer.current); void scan(d); } }}
-                onKeyDown={e => { if (e.key === 'Enter' && raw.replace(/\D/g, '').length > 12) { e.preventDefault(); e.stopPropagation(); clearTimeout(timer.current); void scan(raw); } }}
+              {(id, d) => <Input {...aad.bind} id={id} aria-describedby={d} maxLength={value.masked ? undefined : 2000} value={shownAadhaar}
+                onChange={e => { const v = e.target.value; onAadhaar(raw.length > 14 && v.startsWith(shownAadhaar) ? raw + v.slice(shownAadhaar.length) : v); }}
+                onPaste={e => { const txt = e.clipboardData.getData('text'); if (isQrText(txt)) { e.preventDefault(); clearTimeout(timer.current); void scan(txt); } }}
+                onKeyDown={e => { if (e.key === 'Enter' && isQrText(raw)) { e.preventDefault(); e.stopPropagation(); clearTimeout(timer.current); void scan(raw); } }}
                 onFocus={() => { if (value.masked) { onChange(emptyId('aadhaar')); setRaw(''); } }}
                 inputMode="numeric" autoComplete="off" invalid={bad || !!scanErr || !!aad.err} className={`num text-lg tracking-wider ${value.masked ? 'border-vac' : ''}`} placeholder="0000 0000 0000" />}
             </Field>
           </div>
-          {canScanQr() && <Button icon="qr" className="mt-7" onClick={() => setCamera('qr')}>{t('checkin.scanCamera')}</Button>}
+          <Button icon="qr" className="mt-7" onClick={() => setCamera('qr')}>{t('checkin.scanCamera')}</Button>
         </div>
       )}
 
@@ -179,9 +186,9 @@ export function IdCapture({ value, onChange, onFill, today, photos = true, form 
       )}
 
       <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><Icon name="lock" size={14} />{t(value.type === 'passport' ? 'checkin.passportStored' : 'checkin.neverStored')}</p>
-      {value.type === 'aadhaar' && value.qrSignature === 'not_checked' && <div className="mt-2"><Note tone="warn">{t('checkin.qrNotChecked')}</Note></div>}
+      {value.type === 'aadhaar' && value.qrSignature === 'not_checked' && <div className="mt-2"><Note tone="warn">{t(value.qrOld ? 'checkin.qrOld' : 'checkin.qrNotChecked')}</Note></div>}
 
-      {camera === 'qr' && <Camera mode="qr" title={t('checkin.scanCamera')} onClose={() => setCamera(null)} onQr={text => { setCamera(null); void scan(text.replace(/\D/g, '')); }} />}
+      {camera === 'qr' && <Camera mode="qr" title={t('checkin.scanCamera')} onClose={() => setCamera(null)} onQr={text => { setCamera(null); void scan(text); }} />}
       {(camera === 'front' || camera === 'back') && <Camera mode="photo" title={t(`checkin.photo.take_${camera}`)} onClose={() => setCamera(null)} onPhoto={p => addPhoto(camera, p)} />}
     </div>
   );
@@ -191,5 +198,5 @@ function Verified({ v }: { v: IdValue }) {
   const { t } = useTranslation();
   if (!v.qrToken) return <span className="flex items-center gap-1.5 font-semibold text-vac"><Icon name="check" size={15} />{t('checkin.aadhaarOk')}</span>;
   return <span className={`flex items-center gap-1.5 font-semibold ${v.qrSignature === 'valid' ? 'text-vac' : 'text-due'}`}><Icon name={v.qrSignature === 'valid' ? 'shield' : 'alert'} size={15} />
-    {t(v.qrSignature === 'valid' ? 'checkin.qrVerified' : 'checkin.qrRead')}</span>;
+    {t(v.qrSignature === 'valid' ? 'checkin.qrVerified' : v.qrOld ? 'checkin.qrReadOld' : 'checkin.qrRead')}</span>;
 }

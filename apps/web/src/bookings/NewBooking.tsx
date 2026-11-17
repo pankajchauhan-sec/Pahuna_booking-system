@@ -3,7 +3,7 @@
  * source → hold or advance. A booking can be for several rooms (a family or a group): one booking, one room per line.
  */
 import {
-  addDays, BOOKING_SOURCES, billFor, checkDate, checkMobile, checkPersonName, checkRupees, checkStayDates, checkText, MEAL_PLANS, nightsOf, normaliseMobile, optional, PAY_MODES, PLAN_CHARGE, PLAN_NAMES, type BookingSource, type MealPlan, type PayMode, type Regime,
+  addDays, BOOKING_SOURCES, billFor, checkArrival, checkMobile, checkPersonName, checkRupees, checkStayDates, checkText, latestArrival, MEAL_PLANS, nightsOf, normaliseMobile, optional, PAY_MODES, PLAN_CHARGE, PLAN_NAMES, type BookingSource, type MealPlan, type PayMode, type Regime,
 } from '@pahuna/domain';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -47,7 +47,7 @@ export function NewBooking({ seed, today, types, regime, onClose, onDone }: { se
     return one * l.count;
   });
   const f = useForm();
-  const arrivalOk = checkDate(arrival), datesOk = arrivalOk.ok && arrival < today ? { ok: false as const, code: 'date_past' as const } : arrivalOk.ok ? checkStayDates(arrival, addDays(arrival, nights), 30) : arrivalOk;
+  const arrivalOk = checkArrival(arrival, today), datesOk = arrivalOk.ok ? checkStayDates(arrival, addDays(arrival, nights), 30) : arrivalOk;
   const phoneOk = checkMobile(phone), nameOk = checkPersonName(name), cityOk = checkText(city, 60);
   const otaOk = source === 'ota' ? checkText(otaRef, 40, 1) : null, noteOk = checkText(note, 300);
   const advOk = keep === 'confirm' ? optional(s => checkRupees(s))(advance) : null;
@@ -84,7 +84,7 @@ export function NewBooking({ seed, today, types, regime, onClose, onDone }: { se
           {keep === 'confirm' ? t('booking.book', { amount: inr(total) }) : t('booking.holdFor', { hours: keep })}</Button></>}>
       <div className="flex flex-col gap-5">
         <section className="flex flex-wrap items-end gap-4">
-          <FormField form={f} name="arrival" label={t('booking.arrival')} check={datesOk}>{p => <Input {...p} type="date" min={today} max={addDays(today, 730)} value={arrival} onChange={e => e.target.value && setArrival(e.target.value)} className="w-44" />}</FormField>
+          <FormField form={f} name="arrival" label={t('booking.arrival')} check={datesOk}>{p => <Input {...p} type="date" min={today} max={latestArrival(today)} value={arrival} onChange={e => e.target.value && setArrival(e.target.value)} className="w-44" />}</FormField>
           <div className="flex gap-1.5 pb-0.5">{[0, 1].map(n => <Chip key={n} on={arrival === addDays(today, n)} onClick={() => setArrival(addDays(today, n))}>{t(n ? 'booking.tomorrow' : 'billing.today')}</Chip>)}</div>
           <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('checkin.nights')}</span><Stepper label={t('checkin.nights')} value={nights} min={1} max={30} onChange={setNights} /></div>
           <p className="pb-2.5 text-sm text-muted">{fmtDayW(arrival, lang)} → <b className="text-ink">{fmtDayW(addDays(arrival, nights), lang)}</b></p>

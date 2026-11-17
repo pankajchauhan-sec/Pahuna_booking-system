@@ -9,6 +9,7 @@ import { isValidSlug } from './access.js';
 import { formatMobile, isEmail, normaliseEmail, normaliseMobile } from './contact.js';
 import { isValidAadhaar, isValidGstin, normaliseGstin } from './ids.js';
 import { ROOM_NO_RE } from './rooms.js';
+import { addDays } from './stay.js';
 
 // ---- limits ----------------------------------------------------------------------------------------
 /** ₹10,00,000: one charge, payment, refund or line. A typo guard, not a business limit. */
@@ -24,6 +25,8 @@ export const NAME_MIN = 2, NAME_MAX = 80;
 export const EMAIL_MAX = 120;
 export const NOTE_MAX = 300;
 export const STAY_MAX_NIGHTS = 365;
+/** How far ahead a room can be booked: the arrival at most 365 days after the property's today (D-95). */
+export const BOOKING_HORIZON_DAYS = 365;
 export const AGE_MAX = 120;
 /** Service charge: at most 10% (D-13). Discount: 0 to 100%. */
 export const SERVICE_CHARGE_MAX_PCT = 10;
@@ -63,6 +66,7 @@ export const RULE_MESSAGES = {
   stay_long: { en: 'A stay is at most {max} nights', hi: 'एक ठहराव ज़्यादा से ज़्यादा {max} रात' },
   date_future: { en: 'This date can’t be in the future', hi: 'यह तारीख़ आगे की नहीं हो सकती' },
   date_past: { en: 'This date has already passed', hi: 'यह तारीख़ बीत चुकी है' },
+  date_too_far: { en: 'A room can be booked at most {max} days ahead', hi: 'कमरा ज़्यादा से ज़्यादा {max} दिन आगे तक बुक हो सकता है' },
   age_range: { en: 'Age must be from {min} to {max} years', hi: 'उम्र {min} से {max} साल के बीच हो' },
   prefix: { en: 'One to five capital letters, like PR', hi: 'एक से पाँच अंग्रेज़ी बड़े अक्षर, जैसे PR' },
   slug: { en: 'Lower-case letters, digits and dashes (3–30), not a reserved name', hi: 'छोटे अंग्रेज़ी अक्षर, अंक और डैश (3–30), कोई आरक्षित नाम नहीं' },
@@ -307,6 +311,14 @@ export function checkStayDates(arrival: string, departure: string, maxNights = S
   if (n < 1) return bad('date_order');
   return n <= maxNights ? ok(n) : bad('stay_long', { max: maxNights });
 }
+/** The last day a booking can arrive on: today + BOOKING_HORIZON_DAYS. */
+export const latestArrival = (today: string, horizon = BOOKING_HORIZON_DAYS) => addDays(today, horizon);
+/** A booking's arrival: a real date, not before today, at most `horizon` days after it (D-95). Walk-ins arrive today. */
+export function checkArrival(input: string, today: string, horizon = BOOKING_HORIZON_DAYS): Check {
+  if (!isRealDate(input)) return bad(input ? 'date' : 'required');
+  if (input < today) return bad('date_past');
+  return input <= latestArrival(today, horizon) ? ok(input) : bad('date_too_far', { max: horizon });
+}
 /** A date of birth: a real date, not after today, and an age from `minAge` to `maxAge`. */
 export function checkBirthDate(input: string, today: string, minAge = 0, maxAge = AGE_MAX): Check {
   if (!isRealDate(input)) return bad(input ? 'date' : 'required');
@@ -391,6 +403,8 @@ export const zRule = <T>(rule: (s: string) => Check<T>) => z.string({ required_e
     return r.value;
   });
 export const zMobile = zRule(checkMobile);
+/** An Indian phone (mobile or landline with STD code): a company's contact person. */
+export const zIndianPhone = zRule(checkIndianPhone);
 /** Optional Indian phone (mobile or landline): '' stays ''. */
 export const zOptionalIndianPhone = zRule(optional(checkIndianPhone));
 /** Optional mobile: '' stays ''. */

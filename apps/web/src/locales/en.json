@@ -329,6 +329,8 @@
     "qrNotChecked": "The details were read from the QR, but UIDAI’s signature could not be checked on this server. Look at the original card.",
     "qrVerified": "Verified: signed by UIDAI. Only the last 4 digits are kept.",
     "qrRead": "Read from the QR (signature not checked).",
+    "qrReadOld": "Read from the old-style QR (no UIDAI signature).",
+    "qrOld": "This card has the old-style QR, made before 2019. It has no UIDAI signature, so look at the card and the guest’s face before you continue.",
     "register": "For the register",
     "photo": {
       "front": "Front",
@@ -682,6 +684,10 @@
     "take": "Take photo",
     "starting": "Starting the camera…",
     "qrHint": "Hold the Aadhaar QR inside the frame. Nothing is saved from it.",
+    "qrPhoto": "Take a photo of the QR",
+    "qrPhotoHint": "Not reading? Take a photo of the QR instead: the phone’s own camera focuses better.",
+    "qrPhotoNone": "No QR found in that photo. Fill the frame with the QR, in good light, and try again.",
+    "qrReading": "Reading the photo…",
     "photoHint": "The photo is encrypted before it is saved, and erased after the hotel’s retention period."
   },
   "reg": {
@@ -1250,7 +1256,9 @@
     "limit": "limit {{amount}}",
     "since": "owing since {{date}}",
     "name": "Company name",
-    "contact": "Contact (name, phone)",
+    "contactName": "Contact person",
+    "contactPhone": "Contact person’s phone",
+    "contactNone": "No contact person yet",
     "creditLimit": "Credit limit (₹)",
     "creditLimitHint": "0 = no limit",
     "tds": "TDS it deducts (%)",

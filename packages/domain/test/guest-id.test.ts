@@ -1,20 +1,21 @@
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { deflateSync, gunzipSync, gzipSync, unzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
-  decodeSecureQr, decimalToBytes, foreignGuestProblem, mrzCheckDigit, parsePassportMrz, registerRow, RegistrationInput, toCsv, WalkInInput,
+  decodeSecureQr, decimalToBytes, parseOldAadhaarQr, readAadhaarQr, foreignGuestProblem, mrzCheckDigit, parsePassportMrz, registerRow, RegistrationInput, toCsv, WalkInInput,
   type RegisterEntry,
 } from '../src/index.js';
 
 /** Builds a Secure QR the way UIDAI does: fields + 255, photo, signature; gzip; big-endian bytes as one decimal number. */
-export function fakeSecureQr(fields: string[], opts: { v2?: boolean; signature?: Uint8Array } = {}) {
+export function fakeSecureQr(fields: string[], opts: { v2?: boolean; version?: string; signature?: Uint8Array; zlib?: boolean } = {}) {
   const enc = new TextEncoder();
   const parts: number[] = [];
   if (opts.v2) parts.push(0x56, 0x32, 255);
+  if (opts.version) parts.push(...enc.encode(opts.version), 255);
   for (const f of fields) parts.push(...enc.encode(f), 255);
   parts.push(...[0xff, 0x4f, 0xff, 0x51, 1, 2, 3]); // a few bytes standing in for the JPEG 2000 photo
   const body = Uint8Array.from(parts);
   const sig = opts.signature ?? new Uint8Array(256).fill(7);
-  const gz = gzipSync(Buffer.concat([body, sig]));
+  const gz = (opts.zlib ? deflateSync : gzipSync)(Buffer.concat([body, sig]));
   return { decimal: BigInt(`0x${gz.toString('hex')}`).toString(10), body };
 }
 const gunzip = (b: Uint8Array) => new Uint8Array(gunzipSync(b));
@@ -39,6 +40,33 @@ describe('Aadhaar Secure QR', () => {
     expect(() => decodeSecureQr('1234', gunzip)).toThrow('not_secure_qr');
     expect(() => decodeSecureQr('9'.repeat(400), gunzip)).toThrow('not_secure_qr');
     expect(() => decimalToBytes('<PrintLetterBarcodeData uid="1234"/>')).toThrow('not_secure_qr'); // the old XML QR
+  });
+  it('reads later versions and zlib-compressed QRs', () => {
+    const unzip = (b: Uint8Array) => new Uint8Array(unzipSync(b));
+    expect(decodeSecureQr(fakeSecureQr([...FIELDS, '9876'], { version: 'V4' }).decimal, unzip)).toMatchObject({ version: 'V4', name: 'Sunita Rawat', last4: '1234' });
+    expect(decodeSecureQr(fakeSecureQr(FIELDS, { zlib: true }).decimal, unzip)).toMatchObject({ version: 'V1', last4: '1234' });
+  });
+});
+
+describe('the old Aadhaar QR (XML, before 2019)', () => {
+  // 2345 6789 0124 passes the Verhoeff check; a scanner types the XML exactly as the card has it.
+  const letter = `<?xml version="1.0" encoding="UTF-8"?> <PrintLetterBarcodeData uid="234567890124" name="Ramesh Singh Negi" gender="M" yob="1979" co="S/O: Bhagwan Singh" house="12" street="Mall Road" lm="near SBI" loc="Tallital" vtc="Nainital" po="Nainital" dist="Nainital" subdist="Nainital" state="Uttarakhand" pc="263001" dob="05/06/1979"/>`;
+  it('reads the details and keeps only the last 4 digits', () => {
+    const q = parseOldAadhaarQr(letter);
+    expect(q).toEqual({ last4: '0124', name: 'Ramesh Singh Negi', dob: '05/06/1979', birthYear: 1979, gender: 'M', careOf: 'S/O: Bhagwan Singh',
+      address: '12, Mall Road, near SBI, Tallital, Nainital, Uttarakhand, 263001', district: 'Nainital', state: 'Uttarakhand', pincode: '263001' });
+    expect(JSON.stringify(q)).not.toContain('23456789');
+    expect(readAadhaarQr(letter, gunzip)).toMatchObject({ kind: 'old', last4: '0124' });
+  });
+  it('reads the oldest e-Aadhaar form, entities and a printed mask', () => {
+    expect(parseOldAadhaarQr(`<QPDB u="xxxxxxxx0124" n="Asha &amp; Devi" g="FEMALE" d="1990-01-02" a="Ward 3, Almora"/>`))
+      .toMatchObject({ last4: '0124', name: 'Asha & Devi', gender: 'F', birthYear: 1990, address: 'Ward 3, Almora' });
+  });
+  it('refuses a misread number or a QR that is not Aadhaar', () => {
+    expect(() => parseOldAadhaarQr(letter.replace('234567890124', '234567890125'))).toThrow('not_aadhaar_qr');
+    expect(() => parseOldAadhaarQr('<html><body>hello</body></html>')).toThrow('not_aadhaar_qr');
+    expect(() => readAadhaarQr('<PrintLetterBarcodeData name="X"/>', gunzip)).toThrow('not_secure_qr');
+    expect(() => readAadhaarQr('https://example.com', gunzip)).toThrow('not_secure_qr');
   });
 });
 

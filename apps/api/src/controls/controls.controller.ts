@@ -132,11 +132,11 @@ export class ControlsController {
   @Get('companies')
   companies(@R() req: Req) {
     return this.tx(req, async tx => ({
-      companies: ((await tx.execute(sql`select c.id, c.name, c.gstin, c.address, c.contact, c.credit_limit_paise::text as lim, c.tds_bp, c.active,
+      companies: ((await tx.execute(sql`select c.id, c.name, c.gstin, c.address, c.contact_name, c.contact_phone, c.credit_limit_paise::text as lim, c.tds_bp, c.active,
           coalesce((select sum(amount_paise) from ledger_entry e where e.company_id = c.id), 0)::text as owed,
           (select min(e.created_at) from ledger_entry e where e.company_id = c.id and e.kind = 'invoice'
              and (select coalesce(sum(amount_paise), 0) from ledger_entry x where x.company_id = c.id) > 0) as oldest
-        from company c order by c.active desc, c.name`)).rows as Row[]).map(c => ({ id: c.id, name: c.name, gstin: c.gstin, address: c.address, contact: c.contact,
+        from company c order by c.active desc, c.name`)).rows as Row[]).map(c => ({ id: c.id, name: c.name, gstin: c.gstin, address: c.address, contactName: c.contact_name, contactPhone: c.contact_phone,
           creditLimitPaise: Number(c.lim), tdsBp: c.tds_bp, active: c.active, owedPaise: Number(c.owed), oldestAt: iso(c.oldest) })),
     }));
   }
@@ -147,8 +147,8 @@ export class ControlsController {
     const c = parse(CompanyInput, body);
     return this.tx(req, async tx => {
       const r = (await tx.execute(id
-        ? sql`update company set name = ${c.name}, gstin = ${c.gstin || null}, address = ${c.address}, contact = ${c.contact}, credit_limit_paise = ${c.creditLimitPaise}, tds_bp = ${c.tdsBp} where id = ${id} returning id`
-        : sql`insert into company (property_id, name, gstin, address, contact, credit_limit_paise, tds_bp) values (current_property_id(), ${c.name}, ${c.gstin || null}, ${c.address}, ${c.contact}, ${c.creditLimitPaise}, ${c.tdsBp}) returning id`)).rows[0] as { id: string } | undefined;
+        ? sql`update company set name = ${c.name}, gstin = ${c.gstin || null}, address = ${c.address}, contact_name = ${c.contactName}, contact_phone = ${c.contactPhone}, credit_limit_paise = ${c.creditLimitPaise}, tds_bp = ${c.tdsBp} where id = ${id} returning id`
+        : sql`insert into company (property_id, name, gstin, address, contact_name, contact_phone, credit_limit_paise, tds_bp) values (current_property_id(), ${c.name}, ${c.gstin || null}, ${c.address}, ${c.contactName}, ${c.contactPhone}, ${c.creditLimitPaise}, ${c.tdsBp}) returning id`)).rows[0] as { id: string } | undefined;
       if (!r) return fail(404, 'not_found', 'No such company.');
       await audit(tx, { ...this.who(req), action: id ? 'company.edit' : 'company.add', entity: 'company', entityId: r.id, data: { name: c.name, gstin: c.gstin || null, state: c.gstin ? gstinStateCode(c.gstin) : null } });
       return r;
@@ -158,12 +158,12 @@ export class ControlsController {
   @Get('companies/:id')
   statement(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.tx(req, async tx => {
-      const c = (await tx.execute(sql`select id, name, gstin, tds_bp from company where id = ${id}`)).rows[0] as Row | undefined;
+      const c = (await tx.execute(sql`select id, name, gstin, tds_bp, contact_name, contact_phone from company where id = ${id}`)).rows[0] as Row | undefined;
       if (!c) return fail(404, 'not_found', 'No such company.');
       const entries = (await tx.execute(sql`select e.id, e.kind, e.amount_paise::text as amount, e.mode, e.reference, e.created_at, d.number, d.doc_date::text as doc_date, d.taxable_paise::text as taxable, u.name as by
         from ledger_entry e left join document d on d.id = e.document_id join app_user u on u.id = e.created_by where e.company_id = ${id} order by e.created_at, e.id`)).rows as Row[];
       let running = 0;
-      return { id: c.id, name: c.name, gstin: c.gstin, tdsBp: c.tds_bp,
+      return { id: c.id, name: c.name, gstin: c.gstin, tdsBp: c.tds_bp, contactName: c.contact_name, contactPhone: c.contact_phone,
         entries: entries.map(e => { running += Number(e.amount); return { id: e.id, kind: e.kind, amountPaise: Number(e.amount), balancePaise: running, mode: e.mode, reference: e.reference,
           at: iso(e.created_at), number: e.number, docDate: e.doc_date, taxablePaise: e.taxable == null ? null : Number(e.taxable), by: e.by }; }),
         owedPaise: running };

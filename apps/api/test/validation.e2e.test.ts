@@ -90,6 +90,15 @@ describe('companies', () => {
     refused(await post(boss, '/companies', { name: 'Himalaya Treks', gstin: BAD_GSTIN, creditLimitPaise: 0 }), 'gstin');
     refused(await post(boss, '/companies', { name: 'Himalaya Treks', gstin: '', creditLimitPaise: -100 }), 'creditLimitPaise');
   });
+  it('needs the contact person’s name and phone, each checked by its own rule (D-95)', async () => {
+    refused(await post(boss, '/companies', { name: 'Himalaya Treks' }), 'contactName', 'contactPhone');
+    refused(await post(boss, '/companies', { name: 'Himalaya Treks', contactName: 'Neha 98800 78901', contactPhone: '9880078901' }), 'contactName');
+    refused(await post(boss, '/companies', { name: 'Himalaya Treks', contactName: 'Neha Joshi', contactPhone: '12345' }), 'contactPhone');
+    const r = await post(boss, '/companies', { name: 'Himalaya Treks', contactName: '  Neha   Joshi ', contactPhone: '+91 98800-78901' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    const office = await post(boss, '/companies', { name: 'Doon Office Supplies', contactName: 'Ramesh Negi', contactPhone: '0135 2712345' });
+    expect(office.status, JSON.stringify(office.body)).toBe(201);
+  });
 });
 
 describe('restaurant', () => {
