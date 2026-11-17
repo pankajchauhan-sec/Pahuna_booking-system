@@ -1,8 +1,12 @@
 /**
  * Reads a QR code off a live camera frame or a photo. The browser's own BarcodeDetector where it has one (Android,
  * Mac); ZXing compiled to WebAssembly everywhere (Windows desk PCs, the offline edition), bundled with the app so it
- * works with no internet. The Aadhaar QR is a dense code, so ZXing runs with tryHarder, and where both exist they take
- * turns: one misses codes the other reads.
+ * works with no internet.
+ *
+ * The hard case is a small, dense QR: the Secure QR on a PVC card, or on a photo of the card or a DigiLocker copy shown
+ * on the guest's phone. Its squares are only a few camera pixels wide, and a reader that shrinks the picture first loses
+ * them. So the live reader also looks at the middle of the picture (where the guide frame is) at full sharpness, and a
+ * photo is read at full size and then in overlapping pieces. (The demo has the same reader: design/prototypes/v2/js/aadhaar-scan.js.)
  */
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
 
@@ -19,56 +23,93 @@ const loadZxing = () => (zxing ??= import('zxing-wasm/reader').then(m => {
   return m;
 }));
 
-async function detector(): Promise<Detector | null> {
+let det: Promise<Detector | null> | null = null;
+const detector = () => (det ??= (async () => {
   const BD = (window as unknown as { BarcodeDetector?: DetectorClass }).BarcodeDetector;
   if (!BD) return null;
   try {
     const formats = (await BD.getSupportedFormats?.()) ?? ['qr_code'];
     return formats.includes('qr_code') ? new BD({ formats: ['qr_code'] }) : null;
   } catch { return null; }
-}
+})());
+/** The phone's own QR detector is there (it is fast enough for 4K video). */
+export const hasQrDetector = async () => !!(await detector());
+
+const detect = async (d: Detector, src: ImageBitmapSource) => (await d.detect(src).catch(() => []))[0]?.rawValue || null;
 
 /** ZXing over a canvas's pixels. */
-async function zxRead(ctx: CanvasRenderingContext2D, w: number, h: number): Promise<string | null> {
+async function zxRead(c: HTMLCanvasElement, harder = true): Promise<string | null> {
   const m = await loadZxing();
-  const found = await m.readBarcodes(ctx.getImageData(0, 0, w, h), { formats: ['QRCode'], tryHarder: true, maxNumberOfSymbols: 1 });
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  const found = await m.readBarcodes(ctx.getImageData(0, 0, c.width, c.height), { formats: ['QRCode'], tryHarder: harder, maxNumberOfSymbols: 1 }).catch(() => []);
   return found.find(r => r.isValid)?.text || null;
 }
 
+/** Copies part of a picture to a canvas, at `scale`. */
+function draw(c: HTMLCanvasElement, src: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, scale = 1) {
+  c.width = Math.max(1, Math.round(sw * scale)); c.height = Math.max(1, Math.round(sh * scale));
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c;
+}
+
 export async function qrReader(): Promise<QrRead> {
-  const det = await detector();
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  if (!det) await loadZxing();
+  const d = await detector();
+  if (!d) await loadZxing();
+  const crop = document.createElement('canvas'), whole = document.createElement('canvas'), big = document.createElement('canvas');
   let turn = 0;
+  // ZXing reads a QR whose squares are only 2-3 pixels wide better when the picture is first enlarged (tested: blurred
+  // card prints and photos of a phone screen). Up to 2x, at most 2000 px, so a look stays under ~100 ms.
+  const enlarged = (c: HTMLCanvasElement) => draw(big, c, 0, 0, c.width, c.height, Math.min(2, 2000 / c.width));
   return async v => {
-    if (!v.videoWidth) return null;
-    // The phone's detector on most frames (fast), ZXing on every third one.
-    if (det && turn++ % 3 !== 2) return (await det.detect(v).catch(() => []))[0]?.rawValue || null;
-    canvas.width = v.videoWidth; canvas.height = v.videoHeight;
-    ctx.drawImage(v, 0, 0);
-    return zxRead(ctx, canvas.width, canvas.height).catch(() => null);
+    const W = v.videoWidth, H = v.videoHeight;
+    if (!W) return null;
+    const t = turn++;
+    // The middle of the picture (the guide frame), at the camera's full sharpness.
+    const side = Math.round(Math.min(W, H) * 0.8);
+    const middle = () => draw(crop, v, (W - side) / 2, (H - side) / 2, side, side);
+    if (d) {
+      // Whole picture (a big QR such as mAadhaar's fills more than the frame), the middle, and ZXing on the middle.
+      if (t % 3 === 0) return detect(d, v);
+      if (t % 3 === 1) return detect(d, middle());
+      return zxRead(t % 2 ? enlarged(middle()) : middle());
+    }
+    // ZXing only (Windows): mostly the middle; now and then the whole picture, shrunk to keep it quick.
+    if (t % 4 === 3) { const k = Math.min(1, 1280 / Math.max(W, H)); return zxRead(draw(whole, v, 0, 0, W, H, k)); }
+    return zxRead(t % 2 ? enlarged(middle()) : middle());
   };
 }
 
 /**
- * A QR in a photo (the phone's own camera app focuses better than a live web camera on a small dense code). Tried at a
- * few sizes: a 12-megapixel photo is too big for ZXing to find the code, a small one loses the fine squares.
+ * A QR in a photo or a screenshot (the phone's own camera app focuses better than a live web camera, and a guest can
+ * send a photo of their card). Quick looks first, then the full picture, then overlapping pieces at full size, so even a
+ * whole-card photo where the QR is a small corner is read. `slow` is called once the quick looks have missed.
  */
-export async function readQrFromFile(file: File): Promise<string | null> {
+export async function readQrFromFile(file: Blob, slow?: () => void): Promise<string | null> {
   const bmp = await createImageBitmap(file);
   try {
-    const det = await detector();
-    if (det) { const r = (await det.detect(bmp).catch(() => []))[0]?.rawValue; if (r) return r; }
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-    for (const side of [2400, 1600, 3200, 1000]) {
-      const k = Math.min(1, side / Math.max(bmp.width, bmp.height));
-      canvas.width = Math.round(bmp.width * k); canvas.height = Math.round(bmp.height * k);
-      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-      const r = await zxRead(ctx, canvas.width, canvas.height).catch(() => null);
-      if (r) return r;
-      if (k === 1) break; // already at full size: larger tries are the same picture
+    const d = await detector();
+    const W = bmp.width, H = bmp.height, c = document.createElement('canvas');
+    const cap = (n: number) => Math.min(1, n / Math.max(W, H));
+    const look = async (sx: number, sy: number, sw: number, sh: number, scale: number) => {
+      draw(c, bmp, sx, sy, sw, sh, scale);
+      return (d && await detect(d, c)) || zxRead(c);
+    };
+    if (d) { const r = await detect(d, bmp); if (r) return r; }
+    let r = await look(0, 0, W, H, cap(1600));
+    if (r) return r;
+    slow?.();
+    if (cap(1600) < 1) { r = await look(0, 0, W, H, cap(4000)); if (r) return r; }
+    // Pieces: 2 x 2 then 3 x 3, each overlapping its neighbours by half, at full size (up to 2400 px a piece); then the
+    // 3 x 3 pieces enlarged 2x, for a QR whose squares are only 2-3 pixels wide.
+    for (const [n, k] of [[2, 1], [3, 1], [3, 2]] as const) {
+      const tw = Math.min(W, W / n * 1.5), th = Math.min(H, H / n * 1.5);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const sx = Math.min(W - tw, Math.max(0, (W / n) * (i + 0.5) - tw / 2)), sy = Math.min(H - th, Math.max(0, (H / n) * (j + 0.5) - th / 2));
+        r = await look(sx, sy, tw, th, Math.min(k, 2400 / Math.max(tw, th)));
+        if (r) return r;
+      }
     }
     return null;
   } finally { bmp.close(); }

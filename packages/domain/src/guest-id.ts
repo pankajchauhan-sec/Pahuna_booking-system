@@ -81,55 +81,96 @@ const genderOf = (s: string): 'M' | 'F' | 'T' | null => {
 };
 const joinAddress = (parts: string[]) => parts.map(p => p.trim()).filter(Boolean).filter((p, i, all) => all.indexOf(p) === i).join(', ').slice(0, 200);
 
-// ---- the old Aadhaar QR ------------------------------------------------------------------------------------
+// ---- the old Aadhaar QR, and other QRs with Aadhaar details ------------------------------------------------
 /**
  * Cards, letters and e-Aadhaar printed before about 2019 (and many shop-printed PVC cards made from them) carry an older
- * QR: plain XML, `<PrintLetterBarcodeData uid="…" name="…" …/>` (the oldest e-Aadhaar: `<QPDB u="…" n="…" …/>`). It
- * has the details but **no UIDAI signature**, so a scan fills the form and the desk still looks at the card. Only the
- * last 4 digits of the number are kept; a full number must pass the Aadhaar checksum, or it is a misread.
+ * QR: plain XML, `<PrintLetterBarcodeData uid="…" name="…" …/>` (the oldest e-Aadhaar: `<QPDB u="…" n="…" …/>`). The
+ * same reader takes UIDAI's e-KYC layout (`<UidData uid="…"><Poi name="…"/><Poa …/>`, `OfflinePaperlessKyc
+ * referenceId="…"`), which some apps and DigiLocker copies carry. None of these has a signature a QR can check, so a
+ * scan fills the form and the desk still looks at the card. Only the last 4 digits of the number are kept; a full
+ * number must pass the Aadhaar checksum, or it is a misread.
  */
 export interface OldAadhaarQr {
   last4: string; name: string; dob: string; birthYear: number | null; gender: 'M' | 'F' | 'T' | null;
   careOf: string; address: string; district: string; state: string; pincode: string;
 }
 
-const OLD_QR_ROOT = /<\s*(PrintLetterBarcodeData|QPDB|QDB|QDA)(?![\w-])([^>]*)>?/i;
+const AADHAAR_TAGS = /<\s*(PrintLetterBarcodeData|QPDB|QDB|QDA|UidData|Poi|Poa|OfflinePaperlessKyc|KycRes)(?![\w-])([^>]*)>?/gi;
 const xmlText = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|amp|quot|apos|lt|gt);/gi, (_, e: string) => {
   const k = e.toLowerCase();
   if (k[0] === '#') { const n = k[1] === 'x' ? parseInt(k.slice(2), 16) : Number(k.slice(1)); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ''; }
   return ({ amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' } as Record<string, string>)[k]!;
 });
 
+/** The last 4 digits from a full number (checked), a printed mask ("xxxxxxxx1234"), or a reference ID (its first 4). */
+function last4Of(uid: string, ref: string): string | null {
+  const u = uid.replace(/[\s-]/g, '');
+  if (/^\d{12}$/.test(u)) return isValidAadhaar(u) ? u.slice(8) : null;
+  if (/^[x*X]{8}\d{4}$/.test(u)) return u.slice(8);
+  return !u && /^\d{4}\d*$/.test(ref) ? ref.slice(0, 4) : null;
+}
+
 /** Throws RangeError('not_aadhaar_qr') when it isn't one. */
 export function parseOldAadhaarQr(text: string): OldAadhaarQr {
-  const root = OLD_QR_ROOT.exec(text);
-  if (!root) throw new RangeError('not_aadhaar_qr');
   const a: Record<string, string> = {};
-  for (const m of root[2]!.matchAll(/([A-Za-z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) a[m[1]!.toLowerCase()] = xmlText(m[2] ?? m[3] ?? '').trim();
+  let tags = 0;
+  for (const tag of text.matchAll(AADHAAR_TAGS)) {
+    tags++;
+    for (const m of tag[2]!.matchAll(/([A-Za-z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+      const k = m[1]!.toLowerCase();
+      if (!a[k]) a[k] = xmlText(m[2] ?? m[3] ?? '').trim();
+    }
+  }
+  if (!tags) throw new RangeError('not_aadhaar_qr');
   const pick = (...keys: string[]) => keys.map(k => a[k]).find(v => v) ?? '';
-  const uid = pick('uid', 'u').replace(/[\s-]/g, '');
-  const last4 = /(\d{4})$/.exec(uid)?.[1];
-  // A full number must be a real one; a printed mask ("xxxxxxxx1234") gives just the last 4.
-  if (!last4 || (/^\d{12}$/.test(uid) ? !isValidAadhaar(uid) : !/^[x*X]{8}\d{4}$/.test(uid))) throw new RangeError('not_aadhaar_qr');
+  const last4 = last4Of(pick('uid', 'u'), pick('referenceid'));
+  if (!last4) throw new RangeError('not_aadhaar_qr');
   const name = pick('name', 'n');
   if (!name) throw new RangeError('not_aadhaar_qr');
   const dob = pick('dob', 'd'), yob = pick('yob', 'y');
   const year = /^\d{4}$/.test(yob) ? yob : /(?:^|\D)(\d{4})(?:\D|$)/.exec(dob)?.[1];
   const district = pick('dist', 'district'), vtc = pick('vtc', 'loc');
-  const address = pick('a', 'address') || joinAddress([pick('house'), pick('street'), pick('lm'), pick('loc'), pick('vtc'), pick('po'), pick('subdist'), district, pick('state'), pick('pc')]);
+  const address = pick('a', 'address') || joinAddress([pick('house'), pick('street'), pick('lm', 'landmark'), pick('loc'), pick('vtc'), pick('po'), pick('subdist'), district, pick('state'), pick('pc')]);
   return {
     last4, name, dob, birthYear: year ? Number(year) : null, gender: genderOf(pick('gender', 'g')), careOf: pick('co', 'careof'),
     address: address.slice(0, 200), district: district || vtc, state: pick('state'), pincode: /^\d{6}$/.test(pick('pc')) ? pick('pc') : '',
   };
 }
 
-/** Whatever the scanner read: the Secure QR (one long number) or the old XML QR. */
+/**
+ * Some print shops put their own QR on a PVC copy: plain text with the 12 digits ("Aadhaar No: 2345 6789 0124 …"). One
+ * valid number in it is taken (last 4 only); nothing else in such a QR can be trusted.
+ */
+function numberInText(text: string): OldAadhaarQr | null {
+  const found = [...new Set([...text.matchAll(/(?<!\d)([2-9]\d{3})[ -]?(\d{4})[ -]?(\d{4})(?!\d)/g)].map(m => m[1]! + m[2]! + m[3]!).filter(isValidAadhaar))];
+  if (found.length !== 1) return null;
+  return { last4: found[0]!.slice(8), name: '', dob: '', birthYear: null, gender: null, careOf: '', address: '', district: '', state: '', pincode: '' };
+}
+
+/** What a QR that isn't Aadhaar holds, so the desk is told something useful. */
+export type OtherQr = 'link' | 'upi' | 'text' | 'number';
+export function otherQrKind(text: string): OtherQr {
+  const t = text.trim();
+  if (/^upi:/i.test(t)) return 'upi';
+  if (/^(https?:\/\/|www\.)/i.test(t)) return 'link';
+  return /^\d+$/.test(t) ? 'number' : 'text';
+}
+
+/**
+ * Whatever the scanner read: the Secure QR (one long number), the old XML QR or another Aadhaar XML, or a shop's QR
+ * with the number in plain text. Throws RangeError('not_secure_qr') for anything else.
+ */
 export type AadhaarQr = ({ kind: 'secure' } & SecureQr) | ({ kind: 'old' } & OldAadhaarQr);
 export function readAadhaarQr(text: string, inflate: (b: Uint8Array) => Uint8Array): AadhaarQr {
   if (text.includes('<')) {
-    try { return { kind: 'old', ...parseOldAadhaarQr(text) }; } catch { throw new RangeError('not_secure_qr'); }
+    try { return { kind: 'old', ...parseOldAadhaarQr(text) }; } catch { /* maybe plain text below */ }
+  } else {
+    const digits = text.replace(/\s/g, '');
+    if (/^\d{100,}$/.test(digits)) return { kind: 'secure', ...decodeSecureQr(digits, inflate) };
   }
-  return { kind: 'secure', ...decodeSecureQr(text.replace(/\D/g, ''), inflate) };
+  const n = numberInText(text);
+  if (n) return { kind: 'old', ...n };
+  throw new RangeError('not_secure_qr');
 }
 
 /** Bytes as they are, one character each, so the 255 delimiters split cleanly. */

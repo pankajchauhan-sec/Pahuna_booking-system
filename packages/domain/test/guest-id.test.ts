@@ -1,7 +1,7 @@
 import { deflateSync, gunzipSync, gzipSync, unzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
-  decodeSecureQr, decimalToBytes, parseOldAadhaarQr, readAadhaarQr, foreignGuestProblem, mrzCheckDigit, parsePassportMrz, registerRow, RegistrationInput, toCsv, WalkInInput,
+  decodeSecureQr, decimalToBytes, otherQrKind, parseOldAadhaarQr, readAadhaarQr, foreignGuestProblem, mrzCheckDigit, parsePassportMrz, registerRow, RegistrationInput, toCsv, WalkInInput,
   type RegisterEntry,
 } from '../src/index.js';
 
@@ -61,6 +61,21 @@ describe('the old Aadhaar QR (XML, before 2019)', () => {
   it('reads the oldest e-Aadhaar form, entities and a printed mask', () => {
     expect(parseOldAadhaarQr(`<QPDB u="xxxxxxxx0124" n="Asha &amp; Devi" g="FEMALE" d="1990-01-02" a="Ward 3, Almora"/>`))
       .toMatchObject({ last4: '0124', name: 'Asha & Devi', gender: 'F', birthYear: 1990, address: 'Ward 3, Almora' });
+  });
+  it('reads UIDAI e-KYC XML (some apps and DigiLocker copies)', () => {
+    const kyc = `<OfflinePaperlessKyc referenceId="012420240101101010123"><UidData><Poi dob="05-06-1979" gender="M" name="Ramesh Negi"/><Poa careof="S/O Bhagwan Singh" dist="Nainital" house="12" landmark="near SBI" loc="Tallital" pc="263001" state="Uttarakhand" vtc="Nainital"/></UidData></OfflinePaperlessKyc>`;
+    expect(readAadhaarQr(kyc, gunzip)).toMatchObject({ kind: 'old', last4: '0124', name: 'Ramesh Negi', gender: 'M', birthYear: 1979, careOf: 'S/O Bhagwan Singh', district: 'Nainital', pincode: '263001' });
+    expect(parseOldAadhaarQr('<KycRes><UidData uid="xxxxxxxx0124"><Poi name="Asha Devi" gender="F" dob="1990"/></UidData></KycRes>')).toMatchObject({ last4: '0124', name: 'Asha Devi', birthYear: 1990 });
+  });
+  it('a print shop QR with the 12 digits in plain text gives the last 4 only', () => {
+    expect(readAadhaarQr('Name: Ramesh Negi\nAadhaar No: 2345 6789 0124\nPrinted by XYZ Digital', gunzip)).toMatchObject({ kind: 'old', last4: '0124', name: '' });
+    expect(() => readAadhaarQr('Aadhaar No: 2345 6789 0125', gunzip)).toThrow('not_secure_qr'); // fails the checksum
+  });
+  it('says what a QR that is not Aadhaar is', () => {
+    expect(otherQrKind('https://example.com/card')).toBe('link');
+    expect(otherQrKind('upi://pay?pa=shop@upi')).toBe('upi');
+    expect(otherQrKind('12345')).toBe('number');
+    expect(otherQrKind('hello')).toBe('text');
   });
   it('refuses a misread number or a QR that is not Aadhaar', () => {
     expect(() => parseOldAadhaarQr(letter.replace('234567890124', '234567890125'))).toThrow('not_aadhaar_qr');

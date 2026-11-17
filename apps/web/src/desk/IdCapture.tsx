@@ -5,10 +5,10 @@
  * Licence / voter ID: the number (last 4 kept) and, if the hotel wants, a photo of the card.
  * No photos of Aadhaar cards: hotels shouldn't keep copies of them.
  */
-import { checkAadhaar, checkDate, checkPassportNo, COUNTRIES, countryName, isValidAadhaar, maskIdNumber, parsePassportMrz, PASSPORT_NO_RE, type Check, type IdType } from '@pahuna/domain';
+import { checkAadhaar, checkDate, otherQrKind, checkPassportNo, COUNTRIES, countryName, isValidAadhaar, maskIdNumber, parsePassportMrz, PASSPORT_NO_RE, type Check, type IdType } from '@pahuna/domain';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 import { Camera, type Photo } from '../ui/Camera';
 import { Icon } from '../ui/Icon';
 import type { Form } from '../ui/form';
@@ -75,7 +75,10 @@ export function IdCapture({ value, onChange, onFill, today, photos = true, form 
       const r = await api<QrResult>('/guests/aadhaar-qr', { method: 'POST', body: { data } });
       onChange({ ...emptyId('aadhaar'), masked: r.masked, qrToken: r.token, qrSignature: r.signature, ...(r.kind === 'old' ? { qrOld: true } : {}) });
       onFill({ name: r.name, gender: r.gender, birthYear: r.birthYear, careOf: r.careOf, address: r.address, city: r.city });
-    } catch (e) { setScanErr(errText(e)); } finally { setScanning(false); setRaw(''); }
+    } catch (e) {
+      // A QR that isn't Aadhaar: say what it was (a print shop's web link, a UPI code…), so the desk knows to type the number.
+      setScanErr(e instanceof ApiError && e.code === 'not_secure_qr' ? t(`checkin.qrOther.${otherQrKind(text)}`) : errText(e));
+    } finally { setScanning(false); setRaw(''); }
   };
   const onAadhaar = (v: string) => {
     if (value.masked) onChange(emptyId('aadhaar'));

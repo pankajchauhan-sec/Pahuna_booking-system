@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from './Icon';
-import { canUseCamera, qrReader, readQrFromFile } from './qr-reader';
+import { canUseCamera, hasQrDetector, qrReader, readQrFromFile } from './qr-reader';
 import { Button, Modal, Note } from './kit';
 
 const MAX_SIDE = 1400, MAX_BASE64 = 950_000;
@@ -41,25 +41,41 @@ export function Camera({ mode, title, onPhoto, onQr, onClose }: {
   const video = useRef<HTMLVideoElement>(null), file = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState(''), [ready, setReady] = useState(false);
   const qrFile = useRef<HTMLInputElement>(null), [photoMsg, setPhotoMsg] = useState('');
+  // Zoom (phones that offer it): a small card QR, or one on another phone's screen, needs it; held closer, cameras can't focus.
+  const track = useRef<MediaStreamTrack | null>(null), zoomTouched = useRef(false);
+  const [zoomMax, setZoomMax] = useState(0), [zoom, setZoomState] = useState(1);
+  const setZoom = (z: number, byHand = true) => {
+    if (byHand) zoomTouched.current = true;
+    setZoomState(z);
+    void track.current?.applyConstraints({ advanced: [{ zoom: z } as MediaTrackConstraintSet] }).catch(() => undefined);
+  };
 
   useEffect(() => {
     let stream: MediaStream | null = null, timer: ReturnType<typeof setTimeout> | undefined, stopped = false;
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) { setErr(t('camera.none')); return; }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+        // For a QR, as many pixels as the camera gives (phones: 4K): the squares of a card's QR are tiny.
+        const big = mode === 'qr' && (await hasQrDetector());
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: big ? 3840 : 1920 }, height: { ideal: big ? 2160 : 1080 } }, audio: false });
         if (stopped) { stream.getTracks().forEach(tr => tr.stop()); return; }
+        const tr = stream.getVideoTracks()[0] ?? null;
+        track.current = tr;
         // Keep refocusing (a card held close); cameras that can't simply ignore it.
-        await stream.getVideoTracks()[0]?.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => undefined);
+        await tr?.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => undefined);
+        const zc = (tr?.getCapabilities?.() as { zoom?: { min: number; max: number } } | undefined)?.zoom;
+        if (mode === 'qr' && zc && zc.max >= 1.5) setZoomMax(Math.min(zc.max, 4));
         video.current!.srcObject = stream; await video.current!.play(); setReady(true);
         if (mode === 'qr') {
           const read = await qrReader();
+          // Nothing read in 4 s and no one touched the zoom: 2x, so the phone can be held further away and focus.
+          if (zc && zc.max >= 2) timer = setTimeout(() => { if (!stopped && !zoomTouched.current) setZoom(2, false); }, 4000);
           // One frame at a time: the next look starts only after the last one finished (ZXing can take ~100 ms).
           const look = async () => {
             if (stopped || !video.current) return;
             const v = await read(video.current).catch(() => null);
             if (stopped) return;
-            if (v) onQr?.(v); else timer = setTimeout(() => void look(), 200);
+            if (v) onQr?.(v); else setTimeout(() => void look(), 60);
           };
           void look();
         }
@@ -70,7 +86,7 @@ export function Camera({ mode, title, onPhoto, onQr, onClose }: {
 
   const fromPhoto = async (f: File) => {
     setPhotoMsg(t('camera.qrReading'));
-    const text = await readQrFromFile(f).catch(() => null);
+    const text = await readQrFromFile(f, () => setPhotoMsg(t('camera.qrReadingMore'))).catch(() => null);
     if (text) onQr?.(text); else setPhotoMsg(t('camera.qrPhotoNone'));
   };
 
@@ -83,7 +99,7 @@ export function Camera({ mode, title, onPhoto, onQr, onClose }: {
     <Modal title={title} onClose={onClose} footer={<>
       <Button onClick={onClose}>{t('common.cancel')}</Button>
       {mode === 'qr' && <>
-        <input ref={qrFile} type="file" accept="image/*" capture="environment" className="hidden"
+        <input ref={qrFile} type="file" accept="image/*" className="hidden"
           onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void fromPhoto(f); }} />
         <Button icon="idcard" onClick={() => qrFile.current?.click()}>{t('camera.qrPhoto')}</Button>
       </>}
@@ -98,6 +114,14 @@ export function Camera({ mode, title, onPhoto, onQr, onClose }: {
         <div className="relative overflow-hidden rounded-xl bg-black">
           <video ref={video} playsInline muted className="aspect-[4/3] w-full object-cover" />
           {mode === 'qr' && <div className="pointer-events-none absolute inset-[18%] rounded-2xl border-4 border-white/80" />}
+          {mode === 'qr' && zoomMax > 0 && (
+            <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1 rounded-full bg-black/55 p-1" role="group" aria-label={t('camera.zoom')}>
+              {[1, 2, 3, 4].filter(z => z <= zoomMax).map(z => (
+                <button key={z} type="button" aria-pressed={zoom === z} onClick={() => setZoom(z)}
+                  className={`min-h-9 min-w-11 rounded-full px-2 text-sm font-bold ${zoom === z ? 'bg-white text-black' : 'text-white'}`}>{z}×</button>
+              ))}
+            </div>
+          )}
           {!ready && <p className="absolute inset-0 grid place-items-center text-sm text-white/80">{t('camera.starting')}</p>}
         </div>
       )}
