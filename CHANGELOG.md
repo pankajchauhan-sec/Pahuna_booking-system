@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Changed (owner's third review)
+- 2026-11-17: **Demo on phones (owner's test on the live site):** ☰ used to apply the desktop narrow-menu layout, squeezing the whole page into a 68 px strip. On a phone it now opens the full menu as a panel sliding in from the left, with names, counts, language and sign out. Tapping a page, the dim background or Esc closes it. The "Demo hotel" banner sits above the bottom bar as a small "Talk to Cynatech" button instead of covering it. Desktop is unchanged.
 - 2026-11-16: **Restaurant floor, like the demo, and one tap to open a table.** Tapping a free table opens its order straight away, with no "how many guests" step. It starts at 2 guests (1 at a one-seat table), and the captain corrects it any time before the bill by tapping "2 guests" on the order (new `POST /pos/orders/:id/covers`), so per-cover sales in the reports stay right. Takeaway also opens in one tap; room service asks only for the room. The floor now shows:
   - today at a glance: restaurant sales and bills settled, running orders and what is not yet billed, KOTs in the kitchen and how many are late (20 min+), and items out of stock;
   - Dine-in / Takeaway / Room service tabs with counts, and area tabs when the restaurant has more than one area;
