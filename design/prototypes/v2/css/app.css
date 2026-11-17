@@ -101,7 +101,8 @@ a{color:var(--brand)}
 .btn.sm{min-height:30px;padding:0 10px;font-size:13px;border-radius:8px}
 .btn.icon{padding:0;width:38px} .btn.icon.sm{width:30px}
 .kbd{display:inline-block;min-width:20px;padding:0 5px;border:1px solid var(--line-2);border-bottom-width:2px;border-radius:5px;font-size:11px;font-weight:700;color:var(--muted);text-align:center;line-height:17px;background:var(--surface)}
-.seg{display:inline-flex;background:var(--surface-3);border-radius:10px;padding:3px;gap:2px}
+.seg{display:inline-flex;background:var(--surface-3);border-radius:10px;padding:3px;gap:2px;max-width:100%;min-width:0;overflow-x:auto;scrollbar-width:none;flex-shrink:1}
+.seg::-webkit-scrollbar{display:none} /* on a narrow screen a row of tabs scrolls sideways instead of widening the page */
 .seg button{border:0;background:none;padding:6px 12px;border-radius:8px;font-weight:600;font-size:13.5px;cursor:pointer;color:var(--ink-2);white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm)}
 .chipset{display:flex;flex-wrap:wrap;gap:6px}
@@ -719,3 +720,8 @@ html[lang="hi"] .au-name{font-family:"Tiro Devanagari Hindi","Fraunces",serif;li
 .reptable{margin-bottom:14px} .reptable .tbl{min-width:520px} .tbl tr.tot td{background:var(--surface-2)}
 @media (max-width:1024px){ .bgrid.even{grid-template-columns:1fr} .repgrid{grid-template-columns:1fr} .repnav{display:none} .repsel{display:block} }
 @media (max-width:640px){ .mf{flex-wrap:wrap} .kv2{grid-template-columns:110px 1fr} .fclist{grid-template-columns:1fr} .tabs button{padding:0 12px;font-size:14px} }
+
+/* Screen-size sweep (320–1920 px): tablets and small laptops */
+@media (max-width:1024px){ .shell:not(.mnav) .poweredby{display:none} } /* no room in the icon-only sidebar */
+@media (max-width:900px){ .gsearch{display:none} } /* the page title gets the top bar */
+.topbar h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
