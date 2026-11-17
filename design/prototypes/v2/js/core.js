@@ -181,13 +181,19 @@ function renderShell(){
       <button class="signout" data-act="signout">${ic('out', 'sm')}<span>${L('Sign out', 'साइन आउट')}</span></button>
     </div>`;
   const m = MODS[S.route];
-  $('#topbar').innerHTML = `<button class="btn ghost icon" data-act="collapse" aria-label="Collapse menu">${ic('menu')}</button>
+  $('#topbar').innerHTML = `<button class="btn ghost icon" data-act="collapse" aria-label="${L('Menu', 'मेन्यू')}" aria-expanded="${phone() ? S.mnav : !S.collapsed}">${ic('menu')}</button>
     <h1>${esc(m?.title?.() || '')}</h1><span class="grow"></span>
     <div class="gsearch" data-act="soon">${ic('search', 'sm')}<span>${L('Search guest, room, bill…', 'मेहमान, कमरा, बिल खोजें…')}</span><span class="kbd">Ctrl K</span></div>
     <span class="bizdate">${t('Business date')}: <b>${fLong(0)}</b></span>`;
   $('#banner').innerHTML = bannerHTML();
-  $('#app').className = 'shell' + (S.collapsed ? ' collapsed' : '') + (S.route === 'staffapp' ? ' appmode' : '');
+  $('#app').className = 'shell' + (S.collapsed ? ' collapsed' : '') + (S.mnav ? ' mnav' : '') + (S.route === 'staffapp' ? ' appmode' : '');
+  // Phone: the menu slides in over the page, with a dim backdrop that closes it.
+  let back = $('#mnav-back');
+  if (!back) { back = document.createElement('div'); back.id = 'mnav-back'; back.className = 'mnav-back'; back.dataset.act = 'mnavclose'; document.body.append(back); }
+  back.hidden = !S.mnav;
 }
+/** Phone width: the side menu is a bar at the bottom, and ☰ opens the full menu as a panel. */
+const phone = () => matchMedia('(max-width:640px)').matches;
 function bannerHTML(){
   const b = [];
   if (S.support) b.push(`<div class="banner" style="background:var(--arr-soft)">${ic('eye')}<span class="grow">${L(`<b>Support view</b> of ${esc(HOTEL.n)}. Everything you do here is recorded in their audit log.`, `${esc(HOTEL.n)} का <b>सपोर्ट व्यू</b>। सब कुछ उनके ऑडिट लॉग में दर्ज होता है।`)}</span><button class="btn sm" data-act="exitsupport">${ic('back', 'sm')}${L('Back to Cynatech console', 'Cynatech कंसोल पर वापस')}</button></div>`);
@@ -335,7 +341,8 @@ document.addEventListener('click', e => {
   switch (act) {
     case 'lang': S.lang = a.dataset.v; render(); break;
     case 'close': closeTop(); break;
-    case 'collapse': S.collapsed = !S.collapsed; render(); break;
+    case 'collapse': if (phone()) S.mnav = !S.mnav; else S.collapsed = !S.collapsed; render(); break;
+    case 'mnavclose': S.mnav = false; render(); break;
     case 'print': if (S.printable) printDoc(S.printable.html(), S.printable.format); break;
     case 'soon': toast(L('Designed in a later slice', 'यह अगले चरण में डिज़ाइन होगा')); break;
     case 'upgrade': DATA.requests.unshift({id:'Q' + Date.now(), prop:HOTEL.id, kind:'upgrade', text:`Wants to change plan from ${PLANS[HOTEL.plan].n}.`, when:'Just now', status:'open'}); toast(L('Request sent to Cynatech. They will call you to add it to your plan.', 'Cynatech को अनुरोध भेजा गया। वे आपको कॉल करेंगे।')); break;
@@ -381,7 +388,11 @@ function route(){
   document.body.classList.remove('auth-on');
   if (inConsole()) r = 'console';
   else if (!r || !MODS[r] || (r === 'console' && S.support) || !roleAllows(r)) r = homeRoute();
-  S.route = MODS[r] ? r : 'desk'; S.pop = null; S.drawer = null; S.modal = null; S.printable = null;
+  S.route = MODS[r] ? r : 'desk'; S.pop = null; S.drawer = null; S.modal = null; S.printable = null; S.mnav = false;
   render(); window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
+// The phone menu closes when a page in it is tapped (also the page already open, which fires no hashchange), or on Esc.
+document.addEventListener('click', e => { if (S.mnav && e.target.closest('#side a[href^="#"]')) { S.mnav = false; render(); } });
+document.addEventListener('keydown', e => { if (S.mnav && e.key === 'Escape') { S.mnav = false; render(); } });
+window.addEventListener('resize', () => { if (S.mnav && !phone()) { S.mnav = false; render(); } });

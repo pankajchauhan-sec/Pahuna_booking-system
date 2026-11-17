@@ -82,7 +82,7 @@ if (QS.get('lang') === 'hi') S.lang = 'hi';
 const TOUR = QS.has('tour');
 if (TOUR) {
   document.body.classList.add('tour');
-  document.body.insertAdjacentHTML('beforeend', `<a class="tour-pill" href="/#enquire">${L('Demo hotel · nothing you do is saved', 'डेमो होटल · कुछ भी सेव नहीं होता')}<b>${L('Talk to Cynatech', 'Cynatech से बात करें')} →</b></a>`);
+  document.body.insertAdjacentHTML('beforeend', `<a class="tour-pill" href="/#enquire"><span>${L('Demo hotel · nothing you do is saved', 'डेमो होटल · कुछ भी सेव नहीं होता')}</span><b>${L('Talk to Cynatech', 'Cynatech से बात करें')} →</b></a>`);
   const keepOut = () => { if (!location.hash || /^#(console|login\/admin)/.test(location.hash)) location.hash = 'desk'; };
   keepOut(); window.addEventListener('hashchange', keepOut);
 }
