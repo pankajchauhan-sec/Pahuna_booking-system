@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Fixed (owner's third review)
+- 2026-11-19: **A photo that is too small to read says so.** Measured on the owner's 5 real Aadhaar photos forwarded on WhatsApp (checked on the PC only, no details shown): WhatsApp shrinks photos to about 800–1,200 px, which leaves the QR 0.2–1.8 pixels per square. No reader can recover that (about 2.5 is needed). For a photo under 1,700 px the desk now sees: "too small: WhatsApp shrinks photos. Ask the guest to send it as a Document (or HD), or scan the QR on their phone screen with 2× zoom."
 - 2026-11-17 (later): **Aadhaar QR on PVC copies, photos on a phone and DigiLocker (owner's live test: only mAadhaar read).** mAadhaar shows one big QR. A PVC card, a photo of the card on the guest's phone, or a DigiLocker / e-Aadhaar copy shows a small dense QR, whose squares came out only 2–3 camera pixels wide. Now:
   - the camera asks for 4K on phones and adds **1× / 2× / 3× zoom** buttons where the phone has zoom. It switches to 2× by itself after 4 s without a read, so the phone can be held further away and still focus;
   - the live reader also looks at the middle of the picture (the guide frame) at full sharpness, and ZXing gets it enlarged 2× on alternate looks. Looks run every 60 ms instead of every 200 ms;

@@ -162,6 +162,9 @@ function openAadhaarScanner({onRead, onSample}){
     photoMsg.textContent = L('Reading the photo…', 'फ़ोटो पढ़ी जा रही है…'); photoMsg.classList.remove('bad');
     const text = await readQrFromFile(f, () => { photoMsg.textContent = L('Looking closer at the photo…', 'फ़ोटो को और ध्यान से पढ़ रहे हैं…'); }).catch(() => null);
     if (text && await done(text)) return;
+    const side = text ? 0 : await createImageBitmap(f).then(b => { const m = Math.max(b.width, b.height); b.close(); return m; }).catch(() => 0);
+    // A photo forwarded on WhatsApp is shrunk to about 1,000 px: too small for an Aadhaar QR's squares.
+    if (side && side < 1700) { photoMsg.textContent = L('This photo is too small to read the QR: WhatsApp shrinks photos. Ask the guest to send it as a Document (or HD), or scan the QR on their phone screen with 2× zoom.', 'यह फ़ोटो QR पढ़ने के लिए बहुत छोटी है: WhatsApp फ़ोटो छोटी कर देता है। मेहमान से इसे Document (या HD) के रूप में भेजने को कहें, या उनके फ़ोन की स्क्रीन पर QR को 2× ज़ूम से स्कैन करें।'); photoMsg.classList.add('bad'); return; }
     photoMsg.textContent = text ? otherQrText(text) : L('No QR found in that photo. Take it again with the QR big and sharp, in good light, or zoom into the photo and take a screenshot.', 'फ़ोटो में QR नहीं मिला। QR बड़ा और साफ़, अच्छी रोशनी में फिर से लें, या फ़ोटो ज़ूम करके स्क्रीनशॉट लें।');
     photoMsg.classList.add('bad');
   };

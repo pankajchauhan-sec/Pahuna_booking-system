@@ -87,7 +87,11 @@ export function Camera({ mode, title, onPhoto, onQr, onClose }: {
   const fromPhoto = async (f: File) => {
     setPhotoMsg(t('camera.qrReading'));
     const text = await readQrFromFile(f, () => setPhotoMsg(t('camera.qrReadingMore'))).catch(() => null);
-    if (text) onQr?.(text); else setPhotoMsg(t('camera.qrPhotoNone'));
+    if (text) { onQr?.(text); return; }
+    // A photo forwarded on WhatsApp is shrunk to about 1,000 px: an Aadhaar QR in it has under 2 pixels per square, which
+    // no reader can recover (measured on real forwarded photos). Say how to get a photo that works.
+    const side = await createImageBitmap(f).then(b => { const m = Math.max(b.width, b.height); b.close(); return m; }).catch(() => 0);
+    setPhotoMsg(t(side && side < 1700 ? 'camera.qrPhotoSmall' : 'camera.qrPhotoNone'));
   };
 
   const snap = async () => {

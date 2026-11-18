@@ -693,6 +693,7 @@
     "qrPhoto": "Photo or screenshot of the QR",
     "qrPhotoHint": "Not reading? Use 2× zoom, or take a photo of the QR (or pick a photo or screenshot the guest sent you).",
     "qrPhotoNone": "No QR found in that photo. Fill the frame with the QR, in good light, and try again.",
+    "qrPhotoSmall": "This photo is too small to read the QR: WhatsApp shrinks photos. Ask the guest to send it as a Document (or HD), or scan the QR on their phone screen with 2× zoom.",
     "qrReadingMore": "Looking closer at the photo…",
     "zoom": "Zoom",
     "qrReading": "Reading the photo…",
