@@ -66,9 +66,12 @@ describe('cash received and the change', () => {
     expect(r.body.changePaise).toBe(24_800);
     expect((await call('GET', `/pos/orders/${b.id}`, captain)).body.payments).toEqual([{ mode: 'cash', amountPaise: 25_200, tenderedPaise: 50_000, company: null }]);
   });
-  it('the POS knows the hotel’s UPI ID for the QR (none set in this demo hotel, so the screen says where to set it)', () => {
+  it('the POS knows the hotel’s UPI ID for the QR; the owner can set it from Admin → Restaurant too', async () => {
     expect(s.upi).toMatchObject({ payee: expect.any(String) });
-    expect('vpa' in s.upi).toBe(true);
+    expect((await call('POST', '/pos/admin/upi', boss, { upiVpa: 'not a upi' })).status).toBe(422);
+    expect((await call('POST', '/pos/admin/upi', captain, { upiVpa: 'pineridge@okaxis' })).status).toBe(403);
+    expect((await call('POST', '/pos/admin/upi', boss, { upiVpa: 'pineridge@okaxis' })).status).toBe(200);
+    expect((await call('GET', '/pos/setup', captain)).body.upi.vpa).toBe('pineridge@okaxis');
   });
 });
 
