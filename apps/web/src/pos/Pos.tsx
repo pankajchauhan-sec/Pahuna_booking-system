@@ -33,7 +33,8 @@ export function Pos({ me }: { me: Me }) {
   const kots = useQuery({ queryKey: ['kds', null], enabled: kitchen, queryFn: () => api<{ kots: Kot[] }>('/kds'), refetchInterval: 60_000 });
   const [tab, setTab] = useState<Tab>('dine'), [area, setArea] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | 'bills' | 'stock' | 'room'>(null);
-  const [open, setOpen] = useState<string | null>(null), [opening, setOpening] = useState('');
+  // ?order=<id> opens that order (links from the leak report and the owner's alerts, S17).
+  const [open, setOpen] = useState<string | null>(() => new URLSearchParams(location.search).get('order')), [opening, setOpening] = useState('');
   const readOnly = me.access.mode === 'read_only';
 
   if (setup.isPending) return <p className="text-muted">{t('common.loading')}</p>;

@@ -8,6 +8,8 @@ import { api, type Me } from '../api';
 import { fmtDay, fmtTime, inr } from '../format';
 import { Icon } from '../ui/Icon';
 import { errText, Note } from '../ui/kit';
+import { AlertsPanel } from './Alerts';
+import { AuditLog } from './AuditLog';
 import { Trends } from './Trends';
 
 interface OwnerDay {
@@ -38,6 +40,7 @@ export function OwnerView({ me }: { me: Me }) {
           <span className="text-muted">{mins != null && mins < 120 ? t('owner.minsAgo', { count: mins }) : ''} · {t(d.stale ? 'owner.staleHint' : 'owner.copyHint', { name: me.property.name })}</span>
         </div>
         : <Note tone="warn">{t('owner.neverSynced')}</Note>)}
+      {!copy && <AlertsPanel me={me} />}
 
       <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
         <Tile icon="bed" label={t('owner.occupied')} value={`${d.rooms.occupied}/${peak}`} sub={`${d.rooms.occupancyPct}%${d.rooms.outOfOrder ? ` · ${t('owner.ooo', { count: d.rooms.outOfOrder })}` : ''}`} />
@@ -80,6 +83,7 @@ export function OwnerView({ me }: { me: Me }) {
           </ul>)}
       </section>
       <Trends me={me} />
+      {!copy && <AuditLog />}
       {copy && d.backupAt && <p className="text-center text-xs text-muted">{t('owner.backup', { time: fmtDay(new Date(Date.parse(d.backupAt) + 330 * 60_000).toISOString().slice(0, 10), lang) })}{d.appVersion ? ` · Pahuna ${d.appVersion}` : ''}</p>}
     </div>
   );

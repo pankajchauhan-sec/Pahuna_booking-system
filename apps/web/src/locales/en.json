@@ -2530,5 +2530,110 @@
   "help": {
     "link": "Help",
     "hint": "Opens the guide for this screen"
+  },
+  "alerts": {
+    "title": "Alerts",
+    "clear": "All clear",
+    "allClear": "Nothing needs a look right now.",
+    "key": {
+      "nightAudit_one": "Night audit not run for {{count}} day",
+      "nightAudit_other": "Night audit not run for {{count}} days",
+      "unbilledKots_one": "{{count}} order: food unbilled for 2 hours",
+      "unbilledKots_other": "{{count}} orders: food unbilled for 2 hours",
+      "cashShort_one": "{{count}} shift closed with cash short",
+      "cashShort_other": "{{count}} shifts closed with cash short",
+      "bigMoney_one": "{{count}} big discount or refund",
+      "bigMoney_other": "{{count}} big discounts or refunds",
+      "leaks_one": "Leak report: {{count}} thing to check today",
+      "leaks_other": "Leak report: {{count}} things to check today",
+      "formC_one": "{{count}} Form C to submit",
+      "formC_other": "{{count}} Form C to submit",
+      "dirtyRooms_one": "{{count}} empty room still dirty",
+      "dirtyRooms_other": "{{count}} empty rooms still dirty"
+    },
+    "why": {
+      "nightAudit": "The day isn’t closed: room charges and the day lock wait for it. Close the day, or check the PC.",
+      "unbilledKots": "The kitchen has the food, but there is no bill yet.",
+      "cashShort": "Counted at shift close.",
+      "bigMoney": "{{amount}} or more. Change the amount in Admin → Controls.",
+      "leaks": "Who, when and how much is in the leak report.",
+      "formC": "Due 24 hours after check-in.",
+      "dirtyRooms": "Past check-in time (12 noon). Guests arriving need clean rooms."
+    },
+    "open": {
+      "cashShort": "Open cash shifts",
+      "leaks": "Open the leak report",
+      "formC": "Open Form C",
+      "dirtyRooms": "Open housekeeping"
+    },
+    "dueAt": "due {{time}}",
+    "overdueSince": "late, was due {{time}}",
+    "lines_one": "{{count}} line",
+    "lines_other": "{{count}} lines",
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more",
+    "limit": "Owner alert from (₹)",
+    "limitHint": "A discount or refund this big or bigger shows on the owner’s alerts."
+  },
+  "auditLog": {
+    "title": "Audit log",
+    "sub": "Who did what, and when. Read-only: nobody can change or delete it.",
+    "person": "Person",
+    "everyone": "Everyone",
+    "kind": "Kind",
+    "allKinds": "All kinds",
+    "search": "Search: room, guest, reason",
+    "count_one": "{{count}} entry",
+    "count_other": "{{count}} entries",
+    "none": "Nothing recorded for these dates.",
+    "newer": "Newer",
+    "older": "Older",
+    "page": "Page {{page}} of {{pages}}",
+    "group": {
+      "auth": "Sign-in",
+      "booking": "Bookings",
+      "company": "Companies",
+      "data": "Data export",
+      "device": "Devices",
+      "document": "Invoices",
+      "folio": "Folio (room bill)",
+      "form_c": "Form C",
+      "guest": "Guests",
+      "id": "ID cards",
+      "identity": "Business details",
+      "night_audit": "Night audit",
+      "pos": "Restaurant",
+      "privacy": "Privacy",
+      "profile": "Profile",
+      "setup": "Setup",
+      "shift": "Cash shift",
+      "staff": "Staff",
+      "stay": "Check-in and out",
+      "support": "Cynatech support",
+      "room": "Rooms",
+      "hk": "Housekeeping",
+      "licence": "Licence"
+    }
+  },
+  "leaksDayEnd": {
+    "unbilledKots": "KOTs never billed",
+    "zeroClosed": "Orders closed at ₹0 after the KOT",
+    "earlyCheckouts": "Early checkouts with no refund",
+    "why": {
+      "unbilledKots": "The kitchen made it, but when the day ended there was no bill. The biggest restaurant leak.",
+      "zeroClosed": "Food went to the kitchen, then the order was cancelled or billed at ₹0.",
+      "earlyCheckouts": "The guest left before the booked date and paid more in advance than the bill; no refund is recorded."
+    }
+  },
+  "pwa": {
+    "title": "Install Pahuna on this phone",
+    "install": "Install",
+    "close": "Close",
+    "android": "In Chrome, tap ⋮ (top right), then “Install app” or “Add to Home screen”.",
+    "androidButton": "It opens like an app from your home screen, full screen.",
+    "ios": "In Safari, tap Share (the square with an arrow), then “Add to Home Screen”."
+  },
+  "dayLock": {
+    "closed": "That day is closed by the night audit. Post the correction today."
   }
 }

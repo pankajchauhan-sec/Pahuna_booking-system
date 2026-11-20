@@ -4,6 +4,7 @@
  * one primary button per view, targets of at least 40px.
  */
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type ReactNode } from 'react';
+import i18next from 'i18next';
 import { Icon, type IconName } from './Icon';
 
 type Kind = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -148,5 +149,9 @@ export function Stepper({ value, min, max, onChange, label }: { value: number; m
   );
 }
 
-/** "Something went wrong" from any API error, in the words the API chose. */
-export const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/**
+ * "Something went wrong" from any API error, in the words the API chose. The day lock's refusal (S17) is shown in the
+ * person's language, since it can come from any screen that posts money.
+ */
+export const errText = (e: unknown) => ((e as { code?: unknown } | null)?.code === 'day_closed' && i18next.exists('dayLock.closed') ? i18next.t('dayLock.closed')
+  : e instanceof Error ? e.message : String(e));
