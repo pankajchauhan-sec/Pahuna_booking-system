@@ -1232,7 +1232,8 @@
       "document.credit_note": "Cancel an invoice (credit note)",
       "shift.variance": "Cash short or over at shift close",
       "pos.reprint": "Reprint a bill",
-      "pos.refund": "Refund a paid restaurant bill"
+      "pos.refund": "Refund a paid restaurant bill",
+      "stay.room_move": "Move a guest to another room type"
     }
   },
   "shift": {
@@ -1313,10 +1314,12 @@
       "cashShortages": "Counted at shift close.",
       "emptyRoomsCleaned": "A room used without a stay on record looks like this.",
       "restaurantRefunds": "Money given back on a paid bill; a manager approved.",
-      "serviceChargeRemoved": "The guest asked; their right, but worth watching."
+      "serviceChargeRemoved": "The guest asked; their right, but worth watching.",
+      "roomMoves": "A guest moved after check-in; another room type needs a manager."
     },
     "restaurantRefunds": "Restaurant refunds",
-    "serviceChargeRemoved": "Service charge removed"
+    "serviceChargeRemoved": "Service charge removed",
+    "roomMoves": "Room moves and price changes"
   },
   "controls": {
     "tab": "Controls",
@@ -2530,5 +2533,76 @@
   "help": {
     "link": "Help",
     "hint": "Opens the guide for this screen"
+  },
+  "move": {
+    "button": "Change room",
+    "title": "Move the guest from room {{room}}",
+    "sub": "From today ({{date}}). Nights already charged stay on the old room; the bill moves with the guest. The old room goes to housekeeping as dirty.",
+    "none": "No clean room is free for the rest of this stay.",
+    "sameType": "same type, no approval needed",
+    "price": "Price from tonight",
+    "keep": "Keep {{amount}} (upgrade)",
+    "newRate": "New price {{amount}}",
+    "noPrice": "No price for this meal plan",
+    "needsManager": "Another room type needs a manager's PIN.",
+    "reasonOptional": "Why (optional)",
+    "reasonHint": "e.g. AC not working, guest asked for a view",
+    "go": "Move to {{room}}",
+    "done": "Moved to room {{room}}",
+    "from": "From tonight: {{amount}} a night"
+  },
+  "split": {
+    "button": "Split the bill",
+    "title": "Split the bill",
+    "oneBill": "Back to one bill",
+    "collect": "Collect {{amount}} · issue {{n}} bills",
+    "refund": "Give back {{amount}} · issue {{n}} bills",
+    "go": "Issue {{n}} bills",
+    "what": "What goes on which bill",
+    "cat": {
+      "room": "Room and its tax",
+      "food": "Food",
+      "bar": "Bar",
+      "laundry": "Laundry"
+    },
+    "byLine": "Change single lines and advances",
+    "bill": "Bill {{letter}}",
+    "remove": "Remove",
+    "billTo": "Bill to",
+    "toGuest": "The guest ({{name}})",
+    "toOther": "A company or another name",
+    "gstinOptional": "GSTIN (if any)",
+    "toAccount": "To the company's account",
+    "add": "Add a bill",
+    "note": "Each bill is its own invoice from the normal series, with GST worked out for its own lines."
+  },
+  "group": {
+    "make": "Make this a group",
+    "title": "Group booking",
+    "name": "Group name",
+    "nameHint": "e.g. Sharma wedding, Char Dham yatra",
+    "payer": "Who pays the group bill",
+    "payerPerson": "A person (or a company not on account)",
+    "routesTitle": "What each room sends to the group bill",
+    "route": {
+      "none": "Nothing",
+      "room": "Room nights",
+      "all": "Everything"
+    },
+    "saved": "Group saved: {{name}}",
+    "paidBy": "group bill paid by {{name}}",
+    "edit": "Change",
+    "empty": "Nothing on the group bill yet.",
+    "planned": "Group bill as planned",
+    "nightsToCome_one": "{{count}} night still to come",
+    "nightsToCome_other": "{{count}} nights still to come",
+    "invoice": "Invoice {{number}}",
+    "onAccount": "Put it on the company's account",
+    "settled": "Group bill settled: {{name}}",
+    "settleCollect": "Settle the group bill · collect {{amount}}",
+    "settle": "Settle the group bill",
+    "settleLater": "Check out every room first; then settle the group bill.",
+    "routedRoom": "This room's nights go on the group bill ({{name}}). Extras stay on this room's bill.",
+    "routedAll": "Everything in this room goes on the group bill ({{name}})."
   }
 }

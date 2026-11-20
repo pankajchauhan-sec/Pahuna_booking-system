@@ -45,7 +45,7 @@ The credit note has its own number and says which invoice it cancels. An unpaid 
 
 ## Leak report (owner, manager)
 
-**Billing → Leak report** lists where money can quietly go missing: food cancelled after the kitchen had it, orders dropped, charges undone, discounts, invoices cancelled, bills printed more than once, cash short or over, rooms cleaned while nobody was booked. Each line says who did it, who approved, and why.
+**Billing → Leak report** lists where money can quietly go missing: food cancelled after the kitchen had it, orders dropped, charges undone, discounts, invoices cancelled, bills printed more than once, cash short or over, rooms cleaned while nobody was booked, and guests moved to another room after check-in (with the price kept or changed). Each line says who did it, who approved, and why.
 
 ## Cash shift
 

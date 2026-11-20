@@ -76,7 +76,8 @@ export function RoomDrawer({ rack, roomId, readOnly, onClose, onGo, onDone }: {
             <div className="flex justify-between py-0.5"><span>{t('folio.paid')}</span><span className="num">{inr(s.paidPaise)}</span></div>
             <div className="flex justify-between border-t border-line pt-1.5"><span>{t('folio.balance')}</span><b className={`num ${s.balancePaise > 0 ? 'text-red' : 'text-vac'}`}>{inr(s.balancePaise)}</b></div>
           </div>
-          {!readOnly && <Button icon="plus" className="self-start" busy={busy} onClick={() => void post(`/desk/stays/${s.id}/extend`, { nights: 1 }, t('desk.extended', { room: x.number }))}>{t('desk.extend')}</Button>}
+          {!readOnly && <div className="flex flex-wrap gap-2"><Button icon="plus" busy={busy} onClick={() => void post(`/desk/stays/${s.id}/extend`, { nights: 1 }, t('desk.extended', { room: x.number }))}>{t('desk.extend')}</Button>
+            <Button icon="swap" onClick={() => onGo({ kind: 'folio', stayId: s.id, move: true })}>{t('move.button')}</Button></div>}
         </>}
 
         <HkSection room={x} readOnly={readOnly} onDone={onDone} />

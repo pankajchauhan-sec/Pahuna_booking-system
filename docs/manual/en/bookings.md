@@ -30,6 +30,15 @@ Click the booking.
 - **Drag** a booking to another room or day on the calendar (only before the guest arrives, same room type).
 - **Confirm booking** for a hold.
 
+## Group booking
+
+For a tour group or a wedding, book all the rooms in one booking, open it and press **Make this a group**.
+
+- Give the **group name** and **who pays the group bill**: a company on account, or a person (a GSTIN can go on the invoice).
+- For each room choose what goes on the group bill: **Nothing**, **Room nights**, or **Everything**. The night audit and the desk post to the group bill from then on.
+- The booking shows the group bill: its lines, what is paid and the balance. **Take payment** for an advance from the organiser.
+- Each room checks out at the desk and pays its own extras. When every room is out, press **Settle the group bill**: it gets its own invoice, paid now or put on the company's account.
+
 ## Cancel or no-show
 
 Click the booking, then **Cancel booking** or **No-show** (from the arrival day). Type the reason. If an advance was paid, choose how it goes back. The whole advance is returned and recorded.

@@ -13,6 +13,8 @@ import { fmtDay, fmtTime, inr } from '../format';
 import { Icon } from '../ui/Icon';
 import { FormField, TextInput, useForm } from '../ui/form';
 import { Button, errText, Field, Input, Modal, Note, Seg, Stepper, useToast } from '../ui/kit';
+import { InvoiceView } from '../docs/InvoiceView';
+import { GroupPanel } from './GroupPanel';
 import type { Booking, Tape } from './types';
 
 const STATUS_TAG: Record<string, string> = { hold: 's-dueout', confirmed: 's-arr', in_house: 's-occ', checked_out: 's-ooo', cancelled: 's-ooo', no_show: 's-ooo' };
@@ -21,7 +23,7 @@ export function BookingDrawer({ bookingId, stayId, tape, readOnly, onClose, onCh
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'en' | 'hi';
   const q = useQuery({ queryKey: ['booking', bookingId], queryFn: () => api<Booking>(`/bookings/${bookingId}`) });
-  const [panel, setPanel] = useState<'cancel' | 'noshow' | null>(null);
+  const [panel, setPanel] = useState<'cancel' | 'noshow' | null>(null), [invoice, setInvoice] = useState<string | null>(null);
   const qc = useQueryClient(), toast = useToast(), nav = useNavigate();
   const reload = () => { void qc.invalidateQueries({ queryKey: ['booking', bookingId] }); onChanged(); };
   const b = q.data, first = b?.stays[0];
@@ -51,6 +53,8 @@ export function BookingDrawer({ bookingId, stayId, tape, readOnly, onClose, onCh
             ? t('booking.holdExpired') : t('booking.holdUntil', { time: `${fmtDay(hold.holdExpiresAt!.slice(0, 10), lang)} ${fmtTime(hold.holdExpiresAt!, lang)}` })}</Note>}
           {first?.note && <p className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm">“{first.note}”</p>}
           {panel && <CancelPanel booking={b} noShow={panel === 'noshow'} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
+          <GroupPanel b={b} readOnly={readOnly} onChanged={reload} onInvoice={setInvoice} />
+          {invoice && <InvoiceView id={invoice} onClose={() => setInvoice(null)} />}
           {b.stays.map(s => <StayCard key={s.id} s={s} tape={tape} today={b.today} focus={s.id === stayId} readOnly={readOnly} onChanged={reload} />)}
         </div>
       )}
@@ -101,6 +105,7 @@ function StayCard({ s, tape, today, focus, readOnly, onChanged }: { s: StayFacts
         <span>{t('folio.total')}: <b className="num">{inr(s.totalPaise)}</b></span>
         <span>{t('folio.paid')}: <b className="num text-vac">{inr(s.paidPaise)}</b></span>
         {s.status === 'in_house' && <span className="text-muted">{t('booking.inHouseNote')}</span>}
+        {s.groupName && s.route && s.route !== 'none' && <span className="text-muted">{t(`group.route.${s.route}`)}</span>}
       </div>
     </div>
   );

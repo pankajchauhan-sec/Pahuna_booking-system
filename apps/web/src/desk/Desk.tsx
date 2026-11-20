@@ -21,7 +21,7 @@ import { typeName, type Rack, type RackRoom, type StayFacts } from './types';
 
 export const STATE_ICON: Record<RoomState, IconName> = { vac: 'check', occ: 'user', dueout: 'out', arr: 'in', dirty: 'sparkle', ooo: 'wrench' };
 type Filter = RoomState | 'all' | 'free';
-export type DeskView = { kind: 'room'; roomId: string } | { kind: 'checkin'; roomId: string | null; arrival?: StayFacts } | { kind: 'folio'; stayId: string; addCharge?: boolean }
+export type DeskView = { kind: 'room'; roomId: string } | { kind: 'checkin'; roomId: string | null; arrival?: StayFacts } | { kind: 'folio'; stayId: string; addCharge?: boolean; move?: boolean }
   | { kind: 'checkout'; stayId: string } | { kind: 'invoice'; documentId: string } | null;
 
 export const useRack = () => useQuery({ queryKey: ['rack'], queryFn: () => api<Rack>('/desk/rack'), refetchInterval: 60_000 });
@@ -157,9 +157,9 @@ export function Desk({ me }: { me: Me }) {
 
       {view?.kind === 'room' && <RoomDrawer rack={r} roomId={view.roomId} readOnly={readOnly} onClose={() => setView(null)} onGo={setView} onDone={after} />}
       {view?.kind === 'checkin' && <CheckIn key={view.arrival?.id ?? view.roomId ?? 'walk-in'} rack={r} roomId={view.roomId} arrival={view.arrival} onClose={() => { setView(null); void refresh(); }} onFolio={stayId => setView({ kind: 'folio', stayId })} />}
-      {view?.kind === 'folio' && <FolioView stayId={view.stayId} addCharge={view.addCharge} readOnly={readOnly} onClose={() => { setView(null); void refresh(); }} onCheckout={() => setView({ kind: 'checkout', stayId: view.stayId })} />}
+      {view?.kind === 'folio' && <FolioView stayId={view.stayId} addCharge={view.addCharge} move={view.move} readOnly={readOnly} onClose={() => { setView(null); void refresh(); }} onCheckout={() => setView({ kind: 'checkout', stayId: view.stayId })} />}
       {view?.kind === 'checkout' && <Checkout stayId={view.stayId} onClose={() => setView(null)}
-        onDone={(documentId, room) => { toast(t('checkout.done', { room })); void refresh(); setView({ kind: 'invoice', documentId }); }} />}
+        onDone={(documentId, room) => { toast(t('checkout.done', { room })); void refresh(); setView(documentId ? { kind: 'invoice', documentId } : null); }} />}
       {view?.kind === 'invoice' && <InvoiceView id={view.documentId} onClose={() => setView(null)} />}
     </div>
   );

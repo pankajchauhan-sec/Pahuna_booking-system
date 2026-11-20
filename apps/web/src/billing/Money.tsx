@@ -195,7 +195,7 @@ function StatementView({ id, onClose, onEdit, companies }: { id: string; onClose
 }
 
 type Leak = { id: string; at: string | null; what: string; qty: number | null; amountPaise: number | null; reason: string | null; by: string | null; approvedBy: string | null; times: number | null };
-const SECTIONS = ['cancelledFood', 'droppedOrders', 'reversals', 'discounts', 'creditNotes', 'restaurantRefunds', 'serviceChargeRemoved', 'reprints', 'cashShortages', 'emptyRoomsCleaned'] as const;
+const SECTIONS = ['cancelledFood', 'droppedOrders', 'reversals', 'discounts', 'creditNotes', 'restaurantRefunds', 'serviceChargeRemoved', 'reprints', 'cashShortages', 'emptyRoomsCleaned', 'roomMoves'] as const;
 
 export function LeaksPanel() {
   const { t, i18n } = useTranslation();
