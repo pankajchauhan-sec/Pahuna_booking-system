@@ -37,6 +37,14 @@ export async function items(c: Ctx): Promise<ReportTable[]> {
   const room = await rows(c.tx, sql`select count(*)::int as bills, coalesce(sum(${gross}), 0)::text as amount from pos_order o where o.status = 'posted_to_room' and ${dateIn(c, 'o.business_date')} ${outletIs(c)}`);
   const refunds = await rows(c.tx, sql`select p.mode, count(*)::int as bills, sum(p.amount_paise)::text as amount
     from pos_refund p join pos_order o on o.id = p.order_id where ${bizDay(c, 'p.created_at')} between ${c.from}::date and ${c.to}::date ${outletIs(c)} group by 1`);
+  // S15 credit: bills settled on a company's account or a customer's due (not money yet), and dues collected (money).
+  const credit = await rows(c.tx, sql`select count(distinct p.order_id)::int as bills, coalesce(sum(p.amount_paise), 0)::text as amount
+    from pos_payment p join pos_order o on o.id = p.order_id where p.mode in ('company', 'due') and ${bizDay(c, 'p.created_at')} between ${c.from}::date and ${c.to}::date ${outletIs(c)}`);
+  const duesIn = await rows(c.tx, sql`select x.mode, count(distinct d.order_id)::int as bills, sum(x.amount_paise)::text as amount
+    from pos_due_payment x join pos_due d on d.id = x.due_id join pos_order o on o.id = d.order_id where ${bizDay(c, 'x.created_at')} between ${c.from}::date and ${c.to}::date ${outletIs(c)} group by 1`);
+  // Sales by order type (dine-in, takeaway, room service, delivery), with delivery charges apart from the food.
+  const byKind = await rows(c.tx, sql`select o.kind, count(*)::int as orders, sum(${gross})::text as gross, sum(case when o.status = 'posted_to_room' then 0 else o.discount_paise end)::text as discount,
+      sum(case when o.document_id is null then 0 else o.delivery_paise end)::text as delivery from ${orders} group by o.kind`);
   const unpaid = await rows(c.tx, sql`select count(*)::int as bills, coalesce(sum(d.total_paise), 0)::text as amount from pos_order o join document d on d.id = o.document_id
     where o.status = 'billed' and ${dateIn(c, 'o.business_date')} ${outletIs(c)}`);
   const itemTotal = byItem.reduce((a, i) => a + num(i.amount), 0);
@@ -52,7 +60,13 @@ export async function items(c: Ctx): Promise<ReportTable[]> {
     table('hourly', cols('hour:text orders:int net:money'), hourly.map(h => ({ hour: `${String(num(h.h)).padStart(2, '0')}:00`, orders: num(h.orders), net: num(h.net) }))),
     table('settlement', cols('mode:enum bills:int amount:money'), [...modes,
       ...refunds.map(r => ({ mode: `refund_${r.mode as string}`, bills: num(r.bills), amount: -num(r.amount) })),
-      { mode: 'room', bills: num(room[0]?.bills), amount: num(room[0]?.amount) }, { mode: 'unpaid', bills: num(unpaid[0]?.bills), amount: num(unpaid[0]?.amount) }], { note: 'settlement_with_gst' }),
+      ...duesIn.map(r => ({ mode: `due_${r.mode as string}`, bills: num(r.bills), amount: num(r.amount) })),
+      { mode: 'room', bills: num(room[0]?.bills), amount: num(room[0]?.amount) }, { mode: 'on_credit', bills: num(credit[0]?.bills), amount: num(credit[0]?.amount) },
+      { mode: 'unpaid', bills: num(unpaid[0]?.bills), amount: num(unpaid[0]?.amount) }], { note: 'settlement_with_gst' }),
+    table('by_kind', cols('kind:enum orders:int gross:money discount:money delivery:money net:money'), ['dine_in', 'takeaway', 'room_service', 'delivery'].map(k => {
+      const r = byKind.find(x => x.kind === k);
+      return { kind: k, orders: num(r?.orders), gross: num(r?.gross), discount: -num(r?.discount), delivery: num(r?.delivery), net: num(r?.gross) - num(r?.discount) + num(r?.delivery) };
+    }).filter(r => r.orders > 0), { note: 'before_gst' }),
   ];
 }
 

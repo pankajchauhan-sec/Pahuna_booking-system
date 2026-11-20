@@ -28,9 +28,14 @@ export async function collection(c: Ctx): Promise<ReportTable[]> {
         join stay s on s.id = f.stay_id left join room r on r.id = s.room_id join booking b on b.id = s.booking_id join guest g on g.id = b.guest_id
       where ${dateIn(c, 'l.business_date')} and ${MONEY_LINE}
       union all
-      select p.created_at, u.name, 'restaurant', p.mode, 'payment', p.amount_paise, concat(ou.name_en, ' #', o.ref)
+      select p.created_at, u.name, 'restaurant', p.mode, 'payment', p.amount_paise, concat_ws(' · ', concat(ou.name_en, ' #', o.ref), co.name, du.name)
       from pos_payment p join pos_order o on o.id = p.order_id join outlet ou on ou.id = o.outlet_id join app_user u on u.id = p.created_by
+        left join company co on co.id = p.company_id left join pos_due du on du.order_id = o.id and p.mode = 'due'
       where ${inRange(c, bizDay(c, 'p.created_at'))}
+      union all
+      select x.created_at, u.name, 'restaurant', x.mode, 'payment', x.amount_paise, concat(ou.name_en, ' #', o.ref, ' · ', d.name, ' (due)')
+      from pos_due_payment x join pos_due d on d.id = x.due_id join pos_order o on o.id = d.order_id join outlet ou on ou.id = o.outlet_id join app_user u on u.id = x.created_by
+      where ${inRange(c, bizDay(c, 'x.created_at'))}
       union all
       select p.created_at, u.name, 'restaurant', p.mode, 'refund', -p.amount_paise, concat(ou.name_en, ' #', o.ref, ' · ', d.number)
       from pos_refund p join pos_order o on o.id = p.order_id join outlet ou on ou.id = o.outlet_id join app_user u on u.id = p.created_by join document d on d.id = p.document_id
@@ -40,7 +45,10 @@ export async function collection(c: Ctx): Promise<ReportTable[]> {
       from ledger_entry e join company co on co.id = e.company_id join app_user u on u.id = e.created_by
       where e.kind = 'payment' and ${inRange(c, bizDay(c, 'e.created_at'))}
     ) x order by at`);
-  const money = all.filter(l => l.mode !== 'company'), credit = all.filter(l => l.mode === 'company');
+  // On credit (a company's account at checkout or in the restaurant, a restaurant customer's due, S15) is not money:
+  // it is listed apart and counted when it is collected (the company's payment, the due's payment).
+  const onCredit = (m: unknown) => m === 'company' || m === 'due';
+  const money = all.filter(l => !onCredit(l.mode)), credit = all.filter(l => onCredit(l.mode));
   const byMode = MONEY_MODES.map(mode => {
     const of = (area: string) => money.filter(l => l.mode === mode && l.area === area).reduce((a, l) => a + num(l.amount), 0);
     const r = { mode, rooms: of('rooms'), restaurant: of('restaurant'), company: of('company') };
@@ -86,6 +94,15 @@ export async function outstanding(c: Ctx): Promise<ReportTable[]> {
   const aged = [...companies.values()].map(co => ({ company: co.name, gstin: co.gstin, ...ageLedger(co.items, c.today), limit: co.limit }))
     .filter(r => r.owed !== 0).map(({ company, gstin, d0_30, d31_60, d61_90, d90_plus, credit, owed }) => ({ company, gstin, d0_30, d31_60, d61_90, d90_plus, credit, owed }));
   out.push(table('city_ledger', cols('company:text gstin:text d0_30:money d31_60:money d61_90:money d90_plus:money credit:money owed:money'), aged));
+  // S15: restaurant customers' dues (bills put on their name), still to collect.
+  if (c.plan !== 'rooms') {
+    const dues = await rows(c.tx, sql`select * from (select d.name, d.phone, d.created_at as at, doc.number, d.amount_paise::text as amount,
+        coalesce((select sum(x.amount_paise) from pos_due_payment x where x.due_id = d.id), 0)::text as paid
+      from pos_due d join document doc on doc.id = d.document_id) z where z.amount::bigint > z.paid::bigint order by z.at`);
+    out.push(table('customer_dues', cols('at:datetime customer:text phone:text bill:text amount:money paid:money owed:money'), dues.map(d => ({
+      at: iso(d.at), customer: d.name as string, phone: `${(d.phone as string).slice(0, 5)} ${(d.phone as string).slice(5)}`, bill: d.number as string,
+      amount: num(d.amount), paid: num(d.paid), owed: num(d.amount) - num(d.paid) }))));
+  }
   return out;
 }
 

@@ -12,7 +12,7 @@ const Day = zDay;
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const CASHIERS: Role[] = ['owner', 'manager', 'frontdesk', 'captain'];
 
-/** Cash this person took in (and gave back) since a moment: folio payments and refunds, restaurant bills and their refunds (S11). */
+/** Cash this person took in (and gave back) since a moment: folio payments and refunds, restaurant bills and their refunds (S11), customer dues collected (S15). */
 async function cashSince(tx: Tx, userId: string, since: string): Promise<number> {
   const r = (await tx.execute(sql`select
       coalesce((select sum(case kind when 'payment' then amount_paise when 'refund' then -amount_paise else 0 end) from folio_line
@@ -20,6 +20,7 @@ async function cashSince(tx: Tx, userId: string, since: string): Promise<number>
     + coalesce((select sum(l.amount_paise) from folio_line l join folio_line o on o.id = l.reverses_id
         where l.created_by = ${userId} and l.kind = 'reversal' and o.pay_mode = 'cash' and o.kind = 'payment' and l.created_at >= ${since}), 0)
     + coalesce((select sum(amount_paise) from pos_payment where created_by = ${userId} and mode = 'cash' and created_at >= ${since}), 0)
+    + coalesce((select sum(amount_paise) from pos_due_payment where created_by = ${userId} and mode = 'cash' and created_at >= ${since}), 0)
     - coalesce((select sum(amount_paise) from pos_refund where created_by = ${userId} and mode = 'cash' and created_at >= ${since}), 0) as cash`)).rows[0] as { cash: string };
   return Number(r.cash);
 }

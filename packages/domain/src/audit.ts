@@ -43,10 +43,10 @@ export function daySummaryText(hotel: string, k: DayKpi, lang: 'en' | 'hi' = 'en
   const total = k.roomRevenue + k.fnbRevenue + k.otherRevenue;
   return lang === 'hi'
     ? [`*${hotel}* · ${d}`, `कमरे: ${k.roomsSold}/${k.roomsTotal - k.roomsOoo} (${r.occupancyPct}%) · ADR ${rs(r.adrPaise)}`, `बिक्री: ${rs(total)} (कमरे ${rs(k.roomRevenue)}, खाना ${rs(k.fnbRevenue)})`,
-      `मिला: ${coll}`, `आए ${k.arrivals} · गए ${k.departures}${k.noShows ? ` · नहीं आए ${k.noShows}` : ''}`, '— Pahuna'].join('\n')
+      `मिला: ${coll}`, ...(k.collections.credit ? [`उधार पर: ${rs(k.collections.credit)}`] : []), `आए ${k.arrivals} · गए ${k.departures}${k.noShows ? ` · नहीं आए ${k.noShows}` : ''}`, '— Pahuna'].join('\n')
     : [`*${hotel}* · ${d}`, `Rooms: ${k.roomsSold}/${k.roomsTotal - k.roomsOoo} (${r.occupancyPct}%) · ADR ${rs(r.adrPaise)} · RevPAR ${rs(r.revparPaise)}`,
       `Sales: ${rs(total)} (rooms ${rs(k.roomRevenue)}, food ${rs(k.fnbRevenue)}${k.otherRevenue ? `, other ${rs(k.otherRevenue)}` : ''})`,
-      `Collected: ${coll}`, `Arrivals ${k.arrivals} · departures ${k.departures}${k.noShows ? ` · no-shows ${k.noShows}` : ''}`, '— Pahuna'].join('\n');
+      `Collected: ${coll}`, ...(k.collections.credit ? [`On credit: ${rs(k.collections.credit)}`] : []), `Arrivals ${k.arrivals} · departures ${k.departures}${k.noShows ? ` · no-shows ${k.noShows}` : ''}`, '— Pahuna'].join('\n');
 }
 
 // ---- Tally Prime --------------------------------------------------------------------------------------

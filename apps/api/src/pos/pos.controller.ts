@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
 import { audit, emit, nextCounter, nextDocSeq, withTenant, type Db, type Tx } from '@pahuna/db';
-import { AddLinesInput, AvailabilityInput, billEscPos, CancelSentInput, CoversInput, EscPos, financialYear, formatInvoiceNo, gstinStateCode, isValidGstin, kotEscPos, lineAmount, MergeInput, MoveTableInput, NewOrderInput, posDay, PosDiscountInput, PosRefundInput, PostToRoomInput, refundBill, restaurantBill, routeKots, rupeesInWords, ServiceChargeInput, serviceChargeLabel, SettleInput, SplitInput, STATE_NAMES, tableLabel, zDay, type InvoiceSnapshot, type KotSlip, type OrderKind, type QuickNote, type Recipient } from '@pahuna/domain';
+import { AddLinesInput, AvailabilityInput, BillInput, billEscPos, CancelSentInput, changeDue, CoversInput, DeliveryStatusInput, DuePaymentInput, normaliseMobile, OrderCustomerInput, POS_CREDIT_MODES, EscPos, financialYear, formatInvoiceNo, gstinStateCode, isValidGstin, kotEscPos, lineAmount, MergeInput, MoveTableInput, NewOrderInput, posDay, PosDiscountInput, PosRefundInput, PostToRoomInput, refundBill, restaurantBill, routeKots, rupeesInWords, ServiceChargeInput, serviceChargeLabel, SettleInput, SplitInput, STATE_NAMES, tableLabel, zDay, type DeliveryStatus, type InvoiceSnapshot, type KotSlip, type OrderKind, type QuickNote, type Recipient } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { CONFIG, DB, fail, parse, RequiresArea, type Req } from '../common.js';
@@ -20,11 +20,14 @@ const RasterInput = z.object({ width: z.number().int().min(8).max(576), height: 
 interface LineRow { id: string; item_id: string; station_id: string; name_en: string; name_hi: string; qty: number; unit_paise: string; notes: QuickNote[]; text: string; kot_id: string | null; cancelled_at: string | null; created_at: string }
 interface OrderRow { id: string; outlet_id: string; ref: number; kind: OrderKind; table_id: string | null; table_name: string | null; stay_id: string | null; room: string | null; covers: number; guest_name: string; phone: string;
   status: string; document_id: string | null; opened_at: string; opened_by: string; captain: string; outlet: string; prefix: string; bill_printer_id: string | null; business_date: string;
-  discount_paise: string; discount_reason: string | null; sc_bp: number; sc_waived_at: string | null; sc_waive_reason: string | null }
+  discount_paise: string; discount_reason: string | null; sc_bp: number; sc_waived_at: string | null; sc_waive_reason: string | null;
+  delivery_address: string | null; delivery_landmark: string; delivery_paise: string; rider: string; delivery_pay: 'cash' | 'upi' | 'prepaid' | null; delivery_status: DeliveryStatus | null;
+  out_at: string | null; delivered_at: string | null }
 
 const ORDER_SQL = sql`select o.id, o.outlet_id, o.ref, o.kind, o.table_id, t.name as table_name, o.stay_id, r.number as room, o.covers, o.guest_name, o.phone, o.status, o.document_id,
     o.opened_at, o.opened_by, u.name as captain, ou.name_en as outlet, ou.prefix, ou.bill_printer_id, o.business_date::text as business_date, o.discount_paise::text, o.discount_reason,
-    ou.service_charge_bp as sc_bp, o.sc_waived_at, o.sc_waive_reason
+    ou.service_charge_bp as sc_bp, o.sc_waived_at, o.sc_waive_reason,
+    o.delivery_address, o.delivery_landmark, o.delivery_paise::text, o.rider, o.delivery_pay, o.delivery_status, o.out_at, o.delivered_at
   from pos_order o join outlet ou on ou.id = o.outlet_id join app_user u on u.id = o.opened_by
   left join dining_table t on t.id = o.table_id left join stay s on s.id = o.stay_id left join room r on r.id = s.room_id`;
 const orderById = async (tx: Tx, id: string, lock = false) =>
@@ -40,10 +43,18 @@ const lineText = (l: LineRow) => [l.name_en, ...l.notes.map(n => n.en)].join(', 
 const itemOf = (l: LineRow, qty = l.qty) => ({ description: lineText(l), qty, unitPaise: lineAmount({ qty: 1, unitPaise: Number(l.unit_paise), notes: l.notes }) });
 /** The service charge this order carries now: the outlet's rate, unless the guest asked to remove it (D-13). */
 const scBp = (o: OrderRow) => (o.sc_waived_at ? 0 : o.sc_bp);
-/** The bill: each live line as a food charge, the discount and the optional service charge as their own lines (domain: restaurantBill). */
-function billOf(p: Property, lines: LineRow[], date: string, recipient?: Recipient, discountPaise = 0, serviceChargeBp = 0) {
-  return restaurantBill(live(lines).map(l => itemOf(l)), date, supplierOf(p), { recipient, discountPaise, serviceChargeBp });
+/** The bill: each live line as a food charge, the discount, the optional service charge and a delivery charge as their own lines (domain: restaurantBill). */
+function billOf(p: Property, lines: LineRow[], date: string, recipient?: Recipient, discountPaise = 0, serviceChargeBp = 0, deliveryPaise = 0) {
+  return restaurantBill(live(lines).map(l => itemOf(l)), date, supplierOf(p), { recipient, discountPaise, serviceChargeBp, deliveryPaise });
 }
+/** A delivery order's details, as the screen and the bill show them (S15). */
+const deliveryOf = (o: OrderRow) => (o.kind !== 'delivery' ? null : {
+  address: o.delivery_address ?? '', landmark: o.delivery_landmark, chargePaise: Number(o.delivery_paise), rider: o.rider, pay: o.delivery_pay ?? 'cash',
+  status: o.delivery_status ?? 'preparing', outAt: o.out_at ? new Date(o.out_at).toISOString() : null, deliveredAt: o.delivered_at ? new Date(o.delivered_at).toISOString() : null });
+/** "98370 12345": a mobile as people read it. */
+const showPhone = (m: string) => (m.length === 10 ? `${m.slice(0, 5)} ${m.slice(5)}` : m);
+/** Money modes (credit modes are not money until collected, S15). */
+const MONEY = sql`('cash', 'upi', 'card')`;
 
 /**
  * Restaurant POS (design R1–R6, Petpooja as the benchmark): the floor of tables, orders taken by captains on their
@@ -93,6 +104,8 @@ export class PosController {
         printers: await q(sql`select id, name, kind, address, width from printer where active order by name`),
         inHouse: await q(sql`select s.id, r.number as room, g.name as guest from stay s join room r on r.id = s.room_id join booking b on b.id = s.booking_id
           join guest g on g.id = b.guest_id where s.status = 'in_house' order by length(r.number), r.number`),
+        /** S15: the hotel's UPI ID for the QR at settle (set in Admin), and the name the customer's UPI app shows. */
+        upi: await (async () => { const p = await propertyOf(tx); return { vpa: p.upiVpa, payee: p.name }; })(),
       };
     });
   }
@@ -101,7 +114,9 @@ export class PosController {
   @Get('floor')
   floor(@R() req: Req, @Query('outletId') outletId?: string) {
     return this.tx(req, async tx => {
-      const orders = (await tx.execute(sql`${ORDER_SQL} where o.status in ('open', 'billed') ${outletId ? sql`and o.outlet_id = ${outletId}` : sql``} order by o.opened_at`)).rows as unknown as OrderRow[];
+      // A delivery stays on the floor until it is delivered, even when it was paid before it left (S15).
+      const orders = (await tx.execute(sql`${ORDER_SQL} where (o.status in ('open', 'billed') or (o.kind = 'delivery' and o.status = 'settled' and o.delivery_status <> 'delivered'))
+        ${outletId ? sql`and o.outlet_id = ${outletId}` : sql``} order by o.opened_at`)).rows as unknown as OrderRow[];
       const sums = new Map(((await tx.execute(sql`select order_id, sum(qty * (unit_paise + coalesce((select sum((n->>'pricePaise')::bigint) from jsonb_array_elements(notes) n), 0)))::text as amount,
           count(*) filter (where kot_id is null)::int as unsent, max(created_at) as last_at
         from pos_line where cancelled_at is null and order_id in (${ids(orders.map(o => o.id))}) group by order_id`)).rows as Row[]).map(r => [r.order_id as string, r]));
@@ -109,7 +124,8 @@ export class PosController {
         .map(r => [r.order_id as string, r.n as number]));
       return {
         orders: orders.map(o => ({ id: o.id, ref: o.ref, kind: o.kind, outletId: o.outlet_id, tableId: o.table_id, where: whereOf(o), status: o.status, covers: o.covers, captain: o.captain,
-          openedAt: new Date(o.opened_at).toISOString(), amountPaise: Number(sums.get(o.id)?.amount ?? 0), unsent: (sums.get(o.id)?.unsent as number) ?? 0, readyKots: ready.get(o.id) ?? 0 })),
+          openedAt: new Date(o.opened_at).toISOString(), amountPaise: Number(sums.get(o.id)?.amount ?? 0) + Number(o.delivery_paise), unsent: (sums.get(o.id)?.unsent as number) ?? 0, readyKots: ready.get(o.id) ?? 0,
+          guestName: o.guest_name, delivery: deliveryOf(o) })),
       };
     });
   }
@@ -123,9 +139,12 @@ export class PosController {
         if (!outlet) return fail(404, 'not_found', 'No such outlet.');
         if (input.stayId && !(await tx.execute(sql`select 1 from stay where id = ${input.stayId} and status = 'in_house'`)).rows[0]) return fail(409, 'not_in_house', 'That guest is not in the hotel.');
         const ref = await nextCounter(tx, `order:${input.outletId}`, 1);
-        const o = (await tx.execute(sql`insert into pos_order (property_id, outlet_id, ref, business_date, kind, table_id, stay_id, covers, guest_name, phone, opened_by)
+        const d = input.kind === 'delivery' ? input.delivery! : null;
+        const o = (await tx.execute(sql`insert into pos_order (property_id, outlet_id, ref, business_date, kind, table_id, stay_id, covers, guest_name, phone, opened_by,
+            delivery_address, delivery_landmark, delivery_paise, rider, delivery_pay, delivery_status)
           values (current_property_id(), ${input.outletId}, ${ref}, ${posDay()}, ${input.kind}, ${input.kind === 'dine_in' ? input.tableId : null}, ${input.kind === 'room_service' ? input.stayId : null},
-            ${input.covers}, ${input.guestName}, ${input.phone}, ${req.user!.id}) returning id`)).rows[0] as { id: string };
+            ${input.kind === 'delivery' ? 1 : input.covers}, ${input.guestName}, ${input.phone}, ${req.user!.id},
+            ${d?.address ?? null}, ${d?.landmark ?? ''}, ${d?.chargePaise ?? 0}, ${d?.rider ?? ''}, ${d?.pay ?? null}, ${d ? 'preparing' : null}) returning id`)).rows[0] as { id: string };
         await emit(tx, 'pos.changed', { orderId: o.id });
         return { id: o.id, ref };
       });
@@ -142,22 +161,26 @@ export class PosController {
       if (!o) return fail(404, 'not_found', 'No such order.');
       const lines = await linesOf(tx, id), p = await propertyOf(tx);
       const kots = (await tx.execute(sql`select k.id, k.number, k.status, k.created_at, s.name_en as station from kot k join station s on s.id = k.station_id where k.order_id = ${id} order by k.number`)).rows as Row[];
-      const pays = (await tx.execute(sql`select mode, amount_paise::text as amount from pos_payment where order_id = ${id} order by created_at`)).rows as Row[];
+      const pays = (await tx.execute(sql`select p.mode, p.amount_paise::text as amount, p.tendered_paise::text as tendered, c.name as company
+        from pos_payment p left join company c on c.id = p.company_id where p.order_id = ${id} order by p.created_at`)).rows as Row[];
+      const due = (await tx.execute(sql`select d.id, d.name, d.phone, d.amount_paise::text as amount, coalesce((select sum(x.amount_paise) from pos_due_payment x where x.due_id = d.id), 0)::text as paid
+        from pos_due d where d.order_id = ${id}`)).rows[0] as Row | undefined;
       const doc = o.document_id ? (await tx.execute(sql`select snapshot from document where id = ${o.document_id}`)).rows[0] as { snapshot: InvoiceSnapshot } | undefined : undefined;
       // Once billed, the totals are the bill's own (frozen); before that, worked out live.
-      const bill = billOf(p, lines, o.business_date, undefined, Number(o.discount_paise), doc ? doc.snapshot.pos?.serviceChargeBp ?? 0 : scBp(o));
+      const bill = billOf(p, lines, o.business_date, undefined, Number(o.discount_paise), doc ? doc.snapshot.pos?.serviceChargeBp ?? 0 : scBp(o), Number(o.delivery_paise));
       const refunds = (await tx.execute(sql`select r.id, r.mode, r.amount_paise::text as amount, r.reason, r.items, r.created_at, d.id as document_id, d.number, u.name as by
         from pos_refund r join document d on d.id = r.document_id join app_user u on u.id = r.created_by where r.order_id = ${id} order by r.created_at`)).rows as Row[];
       const refundedQty = new Map<string, number>();
       for (const r of refunds) for (const it of r.items as { lineId: string; qty: number }[]) refundedQty.set(it.lineId, (refundedQty.get(it.lineId) ?? 0) + it.qty);
       return {
         id: o.id, ref: o.ref, kind: o.kind, status: o.status, outletId: o.outlet_id, outlet: o.outlet, where: whereOf(o), tableId: o.table_id, stayId: o.stay_id, room: o.room,
-        covers: o.covers, guestName: o.guest_name, captain: o.captain, openedAt: new Date(o.opened_at).toISOString(), documentId: o.document_id,
+        covers: o.covers, guestName: o.guest_name, phone: o.phone, delivery: deliveryOf(o), captain: o.captain, openedAt: new Date(o.opened_at).toISOString(), documentId: o.document_id,
         lines: lines.map(l => ({ id: l.id, itemId: l.item_id, name: { en: l.name_en, hi: l.name_hi }, qty: l.qty, unitPaise: Number(l.unit_paise), notes: l.notes, text: l.text,
           amountPaise: lineAmount({ qty: l.qty, unitPaise: Number(l.unit_paise), notes: l.notes }), kotId: l.kot_id, cancelled: !!l.cancelled_at, refundedQty: refundedQty.get(l.id) ?? 0 })),
         kots: kots.map(k => ({ id: k.id, number: k.number, status: k.status, station: k.station, at: new Date(k.created_at as string).toISOString() })),
         discountPaise: Number(o.discount_paise), discountReason: o.discount_reason,
-        totals: doc ? doc.snapshot.totals : bill.tax.totals, regime: p.regime, payments: pays.map(x => ({ mode: x.mode, amountPaise: Number(x.amount) })),
+        totals: doc ? doc.snapshot.totals : bill.tax.totals, regime: p.regime, payments: pays.map(x => ({ mode: x.mode, amountPaise: Number(x.amount), tenderedPaise: x.tendered == null ? null : Number(x.tendered), company: x.company ?? null })),
+        due: due ? { id: due.id, name: due.name, phone: showPhone(due.phone as string), amountPaise: Number(due.amount), paidPaise: Number(due.paid) } : null,
         serviceCharge: { outletBp: o.sc_bp, bp: doc ? doc.snapshot.pos?.serviceChargeBp ?? 0 : scBp(o), paise: doc ? doc.snapshot.lines.filter(l => l.chargeCode === 'SERVICE_CHARGE').reduce((a, l) => a + l.taxablePaise, 0) : bill.serviceChargePaise,
           removed: !!o.sc_waived_at, reason: o.sc_waive_reason },
         refunds: refunds.map(r => ({ id: r.id, mode: r.mode, amountPaise: Number(r.amount), reason: r.reason, at: new Date(r.created_at as string).toISOString(), documentId: r.document_id, number: r.number, by: r.by })),
@@ -297,8 +320,11 @@ export class PosController {
       const lines = live(await linesOf(tx, id));
       if (!lineIds.every(l => lines.some(x => x.id === l)) || lineIds.length >= lines.length) return fail(422, 'bad_split', 'Pick some, but not all, of the items.');
       const ref = await nextCounter(tx, `order:${o.outlet_id}`, 1);
-      const n = (await tx.execute(sql`insert into pos_order (property_id, outlet_id, ref, business_date, kind, table_id, stay_id, covers, guest_name, opened_by, status)
-        values (current_property_id(), ${o.outlet_id}, ${ref}, ${o.business_date}, ${o.kind}, ${o.table_id}, ${o.stay_id}, 1, ${o.guest_name}, ${req.user!.id}, 'billed') returning id`)).rows[0] as { id: string };
+      // A delivery split off keeps the address (the delivery charge stays on the main order's bill).
+      const n = (await tx.execute(sql`insert into pos_order (property_id, outlet_id, ref, business_date, kind, table_id, stay_id, covers, guest_name, phone, opened_by, status,
+          delivery_address, delivery_landmark, rider, delivery_pay, delivery_status)
+        values (current_property_id(), ${o.outlet_id}, ${ref}, ${o.business_date}, ${o.kind}, ${o.table_id}, ${o.stay_id}, 1, ${o.guest_name}, ${o.phone}, ${req.user!.id}, 'billed',
+          ${o.delivery_address}, ${o.delivery_landmark}, ${o.rider}, ${o.delivery_pay}, ${o.delivery_status}) returning id`)).rows[0] as { id: string };
       await tx.execute(sql`update pos_line set order_id = ${n.id} where id in (${ids(lineIds)})`);
       const bill = await this.issueBill(tx, req, (await orderById(tx, n.id))!, {});
       await emit(tx, 'pos.changed', { orderId: id });
@@ -342,7 +368,7 @@ export class PosController {
   /** The GST invoice from the outlet's series. The order can then only be settled. */
   @Post('orders/:id/bill') @HttpCode(200)
   async bill(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
-    const { customer } = parse(z.object({ customer: SettleInput.shape.customer }), body ?? {});
+    const { customer } = parse(BillInput, body ?? {});
     const out = await this.tx(req, async tx => {
       const o = await orderById(tx, id, true);
       if (!o) return fail(404, 'not_found', 'No such order.');
@@ -361,16 +387,18 @@ export class PosController {
     const gstin = customer.gstin ? customer.gstin : null;
     if (gstin && !isValidGstin(gstin)) return fail(422, 'bad_gstin', 'This GSTIN is not valid. Check it, or leave it empty.');
     const recipient: Recipient | undefined = gstin ? { name: customer.name || o.guest_name || 'Customer', gstin, stateCode: gstinStateCode(gstin) } : undefined;
-    const bill = billOf(p, lines, today, recipient, Number(o.discount_paise), scBp(o));
+    const bill = billOf(p, lines, today, recipient, Number(o.discount_paise), scBp(o), Number(o.delivery_paise));
+    const dl = deliveryOf(o);
     const docType = bill.tax.document, fy = financialYear(today), seq = await nextDocSeq(tx, docType, fy, `outlet:${o.outlet_id}`);
     const number = formatInvoiceNo(o.prefix, today, seq);
     const rState = recipient?.stateCode ?? null;
     const snapshot: InvoiceSnapshot = {
       v: 1, docType, number, date: today,
       supplier: { name: `${p.name} · ${o.outlet}`, legalName: p.legalName, address: p.address, gstin: p.gstin, phone: p.phone, stateCode: p.stateCode, stateName: STATE_NAMES[p.stateCode] ?? '', logoUrl: p.logoUrl, regime: p.regime },
-      recipient: { name: customer.name || o.guest_name || 'Walk-in guest', gstin, address: '', stateCode: rState, stateName: rState ? STATE_NAMES[rState] ?? null : null },
+      recipient: { name: customer.name || o.guest_name || 'Walk-in guest', gstin, address: dl ? [dl.address, dl.landmark && `Near ${dl.landmark}`].filter(Boolean).join(', ') : '', stateCode: rState, stateName: rState ? STATE_NAMES[rState] ?? null : null },
       placeOfSupply: { code: bill.tax.placeOfSupply, name: STATE_NAMES[bill.tax.placeOfSupply] ?? '' },
-      stay: null, pos: { outlet: o.outlet, where: whereOf(o), orderRef: o.ref, covers: o.covers, serviceChargeBp: scBp(o) },
+      stay: null, pos: { outlet: o.outlet, where: whereOf(o), orderRef: o.ref, covers: o.covers, serviceChargeBp: scBp(o),
+        ...(dl ? { delivery: { name: o.guest_name, phone: showPhone(o.phone), address: dl.address, landmark: dl.landmark, pay: dl.pay } } : {}) },
       lines: bill.lines, totals: bill.tax.totals, notes: bill.tax.notes, payments: [], amountInWords: rupeesInWords(bill.tax.totals.grandTotalPaise), issuedBy: req.user!.name,
     };
     const t = bill.tax.totals;
@@ -386,23 +414,170 @@ export class PosController {
     return { documentId: doc.id, number, totalPaise: t.grandTotalPaise };
   }
 
-  /** Paid: the payments must add up to the bill exactly (change for cash is the cashier's job). */
+  /**
+   * Paid: the payments must add up to the bill exactly. Cash can carry what the customer handed over: the change is
+   * worked out and given back, the bill is paid in cash in full, and the amount handed over is kept (shift cash count).
+   * S15 credit: part or all of the bill can go on a company's account (the city ledger, as at the desk's checkout) or
+   * on a customer's due (name + mobile, collected later). Credit needs a manager's PIN, and is not money: it is a
+   * pos_payment of mode 'company' / 'due' so the payments still add up, and every money report leaves those modes out.
+   */
   @Post('orders/:id/settle') @HttpCode(200)
   async settle(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
-    const { payments } = parse(SettleInput, body);
+    const input = parse(SettleInput, body);
+    const { payments } = input;
     return this.tx(req, async tx => {
       const o = await orderById(tx, id, true);
       if (!o) return fail(404, 'not_found', 'No such order.');
       if (o.status !== 'billed') return fail(409, o.status === 'open' ? 'not_billed' : 'already_settled', o.status === 'open' ? 'Make the bill first.' : 'This bill is already settled.');
-      const total = Number(((await tx.execute(sql`select total_paise::text as t from document where id = ${o.document_id}`)).rows[0] as { t: string }).t);
+      const d = (await tx.execute(sql`select total_paise::text as t, number from document where id = ${o.document_id}`)).rows[0] as { t: string; number: string };
+      const total = Number(d.t);
       const paid = payments.reduce((a, p) => a + p.amountPaise, 0);
       if (paid !== total) return fail(422, 'amount_mismatch', `The bill is ₹${(total / 100).toFixed(2)}; the payments add up to ₹${(paid / 100).toFixed(2)}.`);
-      for (const p of payments) await tx.execute(sql`insert into pos_payment (property_id, order_id, mode, amount_paise, created_by) values (current_property_id(), ${id}, ${p.mode}, ${p.amountPaise}, ${req.user!.id})`);
+      const credit = payments.find(p => POS_CREDIT_MODES.includes(p.mode));
+      let company: { id: string; name: string } | null = null, approvedBy: { id: string; name: string } | null = null;
+      if (credit) {
+        if (credit.mode === 'company') {
+          const c = (await tx.execute(sql`select id, name, credit_limit_paise::text as lim, (select coalesce(sum(amount_paise), 0) from ledger_entry e where e.company_id = c.id)::text as owed
+            from company c where id = ${input.companyId!} and active`)).rows[0] as { id: string; name: string; lim: string; owed: string } | undefined;
+          if (!c) return fail(404, 'not_found', 'No such company.');
+          if (Number(c.lim) > 0 && Number(c.owed) + credit.amountPaise > Number(c.lim))
+            return fail(422, 'over_credit_limit', `${c.name} would owe ₹${((Number(c.owed) + credit.amountPaise) / 100).toFixed(2)}, over its limit of ₹${(Number(c.lim) / 100).toFixed(2)}.`);
+          company = { id: c.id, name: c.name };
+        }
+        approvedBy = await approve(tx, req, 'pos.credit', input.approval, { reason: credit.mode === 'company' ? `On ${company!.name}'s account` : `Due from ${input.due!.name}`, entity: 'pos_order', entityId: id,
+          data: { number: d.number, amountPaise: credit.amountPaise, to: credit.mode === 'company' ? company!.name : input.due!.name } });
+      }
+      for (const p of payments) await tx.execute(sql`insert into pos_payment (property_id, order_id, mode, amount_paise, tendered_paise, company_id, created_by)
+        values (current_property_id(), ${id}, ${p.mode}, ${p.amountPaise}, ${p.mode === 'cash' ? p.tenderedPaise ?? null : null}, ${p.mode === 'company' ? company!.id : null}, ${req.user!.id})`);
+      if (credit?.mode === 'company')
+        await tx.execute(sql`insert into ledger_entry (property_id, company_id, kind, document_id, amount_paise, reference, created_by)
+          values (current_property_id(), ${company!.id}, 'invoice', ${o.document_id}, ${credit.amountPaise}, ${`${o.outlet} #${o.ref}`.slice(0, 60)}, ${req.user!.id})`);
+      if (credit?.mode === 'due') {
+        const phone = normaliseMobile(input.due!.phone)!;
+        await tx.execute(sql`insert into pos_due (property_id, order_id, document_id, name, phone, amount_paise, created_by, approved_by)
+          values (current_property_id(), ${id}, ${o.document_id}, ${input.due!.name}, ${phone}, ${credit.amountPaise}, ${req.user!.id}, ${approvedBy!.id})`);
+        // The order remembers the customer too, so their next visit finds this one.
+        if (!o.phone) await tx.execute(sql`update pos_order set phone = ${phone}, guest_name = case when guest_name = '' then ${input.due!.name} else guest_name end where id = ${id}`);
+      }
       await tx.execute(sql`update pos_order set status = 'settled', closed_at = now() where id = ${id}`);
       await tx.execute(sql`update kot set status = 'served', served_at = coalesce(served_at, now()) where order_id = ${id} and status <> 'served'`);
-      await audit(tx, { ...this.who(req), action: 'pos.settled', entity: 'pos_order', entityId: id, data: { payments } });
+      const cash = payments.find(p => p.mode === 'cash' && p.tenderedPaise !== undefined);
+      const changePaise = cash ? changeDue(cash.amountPaise, cash.tenderedPaise!) : 0;
+      await audit(tx, { ...this.who(req), action: 'pos.settled', entity: 'pos_order', entityId: id, data: {
+        payments: payments.map(p => ({ mode: p.mode, amountPaise: p.amountPaise, ...(p.tenderedPaise !== undefined ? { tenderedPaise: p.tenderedPaise } : {}) })),
+        ...(credit ? { onCredit: credit.mode === 'company' ? company!.name : input.due!.name, approvedBy: approvedBy!.name } : {}) } });
+      await emit(tx, 'pos.changed', { orderId: id });
+      return { ok: true, changePaise };
+    });
+  }
+
+  /** S15: the customer on a running order: their mobile (for visit history and dues) and name. A delivery always keeps a mobile. */
+  @Post('orders/:id/customer') @HttpCode(200)
+  customer(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const input = parse(OrderCustomerInput, body);
+    return this.tx(req, async tx => {
+      const o = await orderById(tx, id, true);
+      if (!o) return fail(404, 'not_found', 'No such order.');
+      if (o.status !== 'open' && o.status !== 'billed') return fail(409, 'order_closed', 'This order is closed.');
+      if (o.kind === 'delivery' && !input.phone) return fail(422, 'invalid_input', 'A delivery needs the customer’s mobile.', { fields: { phone: 'Enter the customer’s mobile' } });
+      await tx.execute(sql`update pos_order set phone = ${input.phone}, guest_name = ${input.name} where id = ${id}`);
       await emit(tx, 'pos.changed', { orderId: id });
       return { ok: true };
+    });
+  }
+
+  /**
+   * S15 delivery: preparing → out for delivery (the bill goes with the rider, so it must be made) → delivered. One step
+   * at a time; the rider can be named when it leaves.
+   */
+  @Post('orders/:id/delivery') @HttpCode(200)
+  delivery(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const input = parse(DeliveryStatusInput, body);
+    return this.tx(req, async tx => {
+      const o = await orderById(tx, id, true);
+      if (!o) return fail(404, 'not_found', 'No such order.');
+      if (o.kind !== 'delivery') return fail(409, 'not_delivery', 'This is not a delivery order.');
+      if (o.status === 'cancelled' || o.status === 'merged') return fail(409, 'order_closed', 'This order is closed.');
+      const now = o.delivery_status ?? 'preparing', want = input.status;
+      const order = ['preparing', 'out', 'delivered'];
+      if (order.indexOf(want) !== order.indexOf(now) + 1) return fail(409, 'wrong_step', now === 'delivered' ? 'This order is already delivered.' : `This order is ${now === 'out' ? 'out for delivery' : 'being prepared'}.`);
+      if (want === 'out' && o.status === 'open') return fail(409, 'not_billed', 'Make the bill first: it goes with the rider.');
+      const rider = input.rider ?? o.rider;
+      await tx.execute(sql`update pos_order set delivery_status = ${want}, rider = ${rider},
+        out_at = case when ${want} = 'out' then now() else out_at end, delivered_at = case when ${want} = 'delivered' then now() else delivered_at end where id = ${id}`);
+      if (want === 'out') await tx.execute(sql`update kot set status = 'served', served_at = coalesce(served_at, now()) where order_id = ${id} and status <> 'served'`);
+      await audit(tx, { ...this.who(req), action: want === 'out' ? 'pos.delivery_out' : 'pos.delivered', entity: 'pos_order', entityId: id, data: { order: o.ref, rider } });
+      await emit(tx, 'pos.changed', { orderId: id });
+      return { ok: true, status: want };
+    });
+  }
+
+  /**
+   * S15 visit history: the customer's past orders on this mobile, at this property only (RLS), for the POS screen.
+   * Name, visits, last visit, total spent and their usual top 3 items. No customer list or export (privacy).
+   */
+  @Get('customers')
+  history(@R() req: Req, @Query('phone') phone?: string, @Query('exclude') exclude?: string) {
+    const m = normaliseMobile(phone ?? '');
+    if (!m) return fail(422, 'invalid_input', 'Enter a 10-digit mobile number.');
+    const skip = exclude && /^[0-9a-f-]{36}$/i.test(exclude) ? exclude : null;
+    return this.tx(req, async tx => {
+      const cond = sql`o.phone = ${m} and o.status in ('billed', 'settled', 'posted_to_room') ${skip ? sql`and o.id <> ${skip}` : sql``}`;
+      const past = sql`pos_order o where ${cond}`;
+      const sum = (await tx.execute(sql`select count(*)::int as visits, max(o.business_date)::text as last,
+          coalesce(sum(case when o.document_id is not null
+            then (select d.total_paise from document d where d.id = o.document_id) - coalesce((select sum(r.amount_paise) from pos_refund r where r.order_id = o.id), 0)
+            else (select coalesce(sum(pl.qty * pl.unit_paise), 0) from pos_line pl where pl.order_id = o.id and pl.cancelled_at is null) end), 0)::text as spent,
+          (select x.guest_name from pos_order x where x.phone = ${m} and x.guest_name <> '' order by x.opened_at desc limit 1) as name
+        from ${past}`)).rows[0] as { visits: number; last: string | null; spent: string; name: string | null };
+      const top = (await tx.execute(sql`select max(pl.name_en) as en, max(pl.name_hi) as hi, sum(pl.qty)::int as qty
+        from pos_line pl join pos_order o on o.id = pl.order_id where ${cond} and pl.cancelled_at is null group by pl.item_id order by 3 desc, 1 limit 3`)).rows as Row[];
+      const owed = (await tx.execute(sql`select coalesce(sum(d.amount_paise - coalesce((select sum(x.amount_paise) from pos_due_payment x where x.due_id = d.id), 0)), 0)::text as owed
+        from pos_due d where d.phone = ${m}`)).rows[0] as { owed: string };
+      return { phone: showPhone(m), name: sum.name ?? '', visits: sum.visits, lastVisit: sum.last, spentPaise: Number(sum.spent), duePaise: Number(owed.owed),
+        top: top.map(t => ({ name: { en: t.en as string, hi: t.hi as string }, qty: t.qty as number })) };
+    });
+  }
+
+  /** S15: companies the restaurant can put a bill on (the same accounts as the desk's checkout), with what each owes. */
+  @Get('companies')
+  companies(@R() req: Req) {
+    return this.tx(req, async tx => ({
+      companies: ((await tx.execute(sql`select c.id, c.name, c.credit_limit_paise::text as lim, coalesce((select sum(amount_paise) from ledger_entry e where e.company_id = c.id), 0)::text as owed
+        from company c where c.active order by c.name`)).rows as Row[]).map(c => ({ id: c.id, name: c.name, creditLimitPaise: Number(c.lim), owedPaise: Number(c.owed) })),
+    }));
+  }
+
+  /** S15 customer dues: bills put on a customer's name, still to collect (or all, with ?all=1). */
+  @Get('dues')
+  dues(@R() req: Req, @Query('all') all?: string) {
+    return this.tx(req, async tx => {
+      const rows = (await tx.execute(sql`select * from (select d.id, d.name, d.phone, d.amount_paise::text as amount, d.created_at, o.id as order_id, o.ref, doc.number, ou.name_en as outlet,
+          coalesce((select sum(x.amount_paise) from pos_due_payment x where x.due_id = d.id), 0)::text as paid
+        from pos_due d join pos_order o on o.id = d.order_id join outlet ou on ou.id = o.outlet_id join document doc on doc.id = d.document_id) z
+        ${all === '1' ? sql`` : sql`where z.amount::bigint > z.paid::bigint`} order by z.created_at`)).rows as Row[];
+      return { dues: rows.map(r => ({ id: r.id, name: r.name, phone: showPhone(r.phone as string), amountPaise: Number(r.amount), paidPaise: Number(r.paid), leftPaise: Number(r.amount) - Number(r.paid),
+        at: new Date(r.created_at as string).toISOString(), orderId: r.order_id, ref: r.ref, number: r.number, outlet: r.outlet })) };
+    });
+  }
+
+  /** S15: money received against a customer's due, all or part. This is when it counts as collected. */
+  @Post('dues/:id/payments') @HttpCode(201)
+  collectDue(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const p = parse(DuePaymentInput, body);
+    return this.tx(req, async tx => {
+      // Two cashiers collecting the same due at once: the bill's order row is the lock (dues themselves never change).
+      await tx.execute(sql`select 1 from pos_order where id = (select order_id from pos_due where id = ${id}) for update`);
+      const d = (await tx.execute(sql`select d.id, d.name, d.amount_paise::text as amount, coalesce((select sum(x.amount_paise) from pos_due_payment x where x.due_id = d.id), 0)::text as paid
+        from pos_due d where d.id = ${id}`)).rows[0] as { id: string; name: string; amount: string; paid: string } | undefined;
+      if (!d) return fail(404, 'not_found', 'No such due.');
+      const left = Number(d.amount) - Number(d.paid);
+      if (left <= 0) return fail(409, 'already_paid', 'This due is already paid.');
+      if (p.amountPaise > left) return fail(422, 'more_than_owed', `${d.name} owes ₹${(left / 100).toFixed(2)}.`);
+      await tx.execute(sql`insert into pos_due_payment (property_id, due_id, mode, amount_paise, created_by) values (current_property_id(), ${id}, ${p.mode}, ${p.amountPaise}, ${req.user!.id})`);
+      await audit(tx, { ...this.who(req), action: 'pos.due_paid', entity: 'pos_due', entityId: id, data: { name: d.name, mode: p.mode, amountPaise: p.amountPaise, leftPaise: left - p.amountPaise } });
+      await emit(tx, 'pos.changed', { dueId: id });
+      return { ok: true, leftPaise: left - p.amountPaise };
     });
   }
 
@@ -417,6 +592,7 @@ export class PosController {
       const o = await orderById(tx, id, true);
       if (!o) return fail(404, 'not_found', 'No such order.');
       if (o.status !== 'open') return fail(409, 'already_billed', 'This order already has its bill; settle it instead.');
+      if (o.kind === 'delivery') return fail(409, 'not_for_delivery', 'A delivery is billed and settled, not put on a room.');
       const lines = live(await linesOf(tx, id));
       if (!lines.length) return fail(422, 'empty', 'There is nothing on this order.');
       if (lines.some(l => !l.kot_id)) return fail(409, 'kot_pending', 'Send the KOT first.');
@@ -506,6 +682,8 @@ export class PosController {
       const o = await orderById(tx, id, true);
       if (!o) return fail(404, 'not_found', 'No such order.');
       if (o.status !== 'settled' || !o.document_id) return fail(409, 'not_settled', o.status === 'billed' ? 'This bill is not paid yet. Make a credit note instead.' : 'Only a paid bill can be refunded.');
+      if ((await tx.execute(sql`select 1 from pos_payment where order_id = ${id} and mode not in ${MONEY}`)).rows.length)
+        return fail(409, 'on_credit', 'This bill was put on credit (a company or a customer due). Settle the account first; refunds of credit bills are not in Pahuna yet.');
       const d = (await tx.execute(sql`${DOC_ROW} where id = ${o.document_id}`)).rows[0] as unknown as DocRow;
       const before = (await tx.execute(sql`select items, amount_paise::text as amount from pos_refund where order_id = ${id}`)).rows as { items: { lineId: string; qty: number }[]; amount: string }[];
       if ((await tx.execute(sql`select 1 from document where original_id = ${d.id} and not partial`)).rows.length) return fail(409, 'already_credited', 'This bill was already refunded in full.');

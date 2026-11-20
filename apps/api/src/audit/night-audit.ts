@@ -58,7 +58,9 @@ export async function closeDay(tx: Tx, date: LocalDate, by = 'night audit'): Pro
   const coll: Record<string, number> = {};
   for (const r of (await tx.execute(sql`select pay_mode as mode, sum(case kind when 'payment' then amount_paise else -amount_paise end)::text as a from folio_line
       where business_date = ${date} and kind in ('payment', 'refund') and pay_mode <> 'company' group by pay_mode
-    union all select mode, sum(amount_paise)::text from pos_payment where (created_at at time zone 'Asia/Kolkata' - interval '4 hours')::date = ${date} group by mode
+    union all select case when mode in ('company', 'due') then 'credit' else mode end, sum(amount_paise)::text from pos_payment where (created_at at time zone 'Asia/Kolkata' - interval '4 hours')::date = ${date} group by 1
+    union all select 'credit', sum(amount_paise)::text from folio_line where business_date = ${date} and kind = 'payment' and pay_mode = 'company'
+    union all select mode, sum(amount_paise)::text from pos_due_payment where (created_at at time zone 'Asia/Kolkata' - interval '4 hours')::date = ${date} group by mode
     union all select mode, (-sum(amount_paise))::text from pos_refund where (created_at at time zone 'Asia/Kolkata' - interval '4 hours')::date = ${date} group by mode`)).rows as { mode: string; a: string }[])
     coll[r.mode] = (coll[r.mode] ?? 0) + Number(r.a);
   const kpi: DayKpi = { businessDate: date, roomsTotal: n.rooms!, roomsOoo: n.ooo!, roomsSold: n.sold!, roomRevenue: room, fnbRevenue: fnb, otherRevenue: other,

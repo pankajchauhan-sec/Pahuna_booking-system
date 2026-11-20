@@ -24,6 +24,8 @@ export const CHARGE_CODES = {
    * compulsory, never hidden in prices; the guest can have it removed.
    */
   SERVICE_CHARGE: 'restaurant',
+  /** S15: the delivery charge on a delivery order, taxed as the food is (pending the CA's review, D-04). Never on a folio. */
+  FNB_DELIVERY: 'restaurant',
   LAUNDRY: 'laundry',
   LIQUOR: 'liquor',
 } as const;
