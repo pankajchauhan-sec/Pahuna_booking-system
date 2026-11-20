@@ -10,7 +10,7 @@ import type { Role } from './access.js';
 
 /** People who approve. A manager or the owner doing it themselves approves it by doing it. */
 export const APPROVERS: Role[] = ['owner', 'manager'];
-export const APPROVAL_ACTIONS = ['folio.reverse', 'folio.discount', 'folio.transfer', 'pos.discount', 'pos.cancel_sent', 'document.credit_note', 'shift.variance', 'pos.reprint', 'pos.refund', 'pos.credit'] as const;
+export const APPROVAL_ACTIONS = ['folio.reverse', 'folio.discount', 'folio.transfer', 'pos.discount', 'pos.cancel_sent', 'document.credit_note', 'shift.variance', 'pos.reprint', 'pos.refund', 'pos.credit', 'stay.room_move'] as const;
 export type ApprovalAction = (typeof APPROVAL_ACTIONS)[number];
 /** Sent with the request when someone else approves: their PIN, typed on this screen. */
 export const ApprovalInput = z.object({ approverId: z.string().uuid(), pin: z.string().regex(/^\d{4,6}$/, 'PIN has 4 to 6 digits') });

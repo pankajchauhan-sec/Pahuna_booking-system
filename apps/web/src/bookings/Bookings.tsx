@@ -159,10 +159,11 @@ function Row({ label, sub, muted, days, stays, tp, canDrop, onDrop, onDrag, onOp
         return (
           <button key={s.id} type="button" draggable={movable} onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; onDrag(s); }} onDragEnd={() => onDrag(null)}
             onClick={() => onOpen(s)} style={{ left: left + 2, width: Math.max(right - left - 4, 24) }}
-            title={`#${s.ref} ${s.guest} · ${fmtDay(s.arrival, i18n.language)} → ${fmtDay(s.departure, i18n.language)}`}
+            title={`#${s.ref} ${s.group ? `${s.group} · ` : ''}${s.guest} · ${fmtDay(s.arrival, i18n.language)} → ${fmtDay(s.departure, i18n.language)}`}
             className={`absolute top-1.5 flex h-8 items-center gap-1 overflow-hidden rounded-lg px-2 text-left text-xs font-semibold shadow-sm ${STATUS_STYLE[s.status]} ${expired ? 'opacity-50' : ''} ${movable ? 'cursor-grab' : ''}`}>
             {s.status === 'hold' && <Icon name="clock" size={13} />}
-            <span className="truncate">{s.guest}</span>
+            {s.group && <Icon name="users" size={12} />}
+            <span className="truncate">{s.group ?? s.guest}</span>
             {s.roomsInBooking > 1 && <span className="shrink-0 rounded bg-black/15 px-1 text-[10px]">×{s.roomsInBooking}</span>}
             {expired && <span className="shrink-0 text-[10px]">{t('tape.expired')}</span>}
           </button>

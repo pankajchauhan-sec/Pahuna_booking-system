@@ -7,10 +7,10 @@
  *  4. the owner's day-end summary queued (WhatsApp / email), sent when there is internet.
  */
 import { audit, type Tx } from '@pahuna/db';
-import { addDays, daySummaryText, isRoomCharge, nightsOf, pendingRoomNights, type DayKpi, type LocalDate } from '@pahuna/domain';
+import { addDays, daySummaryText, isRoomCharge, nightsOf, type DayKpi, type LocalDate } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
-import { addLine, inHouseStays, linesOf } from '../desk/data.js';
-import { billing } from '../desk/desk.controller.js';
+import { addLine, inHouseStays, linesOf, routedNightsOf } from '../desk/data.js';
+import { nightFolio, withNights } from '../desk/desk.controller.js';
 
 export interface AuditResult { date: LocalDate; nightsPosted: number; noShows: number; noShowsWithAdvance: { ref: number; guest: string; paidPaise: number }[]; kpi: DayKpi }
 
@@ -19,11 +19,12 @@ export async function closeDay(tx: Tx, date: LocalDate, by = 'night audit'): Pro
   // 1. room nights
   let nightsPosted = 0;
   const stays = await inHouseStays(tx);
-  const lines = await linesOf(tx, stays.map(s => s.folioId));
+  const lines = await linesOf(tx, stays.map(s => s.folioId)), routed = await routedNightsOf(tx, stays);
   for (const s of stays) {
     if (!s.roomNumber || s.arrival > date || !actor) continue;
-    for (const n of pendingRoomNights(billing(s), lines.get(s.folioId) ?? [], nightsOf(s.arrival, addDays(date, 1))))
-      if (await addLine(tx, { ...n, folioId: s.folioId, stayId: s.id, source: 'night_audit', userId: actor }, true)) nightsPosted++;
+    // A group room's nights go to the group's master folio when it routes them there (S16).
+    for (const n of withNights(s, lines.get(s.folioId) ?? [], routed.get(s.id) ?? [], nightsOf(s.arrival, addDays(date, 1))).toPost)
+      if (await addLine(tx, { ...n, folioId: nightFolio(s), stayId: s.id, source: 'night_audit', userId: actor }, true)) nightsPosted++;
   }
   // 2. no-shows
   const missing = (await tx.execute(sql`select s.id, s.booking_id, b.ref, g.name, coalesce((select sum(case kind when 'payment' then amount_paise when 'refund' then -amount_paise else 0 end)

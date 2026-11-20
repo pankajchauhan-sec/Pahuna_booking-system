@@ -12,16 +12,17 @@ import { fmtDay, inr, inr2 } from '../format';
 import { CodeInput, FormField, TextInput, useForm } from '../ui/form';
 import { Button, errText, Modal, Note, Seg } from '../ui/kit';
 import { UpiBox } from './CheckIn';
+import { SplitBill } from './SplitBill';
 import type { Folio } from './types';
 
-export function Checkout({ stayId, onClose, onDone }: { stayId: string; onClose: () => void; onDone: (documentId: string, room: string) => void }) {
+export function Checkout({ stayId, onClose, onDone }: { stayId: string; onClose: () => void; onDone: (documentId: string | null, room: string) => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const folio = useQuery({ queryKey: ['folio', stayId], queryFn: () => api<Folio>(`/desk/stays/${stayId}`), refetchOnMount: 'always' });
   const [mode, setMode] = useState<PayMode>('upi'), [company, setCompany] = useState(false), [account, setAccount] = useState('');
   const companies = useQuery({ queryKey: ['companies'], queryFn: () => api<{ companies: { id: string; name: string; gstin: string | null; active: boolean; owedPaise: number; creditLimitPaise: number }[] }>('/companies').catch(() => ({ companies: [] })) });
   const [gstin, setGstin] = useState(''), [cname, setCname] = useState(''), [addr, setAddr] = useState('');
-  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [split, setSplit] = useState(false);
 
   const f = folio.data, s = f?.stay, c = f?.checkout;
   const form = useForm(), billing = company && !account;
@@ -33,7 +34,7 @@ export function Checkout({ stayId, onClose, onDone }: { stayId: string; onClose:
     if (!f || !s) return;
     setBusy(true); setErr('');
     try {
-      const r = await api<{ documentId: string }>(`/desk/stays/${stayId}/checkout`, { method: 'POST', body: {
+      const r = await api<{ documentId: string | null }>(`/desk/stays/${stayId}/checkout`, { method: 'POST', body: {
         payments: due > 0 && !account ? [{ mode, amountPaise: due }] : [], refundMode: due < 0 ? mode : null, companyId: account || null,
         billTo: company && !account ? { name: cname.trim(), gstin: g, address: addr.trim() } : null } });
       onDone(r.documentId, s.roomNumber ?? '');
@@ -44,15 +45,17 @@ export function Checkout({ stayId, onClose, onDone }: { stayId: string; onClose:
     } finally { setBusy(false); }
   };
 
+  if (split && f) return <SplitBill f={f} onBack={() => setSplit(false)} onClose={onClose} onDone={onDone} />;
   const label = account && due > 0 ? t('checkout.toAccount', { amount: inr(due) }) : due > 0 ? t('checkout.collect', { amount: inr(due) }) : due < 0 ? t('checkout.refund', { amount: inr(-due) }) : t('checkout.go');
   return (
     <Modal wide onClose={onClose} title={s ? `${t('desk.checkOut')} · ${t('desk.room', { room: s.roomNumber })}` : t('desk.checkOut')}
       sub={s && `${s.guest.name} · ${fmtDay(s.arrival, lang)} → ${fmtDay(f!.today, lang)} · ${t('desk.nights', { count: c!.nights })}`}
-      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" busy={busy} disabled={!f} onClick={() => form.submit(go)}>{label}</Button></>}>
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button>{f && f.checkout.lines.length > 1 && <Button icon="swap" onClick={() => setSplit(true)}>{t('split.button')}</Button>}<Button kind="primary" busy={busy} disabled={!f} onClick={() => form.submit(go)}>{label}</Button></>}>
       {folio.isPending && <p className="text-muted">{t('common.loading')}</p>}
       {folio.isError && <Note tone="danger">{errText(folio.error)}</Note>}
       {f && s && c && (
         <div className="flex flex-col gap-5">
+          {s.groupName && s.masterOpen && s.route !== 'none' && <Note icon="users">{t(s.route === 'all' ? 'group.routedAll' : 'group.routedRoom', { name: s.groupName })}</Note>}
           {s.departure > f.today && <Note tone="warn">{t('checkout.early', { date: fmtDay(s.departure, lang) })}</Note>}
           <div className="text-[15px]">
             {c.lines.map((l, i) => <Row key={i} l={<>{l.description}{l.quantity > 1 && <span className="text-sm text-muted"> · {l.quantity} × {inr(l.unitPaise)}</span>}</>} v={inr2(l.taxablePaise)} />)}

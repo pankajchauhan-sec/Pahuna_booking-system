@@ -20,13 +20,13 @@ import { UpiBox } from './CheckIn';
 import { CompanionList, CompanionSheet, companionSub } from './Companions';
 import { typeName, type Folio, type Line, type Rack } from './types';
 
-type Panel = 'charge' | 'payment' | 'discount' | { reverse: Line } | { move: Line } | null;
+type Panel = 'charge' | 'payment' | 'discount' | 'room' | { reverse: Line } | { move: Line } | null;
 
-export function FolioView({ stayId, addCharge, readOnly, onClose, onCheckout }: { stayId: string; addCharge?: boolean; readOnly: boolean; onClose: () => void; onCheckout: () => void }) {
+export function FolioView({ stayId, addCharge, move, readOnly, onClose, onCheckout }: { stayId: string; addCharge?: boolean; move?: boolean; readOnly: boolean; onClose: () => void; onCheckout: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as 'en' | 'hi';
   const folio = useQuery({ queryKey: ['folio', stayId], queryFn: () => api<Folio>(`/desk/stays/${stayId}`) });
-  const [panel, setPanel] = useState<Panel>(addCharge ? 'charge' : null);
+  const [panel, setPanel] = useState<Panel>(addCharge ? 'charge' : move ? 'room' : null);
   const qc = useQueryClient(), toast = useToast();
   const reload = () => { void qc.invalidateQueries({ queryKey: ['folio', stayId] }); void qc.invalidateQueries({ queryKey: ['rack'] }); };
 
@@ -41,6 +41,7 @@ export function FolioView({ stayId, addCharge, readOnly, onClose, onCheckout }: 
         <Button icon="plus" onClick={() => setPanel('charge')}>{t('folio.addCharge')}</Button>
         <Button icon="rupee" onClick={() => setPanel('payment')}>{t('folio.takePayment')}</Button>
         <Button icon="minus" onClick={() => setPanel('discount')}>{t('folio.discount')}</Button>
+        <Button icon="swap" onClick={() => setPanel('room')}>{t('move.button')}</Button>
         <Button kind={panel ? 'secondary' : 'primary'} icon="out" onClick={onCheckout}>{t('desk.checkOut')}</Button></> : <Button onClick={onClose}>{t('common.close')}</Button>}>
       {folio.isPending && <p className="text-muted">{t('common.loading')}</p>}
       {folio.isError && <Note tone="danger">{errText(folio.error)}</Note>}
@@ -49,6 +50,8 @@ export function FolioView({ stayId, addCharge, readOnly, onClose, onCheckout }: 
           {s.status !== 'in_house' && <Note>{t('folio.closed')}</Note>}
           {panel === 'charge' && <ChargeForm stayId={stayId} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
           {panel === 'payment' && <PaymentForm f={f} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
+          {panel === 'room' && <MoveRoomForm f={f} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
+          {s.groupName && s.route && s.route !== 'none' && s.masterOpen && <Note icon="users">{t(s.route === 'all' ? 'group.routedAll' : 'group.routedRoom', { name: s.groupName })}</Note>}
           {panel === 'discount' && <DiscountForm f={f} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
           {panel && typeof panel === 'object' && 'reverse' in panel && <ReverseForm line={panel.reverse} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
           {panel && typeof panel === 'object' && 'move' in panel && <MoveForm line={panel.move} from={s.id} onCancel={() => setPanel(null)} onDone={msg => { toast(msg); setPanel(null); reload(); }} />}
@@ -224,6 +227,48 @@ function MoveForm({ line, from, onCancel, onDone }: { line: Line; from: string; 
     <Panel form={form} title={t('folio.moveTitle', { what: line.description, amount: inr(line.amountPaise) })} onCancel={onCancel} onGo={() => void go()} busy={busy} disabled={!to} go={t('folio.move')} err={err}>
       <div className="flex flex-wrap gap-2">{rooms.map(r => <Chip key={r.id} on={to === r.stay!.id} onClick={() => setTo(r.stay!.id)}><b className="num">{r.number}</b> {r.stay!.guest.name}</Chip>)}</div>
       <FormField form={form} name="reason" label={t('folio.reason')} check={reasonOk}>{p => <TextInput {...p} value={reason} onValue={setReason} max={200} placeholder={t('folio.moveHint')} />}</FormField>
+    </Panel>
+  );
+}
+
+/**
+ * Move the guest to another room (S16): the free, clean rooms for the rest of the stay. Same type: done. Another type:
+ * keep the old price (an upgrade) or take the new type's price from tonight; a manager approves with their PIN.
+ */
+function MoveRoomForm({ f, onCancel, onDone }: { f: Folio; onCancel: () => void; onDone: (msg: string) => void }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language as 'en' | 'hi';
+  const approved = useApproved();
+  type Opt = { id: string; number: string; typeId: string; type: { en: string; hi: string }; sameType: boolean; typeRatePaise: number | null; needsApproval: boolean };
+  const opts = useQuery({ queryKey: ['move-options', f.stay.id], queryFn: () => api<{ until: string; ratePaise: number; rooms: Opt[] }>(`/desk/stays/${f.stay.id}/move-options`) });
+  const [to, setTo] = useState(''), [keep, setKeep] = useState(true), [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const room = opts.data?.rooms.find(r => r.id === to);
+  const form = useForm(), reasonOk = room && !room.sameType ? checkText(reason, 200, 3) : checkText(reason, 200);
+  const rate = room && !room.sameType && !keep ? room.typeRatePaise : f.stay.ratePaise;
+  const go = async () => {
+    setBusy(true); setErr('');
+    try { await approved(`/desk/stays/${f.stay.id}/move`, { toRoomId: to, keepRate: keep, reason: reason.trim() }); onDone(t('move.done', { room: room?.number })); }
+    catch (e) { if (shown(e) && !form.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
+  };
+  const types = [...new Map((opts.data?.rooms ?? []).map(r => [r.typeId, r])).values()];
+  return (
+    <Panel form={form} title={t('move.title', { room: f.stay.roomNumber })} onCancel={onCancel} onGo={() => void go()} busy={busy} disabled={!room || rate == null}
+      go={room ? t('move.go', { room: room.number }) : t('move.button')} err={err}>
+      <p className="text-sm text-muted">{t('move.sub', { date: fmtDay(f.today, lang) })}</p>
+      {opts.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      {opts.data && opts.data.rooms.length === 0 && <Note tone="warn">{t('move.none')}</Note>}
+      {types.map(ty => <div key={ty.typeId} className="flex flex-col gap-1.5">
+        <span className="text-sm font-semibold">{typeName(ty.type, lang)}{ty.sameType ? ` · ${t('move.sameType')}` : ''}</span>
+        <div className="flex flex-wrap gap-2">{opts.data!.rooms.filter(r => r.typeId === ty.typeId).map(r => <Chip key={r.id} on={to === r.id} onClick={() => setTo(r.id)}><b className="num">{r.number}</b></Chip>)}</div>
+      </div>)}
+      {room && !room.sameType && <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+        <Seg label={t('move.price')} value={keep ? 'keep' : 'new'} onChange={v => setKeep(v === 'keep')} options={[
+          { v: 'keep', label: t('move.keep', { amount: inr(f.stay.ratePaise) }) },
+          { v: 'new', label: room.typeRatePaise == null ? t('move.noPrice') : t('move.newRate', { amount: inr(room.typeRatePaise) }) }]} />
+        <p className="flex items-center gap-1.5 text-xs text-muted"><Icon name="key" size={14} />{t('move.needsManager')}</p>
+      </div>}
+      {room && <FormField form={form} name="reason" label={room.sameType ? t('move.reasonOptional') : t('folio.reason')} check={reasonOk}>{p => <TextInput {...p} value={reason} onValue={setReason} max={200} placeholder={t('move.reasonHint')} />}</FormField>}
+      {room && rate != null && <p className="text-sm">{t('move.from', { amount: inr(rate) })}</p>}
     </Panel>
   );
 }

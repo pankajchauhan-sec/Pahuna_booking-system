@@ -13,11 +13,15 @@ const RangeQuery = z.object({ from: Day, to: Day, lang: z.enum(['en', 'hi']).def
   .refine(r => r.from <= r.to, 'The start date must be before the end date')
   .refine(r => r.to <= addDays(r.from, 366), 'Pick at most a year');
 
+/** The room, with any rooms the guest moved from after check-in (S16): "105 → 205". */
+const ROOM_WITH_MOVES = sql`coalesce((select string_agg(fr.number, ' → ' order by m.created_at) || ' → ' from room_move m join room fr on fr.id = m.from_room_id where m.stay_id = s.id), '') || r.number`;
+
 /**
  * Registers & compliance (design D16): the guest register and the police register for any dates, on screen, printed
  * or as CSV; and Form C for every foreign guest (copy each field into the FRRO portal, then mark it submitted).
  * A register shows masked ID numbers only. Exports are logged.
  */
+
 @Controller('registers') @RequiresArea('registers')
 export class RegistersController {
   constructor(@Inject(DB) private readonly db: Db, @Inject(Vault) private readonly vault: Vault) {}
@@ -96,7 +100,7 @@ export class RegistersController {
       // D-60: one line per person. The main guest first, then the others in the room in the order they were added.
       const rows = (await tx.execute(sql`select * from (
           select s.id, s.checked_in_at, s.checked_out_at, s.departure::text as departure, s.adults, s.children, s.coming_from, s.going_to, s.purpose,
-            g.name, g.care_of, g.gender, g.birth_year, g.nationality, g.address, g.city, g.phone, g.purged_at, r.number as room, d.doc_type, d.masked_number,
+            g.name, g.care_of, g.gender, g.birth_year, g.nationality, g.address, g.city, g.phone, g.purged_at, ${ROOM_WITH_MOVES} as room, d.doc_type, d.masked_number,
             0 as part, null::text as relation, null::text as age_group, null::int as age, g.name as main_name, s.checked_in_at as added_at
           from stay s join booking b on b.id = s.booking_id join guest g on g.id = b.guest_id left join room r on r.id = s.room_id
           left join lateral (select doc_type, masked_number from id_document d where d.guest_id = g.id and (d.stay_id = s.id or d.stay_id is null)
@@ -109,7 +113,7 @@ export class RegistersController {
             g.name, g.care_of, g.gender, g.birth_year, g.nationality,
             -- a companion from the same country lives where the main guest does; a foreigner's address abroad is on their Form C
             case when g.address <> '' then g.address when g.nationality = mg.nationality then mg.address else '' end,
-            case when g.city <> '' then g.city when g.nationality = mg.nationality then mg.city else '' end, g.phone, g.purged_at, r.number, d.doc_type, d.masked_number,
+            case when g.city <> '' then g.city when g.nationality = mg.nationality then mg.city else '' end, g.phone, g.purged_at, ${ROOM_WITH_MOVES}, d.doc_type, d.masked_number,
             1, sg.relation, sg.age_group, sg.age, mg.name, sg.created_at
           from stay_guest sg join stay s on s.id = sg.stay_id join guest g on g.id = sg.guest_id join booking b on b.id = s.booking_id join guest mg on mg.id = b.guest_id
           left join room r on r.id = s.room_id left join id_document d on d.id = sg.id_document_id

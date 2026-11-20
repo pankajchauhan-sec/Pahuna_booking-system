@@ -2,11 +2,11 @@
  * Money and GST reports (S8): daily collection, what is owed to the hotel, advances held, the exceptions (discounts,
  * voids, credit notes, moved charges), the GST sales register with its tax summary, and the GSTR-1 helper.
  */
-import { ageLedger, billFor, nightsToBill, pendingRoomNights, SAC_NAMES, STATE_NAMES, type ReportTable } from '@pahuna/domain';
+import { ageLedger, billFor, nightsToBill, SAC_NAMES, STATE_NAMES, type ReportTable } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { leakSections } from '../controls/controls.controller.js';
-import { inHouseStays, linesOf, propertyOf, supplierOf } from '../desk/data.js';
-import { billing } from '../desk/desk.controller.js';
+import { inHouseStays, linesOf, propertyOf, routedNightsOf, supplierOf } from '../desk/data.js';
+import { withNights } from '../desk/desk.controller.js';
 import { bizDay, cols, dateIn, DETAIL_LIMIT, inRange, iso, num, rows, table, type Ctx } from './kit.js';
 
 export const MONEY_MODES = ['cash', 'upi', 'card', 'bank'] as const;
@@ -75,9 +75,9 @@ export async function collection(c: Ctx): Promise<ReportTable[]> {
 export async function outstanding(c: Ctx): Promise<ReportTable[]> {
   const out: ReportTable[] = [];
   if (c.plan !== 'rest') {
-    const sup = supplierOf(await propertyOf(c.tx)), stays = await inHouseStays(c.tx), lines = await linesOf(c.tx, stays.map(s => s.folioId));
+    const sup = supplierOf(await propertyOf(c.tx)), stays = await inHouseStays(c.tx), lines = await linesOf(c.tx, stays.map(s => s.folioId)), routed = await routedNightsOf(c.tx, stays);
     const data = stays.map(s => {
-      const posted = lines.get(s.folioId)!, bill = billFor([...posted, ...pendingRoomNights(billing(s), posted, nightsToBill(s.arrival, c.today))], sup);
+      const posted = lines.get(s.folioId)!, bill = billFor(withNights(s, posted, routed.get(s.id) ?? [], nightsToBill(s.arrival, c.today)).lines, sup);
       return { room: s.roomNumber ?? '', guest: s.guestName, arrival: s.arrival, departure: s.departure, billed: bill.tax.totals.grandTotalPaise, paid: bill.paidPaise - bill.refundedPaise, balance: bill.balancePaise };
     }).sort((a, b) => a.room.localeCompare(b.room, 'en', { numeric: true }));
     out.push(table('in_house', cols('room:text guest:text arrival:date departure:date billed:money paid:money balance:money'), data, { note: 'balance_if_leaving_today' }));
@@ -112,9 +112,9 @@ export async function advances(c: Ctx): Promise<ReportTable[]> {
       (select coalesce(sum(${SIGNED}), 0) from folio_line l left join folio_line o on o.id = l.reverses_id where l.folio_id = f.id and ${MONEY_LINE} and l.pay_mode <> 'company')::text as paid
     from stay s join folio f on f.stay_id = s.id join booking b on b.id = s.booking_id join guest g on g.id = b.guest_id join room_type rt on rt.id = s.room_type_id left join room r on r.id = s.room_id
     where s.status in ('hold', 'confirmed') order by s.arrival, b.ref`);
-  const sup = supplierOf(await propertyOf(c.tx)), stays = await inHouseStays(c.tx), lines = await linesOf(c.tx, stays.map(s => s.folioId));
+  const sup = supplierOf(await propertyOf(c.tx)), stays = await inHouseStays(c.tx), lines = await linesOf(c.tx, stays.map(s => s.folioId)), routed = await routedNightsOf(c.tx, stays);
   const inHouse = stays.map(s => {
-    const posted = lines.get(s.folioId)!, bill = billFor([...posted, ...pendingRoomNights(billing(s), posted, nightsToBill(s.arrival, c.today))], sup);
+    const posted = lines.get(s.folioId)!, bill = billFor(withNights(s, posted, routed.get(s.id) ?? [], nightsToBill(s.arrival, c.today)).lines, sup);
     const paid = bill.paidPaise - bill.refundedPaise;
     return { room: s.roomNumber ?? '', guest: s.guestName, departure: s.departure, paid, billed: bill.tax.totals.grandTotalPaise, held: Math.max(0, -bill.balancePaise) };
   }).filter(r => r.paid > 0).sort((a, b) => a.room.localeCompare(b.room, 'en', { numeric: true }));

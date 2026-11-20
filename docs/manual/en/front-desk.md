@@ -35,6 +35,8 @@ Click an occupied room, then **Open folio**.
 - **Move to another room:** when a friend in another room pays. Needs a manager's PIN.
 - **Undo:** a wrong line is never edited. Undo adds a correcting line with your reason, and needs a manager's PIN.
 - **One more night:** from the room's panel.
+- **Change room:** from the folio or the room's panel. Pahuna lists the clean rooms free for the rest of the stay. The move counts from today: nights already charged stay on the old room, the bill moves with the guest, and the old room goes to **Needs cleaning**. A room of the same type needs nobody's approval. Another type needs a manager's PIN and a reason; choose **Keep** the old price (an upgrade) or the **New price** of that type from tonight. Every move shows in the leak report and the registers (for example "105 → 206").
+- **Group rooms:** when a room belongs to a group, the folio says what goes on the group bill (its nights, or everything). Extras that stay on the room are paid at this room's checkout.
 
 ## Check out
 
@@ -45,6 +47,17 @@ Click an occupied room, then **Open folio**.
 5. The invoice opens. Press **Print**: only the bill prints, on A4 or 80 mm. Every print is recorded.
 
 The room goes to **Needs cleaning** and housekeeping sees it at once.
+
+### Split the bill
+
+When a company pays the room and the guest pays the extras, press **Split the bill** at checkout.
+
+1. Choose what goes on which bill: **Room and its tax**, **Food**, **Bar**, **Laundry** to bill A, B (up to 4 bills). Under **Change single lines and advances** you can move one line, and choose which bill each advance pays.
+2. For each bill choose **Bill to**: the guest, a company on account, or **A company or another name** with its GSTIN.
+3. Each bill shows its own GST and what is left to pay. Collect it, or put a company's bill **on its account**.
+4. Each bill is its own invoice from the normal series (one number after the other).
+
+**Back to one bill** returns to the normal checkout.
 
 ## Other jobs
 

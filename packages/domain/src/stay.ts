@@ -293,6 +293,10 @@ export interface InvoiceSnapshot {
     delivery?: { name: string; phone: string; address: string; landmark: string; pay: 'cash' | 'upi' | 'prepaid' } };
   /** Credit notes (S6): the invoice this one cancels. */
   against?: { number: string; date: LocalDate; reason: string };
+  /** Split bill (S16): this invoice is part `part` of `of` for one stay. */
+  bill?: { part: number; of: number };
+  /** Group master folio (S16): the group's name and its rooms. */
+  group?: { name: string; rooms: string[] };
   lines: InvoiceLine[];
   totals: TaxResult['totals'];
   notes: string[];

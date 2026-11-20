@@ -238,10 +238,32 @@ export async function leakSections(tx: Tx, from: string, to: string) {
           and s.arrival <= (x.at at time zone 'Asia/Kolkata')::date and coalesce((s.checked_out_at at time zone 'Asia/Kolkata')::date, s.departure) >= (x.at at time zone 'Asia/Kolkata')::date - 1)
         and not exists (select 1 from room_status_event y where y.room_id = x.room_id and y.action in ('dirty', 'failed') and y.at between x.at - interval '3 days' and x.at)
       order by x.at desc`),
+    // S16: room moves and rate changes after check-in (see roomMoveRows below).
+    roomMoves: await roomMoveRows(tx, range),
   };
   const norm = (rows: Row[]) => rows.map(x => ({ id: String(x.id), at: iso(x.at), what: x.what, qty: x.qty ?? null, amountPaise: x.amount == null ? null : Number(x.amount),
     reason: x.reason ?? null, by: x.by ?? null, approvedBy: x.approved_by ?? null, times: x.times == null ? null : Number(x.times) }));
   return Object.fromEntries(Object.entries(sections).map(([k, v]) => [k, norm(v)])) as Record<keyof typeof sections, ReturnType<typeof norm>>;
+}
+
+// ---- leak report: room moves / rate changes (S16) ----------------------------------------------------
+/**
+ * Every move of an in-house guest to another room: another type at the old price (an upgrade given away) or at the
+ * new type's price, or a plain move within the type. Who moved, who approved, why.
+ */
+async function roomMoveRows(tx: Tx, range: (col: string) => ReturnType<typeof sql>): Promise<Row[]> {
+  const rows = (await tx.execute(sql`select x.id, x.created_at as at, fr.number as from_no, tr.number as to_no, ft.name_en as from_type, tt.name_en as to_type, x.rate_choice,
+      x.old_rate_paise::text as old_rate, x.new_rate_paise::text as new_rate,
+      (select case s.plan when 'EP' then tt.rate_ep when 'CP' then tt.rate_cp else tt.rate_map end from stay s where s.id = x.stay_id)::text as list_rate,
+      x.reason, u.name as by, a.name as approved_by
+    from room_move x join room fr on fr.id = x.from_room_id join room tr on tr.id = x.to_room_id join room_type ft on ft.id = x.from_type_id join room_type tt on tt.id = x.to_type_id
+      join app_user u on u.id = x.created_by left join app_user a on a.id = x.approved_by
+    where ${range('x.created_at')} order by x.created_at desc`)).rows as Row[];
+  const rs = (p: unknown) => `₹${(Number(p) / 100).toLocaleString('en-IN')}`;
+  return rows.map(m => ({ id: m.id, at: m.at, by: m.by, approved_by: m.approved_by, reason: (m.reason as string) || null,
+    what: `Room ${m.from_no} → ${m.to_no}` + (m.rate_choice === 'same_type' ? ` · ${m.from_type}`
+      : m.rate_choice === 'keep_rate' ? ` · ${m.from_type} → ${m.to_type} · old price ${rs(m.old_rate)} kept${m.list_rate ? ` (list ${rs(m.list_rate)})` : ''}`
+      : ` · ${m.from_type} → ${m.to_type} · price ${rs(m.old_rate)} → ${rs(m.new_rate)}`) }));
 }
 
 /** Admin → Controls: the desk's discount limit, the cash tolerance, and whether cancelling cooked food needs a manager. */

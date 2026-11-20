@@ -17,7 +17,7 @@ export const REPLICATED: Record<string, readonly string[]> = {
   outlet: [], station: [], menu_category: [], menu_item: [], dining_table: [], pos_order: [], kot: [], pos_line: [], pos_payment: [],
   approval: [], shift: [], company: [], ledger_entry: [], day_kpi: [],
   stay_guest: [], pos_refund: [],
-  pos_due: [], pos_due_payment: [],
+  pos_due: [], pos_due_payment: [], room_move: [], folio_line_bill: [],
 };
 /** One row as it is now: table, key, the change it came from, and the row (minus the columns above). */
 export interface SyncRow { t: string; k: string; c: number; d: Record<string, unknown> }
