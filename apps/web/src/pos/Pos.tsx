@@ -3,22 +3,26 @@
  * items out of stock), then Dine-in / Takeaway / Room service. Every table is coloured by state (free, running, bill
  * printed) with the guests, minutes, captain and amount. Tap a free table and the order opens at once, with 2 guests
  * (corrected on the order if needed); a running table continues. Live: changes on any phone appear here.
+ * S15: Delivery orders (name, mobile, address, delivery charge, rider; preparing → out → delivered) and the customer
+ * dues still to collect.
  */
+import { checkMobile, checkPersonName, checkRupees, checkText, DELIVERY_PAY, optional } from '@pahuna/domain';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { api, type Me } from '../api';
-import { fmtTime, inr } from '../format';
+import { fmtDay, fmtTime, inr } from '../format';
 import { Icon, type IconName } from '../ui/Icon';
+import { FormField, MoneyInput, PhoneInput, TextInput, useForm } from '../ui/form';
 import { Button, Chip, errText, Modal, Note, Seg, useToast } from '../ui/kit';
 import { StockSheet } from './Kds';
 import { OrderScreen } from './OrderScreen';
-import type { FloorOrder, PosBill, PosSetup } from './types';
+import type { FloorOrder, PosBill, PosDue, PosSetup } from './types';
 
 const mins = (iso: string) => Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
 const LATE_MIN = 20;
-type Tab = 'dine' | 'takeaway' | 'room';
+type Tab = 'dine' | 'takeaway' | 'delivery' | 'room';
 type Kot = { id: string; status: 'new' | 'preparing' | 'ready'; at: string };
 
 export function Pos({ me }: { me: Me }) {
@@ -32,7 +36,7 @@ export function Pos({ me }: { me: Me }) {
   const kitchen = me.areas.includes('kds');
   const kots = useQuery({ queryKey: ['kds', null], enabled: kitchen, queryFn: () => api<{ kots: Kot[] }>('/kds'), refetchInterval: 60_000 });
   const [tab, setTab] = useState<Tab>('dine'), [area, setArea] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<null | 'bills' | 'stock' | 'room'>(null);
+  const [sheet, setSheet] = useState<null | 'bills' | 'stock' | 'room' | 'delivery' | 'dues'>(null);
   const [open, setOpen] = useState<string | null>(null), [opening, setOpening] = useState('');
   const readOnly = me.access.mode === 'read_only';
 
@@ -46,7 +50,8 @@ export function Pos({ me }: { me: Me }) {
   const areas = [...new Set(tables.map(x => x.area || t('pos.tables')))];
   const shownArea = area && areas.includes(area) ? area : areas[0]!;
   const dine = orders.filter(o => o.kind === 'dine_in'), take = orders.filter(o => o.kind === 'takeaway'), room = orders.filter(o => o.kind === 'room_service');
-  const others = tab === 'takeaway' ? take : room;
+  const deliv = orders.filter(o => o.kind === 'delivery');
+  const others = tab === 'takeaway' ? take : tab === 'delivery' ? deliv : room;
 
   // Today at a glance
   const settled = (bills.data?.bills ?? []).filter(b => b.status === 'settled');
@@ -57,13 +62,14 @@ export function Pos({ me }: { me: Me }) {
   const outOfStock = s.items.filter(i => !i.available && s.categories.some(c => c.id === i.categoryId && c.outletId === outlet)).length;
 
   /** One tap: the order opens straight away (2 guests, or 1 at a one-seat table; corrected on the order). */
-  const start = async (kind: FloorOrder['kind'], extra: { tableId?: string; stayId?: string; covers?: number }) => {
-    if (readOnly || opening) return;
+  const start = async (kind: FloorOrder['kind'], extra: { tableId?: string; stayId?: string; covers?: number; guestName?: string; phone?: string; delivery?: object }) => {
+    if (readOnly || opening) return false;
     setOpening(extra.tableId ?? extra.stayId ?? kind);
     try {
-      const r = await api<{ id: string }>('/pos/orders', { method: 'POST', body: { outletId: outlet, kind, tableId: extra.tableId ?? null, stayId: extra.stayId ?? null, covers: extra.covers ?? 2 } });
-      setSheet(null); setOpen(r.id);
-    } catch (e) { toast(errText(e), 'error'); void floor.refetch(); } finally { setOpening(''); }
+      const r = await api<{ id: string }>('/pos/orders', { method: 'POST', body: { outletId: outlet, kind, tableId: extra.tableId ?? null, stayId: extra.stayId ?? null, covers: extra.covers ?? 2,
+        ...(extra.delivery ? { guestName: extra.guestName, phone: extra.phone, delivery: extra.delivery } : {}) } });
+      setSheet(null); setOpen(r.id); return true;
+    } catch (e) { if (extra.delivery) throw e; toast(errText(e), 'error'); void floor.refetch(); return false; } finally { setOpening(''); }
   };
 
   return (
@@ -83,12 +89,14 @@ export function Pos({ me }: { me: Me }) {
         <Seg<Tab> label={t('pos.kind')} value={tab} onChange={setTab} options={[
           { v: 'dine', label: <><Icon name="utensils" size={15} className="max-sm:hidden" />{t('pos.tab.dine')}<Count n={dine.length} /></> },
           { v: 'takeaway', label: <><Icon name="out" size={15} className="max-sm:hidden" />{t('pos.takeaway')}<Count n={take.length} /></> },
+          { v: 'delivery', label: <><Icon name="arrow" size={15} className="max-sm:hidden" />{t('pos.delivery.tab')}<Count n={deliv.length} /></> },
           { v: 'room', label: <><Icon name="bed" size={15} className="max-sm:hidden" />{t('pos.roomService')}<Count n={room.length} /></> }]} />
         <span className="flex-1" />
         <div className="flex gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
           {kitchen && <Button icon="alert" onClick={() => setSheet('stock')}>{t('pos.menuStock')}</Button>}
           {kitchen && <Button className="max-sm:hidden" icon="chef" onClick={() => nav('/kds')}>{t('pos.kitchen')}</Button>}
           <Button icon="receipt" onClick={() => setSheet('bills')}>{t('pos.bills.btn')}</Button>
+          <Button icon="user" onClick={() => setSheet('dues')}>{t('pos.dues.btn')}</Button>
         </div>
       </div>
 
@@ -122,10 +130,15 @@ export function Pos({ me }: { me: Me }) {
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
           {!readOnly && (tab === 'takeaway'
             ? <NewCard icon="plus" busy={opening === 'takeaway'} onClick={() => void start('takeaway', { covers: 1 })}>{t('pos.newTakeaway')}</NewCard>
-            : <NewCard icon="bed" disabled={!s.inHouse.length} onClick={() => setSheet('room')}>{s.inHouse.length ? t('pos.newRoom') : t('pos.noInHouse')}</NewCard>)}
+            : tab === 'delivery'
+              ? <NewCard icon="plus" onClick={() => setSheet('delivery')}>{t('pos.delivery.new')}</NewCard>
+              : <NewCard icon="bed" disabled={!s.inHouse.length} onClick={() => setSheet('room')}>{s.inHouse.length ? t('pos.newRoom') : t('pos.noInHouse')}</NewCard>)}
           {others.map(o => (
-            <Card key={o.id} state={o.status === 'billed' ? 'billed' : 'running'} label={o.where} title={o.where} pill={<StatePill o={o} />} onClick={() => setOpen(o.id)}>
-              <Line icon="receipt">#{o.ref}</Line>
+            <Card key={o.id} state={o.status === 'billed' ? 'billed' : 'running'} label={o.where} title={o.delivery ? o.guestName || o.where : o.where} pill={<StatePill o={o} />} onClick={() => setOpen(o.id)}>
+              {o.delivery ? <>
+                <Line icon="receipt">#{o.ref}{o.delivery.rider ? ` · ${o.delivery.rider}` : ''}</Line>
+                <span className="line-clamp-2 text-sm text-muted">{o.delivery.address}</span>
+              </> : <Line icon="receipt">#{o.ref}</Line>}
               <Line icon="clock">{t('pos.minsBy', { mins: mins(o.openedAt), name: o.captain })}</Line>
               <b className="num mt-auto pt-1.5 text-lg">{inr(o.amountPaise)}</b>
             </Card>))}
@@ -142,6 +155,8 @@ export function Pos({ me }: { me: Me }) {
         </Modal>
       )}
       {sheet === 'stock' && <StockSheet setup={s} onClose={() => setSheet(null)} />}
+      {sheet === 'delivery' && <NewDeliverySheet busy={opening === 'delivery'} onClose={() => setSheet(null)} onStart={body => start('delivery', { covers: 1, ...body })} />}
+      {sheet === 'dues' && <DuesSheet readOnly={readOnly} onClose={() => setSheet(null)} />}
       {sheet === 'bills' && outlet && <BillsSheet outletId={outlet} onClose={() => setSheet(null)} onOpen={id => { setSheet(null); setOpen(id); }} />}
       {open && <OrderScreen id={open} setup={s} me={me} onClose={() => { setOpen(null); void floor.refetch(); }} />}
     </div>
@@ -161,6 +176,7 @@ const Pill = ({ tone, icon, children }: { tone: keyof typeof PILL; icon?: IconNa
   <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${PILL[tone]}`}>{icon && <Icon name={icon} size={11} />}{children}</span>;
 function StatePill({ o }: { o: FloorOrder }) {
   const { t } = useTranslation();
+  if (o.delivery?.status === 'out') return <Pill tone="due" icon="arrow">{t('pos.delivery.status.out')}</Pill>;
   if (o.readyKots) return <Pill tone="vac" icon="chef">{t('pos.foodReady')}</Pill>;
   return o.status === 'billed' ? <Pill tone="due">{t('pos.state.billed')}</Pill> : <Pill tone="brand">{t('pos.state.running')}</Pill>;
 }
@@ -206,6 +222,80 @@ function BillsSheet({ outletId, onClose, onOpen }: { outletId: string; onClose: 
                 {b.refundedPaise ? t('pos.bills.refunded', { amount: inr(b.refundedPaise) }) : t(`pos.status.${b.status}`)}</small></span>
             <Icon name="chevR" size={16} className="text-muted" />
           </button></li>))}
+      </ul>
+    </Modal>
+  );
+}
+
+/** S15: a new delivery order: who, their mobile, where (with a landmark), the delivery charge, the rider, how it is paid. */
+function NewDeliverySheet({ busy, onClose, onStart }: { busy: boolean; onClose: () => void;
+  onStart: (b: { guestName: string; phone: string; delivery: object }) => Promise<boolean> }) {
+  const { t } = useTranslation();
+  const [v, setV] = useState({ name: '', phone: '', address: '', landmark: '', charge: '', rider: '' });
+  const [pay, setPay] = useState<(typeof DELIVERY_PAY)[number]>('cash'), [err, setErr] = useState('');
+  const f = useForm();
+  const c = { name: checkPersonName(v.name, 60), phone: checkMobile(v.phone), address: checkText(v.address, 200, 5), landmark: checkText(v.landmark, 80),
+    charge: optional(x => checkRupees(x, { allowZero: true, max: 100_000 }))(v.charge), rider: checkText(v.rider, 40) };
+  const go = async () => {
+    setErr('');
+    try { await onStart({ guestName: v.name.trim(), phone: v.phone, delivery: { address: v.address.trim(), landmark: v.landmark.trim(), chargePaise: c.charge.ok ? c.charge.value ?? 0 : 0, rider: v.rider.trim(), pay } }); }
+    catch (e) { if (!f.fromServer(e)) setErr(errText(e)); }
+  };
+  const set = (k: keyof typeof v) => (x: string) => setV(o => ({ ...o, [k]: x }));
+  return (
+    <Modal title={t('pos.delivery.new')} sub={t('pos.delivery.sub')} onClose={onClose} wide
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" icon="plus" busy={busy} onClick={() => f.submit(go)}>{t('pos.delivery.start')}</Button></>}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField form={f} name="guestName" label={t('pos.delivery.name')} check={c.name}>{p => <TextInput {...p} value={v.name} onValue={set('name')} max={60} autoComplete="off" autoFocus />}</FormField>
+        <FormField form={f} name="phone" label={t('pos.delivery.mobile')} check={c.phone}>{p => <PhoneInput {...p} value={v.phone} onValue={set('phone')} />}</FormField>
+        <div className="sm:col-span-2"><FormField form={f} name="delivery.address" label={t('pos.delivery.address')} check={c.address}>{p => <TextInput {...p} value={v.address} onValue={set('address')} max={200} autoComplete="off" />}</FormField></div>
+        <FormField form={f} name="delivery.landmark" label={t('pos.delivery.landmark')} check={c.landmark}>{p => <TextInput {...p} value={v.landmark} onValue={set('landmark')} max={80} autoComplete="off" />}</FormField>
+        <FormField form={f} name="delivery.chargePaise" label={t('pos.delivery.charge')} hint={t('pos.delivery.chargeHint')} check={c.charge}>{p => <MoneyInput {...p} value={v.charge} onValue={set('charge')} />}</FormField>
+        <FormField form={f} name="delivery.rider" label={t('pos.delivery.rider')} check={c.rider}>{p => <TextInput {...p} value={v.rider} onValue={set('rider')} max={40} autoComplete="off" />}</FormField>
+        <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('pos.delivery.payHow')}</span>
+          <Seg label={t('pos.delivery.payHow')} value={pay} onChange={setPay} options={DELIVERY_PAY.map(x => ({ v: x, label: t(`pos.delivery.pay.${x}`) }))} /></div>
+      </div>
+      {err && <div className="mt-3"><Note tone="danger">{err}</Note></div>}
+    </Modal>
+  );
+}
+
+/** S15: customer dues (bills put on a customer's name): collect all or part, by cash, UPI or card. No export (privacy). */
+function DuesSheet({ readOnly, onClose }: { readOnly: boolean; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useQuery({ queryKey: ['pos-dues'], queryFn: () => api<{ dues: PosDue[] }>('/pos/dues') });
+  const [pick, setPick] = useState<PosDue | null>(null), [amt, setAmt] = useState(''), [mode, setMode] = useState('cash'), [busy, setBusy] = useState(false);
+  const f = useForm(), amtOk = checkRupees(amt, { max: pick?.leftPaise });
+  const collect = async () => {
+    if (!pick || !amtOk.ok) return;
+    setBusy(true);
+    try { await api(`/pos/dues/${pick.id}/payments`, { method: 'POST', body: { mode, amountPaise: amtOk.value } }); toast(t('pos.dues.collected', { amount: inr(amtOk.value!), name: pick.name })); setPick(null); void q.refetch(); }
+    catch (e) { if (!f.fromServer(e)) toast(errText(e), 'error'); } finally { setBusy(false); }
+  };
+  if (pick) return (
+    <Modal title={t('pos.dues.collect', { name: pick.name })} sub={t('pos.dues.left', { amount: inr(pick.leftPaise) })} onClose={() => setPick(null)}
+      footer={<><Button onClick={() => setPick(null)}>{t('common.cancel')}</Button><Button kind="primary" icon="check" busy={busy} onClick={() => f.submit(collect)}>{t('pos.dues.record')}</Button></>}>
+      <div className="flex flex-col gap-3">
+        <div className="flex items-end gap-2"><div className="flex-1"><FormField form={f} name="amountPaise" label={t('pos.dues.amount')} check={amtOk}>{p => <MoneyInput {...p} value={amt} onValue={setAmt} className="text-lg" autoFocus />}</FormField></div>
+          <Button className="!min-h-11" onClick={() => setAmt(String(pick.leftPaise / 100))}>{t('pos.all')}</Button></div>
+        <Seg label={t('pay.mode')} value={mode} onChange={setMode} options={['cash', 'upi', 'card'].map(v => ({ v, label: t(`pay.${v}`) }))} />
+      </div>
+    </Modal>
+  );
+  return (
+    <Modal title={t('pos.dues.title')} sub={t('pos.dues.sub')} onClose={onClose} wide>
+      {q.isPending && <p className="text-muted">{t('common.loading')}</p>}
+      {q.isError && <Note tone="danger">{errText(q.error)}</Note>}
+      {q.data && !q.data.dues.length && <p className="p-6 text-center text-muted">{t('pos.dues.none')}</p>}
+      <ul className="divide-y divide-line rounded-xl border border-line">
+        {q.data?.dues.map(d => (
+          <li key={d.id} className="flex items-center gap-3 px-3 py-2.5">
+            <span className="min-w-0 flex-1"><b className="block truncate">{d.name} <span className="num font-normal text-muted">· {d.phone}</span></b>
+              <small className="block truncate text-muted">{d.number} · {fmtDay(d.at.slice(0, 10), i18n.language)} · {t('pos.dues.of', { amount: inr(d.amountPaise) })}</small></span>
+            <b className="num text-due">{inr(d.leftPaise)}</b>
+            {!readOnly && <Button className="!min-h-9" icon="rupee" onClick={() => { setPick(d); setAmt(String(d.leftPaise / 100)); }}>{t('pos.dues.collectBtn')}</Button>}
+          </li>))}
       </ul>
     </Modal>
   );

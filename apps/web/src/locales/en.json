@@ -1114,7 +1114,114 @@
     "newRoom": "New room service",
     "noInHouse": "No guests in the hotel",
     "pickRoom": "Tap the room; the order opens.",
-    "changeGuests": "Change the guests at the table"
+    "changeGuests": "Change the guests at the table",
+    "delivery": {
+      "tab": "Delivery",
+      "new": "New delivery",
+      "sub": "The address goes on the bill for the rider.",
+      "start": "Start the order",
+      "name": "Customer name",
+      "mobile": "Mobile",
+      "address": "Address",
+      "landmark": "Landmark (optional)",
+      "charge": "Delivery charge (optional)",
+      "chargeHint": "On the bill as its own line, with GST like the food.",
+      "rider": "Rider (optional)",
+      "payHow": "Payment",
+      "pay": {
+        "cash": "Cash on delivery",
+        "upi": "UPI on delivery",
+        "prepaid": "Prepaid"
+      },
+      "status": {
+        "preparing": "Preparing",
+        "out": "Out for delivery",
+        "delivered": "Delivered"
+      },
+      "to": "Deliver to:",
+      "near": "near {{place}}",
+      "riderIs": "Rider: {{name}}",
+      "noRider": "No rider yet",
+      "chargeIs": "delivery {{amount}}",
+      "markOut": "Out for delivery",
+      "markDelivered": "Delivered",
+      "billFirst": "Make the bill first: it goes with the rider.",
+      "whoRides": "Who is taking it? (rider’s name)",
+      "toast": {
+        "out": "Out for delivery",
+        "delivered": "Delivered"
+      }
+    },
+    "dues": {
+      "btn": "Dues",
+      "title": "Customer dues",
+      "sub": "Bills put on a customer’s name. Collect all or part.",
+      "none": "Nothing to collect.",
+      "collect": "Collect from {{name}}",
+      "left": "{{amount}} still due",
+      "record": "Record payment",
+      "amount": "Amount received",
+      "collected": "{{amount}} received from {{name}}",
+      "of": "bill {{amount}}",
+      "collectBtn": "Collect",
+      "paidUp": "Due fully paid"
+    },
+    "credit": {
+      "onAccount": "On {{name}}’s account",
+      "dueOf": "Due ({{name}})",
+      "to": "On credit to",
+      "customer": "Customer (pays later)",
+      "company": "Company account",
+      "noCompanies": "No company accounts yet. The owner adds them in Billing → Companies.",
+      "owes": "owes {{amount}}",
+      "limit": "limit {{amount}}",
+      "pin": "A manager approves with their PIN. It is not counted as money until it is collected."
+    },
+    "cash": {
+      "gotChange": "Got {{got}}, change {{change}}",
+      "settledChange": "Settled. Give back {{amount}} change.",
+      "received": "Cash received",
+      "exact": "Exact",
+      "change": "Give back {{amount}} change",
+      "hint": "Type what the customer gave, or tap an amount. Leave empty if exact."
+    },
+    "settleModes": {
+      "cash": "Cash",
+      "upi": "UPI",
+      "card": "Card",
+      "credit": "Credit",
+      "split": "Split",
+      "cashSub": "Change worked out",
+      "upiSub": "QR on screen",
+      "cardSub": "Card machine",
+      "creditSub": "Pays later",
+      "splitSub": "Two or more ways",
+      "cardHint": "Swipe the card on the bank’s machine, then settle."
+    },
+    "upi": {
+      "missing": "No UPI ID is set. The owner can add it in Admin → Restaurant → Outlet.",
+      "missingRooms": "No UPI ID is set. The owner can add it in Admin → Rooms & rates, or Admin → Restaurant → Outlet."
+    },
+    "customer": {
+      "saved": "Customer saved",
+      "firstVisit": "First visit on this number.",
+      "visits_one": "{{count}} visit",
+      "visits_other": "{{count}} visits",
+      "last": "last {{date}}",
+      "spent": "spent {{amount}}",
+      "usual": "Usually: {{items}}",
+      "owes": "Still owes {{amount}}",
+      "add": "Add customer mobile",
+      "change": "Change",
+      "title": "Customer",
+      "sub": "Their mobile shows their past visits here.",
+      "mobile": "Mobile",
+      "mobileOpt": "Mobile (optional)",
+      "nameOpt": "Name (optional)",
+      "name": "Name",
+      "useName": "Use “{{name}}”"
+    },
+    "rest": "Rest"
   },
   "kds": {
     "allStations": "All stations",
@@ -1215,6 +1322,10 @@
       "off": "Off",
       "bad": "0 to 10%",
       "hint": "Off unless you set it. It shows as its own line on every bill, marked optional, with GST like the food. Staff remove it with one tap if the guest asks (consumer guidelines: it can never be compulsory)."
+    },
+    "upi": {
+      "title": "UPI for the QR",
+      "sub": "Customers scan a QR with the bill amount filled in. Same ID as the front desk."
     }
   },
   "approval": {
@@ -1232,7 +1343,8 @@
       "document.credit_note": "Cancel an invoice (credit note)",
       "shift.variance": "Cash short or over at shift close",
       "pos.reprint": "Reprint a bill",
-      "pos.refund": "Refund a paid restaurant bill"
+      "pos.refund": "Refund a paid restaurant bill",
+      "pos.credit": "Put a restaurant bill on credit"
     }
   },
   "shift": {
@@ -1555,7 +1667,9 @@
       "tables": "Table turnover",
       "log": "Activity",
       "restaurant_refunds": "Restaurant refunds",
-      "service_charge_removed": "Service charge removed"
+      "service_charge_removed": "Service charge removed",
+      "by_kind": "Sales by order type",
+      "customer_dues": "Restaurant customers’ dues"
     },
     "col": {
       "mode": "Mode",
@@ -1678,7 +1792,9 @@
       "entity": "On",
       "details": "Details",
       "items": "Items",
-      "serviceCharge": "Service charge"
+      "serviceCharge": "Service charge",
+      "delivery": "Delivery charges",
+      "bill": "Bill"
     },
     "enum": {
       "cash": "Cash",
@@ -1715,10 +1831,18 @@
       "total": "Total",
       "refund_cash": "Refund (cash)",
       "refund_upi": "Refund (UPI)",
-      "refund_card": "Refund (card)"
+      "refund_card": "Refund (card)",
+      "on_credit": "On credit (not money yet)",
+      "due_cash": "Dues collected (cash)",
+      "due_upi": "Dues collected (UPI)",
+      "due_card": "Dues collected (card)",
+      "dine_in": "Dine-in",
+      "takeaway": "Takeaway",
+      "room_service": "Room service",
+      "delivery": "Delivery"
     },
     "note": {
-      "credit_not_cash": "Balances moved to a company’s account at checkout. Not money received; it is collected later from the company.",
+      "credit_not_cash": "On credit: balances moved to a company’s account at checkout, and restaurant bills put on a company or a customer’s name. Not money received; it counts when it is collected.",
       "balance_if_leaving_today": "With GST, as if each guest left today.",
       "type_posted_nights": "Nights already charged (closed by the night audit or at checkout).",
       "by_booking_date": "By the day the booking was made. Value is before GST.",
@@ -1729,7 +1853,8 @@
       "turns_per_day": "Orders per table per day in these dates.",
       "more_pages": "More entries on the next page.",
       "gstr1_check_with_ca": "A helper for your CA, not a file for the GST portal. Have your CA check the layout before filing from it.",
-      "gstr1_not_registered": "This property is not registered for regular GST, so there is no GSTR-1."
+      "gstr1_not_registered": "This property is not registered for regular GST, so there is no GSTR-1.",
+      "before_gst": "Before GST. Net = food − discount + delivery charges."
     },
     "notInPlan": "not in your plan"
   },

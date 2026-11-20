@@ -3,7 +3,7 @@
  * quick notes), tables, kitchen stations with their printers, and the Hub for cloud hotels.
  */
 import {
-  checkInt, checkInvoicePrefix, checkLabel, checkPercent, checkPrinterAddress, checkRupees, checkText, MENU_PRICE_MAX_PAISE, SERVICE_CHARGE_MAX_PCT, type Check,
+  checkInt, checkInvoicePrefix, checkLabel, checkPercent, checkPrinterAddress, checkRupees, checkText, checkUpi, MENU_PRICE_MAX_PAISE, optional, SERVICE_CHARGE_MAX_PCT, type Check,
 } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -39,6 +39,8 @@ export interface AdminData {
   stations: { id: string; nameEn: string; nameHi: string; printerId: string | null; kotLanguage: 'en' | 'hi' }[];
   printers: { id: string; name: string; kind: 'network' | 'hub' | 'browser'; address: string; width: 58 | 80; waiting: number; last_printed: string | null }[];
   hubs: { id: string; name: string; created_at: string; last_seen_at: string | null }[];
+  /** S15: the hotel's UPI ID (the QR at settle). */
+  upiVpa: string | null;
 }
 type Tab = 'menu' | 'tables' | 'printing' | 'outlet';
 
@@ -69,6 +71,7 @@ export function RestaurantSetup({ me }: { me: Me }) {
       {a && s && outlet && tab === 'tables' && <TablesEditor s={s} outletId={outlet.id} save={save} />}
       {a && s && outlet && tab === 'printing' && <PrintingEditor a={a} save={save} />}
       {a && s && outlet && tab === 'outlet' && <OutletForm a={a} outlet={outlet} onSave={b => save(`/pos/admin/outlets/${outlet.id}`, b)} />}
+      {a && s && outlet && tab === 'outlet' && <UpiCard key={a.upiVpa ?? ''} current={a.upiVpa} save={save} />}
     </div>
   );
 }
@@ -261,6 +264,21 @@ export function OutletForm({ a, outlet, onSave }: { a: AdminData; outlet?: Admin
         <p className="mt-2 text-sm text-muted">{t('rest.sc.hint')}</p>
       </div>
       <div className="mt-4"><Button kind="primary" onClick={() => f.submit(save)}>{t('common.save')}</Button></div>
+    </Card>
+  );
+}
+
+/** S15: the UPI ID for the QR at settle (the same setting as Admin → Rooms & rates; restaurant-only hotels set it here). */
+function UpiCard({ current, save }: { current: string | null; save: Save }) {
+  const { t } = useTranslation();
+  const [upi, setUpi] = useState(current ?? '');
+  const f = useForm(), ok = optional(checkUpi)(upi);
+  return (
+    <Card title={t('rest.upi.title')} sub={t('rest.upi.sub')}>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-[16rem] flex-1"><FormField form={f} name="upiVpa" label={t('rooms.upi')} check={ok}>{p => <Input {...p} value={upi} onChange={e => setUpi(e.target.value.replace(/\s/g, '').slice(0, 120))} placeholder="hotelname@okaxis" autoComplete="off" autoCapitalize="none" spellCheck={false} />}</FormField></div>
+        <Button kind="primary" disabled={(upi.trim() || null) === current} onClick={() => f.submit(() => void save('/pos/admin/upi', { upiVpa: upi.trim() || null }))}>{t('common.save')}</Button>
+      </div>
     </Card>
   );
 }

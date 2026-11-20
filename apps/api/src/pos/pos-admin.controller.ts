@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Req as R, UseGuards } from '@nestjs/common';
 import { audit, emit, resolveProperty, withTenant, type Db, type Tx } from '@pahuna/db';
-import { CategoryInput, EscPos, MenuItemInput, OutletSettingsInput, PrinterInput, StationInput, TableInput } from '@pahuna/domain';
+import { CategoryInput, EscPos, MenuItemInput, OutletSettingsInput, PrinterInput, StationInput, TableInput, DeskSettingsInput } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -48,7 +48,21 @@ export class PosAdminController {
           (select max(printed_at) from print_job j where j.printer_id = p.id) as last_printed
         from printer p order by p.name`)).rows,
       hubs: (await tx.execute(sql`select id, name, created_at, last_seen_at from hub_device where revoked_at is null order by created_at`)).rows,
+      upiVpa: ((await tx.execute(sql`select upi_vpa from property_setting`)).rows[0] as { upi_vpa: string | null } | undefined)?.upi_vpa ?? null,
     }));
+  }
+
+  /** S15: the hotel's UPI ID for the QR at settle (the same setting as Admin → Rooms & rates; restaurant-only hotels set it here). */
+  @Post('upi') @HttpCode(200)
+  upi(@R() req: Req, @Body() body: unknown) {
+    const { upiVpa } = parse(DeskSettingsInput.pick({ upiVpa: true }), body);
+    return this.tx(req, async tx => {
+      await tx.execute(sql`insert into property_setting (property_id, upi_vpa) values (current_property_id(), ${upiVpa})
+        on conflict (property_id) do update set upi_vpa = excluded.upi_vpa, updated_at = now()`);
+      await audit(tx, { actorId: req.user!.id, actorLabel: req.user!.name, action: 'setup.upi', data: { upiVpa } });
+      await emit(tx, 'setup.changed', {});
+      return { upiVpa };
+    });
   }
 
   @Post('outlets') @HttpCode(200) outlet(@R() req: Req, @Body() b: unknown) { return this.outletSave(req, undefined, b); }

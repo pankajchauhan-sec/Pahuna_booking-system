@@ -3,20 +3,23 @@
  * Phone (captains): Menu and Order tabs. Tap an item to add it; quick notes ("no onion") under each new line; Send KOT
  * puts them in the kitchen (one slip per station). Then Bill (GST invoice from the outlet's series), Settle (split
  * across cash / UPI / card), or put it on a guest's room. Out-of-stock items are greyed out live.
+ * S15: settle with the cash received and the change, the UPI QR for the amount, or on credit (a company's account or
+ * the customer's due, with a manager's PIN); a delivery's address and status; the customer's mobile and visit history.
  */
-import { checkGstin, checkPercent, checkRupees, checkText, optional } from '@pahuna/domain';
+import { changeDue, checkGstin, checkMobile, checkPercent, checkPersonName, checkRupees, checkText, hasModule, optional, quickTenders } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, type Me } from '../api';
+import { UpiBox } from '../desk/CheckIn';
 import { InvoiceView } from '../docs/InvoiceView';
-import { inr } from '../format';
+import { fmtDay, inr } from '../format';
 import { Icon } from '../ui/Icon';
 import { shown as worthShowing, useApproved } from '../ui/Approval';
-import { CodeInput, FormField, MoneyInput, TextInput, useForm } from '../ui/form';
+import { CodeInput, FormField, MoneyInput, PhoneInput, TextInput, useForm } from '../ui/form';
 import { Button, Chip, errText, Modal, Note, Seg, Stepper, useToast } from '../ui/kit';
 import { kotPicture } from './kotPicture';
-import { itemName, type Order, type PosItem, type PosSetup } from './types';
+import { itemName, type CustomerHistory, type Order, type PosItem, type PosSetup } from './types';
 
 interface Pending { key: number; itemId: string; qty: number; notes: string[]; text: string }
 const KOT_TONE: Record<string, string> = { new: 'bg-surface-2 text-muted', preparing: 'bg-due-soft text-due', ready: 'bg-vac-soft text-vac', served: 'bg-surface-2 text-muted' };
@@ -28,7 +31,7 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
   const live = useQuery({ queryKey: ['pos-setup'], queryFn: () => api<PosSetup>('/pos/setup'), initialData: setup, staleTime: 30_000 });
   const qc = useQueryClient(), toast = useToast(), approved = useApproved();
   const [cat, setCat] = useState<string | null>(null), [search, setSearch] = useState(''), [pending, setPending] = useState<Pending[]>([]), [tab, setTab] = useState<'menu' | 'order'>('menu');
-  const [busy, setBusy] = useState(''), [sheet, setSheet] = useState<null | 'settle' | 'room' | 'move' | 'merge' | 'bill' | 'discount' | 'refund' | 'covers'>(null), [splitting, setSplitting] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(''), [sheet, setSheet] = useState<null | 'settle' | 'room' | 'move' | 'merge' | 'bill' | 'discount' | 'refund' | 'covers' | 'customer'>(null), [splitting, setSplitting] = useState<string[] | null>(null);
   const [showDoc, setShowDoc] = useState<string | null>(null);
   const keyRef = useRef(1), searchRef = useRef<HTMLInputElement>(null);
   const o = q.data, readOnly = me.access.mode === 'read_only';
@@ -117,8 +120,25 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
     </div>
   );
 
+  const deliveryStep = async (status: 'out' | 'delivered') => {
+    const rider = status === 'out' ? window.prompt(t('pos.delivery.whoRides'), o.delivery?.rider ?? '') : undefined;
+    if (rider === null) return;
+    const r = await act('delivery', `/pos/orders/${id}/delivery`, { status, ...(rider !== undefined ? { rider: rider.trim().slice(0, 40) } : {}) }, t(`pos.delivery.toast.${status}`));
+    if (r && status === 'delivered' && settled) onClose();
+  };
   const orderPanel = (
     <div className="flex min-h-0 flex-1 flex-col">
+      {o.delivery && <div className="mb-2 rounded-xl border border-line bg-surface-2 p-2.5 text-sm">
+        <p className="leading-snug"><b>{t('pos.delivery.to')}</b> {o.delivery.address}{o.delivery.landmark && <span className="text-muted"> · {t('pos.delivery.near', { place: o.delivery.landmark })}</span>}</p>
+        <p className="text-muted">{o.delivery.rider ? t('pos.delivery.riderIs', { name: o.delivery.rider }) : t('pos.delivery.noRider')} · {t(`pos.delivery.pay.${o.delivery.pay}`)}{o.delivery.chargePaise > 0 && <> · {t('pos.delivery.chargeIs', { amount: inr(o.delivery.chargePaise) })}</>}</p>
+        {!readOnly && o.delivery.status !== 'delivered' && (billed || settled) && <div className="mt-2">
+          {o.delivery.status === 'preparing'
+            ? <Button className="!min-h-9 w-full" icon="arrow" busy={busy === 'delivery'} onClick={() => void deliveryStep('out')}>{t('pos.delivery.markOut')}</Button>
+            : <Button className="!min-h-9 w-full" kind="primary" icon="check" busy={busy === 'delivery'} onClick={() => void deliveryStep('delivered')}>{t('pos.delivery.markDelivered')}</Button>}
+        </div>}
+        {o.delivery.status === 'preparing' && open && <p className="mt-1 text-xs text-muted">{t('pos.delivery.billFirst')}</p>}
+      </div>}
+      <CustomerLine order={o} canEdit={!readOnly && (open || billed)} onEdit={() => setSheet('customer')} />
       <div className="flex-1 overflow-y-auto">
         {pending.length > 0 && <section className="mb-3">
           <h4 className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-brand"><Icon name="plus" size={13} />{t('pos.new')}</h4>
@@ -185,7 +205,9 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
           <Row l={<b>{t('folio.total')}</b>} v={<b className="text-lg">{inr(o.totals.grandTotalPaise)}</b>} />
         </>}
         {pendingTotal > 0 && <p className="num pb-1 text-right text-sm font-semibold text-brand">+ {inr(pendingTotal)} {t('pos.notSent')}</p>}
-        {o.payments.length > 0 && <p className="text-sm text-vac">{t('pos.paidBy', { modes: o.payments.map(p => `${t(`pay.${p.mode}`)} ${inr(p.amountPaise)}`).join(' + ') })}</p>}
+        {o.payments.length > 0 && <p className="text-sm text-vac">{t('pos.paidBy', { modes: o.payments.map(p => `${p.mode === 'company' ? t('pos.credit.onAccount', { name: p.company }) : p.mode === 'due' ? t('pos.credit.dueOf', { name: o.due?.name ?? '' }) : t(`pay.${p.mode}`)} ${inr(p.amountPaise)}`).join(' + ') })}</p>}
+        {o.payments.some(p => p.tenderedPaise != null) && <p className="text-xs text-muted">{o.payments.filter(p => p.tenderedPaise != null).map(p => t('pos.cash.gotChange', { got: inr(p.tenderedPaise!), change: inr(changeDue(p.amountPaise, p.tenderedPaise!)) })).join(' · ')}</p>}
+        {o.due && <p className="text-sm text-due">{o.due.paidPaise >= o.due.amountPaise ? t('pos.dues.paidUp') : t('pos.dues.left', { amount: inr(o.due.amountPaise - o.due.paidPaise) })}</p>}
         {o.refunds.map(r => (
           <button key={r.id} type="button" onClick={() => setShowDoc(r.documentId)} className="flex w-full items-center gap-2 py-0.5 text-left text-sm text-red hover:underline">
             <Icon name="undo" size={14} /><span className="flex-1 truncate">{t('pos.refund.done', { number: r.number, mode: t(`pay.${r.mode}`) })}</span><span className="num">− {inr(r.amountPaise)}</span>
@@ -199,7 +221,7 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
           <div className="mt-2 grid grid-cols-2 gap-2">
             <Button kind="primary" icon="chef" className="col-span-2 !min-h-12 text-base" disabled={!pending.length} busy={busy === 'kot'} onClick={() => void sendKot()}>{t('pos.sendKot')}{count ? ` (${count})` : ''}</Button>
             <Button icon="receipt" disabled={!sent.length || pending.length > 0 || unsent.length > 0} busy={busy === 'bill'} onClick={() => setSheet('bill')}>{t('pos.bill')}</Button>
-            <Button icon="bed" disabled={!sent.length || pending.length > 0 || unsent.length > 0 || !setup.inHouse.length} onClick={() => setSheet('room')}>{t('pos.toRoom')}</Button>
+            {o.kind !== 'delivery' && <Button icon="bed" disabled={!sent.length || pending.length > 0 || unsent.length > 0 || !setup.inHouse.length} onClick={() => setSheet('room')}>{t('pos.toRoom')}</Button>}
           </div>
         ) : billed ? (
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -209,7 +231,7 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
         ) : settled && o.documentId ? (
           <div className="mt-2 grid grid-cols-2 gap-2">
             <Button kind="primary" icon="print" onClick={() => setSheet('bill')}>{t('pos.printBill')}</Button>
-            <Button icon="undo" disabled={!o.lines.some(l => !l.cancelled && l.qty > l.refundedQty)} onClick={() => setSheet('refund')}>{t('pos.refund.btn')}</Button>
+            <Button icon="undo" disabled={!o.lines.some(l => !l.cancelled && l.qty > l.refundedQty) || o.payments.some(p => p.mode === 'company' || p.mode === 'due')} onClick={() => setSheet('refund')}>{t('pos.refund.btn')}</Button>
           </div>
         ) : null)}
       </div>
@@ -224,7 +246,7 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
         <div className="flex-1"><h2 className="text-lg font-bold leading-tight">{o.where} <span className="text-sm font-medium text-muted">#{o.ref} · {o.outlet}</span></h2>
           <p className="text-xs text-muted">{o.kind === 'dine_in' && open && !readOnly
             ? <button type="button" onClick={() => setSheet('covers')} className="rounded font-semibold text-brand underline decoration-dotted underline-offset-2" title={t('pos.changeGuests')}>{t('pos.guests', { count: o.covers })}</button>
-            : t('pos.guests', { count: o.covers })} · {o.captain}{o.status !== 'open' && <> · <b className={billed ? 'text-due' : 'text-vac'}>{t(`pos.status.${o.status}`)}</b></>}</p></div>
+            : o.delivery ? <>{o.guestName} · <span className="num">{o.phone.length === 10 ? `${o.phone.slice(0, 5)} ${o.phone.slice(5)}` : o.phone}</span> · {t(`pos.delivery.status.${o.delivery.status}`)}</> : t('pos.guests', { count: o.covers })} · {o.captain}{o.status !== 'open' && <> · <b className={billed ? 'text-due' : 'text-vac'}>{t(`pos.status.${o.status}`)}</b></>}</p></div>
         {open && !readOnly && <div className="flex gap-1.5 max-sm:hidden">
           {o.kind === 'dine_in' && <Button className="!min-h-9" icon="swap" onClick={() => setSheet('move')}>{t('pos.move')}</Button>}
           {o.kind === 'dine_in' && <Button className="!min-h-9" icon="plus" onClick={() => setSheet('merge')}>{t('pos.merge')}</Button>}
@@ -249,8 +271,17 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
 
       {sheet === 'bill' && (o.documentId ? <InvoiceView id={o.documentId} orderId={o.id} initialFormat="r80" onClose={() => setSheet(null)} />
         : <BillSheet onClose={() => setSheet(null)} onBill={async customer => { const r = await act('bill', `/pos/orders/${id}/bill`, { customer }, t('pos.billed')); if (r) setSheet(null); }} busy={busy === 'bill'} />)}
-      {sheet === 'settle' && <SettleSheet total={o.totals.grandTotalPaise} onClose={() => setSheet(null)} busy={busy === 'settle'}
-        onSettle={async payments => { if (await act('settle', `/pos/orders/${id}/settle`, { payments }, t('pos.settled'))) { setSheet(null); onClose(); } }} />}
+      {sheet === 'settle' && <SettleSheet order={o} setup={live.data} rooms={hasModule(me.property.plan, 'rooms')} onClose={() => setSheet(null)} busy={busy === 'settle'}
+        onSettle={async body => {
+          const r = await act('settle', `/pos/orders/${id}/settle`, body);
+          if (!r) return;
+          const change = (r.changePaise as number | undefined) ?? 0;
+          toast(change > 0 ? t('pos.cash.settledChange', { amount: inr(change) }) : t('pos.settled'));
+          setSheet(null);
+          if (!(o.delivery && o.delivery.status !== 'delivered')) onClose();
+        }} />}
+      {sheet === 'customer' && <CustomerSheet order={o} busy={busy === 'customer'} onClose={() => setSheet(null)}
+        onSave={async body => { if (await act('customer', `/pos/orders/${id}/customer`, body, t('pos.customer.saved'))) setSheet(null); }} />}
       {sheet === 'room' && <PickSheet title={t('pos.toRoom')} options={setup.inHouse.map(s => ({ id: s.id, label: s.room, sub: s.guest }))} initial={o.stayId} onClose={() => setSheet(null)}
         onPick={async stayId => { const r = await act('room', `/pos/orders/${id}/post-to-room`, { stayId }); if (r) { toast(t('pos.postedToRoom', { room: r.room })); setSheet(null); onClose(); } }} />}
       {sheet === 'discount' && <DiscountSheet food={o.lines.filter(l => !l.cancelled).reduce((a, l) => a + l.amountPaise, 0)} current={o.discountPaise} onClose={() => setSheet(null)}
@@ -357,27 +388,129 @@ function BillSheet({ onClose, onBill, busy }: { onClose: () => void; onBill: (c:
   );
 }
 
-function SettleSheet({ total, onClose, onSettle, busy }: { total: number; onClose: () => void; onSettle: (p: { mode: string; amountPaise: number }[]) => void; busy: boolean }) {
+type SettleMode = 'cash' | 'upi' | 'card' | 'credit' | 'split';
+type SettleBody = { payments: { mode: string; amountPaise: number; tenderedPaise?: number }[]; companyId?: string; due?: { name: string; phone: string } };
+
+/**
+ * Settle (design: the demo's settle screen). Cash: type what the customer handed over (or tap a quick amount) and the
+ * change shows. UPI: the hotel's QR with the amount filled in. Card. Credit (S15): on a company's account or on the
+ * customer's name and mobile, a manager approves with their PIN. Split: two or more ways, with the QR for the UPI part.
+ */
+function SettleSheet({ order, setup, rooms, onClose, onSettle, busy }: { order: Order; setup: PosSetup; rooms: boolean; onClose: () => void; onSettle: (b: SettleBody) => void; busy: boolean }) {
   const { t } = useTranslation();
-  const [amt, setAmt] = useState<Record<string, string>>({ cash: String(total / 100), upi: '', card: '' });
+  const total = order.totals.grandTotalPaise;
+  const [mode, setMode] = useState<SettleMode>(order.delivery?.pay === 'upi' ? 'upi' : 'cash');
+  const [tendered, setTendered] = useState(''), [amt, setAmt] = useState<Record<string, string>>({ cash: '', upi: '', card: '' });
+  const [creditTo, setCreditTo] = useState<'company' | 'due'>('due'), [companyId, setCompanyId] = useState('');
+  const [due, setDue] = useState({ name: order.guestName, phone: order.phone });
+  const companies = useQuery({ queryKey: ['pos-companies'], enabled: mode === 'credit', queryFn: () => api<{ companies: { id: string; name: string; creditLimitPaise: number; owedPaise: number }[] }>('/pos/companies') });
   const f = useForm(), rule = optional(s => checkRupees(s, { allowZero: true }));
-  const checks = { cash: rule(amt.cash ?? ''), upi: rule(amt.upi ?? ''), card: rule(amt.card ?? '') };
+  const tend = optional(s => checkRupees(s, { min: total }))(tendered);
   const paise = (s: string) => { const c = rule(s); return c.ok && c.value ? c.value : 0; };
   const sum = Object.values(amt).reduce((a, v) => a + paise(v), 0);
-  const only = (mode: string) => setAmt({ cash: '', upi: '', card: '', [mode]: String(total / 100) });
+  const upiPart = mode === 'upi' ? total : mode === 'split' ? paise(amt.upi ?? '') : 0;
+  const dueOk = { name: checkPersonName(due.name, 60), phone: checkMobile(due.phone) };
+  const qr = (amount: number) => <UpiBox rack={{ upiVpa: setup.upi.vpa, payee: setup.upi.payee }} amount={amount} note={`${order.where} #${order.ref}`} missing={t(rooms ? 'pos.upi.missingRooms' : 'pos.upi.missing')} />;
+  const ready = mode === 'split' ? sum === total : mode === 'credit' ? (creditTo === 'company' ? !!companyId : true) : true;
+  const go = () => {
+    if (mode === 'cash') onSettle({ payments: [{ mode: 'cash', amountPaise: total, ...(tend.ok && tend.value ? { tenderedPaise: tend.value } : {}) }] });
+    else if (mode === 'upi' || mode === 'card') onSettle({ payments: [{ mode, amountPaise: total }] });
+    else if (mode === 'credit') onSettle(creditTo === 'company' ? { payments: [{ mode: 'company', amountPaise: total }], companyId }
+      : { payments: [{ mode: 'due', amountPaise: total }], due: { name: due.name.trim(), phone: due.phone } });
+    else onSettle({ payments: Object.entries(amt).filter(([, v]) => paise(v) > 0).map(([m, v]) => ({ mode: m, amountPaise: paise(v) })) });
+  };
+  const MODES: { v: SettleMode; sub: string }[] = [{ v: 'cash', sub: t('pos.settleModes.cashSub') }, { v: 'upi', sub: t('pos.settleModes.upiSub') }, { v: 'card', sub: t('pos.settleModes.cardSub') },
+    { v: 'credit', sub: t('pos.settleModes.creditSub') }, { v: 'split', sub: t('pos.settleModes.splitSub') }];
   return (
-    <Modal title={t('pos.settle')} sub={<span className="num text-lg font-bold text-ink">{inr(total)}</span>} onClose={onClose}
-      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" icon="check" busy={busy} disabled={sum !== total}
-        onClick={() => f.submit(() => onSettle(Object.entries(amt).filter(([, v]) => paise(v) > 0).map(([mode, v]) => ({ mode, amountPaise: paise(v) }))))}>{t('pos.settleNow')}</Button></>}>
-      <div className="flex flex-col gap-3">
+    <Modal title={`${t('pos.settle')} · ${order.where}`} sub={<span className="num text-lg font-bold text-ink">{inr(total)}</span>} onClose={onClose} wide
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" icon="check" busy={busy} disabled={!ready} onClick={() => f.submit(go)}>{t('pos.settleNow')}</Button></>}>
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5" role="radiogroup" aria-label={t('pay.mode')}>
+        {MODES.map(m => (
+          <button key={m.v} type="button" role="radio" aria-checked={mode === m.v} onClick={() => setMode(m.v)}
+            className={`flex flex-col rounded-xl border-2 p-2.5 text-left ${mode === m.v ? 'border-brand bg-brand-soft' : 'border-line hover:border-brand/50'}`}>
+            <b>{t(`pos.settleModes.${m.v}`)}</b><small className="text-xs text-muted">{m.sub}</small></button>))}
+      </div>
+
+      {mode === 'cash' && <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-48"><FormField form={f} name="payments" label={t('pos.cash.received')} check={tend}>{p => <MoneyInput {...p} value={tendered} onValue={setTendered} placeholder={String(total / 100)} className="text-lg" autoFocus />}</FormField></div>
+          <div className="flex flex-wrap gap-1.5 pb-1">{quickTenders(total).map((v, i) => <Chip key={v} on={tend.ok && tend.value === v} onClick={() => setTendered(String(v / 100))}>{i === 0 ? t('pos.cash.exact') : inr(v)}</Chip>)}</div>
+        </div>
+        {tend.ok && tend.value ? <Note tone={changeDue(total, tend.value) > 0 ? 'warn' : undefined}><b>{t('pos.cash.change', { amount: inr(changeDue(total, tend.value)) })}</b></Note>
+          : <p className="text-sm text-muted">{t('pos.cash.hint')}</p>}
+      </div>}
+      {mode === 'upi' && qr(total)}
+      {mode === 'card' && <p className="text-sm text-muted">{t('pos.settleModes.cardHint')}</p>}
+      {mode === 'credit' && <div className="flex flex-col gap-3">
+        <Seg label={t('pos.credit.to')} value={creditTo} onChange={setCreditTo} options={[{ v: 'due', label: t('pos.credit.customer') }, { v: 'company', label: t('pos.credit.company') }]} />
+        {creditTo === 'company' ? (companies.data && !companies.data.companies.length ? <Note>{t('pos.credit.noCompanies')}</Note> : (
+          <div className="grid gap-2 sm:grid-cols-2">{companies.data?.companies.map(c => (
+            <button key={c.id} type="button" onClick={() => setCompanyId(c.id)} className={`rounded-xl border-2 p-2.5 text-left ${companyId === c.id ? 'border-brand bg-brand-soft' : 'border-line hover:border-brand/50'}`}>
+              <b className="block truncate">{c.name}</b><small className="text-muted">{t('pos.credit.owes', { amount: inr(c.owedPaise) })}{c.creditLimitPaise > 0 && ` · ${t('pos.credit.limit', { amount: inr(c.creditLimitPaise) })}`}</small></button>))}</div>))
+          : <div className="grid gap-3 sm:grid-cols-2">
+            <FormField form={f} name="due.name" label={t('pos.customer.name')} check={dueOk.name}>{p => <TextInput {...p} value={due.name} onValue={x => setDue(d => ({ ...d, name: x }))} max={60} autoComplete="off" />}</FormField>
+            <FormField form={f} name="due.phone" label={t('pos.customer.mobile')} check={dueOk.phone}>{p => <PhoneInput {...p} value={due.phone} onValue={x => setDue(d => ({ ...d, phone: x }))} />}</FormField>
+          </div>}
+        <Note>{t('pos.credit.pin')}</Note>
+      </div>}
+      {mode === 'split' && <div className="flex flex-col gap-3">
         {(['cash', 'upi', 'card'] as const).map(m => (
           <div key={m} className="flex items-end gap-2">
-            <div className="flex-1"><FormField form={f} name={`payments.${m}`} label={t(`pay.${m}`)} check={checks[m]}>{p => <MoneyInput {...p} value={amt[m] ?? ''} onValue={v => setAmt(a => ({ ...a, [m]: v }))} className="text-lg" />}</FormField></div>
-            <Button className="!min-h-11" onClick={() => only(m)}>{t('pos.all')}</Button>
+            <div className="flex-1"><FormField form={f} name={`payments.${m}`} label={t(`pay.${m}`)} check={rule(amt[m] ?? '')}>{p => <MoneyInput {...p} value={amt[m] ?? ''} onValue={v => setAmt(a => ({ ...a, [m]: v }))} className="text-lg" />}</FormField></div>
+            <Button className="!min-h-11" onClick={() => setAmt(a => ({ ...a, [m]: String(Math.max(0, total - Object.entries(a).filter(([k]) => k !== m).reduce((x, [, v]) => x + paise(v), 0)) / 100) }))}>{t('pos.rest')}</Button>
           </div>
         ))}
         <p className={`text-sm font-semibold ${sum === total ? 'text-vac' : 'text-due'}`}>{sum === total ? t('pos.matches') : t('pos.diff', { amount: inr(Math.abs(total - sum)), dir: t(sum < total ? 'pos.short' : 'pos.over') })}</p>
+        {upiPart > 0 && qr(upiPart)}
+      </div>}
+    </Modal>
+  );
+}
+
+/** S15: the customer on the order: their mobile shows their past visits here (this hotel only). */
+function useHistory(phone: string, exclude: string) {
+  const ok = checkMobile(phone);
+  return useQuery({ queryKey: ['pos-customer', ok.ok ? ok.value : '', exclude], enabled: ok.ok, staleTime: 60_000,
+    queryFn: () => api<CustomerHistory>(`/pos/customers?phone=${ok.ok ? ok.value : ''}&exclude=${exclude}`) });
+}
+function HistoryCard({ h }: { h: CustomerHistory }) {
+  const { t, i18n } = useTranslation();
+  if (!h.visits) return <p className="text-sm text-muted">{t('pos.customer.firstVisit')}</p>;
+  return (
+    <div className="text-sm">
+      <p><b>{h.name || h.phone}</b> · {t('pos.customer.visits', { count: h.visits })}{h.lastVisit && ` · ${t('pos.customer.last', { date: fmtDay(h.lastVisit, i18n.language) })}`} · {t('pos.customer.spent', { amount: inr(h.spentPaise) })}</p>
+      {h.top.length > 0 && <p className="text-muted">{t('pos.customer.usual', { items: h.top.map(x => itemName(x.name, i18n.language)).join(', ') })}</p>}
+      {h.duePaise > 0 && <p className="font-semibold text-due">{t('pos.customer.owes', { amount: inr(h.duePaise) })}</p>}
+    </div>
+  );
+}
+function CustomerLine({ order, canEdit, onEdit }: { order: Order; canEdit: boolean; onEdit: () => void }) {
+  const { t } = useTranslation();
+  const h = useHistory(order.phone, order.id);
+  if (!order.phone) return canEdit ? <button type="button" onClick={onEdit} className="mb-2 flex min-h-10 items-center gap-2 rounded-xl border border-dashed border-line px-3 text-left text-sm font-semibold text-brand hover:border-brand">
+    <Icon name="phone" size={15} />{t('pos.customer.add')}</button> : null;
+  return (
+    <div className="mb-2 flex items-start gap-2 rounded-xl border border-line p-2.5">
+      <Icon name="user" size={16} className="mt-0.5 text-muted" />
+      <div className="min-w-0 flex-1">{h.data ? <HistoryCard h={{ ...h.data, name: order.guestName || h.data.name }} /> : <p className="num text-sm">{order.phone}</p>}</div>
+      {canEdit && <button type="button" onClick={onEdit} className="text-xs font-semibold text-brand hover:underline">{t('pos.customer.change')}</button>}
+    </div>
+  );
+}
+function CustomerSheet({ order, busy, onClose, onSave }: { order: Order; busy: boolean; onClose: () => void; onSave: (b: { name: string; phone: string }) => void }) {
+  const { t } = useTranslation();
+  const [phone, setPhone] = useState(order.phone), [name, setName] = useState(order.guestName);
+  const f = useForm(), phoneOk = order.kind === 'delivery' ? checkMobile(phone) : optional(checkMobile)(phone), nameOk = checkText(name, 60);
+  const h = useHistory(phone, order.id);
+  return (
+    <Modal title={t('pos.customer.title')} sub={t('pos.customer.sub')} onClose={onClose}
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" busy={busy} onClick={() => f.submit(() => onSave({ name: name.trim(), phone }))}>{t('common.save')}</Button></>}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField form={f} name="phone" label={order.kind === 'delivery' ? t('pos.customer.mobile') : t('pos.customer.mobileOpt')} check={phoneOk}>{p => <PhoneInput {...p} value={phone} onValue={setPhone} autoFocus />}</FormField>
+        <FormField form={f} name="name" label={t('pos.customer.nameOpt')} check={nameOk}>{p => <TextInput {...p} value={name} onValue={setName} max={60} autoComplete="off" placeholder={h.data?.name || undefined} />}</FormField>
       </div>
+      {h.data && <div className="mt-3 rounded-xl bg-surface-2 p-3"><HistoryCard h={h.data} />
+        {!name && h.data.name && <button type="button" className="mt-1 text-xs font-semibold text-brand hover:underline" onClick={() => setName(h.data!.name)}>{t('pos.customer.useName', { name: h.data.name })}</button>}</div>}
     </Modal>
   );
 }

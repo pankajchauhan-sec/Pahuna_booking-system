@@ -249,9 +249,9 @@ function Section({ n, done, title, children }: { n: number; done: boolean; title
 const Line = ({ l, v }: { l: React.ReactNode; v: React.ReactNode }) => <div className="flex justify-between gap-3 py-1 text-[15px]"><span>{l}</span><span className="num">{v}</span></div>;
 
 /** The UPI QR with the amount filled in. Staff confirm on their own phone that the money arrived (no gateway yet). */
-export function UpiBox({ rack, amount, note }: { rack: { upiVpa: string | null; payee: string }; amount: number; note: string }) {
+export function UpiBox({ rack, amount, note, missing }: { rack: { upiVpa: string | null; payee: string }; amount: number; note: string; missing?: string }) {
   const { t } = useTranslation();
-  if (!rack.upiVpa) return <div className="mt-3"><Note tone="warn">{t('pay.noUpi')}</Note></div>;
+  if (!rack.upiVpa) return <div className="mt-3"><Note tone="warn">{missing ?? t('pay.noUpi')}</Note></div>;
   return (
     <div className="mt-3 flex items-center gap-4 rounded-xl bg-surface-2 p-3">
       <Qr text={upiLink(rack.upiVpa, rack.payee, amount, note)} size={112} label={t('pay.qrLabel', { amount: inr(amount) })} />

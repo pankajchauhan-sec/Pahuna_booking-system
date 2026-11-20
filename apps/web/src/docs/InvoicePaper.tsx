@@ -5,7 +5,7 @@
 import { isRoomCharge, type InvoiceSnapshot } from '@pahuna/domain';
 import { fmtDoc, inr2, num2 } from '../format';
 
-const MODE: Record<string, string> = { cash: 'Cash', upi: 'UPI', card: 'Card' };
+const MODE: Record<string, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', company: 'On account', due: 'Due' };
 const pct = (bp: number) => `${(bp / 100).toFixed(bp % 100 ? 1 : 0)}%`;
 const detail = (l: InvoiceSnapshot['lines'][number]) => isRoomCharge(l.chargeCode)
   ? `${l.quantity} night${l.quantity > 1 ? 's' : ''} × ₹${num2(l.unitPaise)} · ${fmtDoc(l.from)} to ${fmtDoc(l.to)}`
@@ -37,7 +37,9 @@ function A4({ s }: { s: InvoiceSnapshot }) {
           {rec.address && <div className="muted">{rec.address}</div>}
           {gst && <div className="muted">Place of supply: {s.placeOfSupply.name} ({s.placeOfSupply.code})</div>}</div>
         {s.against && <div><div className="muted">Against invoice</div><div>{s.against.number} dated {fmtDoc(s.against.date)}</div><div className="muted">Reason: {s.against.reason}</div></div>}
-        {s.pos && <div><div className="muted">Order</div><div>{s.pos.outlet} · {s.pos.where}</div><div className="muted">Order #{s.pos.orderRef} · {s.pos.covers} cover{s.pos.covers === 1 ? '' : 's'}</div></div>}
+        {s.pos && <div><div className="muted">Order</div><div>{s.pos.outlet} · {s.pos.where}</div>{s.pos.delivery
+          ? <div className="muted">Deliver to {s.pos.delivery.name} · {s.pos.delivery.phone} · {s.pos.delivery.pay === 'prepaid' ? 'Prepaid' : `${MODE[s.pos.delivery.pay]} on delivery`}</div>
+          : <div className="muted">Order #{s.pos.orderRef} · {s.pos.covers} cover{s.pos.covers === 1 ? '' : 's'}</div>}</div>}
         {s.stay && <div><div className="muted">Stay</div>
           <div>Room {s.stay.room}, {s.stay.roomType}</div>
           <div>{fmtDoc(s.stay.arrival)} to {fmtDoc(s.stay.departure)} · {s.stay.nights} night{s.stay.nights === 1 ? '' : 's'}</div>
@@ -100,6 +102,8 @@ function R80({ s }: { s: InvoiceSnapshot }) {
         <tr><td>No {s.number}</td><td className="r">{fmtDoc(s.date)}</td></tr>
         <tr><td colSpan={2}>{s.recipient.name}{s.recipient.gstin && <><br />GSTIN {s.recipient.gstin}</>}</td></tr>
         {s.stay && <tr><td colSpan={2}>Room {s.stay.room} · {fmtDoc(s.stay.arrival)}–{fmtDoc(s.stay.departure)}</td></tr>}
+        {s.pos?.delivery && <tr><td colSpan={2}><b>Deliver to {s.pos.delivery.name}</b> · {s.pos.delivery.phone}<br />{s.pos.delivery.address}{s.pos.delivery.landmark && <><br />Near {s.pos.delivery.landmark}</>}
+          <br />{s.pos.delivery.pay === 'prepaid' ? 'PREPAID' : `${MODE[s.pos.delivery.pay]?.toUpperCase()} ON DELIVERY`}</td></tr>}
       </tbody></table>
       <hr className="hr" />
       <table><tbody>{s.lines.map((l, i) => <tr key={i}><td>{l.description}{l.quantity > 1 && <><br />{l.quantity} × {num2(l.unitPaise)}</>}</td><td className="r">{num2(l.taxablePaise)}</td></tr>)}</tbody></table>
