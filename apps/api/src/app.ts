@@ -10,6 +10,7 @@ import { AuthController } from './auth/auth.controller.js';
 import { Sessions } from './auth/sessions.js';
 import { DocumentsController } from './billing/documents.controller.js';
 import { BookingsController } from './bookings/bookings.controller.js';
+import { GroupController } from './bookings/group.controller.js';
 import { HkController, MyWorkController } from './hk/hk.controller.js';
 import { CONFIG, DB, LICENCE_GATE, type LicenceGate } from './common.js';
 import { DeskController } from './desk/desk.controller.js';
@@ -46,7 +47,7 @@ class AppModule {
   static forRoot(cfg: Config, db: ReturnType<typeof createDb>['db'], gate: LicenceGate | null): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController, HkController, MyWorkController, LiveController,
+      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController, GroupController, HkController, MyWorkController, LiveController,
         GuestsController, RegistersController, PrivacyController, SyncController, OwnerController, PlatformController, ConsoleController, IdentityController,
         PosController, KdsController, PosAdminController, HubController,
         ShiftsController, ApproversController, ControlsController, ControlSettingsController,

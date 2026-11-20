@@ -2,10 +2,10 @@
  * Room reports (S8): occupancy and revenue by day and by room type, the front desk's arrivals / departures / in-house
  * lists, bookings by source with what cancellations and no-shows cost, guest mix and repeat guests, housekeeping.
  */
-import { billFor, countryName, daysBetween, kpiRates, nightsToBill, pct, pendingRoomNights, per, type ReportTable } from '@pahuna/domain';
+import { billFor, countryName, daysBetween, kpiRates, nightsToBill, pct, per, type ReportTable } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
-import { inHouseStays, linesOf, propertyOf, supplierOf } from '../desk/data.js';
-import { billing } from '../desk/desk.controller.js';
+import { inHouseStays, linesOf, propertyOf, routedNightsOf, supplierOf } from '../desk/data.js';
+import { withNights } from '../desk/desk.controller.js';
 import { bizDay, cols, inRange, iso, num, rows, table, type Ctx } from './kit.js';
 
 /** ADR and RevPAR are averages: shown to the whole rupee, like the owner summary. */
@@ -77,8 +77,8 @@ export async function frontDesk(c: Ctx): Promise<ReportTable[]> {
       or (s.status = 'checked_out' and (s.checked_out_at at time zone 'Asia/Kolkata')::date > ${d})
       or (s.status = 'confirmed' and ${d}::date >= ${c.today}::date and s.departure > ${d})) order by r.number nulls last, b.ref`);
   // Balances of guests in house now, as the rack shows them (if they left today).
-  const sup = supplierOf(await propertyOf(c.tx)), ih = await inHouseStays(c.tx), lines = await linesOf(c.tx, ih.map(s => s.folioId));
-  const balance = new Map(ih.map(s => { const posted = lines.get(s.folioId)!; return [s.id, billFor([...posted, ...pendingRoomNights(billing(s), posted, nightsToBill(s.arrival, c.today))], sup).balancePaise]; }));
+  const sup = supplierOf(await propertyOf(c.tx)), ih = await inHouseStays(c.tx), lines = await linesOf(c.tx, ih.map(s => s.folioId)), routed = await routedNightsOf(c.tx, ih);
+  const balance = new Map(ih.map(s => { const posted = lines.get(s.folioId)!; return [s.id, billFor(withNights(s, posted, routed.get(s.id) ?? [], nightsToBill(s.arrival, c.today)).lines, sup).balancePaise]; }));
   const pax = (r: Record<string, unknown>) => `${num(r.adults)}${num(r.children) ? `+${num(r.children)}` : ''}`;
   const nights = (r: Record<string, unknown>) => daysBetween(r.arrival as string, r.departure as string);
   return [

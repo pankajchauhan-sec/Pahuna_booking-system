@@ -420,7 +420,10 @@ export class PosController {
       const lines = live(await linesOf(tx, id));
       if (!lines.length) return fail(422, 'empty', 'There is nothing on this order.');
       if (lines.some(l => !l.kot_id)) return fail(409, 'kot_pending', 'Send the KOT first.');
-      const s = (await tx.execute(sql`select s.id, f.id as folio_id, r.number from stay s join folio f on f.stay_id = s.id and f.status = 'open' join room r on r.id = s.room_id
+      // A group room that sends all its charges to the group's master folio posts the food there (S16).
+      const s = (await tx.execute(sql`select s.id, case when s.route = 'all' and m.id is not null then m.id else f.id end as folio_id, r.number
+        from stay s join folio f on f.stay_id = s.id and f.status = 'open' join room r on r.id = s.room_id
+        left join folio m on m.booking_id = s.booking_id and m.kind = 'master' and m.status = 'open'
         where s.id = ${stayId} and s.status = 'in_house'`)).rows[0] as { id: string; folio_id: string; number: string } | undefined;
       if (!s) return fail(409, 'not_in_house', 'That guest is not in the hotel any more.');
       const amount = lines.reduce((a, l) => a + lineAmount({ qty: l.qty, unitPaise: Number(l.unit_paise), notes: l.notes }), 0);

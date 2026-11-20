@@ -290,6 +290,10 @@ export interface InvoiceSnapshot {
   pos?: { outlet: string; where: string; orderRef: number; covers: number; serviceChargeBp?: number };
   /** Credit notes (S6): the invoice this one cancels. */
   against?: { number: string; date: LocalDate; reason: string };
+  /** Split bill (S16): this invoice is part `part` of `of` for one stay. */
+  bill?: { part: number; of: number };
+  /** Group master folio (S16): the group's name and its rooms. */
+  group?: { name: string; rooms: string[] };
   lines: InvoiceLine[];
   totals: TaxResult['totals'];
   notes: string[];
