@@ -15,6 +15,7 @@ import { Icon } from '../ui/Icon';
 import { Button, errText, Field, Input, Modal, Note, Seg, useToast } from '../ui/kit';
 import { sameAs } from './Invite';
 import { PinPad } from '../ui/PinPad';
+import { InstallHint } from '../shell/InstallHint';
 
 interface Profile { id: string; name: string; mobile: string | null; email: string | null; role: Role; roleName: Bilingual; lang: 'en' | 'hi' | null; hasPin: boolean; hasPassword: boolean; counter: boolean; mode: 'cloud' | 'local' }
 interface PinPerson { id: string; name: string; role: Role; roleName: Bilingual; hasPin: boolean; locked: boolean; canReset: boolean }
@@ -48,6 +49,7 @@ export function ProfilePage({ me }: { me: Me }) {
         <div className="min-w-0"><h2 className="truncate text-2xl font-bold">{d.name}</h2>
           <p className="break-words text-muted">{d.roleName[lang]} · {me.property.name}{d.mobile ? ` · ${d.mobile.replace(/(\d{5})(\d{5})/, '$1 $2')}` : ''}{d.email ? ` · ${d.email}` : ''}</p></div>
       </div>
+      <InstallHint />
       {support && <Note tone="warn" icon="lock">{t('profile.support')}</Note>}
 
       <Section icon="chat" title={t('profile.lang')} sub={t('profile.langSub')}>
