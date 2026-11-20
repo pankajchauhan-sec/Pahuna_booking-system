@@ -218,6 +218,9 @@ describe('group booking with a master folio', () => {
   });
 
   it('each room settles its own extras; the master is settled at the end with its own invoice to the payer', async () => {
+    // The test above closed today; the real clock is still today, and a closed day takes no invoice (S17 day lock).
+    // Reopen it, as if these checkouts happened before the night audit.
+    await owner.db.execute(sql`update property_setting set audited_through = ${today}::date - 1 where property_id = ${pine}`);
     expect((await call('POST', `/bookings/${bookingId}/group/checkout`, desk, {})).body.code).toBe('rooms_open');
     const outA = await call('POST', `/desk/stays/${a}/checkout`, desk, { payments: [{ mode: 'cash', amountPaise: 23_600 }] });
     expect(outA.status).toBe(201);
