@@ -30,7 +30,11 @@ export function Desk({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const rack = useRack(), qc = useQueryClient(), toast = useToast();
-  const [filter, setFilter] = useState<Filter>('all'), [q, setQ] = useState(''), [view, setView] = useState<DeskView>(null);
+  // ?stay=<id> opens that guest's folio (links from the leak report and the owner's alerts, S17).
+  const [filter, setFilter] = useState<Filter>('all'), [q, setQ] = useState(''), [view, setView] = useState<DeskView>(() => {
+    const stay = new URLSearchParams(location.search).get('stay');
+    return stay ? { kind: 'folio', stayId: stay } : null;
+  });
   const search = useRef<HTMLInputElement>(null), nav = useNavigate();
   const readOnly = me.access.mode === 'read_only';
   const refresh = () => qc.invalidateQueries({ queryKey: ['rack'] });

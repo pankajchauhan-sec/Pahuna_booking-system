@@ -4,7 +4,8 @@
  *  2. guests who never arrived: marked no-show when nothing was paid; with an advance they are left for the desk to
  *     decide (refund or keep, D-52) and listed in the day's report;
  *  3. the day's numbers into day_kpi;
- *  4. the owner's day-end summary queued (WhatsApp / email), sent when there is internet.
+ *  4. the owner's day-end summary queued (WhatsApp / email), sent when there is internet;
+ *  5. the day is locked (audited_through): the database refuses money dated on or before it (migration 0023, S17).
  */
 import { audit, type Tx } from '@pahuna/db';
 import { addDays, daySummaryText, isRoomCharge, nightsOf, type DayKpi, type LocalDate } from '@pahuna/domain';
@@ -77,8 +78,10 @@ export async function closeDay(tx: Tx, date: LocalDate, by = 'night audit'): Pro
     for (const to of st.summary_phones ?? []) await tx.execute(sql`insert into notification (property_id, channel, recipient, kind, body) values (current_property_id(), 'whatsapp', ${to}, 'day_summary', ${text})`);
     for (const to of st.summary_emails ?? []) await tx.execute(sql`insert into notification (property_id, channel, recipient, kind, subject, body) values (current_property_id(), 'email', ${to}, 'day_summary', ${`${st.name}: day summary ${date.split('-').reverse().join('/')}`}, ${text})`);
   }
+  // Restaurant orders still running at the close carry on into the next day: the closed day takes no new bills (S17 day lock).
+  const ordersCarried = (await tx.execute(sql`update pos_order set business_date = ${addDays(date, 1)}::date where status = 'open' and business_date <= ${date}::date returning id`)).rows.length;
   await tx.execute(sql`insert into property_setting (property_id, audited_through) values (current_property_id(), ${date})
     on conflict (property_id) do update set audited_through = greatest(property_setting.audited_through, excluded.audited_through)`);
-  await audit(tx, { actorLabel: by, action: 'night_audit.closed', entity: 'property', data: { date, nightsPosted, noShows, noShowsWithAdvance: withAdvance.length, roomsSold: kpi.roomsSold } });
+  await audit(tx, { actorLabel: by, action: 'night_audit.closed', entity: 'property', data: { date, nightsPosted, noShows, noShowsWithAdvance: withAdvance.length, roomsSold: kpi.roomsSold, ordersCarried } });
   return { date, nightsPosted, noShows, noShowsWithAdvance: withAdvance, kpi };
 }

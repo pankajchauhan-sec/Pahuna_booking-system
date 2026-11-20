@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
 import { approve, approvers } from './approvals.js';
 import { issueCreditNote, type DocRow } from './credit.js';
+import { dayEndLeaks, reprintedBills } from './leaks-day-end.js';
 
 type Row = Record<string, unknown>;
 const Day = zDay;
@@ -228,8 +229,7 @@ export async function leakSections(tx: Tx, from: string, to: string) {
       where ${range('x.created_at')} order by x.created_at desc`),
     serviceChargeRemoved: await q(sql`select x.id, x.sc_waived_at as at, concat('Restaurant order #', x.ref) as what, x.sc_waive_reason as reason, u.name as by
       from pos_order x join app_user u on u.id = x.sc_waived_by where x.sc_waived_at is not null and ${range('x.sc_waived_at')} order by x.sc_waived_at desc`),
-    reprints: await q(sql`select x.entity_id as id, max(x.at) as at, max(x.data->>'number') as what, count(*) - 1 as times from audit_event x
-      where x.action = 'document.print' and ${range('x.at')} group by x.entity_id having count(*) > 1 order by 2 desc`),
+    reprints: await reprintedBills(tx, from, to), // S17: with who printed last, the amount and a link
     cashShortages: await q(sql`select x.id, x.closed_at as at, concat('Shift ', to_char(x.opened_at at time zone 'Asia/Kolkata', 'DD Mon HH24:MI')) as what, x.variance_paise as amount, x.note as reason, u.name as by, a.name as approved_by
       from shift x join app_user u on u.id = x.user_id left join app_user a on a.id = x.approved_by where x.variance_paise <> 0 and ${range('x.closed_at')} order by x.closed_at desc`),
     emptyRoomsCleaned: await q(sql`select x.id, x.at, concat('Room ', r.number) as what, u.name as by from room_status_event x join room r on r.id = x.room_id left join app_user u on u.id = x.actor_id
@@ -240,9 +240,11 @@ export async function leakSections(tx: Tx, from: string, to: string) {
       order by x.at desc`),
     // S16: room moves and rate changes after check-in (see roomMoveRows below).
     roomMoves: await roomMoveRows(tx, range),
+    ...await dayEndLeaks(tx, from, to), // S17: KOTs never billed, orders closed at ₹0, early checkouts with no refund
   };
   const norm = (rows: Row[]) => rows.map(x => ({ id: String(x.id), at: iso(x.at), what: x.what, qty: x.qty ?? null, amountPaise: x.amount == null ? null : Number(x.amount),
-    reason: x.reason ?? null, by: x.by ?? null, approvedBy: x.approved_by ?? null, times: x.times == null ? null : Number(x.times) }));
+    reason: x.reason ?? null, by: x.by ?? null, approvedBy: x.approved_by ?? null, times: x.times == null ? null : Number(x.times),
+    link: x.link_kind && x.link_id ? { kind: x.link_kind as 'order' | 'stay', id: String(x.link_id) } : null }));
   return Object.fromEntries(Object.entries(sections).map(([k, v]) => [k, norm(v)])) as Record<keyof typeof sections, ReturnType<typeof norm>>;
 }
 
@@ -273,19 +275,22 @@ export class ControlSettingsController {
   @Get()
   get(@R() req: Req) {
     return withTenant(this.db, req.tenant!.id, async tx => {
-      const s = (await tx.execute(sql`select discount_pct_desk, cash_tolerance::text as tol, kot_cancel_approval from property_setting where property_id = current_property_id()`)).rows[0] as Row | undefined;
+      const s = (await tx.execute(sql`select discount_pct_desk, cash_tolerance::text as tol, kot_cancel_approval, alert_amount_paise::text as alert from property_setting where property_id = current_property_id()`)).rows[0] as Row | undefined;
       const recent = (await tx.execute(sql`select ap.action, ap.reason, ap.at, r.name as requested_by, a.name as approved_by from approval ap join app_user r on r.id = ap.requested_by join app_user a on a.id = ap.approved_by
         where ap.requested_by <> ap.approved_by order by ap.at desc limit 50`)).rows as Row[];
-      return { discountPctDesk: s?.discount_pct_desk ?? 10, cashTolerancePaise: Number(s?.tol ?? 10000), kotCancelApproval: s?.kot_cancel_approval ?? true,
+      return { discountPctDesk: s?.discount_pct_desk ?? 10, cashTolerancePaise: Number(s?.tol ?? 10000), kotCancelApproval: s?.kot_cancel_approval ?? true, alertAmountPaise: Number(s?.alert ?? 200000),
         recent: recent.map(x => ({ action: x.action, reason: x.reason, at: iso(x.at), requestedBy: x.requested_by, approvedBy: x.approved_by })) };
     });
   }
   @Post() @HttpCode(200)
   save(@R() req: Req, @Body() body: unknown) {
-    const i = parse(z.object({ discountPctDesk: zQty(0, 100), cashTolerancePaise: zPaise(0, 10_000_000), kotCancelApproval: z.boolean() }), body);
+    // alertAmountPaise (S17, D-110): optional, so an older screen can still save; left out, it stays as it was.
+    const i = parse(z.object({ discountPctDesk: zQty(0, 100), cashTolerancePaise: zPaise(0, 10_000_000), kotCancelApproval: z.boolean(), alertAmountPaise: zPaise(0, 100_000_000).optional() }), body);
     return withTenant(this.db, req.tenant!.id, async tx => {
-      await tx.execute(sql`insert into property_setting (property_id, discount_pct_desk, cash_tolerance, kot_cancel_approval) values (current_property_id(), ${i.discountPctDesk}, ${i.cashTolerancePaise}, ${i.kotCancelApproval})
-        on conflict (property_id) do update set discount_pct_desk = excluded.discount_pct_desk, cash_tolerance = excluded.cash_tolerance, kot_cancel_approval = excluded.kot_cancel_approval, updated_at = now()`);
+      await tx.execute(sql`insert into property_setting (property_id, discount_pct_desk, cash_tolerance, kot_cancel_approval, alert_amount_paise)
+          values (current_property_id(), ${i.discountPctDesk}, ${i.cashTolerancePaise}, ${i.kotCancelApproval}, coalesce(${i.alertAmountPaise ?? null}::bigint, 200000))
+        on conflict (property_id) do update set discount_pct_desk = excluded.discount_pct_desk, cash_tolerance = excluded.cash_tolerance, kot_cancel_approval = excluded.kot_cancel_approval,
+          alert_amount_paise = coalesce(${i.alertAmountPaise ?? null}::bigint, property_setting.alert_amount_paise), updated_at = now()`);
       await audit(tx, { actorId: req.user!.id, actorLabel: req.user!.name, action: 'setup.controls', entity: 'property', entityId: req.tenant!.id, data: i });
       return { ok: true };
     });

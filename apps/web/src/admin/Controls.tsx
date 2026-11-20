@@ -10,20 +10,22 @@ import { Button, errText, Note, useToast } from '../ui/kit';
 import { AdminTabs } from './AdminTabs';
 import { SummarySettings } from './SummarySettings';
 
-interface Controls { discountPctDesk: number; cashTolerancePaise: number; kotCancelApproval: boolean; recent: { action: string; reason: string; at: string; requestedBy: string; approvedBy: string }[] }
+interface Controls { discountPctDesk: number; cashTolerancePaise: number; kotCancelApproval: boolean; alertAmountPaise?: number; recent: { action: string; reason: string; at: string; requestedBy: string; approvedBy: string }[] }
 
 export function ControlsPage({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
   const q = useQuery({ queryKey: ['controls'], queryFn: () => api<Controls>('/admin/controls') });
-  const [pct, setPct] = useState(''), [tol, setTol] = useState(''), [kot, setKot] = useState(true), [busy, setBusy] = useState(false);
+  const [pct, setPct] = useState(''), [tol, setTol] = useState(''), [kot, setKot] = useState(true), [busy, setBusy] = useState(false), [alertAt, setAlertAt] = useState('');
   const qc = useQueryClient(), toast = useToast();
-  useEffect(() => { if (q.data) { setPct(String(q.data.discountPctDesk)); setTol(rupeesText(q.data.cashTolerancePaise)); setKot(q.data.kotCancelApproval); } }, [q.data]);
+  useEffect(() => { if (q.data) { setPct(String(q.data.discountPctDesk)); setTol(rupeesText(q.data.cashTolerancePaise)); setKot(q.data.kotCancelApproval); setAlertAt(rupeesText(q.data.alertAmountPaise ?? 200_000)); } }, [q.data]);
   // Same limits as the API: a whole percentage 0–100; a tolerance from ₹0 to ₹1,00,000.
   const f = useForm(), pctOk = checkInt(pct, 0, 100), tolOk = checkRupees(tol, { min: 0, max: 10_000_000, allowZero: true });
+  // S17 (D-110): a discount or refund this big shows on the owner's alerts. ₹0 to ₹10,00,000.
+  const alertOk = checkRupees(alertAt, { min: 0, max: 100_000_000, allowZero: true });
   const save = async () => {
-    if (!pctOk.ok || !tolOk.ok) return;
+    if (!pctOk.ok || !tolOk.ok || !alertOk.ok) return;
     setBusy(true);
-    try { await api('/admin/controls', { method: 'POST', body: { discountPctDesk: pctOk.value, cashTolerancePaise: tolOk.value, kotCancelApproval: kot } }); toast(t('common.saved')); void qc.invalidateQueries({ queryKey: ['controls'] }); }
+    try { await api('/admin/controls', { method: 'POST', body: { discountPctDesk: pctOk.value, cashTolerancePaise: tolOk.value, kotCancelApproval: kot, alertAmountPaise: alertOk.value } }); toast(t('common.saved')); void qc.invalidateQueries({ queryKey: ['controls'] }); }
     catch (e) { if (!f.fromServer(e)) toast(errText(e), 'error'); } finally { setBusy(false); }
   };
   return (
@@ -39,6 +41,7 @@ export function ControlsPage({ me }: { me: Me }) {
             <div className="w-40"><FormField form={f} name="cashTolerancePaise" label={t('controls.tolerance')} hint={t('controls.toleranceHint')} check={tolOk}>{p => <MoneyInput {...p} value={tol} onValue={setTol} />}</FormField></div>
             <label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={kot} onChange={e => setKot(e.target.checked)} className="mt-1 size-5 accent-[var(--brand)]" />
               <span><b className="block">{t('controls.kot')}</b><small className="text-muted">{t('controls.kotHint')}</small></span></label>
+            <div className="w-40"><FormField form={f} name="alertAmountPaise" label={t('alerts.limit')} hint={t('alerts.limitHint')} check={alertOk}>{p => <MoneyInput {...p} value={alertAt} onValue={setAlertAt} />}</FormField></div>
             <p className="text-sm text-muted">{t('controls.always')}</p>
             <Button kind="primary" className="self-start" busy={busy} onClick={() => f.submit(save)}>{t('common.save')}</Button>
           </div>

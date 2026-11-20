@@ -8,8 +8,10 @@ import { BIG_MONEY_MAX_PAISE, checkGstin, checkIndianPhone, checkPercent, checkP
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { api, type Me } from '../api';
 import { fmtDay, fmtTime, inr } from '../format';
+import { linkTo, type ScreenLink } from '../owner/links';
 import { shown, useApproved } from '../ui/Approval';
 import { Icon } from '../ui/Icon';
 import { CodeInput, FormField, IndianPhoneInput, MoneyInput, TextInput, useForm } from '../ui/form';
@@ -194,10 +196,12 @@ function StatementView({ id, onClose, onEdit, companies }: { id: string; onClose
   );
 }
 
-type Leak = { id: string; at: string | null; what: string; qty: number | null; amountPaise: number | null; reason: string | null; by: string | null; approvedBy: string | null; times: number | null };
+type Leak = { id: string; at: string | null; what: string; qty: number | null; amountPaise: number | null; reason: string | null; by: string | null; approvedBy: string | null; times: number | null; link?: ScreenLink };
+/** S17's sections come first (unbilled KOTs are the #1 restaurant leak); their labels are under leaksDayEnd.* in the locales. */
+const DAY_END_SECTIONS = ['unbilledKots', 'zeroClosed', 'earlyCheckouts'] as const;
 const SECTIONS = ['cancelledFood', 'droppedOrders', 'reversals', 'discounts', 'creditNotes', 'restaurantRefunds', 'serviceChargeRemoved', 'reprints', 'cashShortages', 'emptyRoomsCleaned', 'roomMoves'] as const;
 
-export function LeaksPanel() {
+export function LeaksPanel({ me }: { me?: Me }) {
   const { t, i18n } = useTranslation();
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const q = useQuery({ queryKey: ['leaks', range], queryFn: () => api<{ from: string; to: string; sections: Record<string, Leak[]> }>(`/reports/leaks${range ? `?from=${range.from}&to=${range.to}` : ''}`) });
@@ -212,21 +216,21 @@ export function LeaksPanel() {
         <p className="text-sm text-muted">{t('leaks.sub')}</p>
       </div>
       {!d ? <p className="text-muted">{t('common.loading')}</p> : (
-        <div className="grid gap-3 lg:grid-cols-2">{SECTIONS.map(k => {
-          const rows = d.sections[k] ?? [];
+        <div className="grid gap-3 lg:grid-cols-2">{[...DAY_END_SECTIONS, ...SECTIONS].map(k => {
+          const rows = d.sections[k] ?? [], label = (DAY_END_SECTIONS as readonly string[]).includes(k) ? 'leaksDayEnd' : 'leaks';
           const sum = rows.reduce((a, r) => a + Math.abs(r.amountPaise ?? 0), 0);
           return (
             <section key={k} className="rounded-2xl border border-line bg-surface shadow-card">
               <header className="flex items-center gap-2 px-4 pb-2 pt-3.5">
-                <b className="flex-1">{t(`leaks.${k}`)}</b>
+                <b className="flex-1">{t(`${label}.${k}`)}</b>
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${rows.length ? 'bg-due-soft text-due' : 'bg-vac-soft text-vac'}`}>{rows.length}{sum ? ` · ${inr(sum)}` : ''}</span>
               </header>
-              <p className="px-4 pb-2 text-xs text-muted">{t(`leaks.why.${k}`)}</p>
-              {rows.length > 0 && <ul className="divide-y divide-line border-t border-line">{rows.slice(0, 12).map(r => (
+              <p className="px-4 pb-2 text-xs text-muted">{t(`${label}.why.${k}`)}</p>
+              {rows.length > 0 && <ul className="divide-y divide-line border-t border-line">{rows.slice(0, 12).map(r => { const to = me ? linkTo(r.link ?? null, me) : null; return (
                 <li key={r.id} className="px-4 py-2 text-sm">
-                  <div className="flex gap-2"><span className="flex-1">{r.qty ? `${r.qty} × ` : ''}{r.what}{r.times ? ` · ${t('leaks.times', { count: r.times })}` : ''}</span>{r.amountPaise != null && <b className="num">{inr(Math.abs(r.amountPaise))}</b>}</div>
+                  <div className="flex gap-2"><span className="flex-1">{r.qty ? `${r.qty} × ` : ''}{to ? <Link to={to} className="font-semibold text-brand underline-offset-2 hover:underline">{r.what}</Link> : r.what}{r.times ? ` · ${t('leaks.times', { count: r.times })}` : ''}</span>{r.amountPaise != null && <b className="num">{inr(Math.abs(r.amountPaise))}</b>}</div>
                   <small className="text-muted">{r.at ? `${fmtDay(new Date(Date.parse(r.at) + 330 * 60_000).toISOString().slice(0, 10), i18n.language)} ${fmtTime(r.at, i18n.language)}` : ''}{r.by ? ` · ${r.by}` : ''}{r.approvedBy && r.approvedBy !== r.by ? ` · ${t('leaks.approvedBy', { name: r.approvedBy })}` : ''}{r.reason ? ` · “${r.reason}”` : ''}</small>
-                </li>))}</ul>}
+                </li>); })}</ul>}
             </section>
           );
         })}</div>)}

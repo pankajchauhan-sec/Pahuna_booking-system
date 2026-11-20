@@ -23,14 +23,15 @@ export function Billing({ me }: { me: Me }) {
   const { t } = useTranslation();
   const boss = me.user.role === 'owner' || me.user.role === 'manager';
   const tabs: Tab[] = ['invoices', 'shift', 'companies', ...(boss ? ['leaks' as const, 'tally' as const] : [])];
-  const [tab, setTab] = useState<Tab>('invoices');
+  // ?tab=leaks (or shift) opens that tab: the owner's alerts link here (S17).
+  const [tab, setTab] = useState<Tab>(() => { const w = new URLSearchParams(location.search).get('tab') as Tab | null; return w && tabs.includes(w) ? w : 'invoices'; });
   return (
     <div className="mx-auto max-w-6xl">
       <nav className="mb-4 flex gap-1 border-b border-line" aria-label={t('nav.billing')}>
         {tabs.map(k => <button key={k} type="button" onClick={() => setTab(k)} aria-current={tab === k ? 'page' : undefined}
           className={`-mb-px min-h-11 border-b-2 px-4 pt-1 text-[15px] font-semibold ${tab === k ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{t(`billing.tab.${k}`)}</button>)}
       </nav>
-      {tab === 'invoices' ? <Invoices me={me} /> : tab === 'shift' ? <ShiftPanel me={me} /> : tab === 'companies' ? <CompaniesPanel /> : tab === 'tally' ? <TallyPanel /> : <LeaksPanel />}
+      {tab === 'invoices' ? <Invoices me={me} /> : tab === 'shift' ? <ShiftPanel me={me} /> : tab === 'companies' ? <CompaniesPanel /> : tab === 'tally' ? <TallyPanel /> : <LeaksPanel me={me} />}
     </div>
   );
 }

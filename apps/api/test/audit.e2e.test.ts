@@ -118,6 +118,9 @@ describe('the night audit', () => {
 
 describe('Tally Prime export', () => {
   it('every invoice for the dates as a voucher that balances; credit notes as credit notes; owner and manager only', async () => {
+    // The tests above closed today with tomorrow's clock; the real clock is still today, and a closed day takes no
+    // invoice (S17 day lock). Reopen it for this checkout, as if it ran before the audit.
+    await owner.db.execute(sql`update property_setting set audited_through = ${addDays(today, -1)}::date where property_id = ${pine}`);
     // One invoice to export: check out the guest in room 102 (leaving today).
     const r102 = (await call('GET', '/desk/rack', desk)).body.rooms.find((x: { number: string }) => x.number === '102');
     const due = (await call('GET', `/desk/stays/${r102.stay.id}`, desk)).body.checkout.balancePaise;

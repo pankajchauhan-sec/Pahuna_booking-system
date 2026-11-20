@@ -357,7 +357,7 @@ export class DeskController {
       await addLine(tx, { folioId: from.folioId, stayId: from.id, kind: 'reversal', chargeCode: orig.chargeCode, description: `Moved to room ${to.roomNumber}: ${orig.description}`.slice(0, 120),
         businessDate: today, quantity: orig.quantity, unitPaise: -orig.unitPaise, amountPaise: -orig.amountPaise, payMode: null, reversesId: orig.id, reason: input.reason, source: 'desk', userId: req.user!.id });
       const r = (await tx.execute(sql`insert into folio_line (property_id, folio_id, stay_id, kind, charge_code, description, business_date, quantity, unit_paise, amount_paise, source, transferred_from, created_by)
-        values (current_property_id(), ${to.folioId}, ${to.id}, 'charge', ${orig.chargeCode}, ${`${orig.description} (from room ${from.roomNumber})`.slice(0, 120)}, ${orig.businessDate},
+        values (current_property_id(), ${to.folioId}, ${to.id}, 'charge', ${orig.chargeCode}, ${`${orig.description} (from room ${from.roomNumber})`.slice(0, 120)}, ${today},
           ${orig.quantity}, ${orig.unitPaise}, ${orig.amountPaise}, 'desk', ${orig.id}, ${req.user!.id}) returning id`)).rows[0] as { id: string };
       await audit(tx, { ...this.who(req), action: 'folio.transfer', entity: 'folio_line', entityId: id, data: { from: from.roomNumber, to: to.roomNumber, amountPaise: orig.amountPaise, reason: input.reason, approvedBy: ok.name } });
       await emit(tx, 'folio.changed', { stayId: from.id });
