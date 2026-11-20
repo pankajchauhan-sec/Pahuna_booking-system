@@ -47,6 +47,8 @@ The credit note has its own number and says which invoice it cancels. An unpaid 
 
 **Billing → Leak report** lists where money can quietly go missing: food cancelled after the kitchen had it, orders dropped, charges undone, discounts, invoices cancelled, bills printed more than once, cash short or over, rooms cleaned while nobody was booked. Each line says who did it, who approved, and why.
 
+First come the three biggest: **KOTs never billed** (the kitchen made it, but when the day ended there was no bill, or the bill came only the next day), **orders closed at ₹0 after the KOT** (cancelled or billed at ₹0 once the kitchen had the food) and **early checkouts with no refund** (the guest left before the booked date, had paid more in advance than the bill, and no refund is recorded). Tap the order or the room on a line to open it.
+
 ## Cash shift
 
 See [Cash shift](cash-shift.md).
