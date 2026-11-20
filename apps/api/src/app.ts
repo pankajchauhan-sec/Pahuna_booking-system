@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import fastifyCookie from '@fastify/cookie';
 import { Module, type DynamicModule } from '@nestjs/common';
-import { APP_GUARD, NestFactory } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR, NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createDb } from '@pahuna/db';
 import { RoomsSetupController } from './admin/rooms.controller.js';
@@ -35,6 +35,8 @@ import { AuditController, SummarySettingsController, TallyController } from './a
 import { AuditJob } from './audit/audit.job.js';
 import { ApproversController, ControlsController, ControlSettingsController, ShiftsController } from './controls/controls.controller.js';
 import { ReportsController } from './reports/reports.controller.js';
+import { DayLockInterceptor } from './controls/day-lock.js';
+import { OwnerControlsController } from './controls/owner.controller.js';
 import { rewriteForWeb, serveWeb } from './web.js';
 import { PinsController, ProfileController } from './auth/profile.controller.js';
 import { SetupGuard, SetupWizardController } from './setup/setup.controller.js';
@@ -51,10 +53,12 @@ class AppModule {
         PosController, KdsController, PosAdminController, HubController,
         ShiftsController, ApproversController, ControlsController, ControlSettingsController,
         AuditController, SummarySettingsController, TallyController, ReportsController,
-        ProfileController, PinsController, SetupWizardController, ExportController],
+        ProfileController, PinsController, SetupWizardController, ExportController,
+        OwnerControlsController],
       providers: [
         { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions, LiveHub, Vault, RetentionJob, Printing, AuditJob, SetupGuard,
         { provide: APP_GUARD, useClass: AccessGuard }, // deny by default: every route goes through it
+        { provide: APP_INTERCEPTOR, useClass: DayLockInterceptor }, // a closed day's refusal from the database → 409 day_closed (S17)
       ],
     };
   }
