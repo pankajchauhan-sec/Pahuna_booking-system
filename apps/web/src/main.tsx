@@ -6,9 +6,11 @@ import { ApiError } from './api';
 import { App } from './App';
 import './i18n';
 import './styles.css';
+import { registerServiceWorker } from './pwa';
 import { applyTheme } from './theme';
 
 applyTheme();
+registerServiceWorker(); // installable app on staff phones (S17); https or localhost only, silent otherwise
 const queries: QueryClient = new QueryClient({
   // A session that ends (signed out elsewhere, removed by the owner, expired) sends everyone back to sign-in.
   queryCache: new QueryCache({ onError: e => { if (e instanceof ApiError && e.status === 401) queries.setQueryData(['me'], null); } }),

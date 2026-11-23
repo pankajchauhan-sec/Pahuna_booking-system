@@ -1,11 +1,12 @@
 /** The tapped room (design D3): who is in it, what they owe, and the one obvious next action for its state. */
-import { PLAN_NAMES } from '@pahuna/domain';
+import { checkText, PLAN_NAMES } from '@pahuna/domain';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { fmtDay, inr } from '../format';
 import { Icon } from '../ui/Icon';
-import { Button, errText, Field, Input, Modal, Note } from '../ui/kit';
+import { FormField, TextInput, useForm } from '../ui/form';
+import { Button, errText, Modal, Note } from '../ui/kit';
 import { STATE_ICON, type DeskView } from './Desk';
 import { useQuery } from '@tanstack/react-query';
 import type { HkBoard } from '../hk/types';
@@ -18,6 +19,7 @@ export function RoomDrawer({ rack, roomId, readOnly, onClose, onGo, onDone }: {
   const lang = i18n.language as 'en' | 'hi';
   const x = rack.rooms.find(r => r.id === roomId), type = rack.types.find(ty => ty.id === x?.typeId);
   const [ooo, setOoo] = useState(false), [reason, setReason] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const oooForm = useForm(), reasonOk = checkText(reason, 120, 3);
   if (!x) return null;
   const s = x.stay, a = x.arriving;
 
@@ -74,16 +76,17 @@ export function RoomDrawer({ rack, roomId, readOnly, onClose, onGo, onDone }: {
             <div className="flex justify-between py-0.5"><span>{t('folio.paid')}</span><span className="num">{inr(s.paidPaise)}</span></div>
             <div className="flex justify-between border-t border-line pt-1.5"><span>{t('folio.balance')}</span><b className={`num ${s.balancePaise > 0 ? 'text-red' : 'text-vac'}`}>{inr(s.balancePaise)}</b></div>
           </div>
-          {!readOnly && <Button icon="plus" className="self-start" busy={busy} onClick={() => void post(`/desk/stays/${s.id}/extend`, { nights: 1 }, t('desk.extended', { room: x.number }))}>{t('desk.extend')}</Button>}
+          {!readOnly && <div className="flex flex-wrap gap-2"><Button icon="plus" busy={busy} onClick={() => void post(`/desk/stays/${s.id}/extend`, { nights: 1 }, t('desk.extended', { room: x.number }))}>{t('desk.extend')}</Button>
+            <Button icon="swap" onClick={() => onGo({ kind: 'folio', stayId: s.id, move: true })}>{t('move.button')}</Button></div>}
         </>}
 
         <HkSection room={x} readOnly={readOnly} onDone={onDone} />
 
         {ooo && (
           <div className="flex flex-col gap-3 rounded-xl border border-line p-3.5">
-            <Field label={t('desk.oooReason')}>{id => <Input id={id} value={reason} onChange={e => setReason(e.target.value)} maxLength={120} placeholder={t('desk.oooPlaceholder')} />}</Field>
+            <FormField form={oooForm} name="reason" label={t('desk.oooReason')} check={reasonOk}>{p => <TextInput {...p} value={reason} onValue={setReason} max={120} placeholder={t('desk.oooPlaceholder')} />}</FormField>
             <div className="flex justify-end gap-2"><Button onClick={() => setOoo(false)}>{t('common.cancel')}</Button>
-              <Button kind="danger" busy={busy} disabled={reason.trim().length < 3} onClick={() => void post(`/desk/rooms/${x.id}/out-of-order`, { reason: reason.trim() }, t('desk.oooDone', { room: x.number }))}>{t('desk.outOfOrder')}</Button></div>
+              <Button kind="danger" busy={busy} onClick={() => oooForm.submit(() => post(`/desk/rooms/${x.id}/out-of-order`, { reason: reason.trim() }, t('desk.oooDone', { room: x.number })))}>{t('desk.outOfOrder')}</Button></div>
           </div>
         )}
       </div>

@@ -2,16 +2,18 @@
  * Admin → Staff & access. The owner adds people (they get a WhatsApp invite to set a password), removes access the
  * moment someone leaves (signed out everywhere at once), and can restore them. Roles decide what each person opens.
  */
-import { assignableRoles, canManageStaff, formatMobile, normaliseMobile, ROLES, type Role } from '@pahuna/domain';
+import { assignableRoles, canManageStaff, checkMobile, checkPersonName, formatMobile, ROLES, type Role } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, type Me, type StaffMember } from '../api';
 import { initials } from '../shell/Shell';
 import { Icon } from '../ui/Icon';
+import { FormField, PhoneInput, TextInput, useForm } from '../ui/form';
 import { Button, Field, Input, Modal, Note, useToast } from '../ui/kit';
 import { AdminTabs } from '../admin/AdminTabs';
 import { PairPhone } from './PairPhone';
+import { ResetPinDialog } from './Profile';
 
 type Lang = 'en' | 'hi';
 const STATUS_STYLE = { active: 'bg-vac-soft text-vac', invited: 'bg-due-soft text-due', removed: 'bg-surface-2 text-muted' } as const;
@@ -30,7 +32,7 @@ export function Staff({ me }: { me: Me }) {
   const lang = i18n.language as Lang;
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => api<StaffMember[]>('/staff'), enabled: canManageStaff(me.user.role) });
   const [adding, setAdding] = useState(false), [removing, setRemoving] = useState<StaffMember | null>(null);
-  const [pairing, setPairing] = useState<StaffMember | null>(null);
+  const [pairing, setPairing] = useState<StaffMember | null>(null), [pinReset, setPinReset] = useState<StaffMember | null>(null), [resetBusy, setResetBusy] = useState(false);
   const [invite, setInvite] = useState<{ name: string; mobile: string; url: string; text: string } | null>(null), [showRemoved, setShowRemoved] = useState(false);
   const qc = useQueryClient(), toast = useToast();
   const refresh = () => qc.invalidateQueries({ queryKey: ['staff'] });
@@ -90,6 +92,7 @@ export function Staff({ me }: { me: Me }) {
                       ? <Button kind="ghost" icon="undo" onClick={() => void restore(s)} disabled={readOnly}>{t('staff.restore')}</Button>
                       : s.role !== 'owner' && s.id !== me.user.id && <span className="inline-flex flex-wrap justify-end gap-1">
                         {(s.status === 'active' || s.role === 'housekeeper') && <Button kind="ghost" icon="phone" disabled={readOnly} onClick={() => setPairing(s)}>{t('staff.pair')}</Button>}
+                        {s.status === 'active' && s.has_pin && <Button kind="ghost" icon="key" onClick={() => setPinReset(s)}>{t('profile.resetPin')}</Button>}
                         <Button kind="ghost" className="text-red" onClick={() => setRemoving(s)}>{t('staff.remove')}</Button></span>}
                   </td>
                 </tr>
@@ -107,6 +110,11 @@ export function Staff({ me }: { me: Me }) {
         onAdded={(name, mobile, url) => { setAdding(false); void refresh(); setInvite({ name, mobile, url, text: t('staff.added', { name }) }); }} />}
       {removing && <RemovePerson person={removing} colleagues={all.filter(s => s.status === 'active' && s.id !== removing.id)} onClose={() => setRemoving(null)}
         onDone={() => { toast(t('staff.removed', { name: removing.name })); setRemoving(null); void refresh(); }} />}
+      {pinReset && <ResetPinDialog name={pinReset.name} busy={resetBusy} onClose={() => setPinReset(null)} onGo={() => {
+        setResetBusy(true);
+        api(`/pins/${pinReset.id}/reset`, { method: 'POST' }).then(() => { toast(t('profile.resetDone', { name: pinReset.name })); setPinReset(null); void refresh(); },
+          e => toast(e instanceof ApiError ? e.message : String(e), 'error')).finally(() => setResetBusy(false));
+      }} />}
       {pairing && <PairPhone person={pairing} onClose={() => { setPairing(null); void refresh(); }} />}
       {invite && <ShareInvite {...invite} hotel={me.property.name} onClose={() => setInvite(null)} />}
     </div>
@@ -117,34 +125,29 @@ function AddPerson({ me, onClose, onAdded }: { me: Me; onClose: () => void; onAd
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Lang;
   const [name, setName] = useState(''), [mobile, setMobile] = useState(''), [role, setRole] = useState<Role>('frontdesk');
-  const [err, setErr] = useState<{ name?: string; mobile?: string; form?: string }>({}), [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const f = useForm(), nameOk = checkPersonName(name, 60), mobileOk = checkMobile(mobile);
   const roles = assignableRoles().filter(r => (me.property.plan === 'rooms' ? !['captain', 'kitchen'].includes(r) : me.property.plan === 'rest' ? !['hksup', 'housekeeper'].includes(r) : true));
 
-  const submit = async (e?: FormEvent) => {
-    e?.preventDefault();
-    const m = normaliseMobile(mobile);
-    const bad = { name: /\p{L}.*\p{L}/u.test(name.trim()) ? undefined : t('staff.badName'), mobile: m ? undefined : t('staff.badMobile') };
-    if (bad.name || bad.mobile) { setErr(bad); return; }
-    setBusy(true); setErr({});
+  const save = async () => {
+    if (!nameOk.ok || !mobileOk.ok) return;
+    setBusy(true); setErr('');
     try {
-      const r = await api<{ inviteUrl: string }>('/staff', { method: 'POST', body: { name: name.trim(), mobile: m, role } });
-      onAdded(name.trim(), m!, r.inviteUrl);
+      const r = await api<{ inviteUrl: string }>('/staff', { method: 'POST', body: { name: nameOk.value, mobile: mobileOk.value, role } });
+      onAdded(nameOk.value, mobileOk.value, r.inviteUrl);
     } catch (e2) {
-      if (e2 instanceof ApiError && e2.code === 'mobile_in_use') setErr({ mobile: e2.message });
-      else setErr({ form: e2 instanceof ApiError ? e2.message : String(e2) });
+      if (!f.fromServer(e2)) setErr(e2 instanceof ApiError ? e2.message : String(e2));
     } finally { setBusy(false); }
   };
+  const submit = (e?: FormEvent) => { e?.preventDefault(); f.submit(save); };
 
   return (
     <Modal title={t('staff.add')} onClose={onClose}
-      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" busy={busy} onClick={() => void submit()}>{t('staff.addSubmit')}</Button></>}>
-      <form onSubmit={e => void submit(e)} noValidate className="flex flex-col gap-5">
-        {err.form && <Note tone="danger">{err.form}</Note>}
-        <Field label={t('staff.name')} error={err.name}>{(id, d) => <Input id={id} aria-describedby={d} value={name} onChange={e => setName(e.target.value)} invalid={!!err.name} maxLength={60} />}</Field>
-        <Field label={t('staff.mobile')} error={err.mobile} hint={t('staff.mobileHint')}>
-          {(id, d) => <Input id={id} aria-describedby={d} value={mobile} onChange={e => setMobile(e.target.value)} invalid={!!err.mobile} inputMode="tel" placeholder="98XXX XXXXX" className="num"
-            onBlur={() => { if (mobile && !normaliseMobile(mobile)) setErr(x => ({ ...x, mobile: t('staff.badMobile') })); else setErr(x => ({ ...x, mobile: undefined })); }} />}
-        </Field>
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" busy={busy} onClick={() => submit()}>{t('staff.addSubmit')}</Button></>}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-5">
+        {err && <Note tone="danger">{err}</Note>}
+        <FormField form={f} name="name" label={t('staff.name')} check={nameOk}>{p => <TextInput {...p} value={name} onValue={setName} max={60} autoComplete="off" />}</FormField>
+        <FormField form={f} name="mobile" label={t('staff.mobile')} hint={t('staff.mobileHint')} check={mobileOk}>{p => <PhoneInput {...p} value={mobile} onValue={setMobile} autoComplete="off" />}</FormField>
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">{t('staff.role')}</legend>
           <div className="flex flex-wrap gap-2">

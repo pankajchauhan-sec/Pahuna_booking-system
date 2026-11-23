@@ -1,0 +1,84 @@
+# The public demo hotel at https://demo.cynatech.in (Hotel Pine Ridge), wiped and reloaded every night by reset.sh.
+# A separate Compose project with its own database. It shares nothing with production except:
+#   - the image (pahuna-api:latest, built by the main stack's deploy.sh), and
+#   - the network pahuna-demo-edge, on which the main Caddy reaches demo-api. The production db is not on it.
+#
+#   docker compose --env-file infra/demo/.env -f infra/demo/docker-compose.yml up -d
+#   infra/demo/reset.sh                     (cron, nightly)
+#
+# Safety: FIXED_SITE pins the API to the demo property, so the Cynatech console (admin routes) and the enquiry
+# route answer 404 here whatever the web address; DEMO_MODE shows the demo logins and the "wiped every night" banner.
+# No licence-signing key, no WhatsApp or email settings: nothing can leave the demo.
+name: pahuna-demo
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  demo-db:
+    image: postgres:16.10-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pahuna
+      POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD:?set DEMO_POSTGRES_PASSWORD in infra/demo/.env}
+    volumes: [demo-pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d pahuna"], interval: 5s, timeout: 3s, retries: 20 }
+    networks: [demo-data]
+    labels: { in.cynatech.pahuna.role: demo-db }
+    logging: *logging
+
+  demo-migrate:   # one-shot: migrations + app role password (reset.sh also runs it after wiping)
+    image: pahuna-api:${PAHUNA_TAG:-latest}
+    depends_on: { demo-db: { condition: service_healthy } }
+    environment:
+      DATABASE_OWNER_URL: postgres://postgres:${DEMO_POSTGRES_PASSWORD}@demo-db:5432/pahuna
+      PAHUNA_APP_PASSWORD: ${DEMO_APP_PASSWORD:?set DEMO_APP_PASSWORD in infra/demo/.env}
+    entrypoint: []
+    command: ["node", "-e", "import('@pahuna/db').then(async m => { await m.migrate(process.env.DATABASE_OWNER_URL, console.log); await m.setAppPassword(process.env.DATABASE_OWNER_URL, process.env.PAHUNA_APP_PASSWORD); })"]
+    networks: [demo-data]
+    restart: "no"
+    logging: *logging
+
+  demo-seed:      # one-shot: loads the demo hotels, dated around today (the seed refuses NODE_ENV=production)
+    image: pahuna-api:${PAHUNA_TAG:-latest}
+    profiles: [tools]
+    environment:
+      NODE_ENV: demo
+      DATABASE_OWNER_URL: postgres://postgres:${DEMO_POSTGRES_PASSWORD}@demo-db:5432/pahuna
+    entrypoint: []
+    command: ["node", "node_modules/@pahuna/db/dist/cli/seed.js"]
+    networks: [demo-data]
+    restart: "no"
+    logging: *logging
+
+  demo-api:
+    image: pahuna-api:${PAHUNA_TAG:-latest}
+    restart: unless-stopped
+    depends_on: { demo-migrate: { condition: service_completed_successfully } }
+    environment:
+      DATABASE_URL: postgres://pahuna_app:${DEMO_APP_PASSWORD}@demo-db:5432/pahuna
+      DEMO_MODE: "true"
+      FIXED_SITE: pineridge
+      BASE_DOMAINS: cynatech.in
+      APP_ORIGIN_TEMPLATE: https://demo.cynatech.in
+      COOKIE_SECURE: "true"
+      SESSION_HOURS: "4"
+      # A throwaway key for the demo's fake passports only (never the production key).
+      ID_KEY: ${DEMO_ID_KEY:?set DEMO_ID_KEY in infra/demo/.env (openssl rand -base64 32)}
+    networks:
+      demo-data: {}
+      demo-edge: { aliases: [demo-api] }
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    cpus: 1.0
+    logging: *logging
+
+networks:
+  demo-data: { internal: true }
+  demo-edge: { name: pahuna-demo-edge, external: true }   # created by the main stack (infra/docker-compose.yml)
+
+volumes:
+  demo-pgdata:

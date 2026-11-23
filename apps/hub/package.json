@@ -1,0 +1,9 @@
+{
+  "name": "@pahuna/hub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pahuna Hub: prints a cloud hotel's KOTs and bills on its own network printers. No dependencies; Node 22.",
+  "type": "module",
+  "bin": { "pahuna-hub": "./src/hub.mjs" },
+  "scripts": { "start": "node src/hub.mjs" }
+}

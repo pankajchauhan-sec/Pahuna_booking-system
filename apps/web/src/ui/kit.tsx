@@ -3,7 +3,8 @@
  * Rules kept here so screens can't drift: labels above fields, the hint is replaced by the error, never colour alone,
  * one primary button per view, targets of at least 40px.
  */
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type ReactNode } from 'react';
+import i18next from 'i18next';
 import { Icon, type IconName } from './Icon';
 
 type Kind = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -36,9 +37,10 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
   );
 }
 
-export function Input({ invalid, className = '', ...rest }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
-  return <input {...rest} aria-invalid={invalid || undefined}
-    className={`min-h-11 w-full rounded-lg border bg-surface px-3 text-[15px] text-ink outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15 ${invalid ? 'border-red' : 'border-line'} ${className}`} />;
+export function Input({ invalid, className = '', ...rest }: ComponentProps<'input'> & { invalid?: boolean }) {
+  const bad = !!invalid || rest['aria-invalid'] === true || rest['aria-invalid'] === 'true';
+  return <input {...rest} aria-invalid={bad || undefined}
+    className={`min-h-11 w-full rounded-lg border bg-surface px-3 text-[15px] text-ink outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15 ${bad ? 'border-red' : 'border-line'} ${className}`} />;
 }
 
 /** Strings from the catalogues may contain <b>…</b> and nothing else; render that without innerHTML. */
@@ -65,6 +67,9 @@ export function Modal({ title, sub, onClose, children, footer, wide }: { title: 
     (b?.querySelector<HTMLElement>('[autofocus], [data-autofocus]') ?? b?.querySelector<HTMLElement>('input:not([type=checkbox]), select, textarea')
       ?? [...(b?.querySelectorAll<HTMLElement>('[data-footer] button:not(:disabled)') ?? [])].at(-1) ?? b?.querySelector<HTMLElement>('button:not([data-close])'))?.focus();
     const key = (e: KeyboardEvent) => {
+      // A sheet opened on top of this one (e.g. adding a person from the folio) handles its own keys.
+      const top = e.target instanceof Element ? e.target.closest('[role=dialog]') : null;
+      if (top && top !== box.current) return;
       if (e.key === 'Escape') onClose();
       if (e.key !== 'Tab' || !box.current) return;
       const f = [...box.current.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href]')].filter(el => !el.hasAttribute('disabled'));
@@ -144,5 +149,9 @@ export function Stepper({ value, min, max, onChange, label }: { value: number; m
   );
 }
 
-/** "Something went wrong" from any API error, in the words the API chose. */
-export const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/**
+ * "Something went wrong" from any API error, in the words the API chose. The day lock's refusal (S17) is shown in the
+ * person's language, since it can come from any screen that posts money.
+ */
+export const errText = (e: unknown) => ((e as { code?: unknown } | null)?.code === 'day_closed' && i18next.exists('dayLock.closed') ? i18next.t('dayLock.closed')
+  : e instanceof Error ? e.message : String(e));

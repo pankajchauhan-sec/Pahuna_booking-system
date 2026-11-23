@@ -1,11 +1,12 @@
 import { Body, Controller, HttpCode, Inject, Post, Req as R } from '@nestjs/common';
 import type { Db } from '@pahuna/db';
-import { canonicalJson, formatKey, isValidKey, keyBody, LICENCE_DAYS, type LicencePayload, type RenewalRequest } from '@pahuna/domain';
+import { canonicalJson, formatKey, isValidKey, keyBody, LICENCE_DAYS, networkOf, type LicenceIdentity, type LicencePayload, type RenewalRequest } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { createHash, createPrivateKey, createPublicKey, sign, verify, type KeyObject } from 'node:crypto';
 import { z } from 'zod';
 import { CONFIG, DB, fail, NoTenant, parse, type Req } from './common.js';
 import type { Config } from './config.js';
+import { resetCommitments, resetSecret } from './pc-reset.js';
 
 const ActivateInput = z.object({
   key: z.string().max(40),
@@ -18,6 +19,7 @@ const RenewInput = z.object({
     pcTime: z.string().datetime(), auditSeq: z.number().int().nonnegative().nullable(),
     reports: z.array(z.object({ kind: z.enum(['licence_tampered', 'licence_other_device', 'clock_behind', 'app_modified']), at: z.string().datetime() }).strict()).max(20),
     nonce: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+    build: z.object({ version: z.string().max(40), manifestHash: z.string().regex(/^[0-9a-f]{64}$/).nullable() }).strict().optional(),
   }).strict(),
   signature: z.string().max(200),
 });
@@ -37,8 +39,10 @@ function limit(what: 'activate' | 'renew', ip: string) {
 @Controller('licence') @NoTenant()
 export class LicenceController {
   private readonly key: KeyObject | null;
+  private readonly resetKey: Buffer | null;
   constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) cfg: Config) {
     this.key = cfg.LICENCE_PRIVATE_KEY ? createPrivateKey(cfg.LICENCE_PRIVATE_KEY.replace(/\\n/g, '\n')) : null;
+    this.resetKey = this.key ? resetSecret(this.key) : null;
   }
 
   @Post('activate') @HttpCode(200)
@@ -53,7 +57,7 @@ export class LicenceController {
     if (out.error === 'unknown_key') return fail(404, 'unknown_key', 'This key was replaced or cancelled. Ask Cynatech for your current key.');
     if (out.error === 'already_active') return fail(409, 'already_active', `This key is already in use on ${out.device ?? 'another computer'}. Ask Cynatech to move it to this computer.`);
     if (out.error === 'not_offline_plan') return fail(422, 'not_offline_plan', 'This property uses the online version. Open its web address instead.');
-    return { licence: this.signLicence(out.property, input.device.fingerprint), property: out.property, owner: out.owner };
+    return { licence: await this.signLicence(out.property, input.device.fingerprint), property: out.property, owner: out.owner };
   }
 
   /**
@@ -74,17 +78,26 @@ export class LicenceController {
     const out = ((await this.db.execute(sql`select renew_licence(${dev.d.keyId}, ${request.fingerprint}, ${signedOk}, ${req.ip}, ${request.pcTime}, ${JSON.stringify(request.reports)}::jsonb) as r`))
       .rows[0] as { r: Record<string, any> }).r;
     if (out.error) return fail(403, 'renewal_rejected', 'This computer could not be verified. Cynatech has been notified; please call us.');
-    return { licence: this.signLicence(out.property, request.fingerprint, { auditSeq: request.auditSeq, nonce: request.nonce }) };
+    // S10: where it renewed from (D-36: one licence used from two networks in turns) and which build it runs (D-38).
+    await this.db.execute(sql`select licence_seen_note(${dev.d.keyId}, ${networkOf(req.ip)}, 'renew', ${request.auditSeq})`);
+    if (request.build) await this.db.execute(sql`select build_seen(${dev.d.keyId}, ${request.build.version}, ${request.build.manifestHash})`);
+    // S9: the identity as Cynatech last set it travels with every renewal, so a console edit reaches the PC.
+    const identity = ((await this.db.execute(sql`select licence_identity(${request.propertyId}) as i`)).rows[0] as { i: LicenceIdentity | null }).i;
+    return { licence: await this.signLicence(out.property, request.fingerprint, { auditSeq: request.auditSeq, nonce: request.nonce, identity }) };
   }
 
-  /** issuedAt is the server's real time: the PC also uses it to check its own clock. */
-  private signLicence(p: Record<string, any>, device: string, renewal?: { auditSeq: number | null; nonce: string }) {
-    const now = new Date();
+  /**
+   * issuedAt is the server's real time: the PC also uses it to check its own clock. S10: every licence also carries the
+   * commitments to the owner's reset codes for the days it covers (D-77).
+   */
+  private async signLicence(p: Record<string, any>, device: string, renewal?: { auditSeq: number | null; nonce: string; identity: LicenceIdentity | null }) {
+    const now = new Date(), reset = await resetCommitments(this.resetKey!, p.id, now);
     const payload: LicencePayload = {
       v: 1, propertyId: p.id, slug: p.slug, name: p.name, plan: p.plan, status: p.status,
       trialEndsAt: p.trial_ends_at ? new Date(p.trial_ends_at).toISOString() : null, validUntil: p.valid_until ? new Date(p.valid_until).toISOString() : null,
       device, issuedAt: now.toISOString(), expiresAt: new Date(now.getTime() + LICENCE_DAYS * 86_400_000).toISOString(),
-      ...(renewal ? { nonce: renewal.nonce, ...(renewal.auditSeq != null ? { auditSeq: renewal.auditSeq } : {}) } : {}),
+      reset,
+      ...(renewal ? { nonce: renewal.nonce, ...(renewal.auditSeq != null ? { auditSeq: renewal.auditSeq } : {}), ...(renewal.identity ? { identity: renewal.identity } : {}) } : {}),
     };
     return { payload, signature: sign(null, Buffer.from(canonicalJson(payload)), this.key!).toString('base64') };
   }

@@ -366,6 +366,7 @@ computeInvoiceTax(input: {
 - **Every view** of an ID image or full ID number writes `id_access_log` (who, when, why). Only roles with `guest.id.view` can view. The owner sees the log.
 - **Retention** job (daily): purges ID images N days after checkout and register data after M years, both per property. Purges are logged.
 - **Exports:** guest register / police / tourism formats are **column-mapping templates stored as data** (CSV/XLSX/PDF).
+- **Built in S3 (2026-11-08):** as above, with these choices: the UIDAI certificate is a config file (`AADHAAR_QR_CERT_FILE`, D-57); the QR is decoded and checked on the server, which returns a signed 30-minute receipt that check-in needs to mark the ID verified; ID photos are stored encrypted in PostgreSQL in both modes (D-59); the master key is `ID_KEY_FILE` (offline: `id.key` in the data folder, copied next to the backups, D-58); register templates live in `packages/domain/src/guest-id.ts` (CSV export with a BOM and formula-injection guard; PDF is the browser print).
 
 ---
 

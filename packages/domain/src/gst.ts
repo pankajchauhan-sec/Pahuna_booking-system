@@ -18,6 +18,14 @@ export const CHARGE_CODES = {
   EXTRA_BED: 'accommodation',
   FNB: 'restaurant',
   FNB_ROOMSVC: 'restaurant',
+  /**
+   * Optional service charge on a restaurant bill (D-13). It is consideration for the same restaurant service, so it is
+   * taxed with the food: same SAC, same rate (5%, or 18% in specified premises). CCPA guidelines (2022): never
+   * compulsory, never hidden in prices; the guest can have it removed.
+   */
+  SERVICE_CHARGE: 'restaurant',
+  /** S15: the delivery charge on a delivery order, taxed as the food is (pending the CA's review, D-04). Never on a folio. */
+  FNB_DELIVERY: 'restaurant',
   LAUNDRY: 'laundry',
   LIQUOR: 'liquor',
 } as const;

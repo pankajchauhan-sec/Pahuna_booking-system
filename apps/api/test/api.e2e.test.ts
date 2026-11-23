@@ -38,6 +38,16 @@ afterAll(async () => { await close?.(); await owner?.pool.end(); await run?.stop
 
 describe('web address → property', () => {
   it('health needs no property', async () => expect((await call('', 'GET', '/health', { host: 'api.internal' })).status).toBe(200));
+  it('on-demand HTTPS: Caddy may get a certificate only for Cynatech names and hotels that exist', async () => {
+    const ask = async (d: string) => (await call('', 'GET', `/health/tls?domain=${encodeURIComponent(d)}`, { host: 'api1:3000' })).status;
+    expect(await ask('pineridge.cynatech.in')).toBe(200);
+    expect(await ask('admin.cynatech.in')).toBe(200);
+    expect(await ask('api.cynatech.in')).toBe(200);
+    expect(await ask('nosuchhotel.cynatech.in')).toBe(404);
+    expect(await ask('a.pineridge.cynatech.in')).toBe(404);
+    expect(await ask('example.com')).toBe(404);
+    expect(await ask('')).toBe(404);
+  });
   it('unknown, bare and nested addresses are refused', async () => {
     for (const host of ['nosuch.cynatech.in', 'cynatech.in', 'a.pineridge.cynatech.in', 'pineridge.evil.com'])
       expect((await call('', 'GET', '/auth/site', { host })).body.code).toBe('no_property');
@@ -87,13 +97,13 @@ describe('sign-in', () => {
 describe('roles and plans', () => {
   it('the owner sees everything; the housekeeping supervisor only Housekeeping', async () => {
     const me = async (id: string) => (await call('pineridge', 'GET', '/auth/me', { cookie: await login('pineridge', id) })).body;
-    expect((await me('negi@pineridge.in')).areas).toEqual(['desk', 'bookings', 'hk', 'pos', 'kds', 'billing', 'admin']);
+    expect((await me('negi@pineridge.in')).areas).toEqual(['desk', 'bookings', 'hk', 'guests', 'registers', 'pos', 'kds', 'billing', 'owner', 'reports', 'admin', 'setup']);
     expect((await me('9837010004')).areas).toEqual(['hk']);
     expect((await me('9837010015')).areas).toEqual(['staffapp']);
   });
   it('a restaurant-only client never gets room areas', async () => {
     const c = await login('doondhaba', 'aman@doondhaba.com');
-    expect((await call('doondhaba', 'GET', '/auth/me', { cookie: c })).body.areas).toEqual(['pos', 'kds', 'billing', 'admin']);
+    expect((await call('doondhaba', 'GET', '/auth/me', { cookie: c })).body.areas).toEqual(['pos', 'kds', 'billing', 'owner', 'reports', 'admin', 'setup']);
   });
   it('only the owner can open staff management', async () => {
     expect((await call('pineridge', 'GET', '/staff', { cookie: await login('pineridge', '9837010004') })).body.code).toBe('role_not_allowed');

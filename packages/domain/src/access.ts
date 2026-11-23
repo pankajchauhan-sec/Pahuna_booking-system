@@ -8,15 +8,17 @@ export type Plan = 'rooms' | 'rest' | 'both';
 export const PLAN_MODULES: Record<Plan, Module[]> = { rooms: ['rooms'], rest: ['rest'], both: ['rooms', 'rest'] };
 export const hasModule = (plan: Plan, m: Module) => PLAN_MODULES[plan].includes(m);
 
-/** Areas of the product. Billing and admin come with every plan. */
-export type Area = 'desk' | 'bookings' | 'hk' | 'pos' | 'kds' | 'billing' | 'admin' | 'staffapp';
-export const AREA_MODULE: Partial<Record<Area, Module>> = { desk: 'rooms', bookings: 'rooms', hk: 'rooms', staffapp: 'rooms', pos: 'rest', kds: 'rest' };
+/** Areas of the product. Billing, reports and admin come with every plan (each report checks its own module). */
+export type Area = 'desk' | 'bookings' | 'hk' | 'guests' | 'registers' | 'pos' | 'kds' | 'billing' | 'owner' | 'reports' | 'admin' | 'staffapp'
+  /** S10: rooms, rates and the restaurant's setup. Managers too, but only while the setup wizard is open (D-81). */
+  | 'setup';
+export const AREA_MODULE: Partial<Record<Area, Module>> = { desk: 'rooms', bookings: 'rooms', hk: 'rooms', guests: 'rooms', registers: 'rooms', staffapp: 'rooms', pos: 'rest', kds: 'rest' };
 
 export type Role = 'owner' | 'manager' | 'frontdesk' | 'captain' | 'kitchen' | 'hksup' | 'housekeeper';
 export const ROLES: Record<Role, { en: string; hi: string; areas: Area[] | 'all'; signIn: 'web' | 'app' }> = {
   owner: { en: 'Owner', hi: 'मालिक', areas: 'all', signIn: 'web' },
-  manager: { en: 'Manager', hi: 'मैनेजर', areas: ['desk', 'bookings', 'hk', 'pos', 'kds', 'billing'], signIn: 'web' },
-  frontdesk: { en: 'Front desk', hi: 'फ्रंट डेस्क', areas: ['desk', 'bookings', 'hk', 'billing'], signIn: 'web' },
+  manager: { en: 'Manager', hi: 'मैनेजर', areas: ['desk', 'bookings', 'hk', 'guests', 'registers', 'pos', 'kds', 'billing', 'owner', 'reports', 'setup'], signIn: 'web' },
+  frontdesk: { en: 'Front desk', hi: 'फ्रंट डेस्क', areas: ['desk', 'bookings', 'hk', 'guests', 'registers', 'billing'], signIn: 'web' },
   captain: { en: 'Captain / waiter', hi: 'कैप्टन / वेटर', areas: ['pos', 'kds'], signIn: 'web' },
   kitchen: { en: 'Kitchen', hi: 'किचन', areas: ['kds'], signIn: 'web' },
   hksup: { en: 'Housekeeping supervisor', hi: 'हाउसकीपिंग सुपरवाइज़र', areas: ['hk'], signIn: 'web' },

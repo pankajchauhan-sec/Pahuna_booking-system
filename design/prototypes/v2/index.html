@@ -60,12 +60,15 @@
 <script src="js/core.js"></script>
 <script src="js/data.js"></script>
 <script src="js/docs.js"></script>
+<script src="js/aadhaar-scan.js"></script>
 <script src="js/desk.js"></script>
 <script src="js/bookings.js"></script>
 <script src="js/hk.js"></script>
 <script src="js/pos.js"></script>
 <script src="js/kds.js"></script>
 <script src="js/billing.js"></script>
+<script src="js/records.js"></script>
+<script src="js/insights.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/console.js"></script>
 <script src="js/auth.js"></script>
@@ -79,7 +82,7 @@ if (QS.get('lang') === 'hi') S.lang = 'hi';
 const TOUR = QS.has('tour');
 if (TOUR) {
   document.body.classList.add('tour');
-  document.body.insertAdjacentHTML('beforeend', `<a class="tour-pill" href="/#enquire">${L('Demo hotel · nothing you do is saved', 'डेमो होटल · कुछ भी सेव नहीं होता')}<b>${L('Talk to Cynatech', 'Cynatech से बात करें')} →</b></a>`);
+  document.body.insertAdjacentHTML('beforeend', `<a class="tour-pill" href="/#enquire"><span>${L('Demo hotel · nothing you do is saved', 'डेमो होटल · कुछ भी सेव नहीं होता')}</span><b>${L('Talk to Cynatech', 'Cynatech से बात करें')} →</b></a>`);
   const keepOut = () => { if (!location.hash || /^#(console|login\/admin)/.test(location.hash)) location.hash = 'desk'; };
   keepOut(); window.addEventListener('hashchange', keepOut);
 }

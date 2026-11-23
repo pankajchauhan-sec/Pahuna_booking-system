@@ -5,3 +5,4 @@ export * from './seed.js';
 export * from './licences.js';
 export * from './enquiries.js';
 export * from './documents.js';
+export * from './console-accounts.js';

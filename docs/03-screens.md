@@ -31,7 +31,7 @@
 
 | # | Screen | Purpose | Notes / from demo |
 |---|---|---|---|
-| D1 | **Sign in / PIN switch** | Password once per device per day, then 4–6 digit PIN to switch staff | Shows who is on shift |
+| D1 | **Sign in / PIN switch** | Password once per device per day, then 4-digit PIN to switch staff | Shows who is on shift |
 | D2 | **Room rack (home)** | Grid by floor, 6 states, counts strip (arriving, leaving, in-house, dirty, OOO, free tonight), search | Demo's rack is the base. Add a filter chip row and the "free tonight by type" strip. |
 | D3 | **Room drawer** | Context actions for the tapped room: check in, check out, post charge, move, extend, mark OOO, view folio | Demo pattern kept |
 | D4 | **Check-in (walk-in & arrival)** | One screen: phone lookup → **scan ID** → guests → rate/plan → advance → consent → done | Target ≤ 60 s. Replaces the demo's "ID number" free-text with a scan + masked display. |
@@ -84,6 +84,12 @@
 | O3 | **Audit log** | Filter by person/action, tap to see before/after |
 | O4 | **Trends** | 30-day occupancy/revenue, by source (walk-in vs OTA vs direct) |
 | O5 | **Day-end archive** | Each night's summary (same as WhatsApp) |
+
+## Reports (`/reports`, owners and managers; S8)
+
+| # | Screen | Notes |
+|---|---|---|
+| R1 | **Report list + report** | Sections Money, GST, Rooms, Restaurant, Staff on the left (a dropdown on phones); locked reports show a lock. Calendar date picker with presets; filters only where needed (person / action, outlet). Tables with a totals row; charts only for occupancy by day and sales by hour. Print = A4, only the report; CSV per table for Excel. |
 
 ## Admin panel (hotel back office, desktop-first, works on tablet)
 

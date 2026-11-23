@@ -3,10 +3,11 @@
  * gzip file. Restore goes into a freshly migrated, empty database with triggers paused, so the audit hash chain comes
  * back byte for byte. Hotel databases are a few MB, so this stays fast.
  */
-import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import pg from 'pg';
+import { saveSettings } from './home.js';
 
 const FILE_RE = /^pahuna-\d{8}-\d{6}\.json\.gz$/;
 export const KEEP_BACKUPS = 14;
@@ -44,6 +45,21 @@ export async function backup(ownerUrl: string, dir: string, now = new Date()): P
     readdirSync(dir).filter(f => FILE_RE.test(f)).sort().reverse().slice(KEEP_BACKUPS).forEach(f => unlinkSync(join(dir, f)));
     return file;
   } finally { await c.end(); }
+}
+
+/**
+ * The second copy, on another disk or a USB drive. Keeps the same number of files there, plus the master key for guest
+ * IDs (without it the copy's passports and ID photos can't be read, D-58). Remembers when it last worked.
+ */
+export async function copyBackup(file: string, dir: string, home: string, now = new Date()): Promise<string> {
+  mkdirSync(dir, { recursive: true });
+  const target = join(dir, basename(file));
+  copyFileSync(file, target);
+  const key = join(home, 'id.key');
+  if (existsSync(key) && !existsSync(join(dir, 'id.key'))) copyFileSync(key, join(dir, 'id.key'));
+  readdirSync(dir).filter(f => FILE_RE.test(f)).sort().reverse().slice(KEEP_BACKUPS).forEach(f => unlinkSync(join(dir, f)));
+  saveSettings(home, { backupCopiedAt: now.toISOString() });
+  return target;
 }
 
 export function newestBackup(dir: string): { file: string; at: Date } | null {

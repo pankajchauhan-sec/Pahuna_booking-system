@@ -23,7 +23,8 @@ export function Pair() {
     started.current = true;
     const token = location.hash.slice(1);
     history.replaceState(null, '', '/pair'); // drop the code from the address bar at once
-    if (!token) { setErr(t('pair.noCode')); return; }
+    // The same shape the API accepts (20 to 100 URL-safe characters): a cut-off or mangled link stops here, plainly.
+    if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) { setErr(t('pair.noCode')); return; }
     api<Me>('/auth/pair', { method: 'POST', body: { token } })
       .then(m => { setMe(m); signedIn(m); setTimeout(() => void nav(homePath(m), { replace: true }), 1500); })
       .catch(e => setErr(e instanceof ApiError ? e.message : String(e)));

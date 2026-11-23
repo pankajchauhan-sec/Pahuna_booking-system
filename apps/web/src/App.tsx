@@ -7,12 +7,16 @@ import { ApiError, type Me } from './api';
 import { AREAS, homePath, navFor } from './areas';
 import { Locked, Soon } from './pages/AreaPage';
 import { Invite } from './pages/Invite';
+import { SupportLanding } from './pages/SupportLanding';
 import { Pair } from './pages/Pair';
 import { SignIn } from './pages/SignIn';
 import { Staff } from './pages/Staff';
+import { ProfilePage } from './pages/Profile';
 import { useMe } from './session';
 import { Shell } from './shell/Shell';
+import { ApprovalProvider } from './ui/Approval';
 import { Button, Toasts } from './ui/kit';
+import { isConsoleHost } from './console/host';
 
 // Module screens load when first opened, so sign-in stays small on a slow hill-station connection.
 const Desk = lazy(() => import('./desk/Desk').then(m => ({ default: m.Desk })));
@@ -21,17 +25,33 @@ const Bookings = lazy(() => import('./bookings/Bookings').then(m => ({ default: 
 const HkBoard = lazy(() => import('./hk/HkBoard').then(m => ({ default: m.HkBoard })));
 const MyWork = lazy(() => import('./hk/MyWork').then(m => ({ default: m.MyWork })));
 const Rooms = lazy(() => import('./admin/Rooms').then(m => ({ default: m.Rooms })));
+const PrivacyPage = lazy(() => import('./admin/Privacy').then(m => ({ default: m.PrivacyPage })));
+const Guests = lazy(() => import('./guests/Guests').then(m => ({ default: m.Guests })));
+const Registers = lazy(() => import('./registers/Registers').then(m => ({ default: m.Registers })));
+const OwnerView = lazy(() => import('./owner/OwnerView').then(m => ({ default: m.OwnerView })));
+const Pos = lazy(() => import('./pos/Pos').then(m => ({ default: m.Pos })));
+const Kds = lazy(() => import('./pos/Kds').then(m => ({ default: m.Kds })));
+const ControlsPage = lazy(() => import('./admin/Controls').then(m => ({ default: m.ControlsPage })));
+const RestaurantSetup = lazy(() => import('./admin/Restaurant').then(m => ({ default: m.RestaurantSetup })));
+const Reports = lazy(() => import('./reports/Reports').then(m => ({ default: m.Reports })));
+const BusinessDetails = lazy(() => import('./admin/BusinessDetails').then(m => ({ default: m.BusinessDetails })));
+const SetupWizard = lazy(() => import('./pages/SetupWizard').then(m => ({ default: m.SetupWizard })));
+const Console = lazy(() => import('./console/Console').then(m => ({ default: m.Console })));
 
 export function App() {
+  // admin.cynatech.in is Cynatech's own console, not a hotel.
+  if (isConsoleHost()) return <Toasts><Suspense fallback={null}><Console /></Suspense></Toasts>;
   return (
-    <Toasts>
+    <Toasts><ApprovalProvider>
       <Routes>
         <Route path="/login" element={<SignedOutOnly><SignIn /></SignedOutOnly>} />
         <Route path="/invite" element={<Invite />} />
+        <Route path="/reset" element={<Invite mode="reset" />} />
+        <Route path="/support" element={<SupportLanding />} />
         <Route path="/pair" element={<Pair />} />
         <Route path="*" element={<SignedIn />} />
       </Routes>
-    </Toasts>
+    </ApprovalProvider></Toasts>
   );
 }
 
@@ -62,11 +82,19 @@ function AreaRoutes({ me }: { me: Me }) {
     <Routes>
       <Route path="/" element={<Navigate to={home} replace />} />
       <Route path="/admin" element={<Navigate to="/admin/staff" replace />} />
+      <Route path="/profile" element={<ProfilePage me={me} />} />
+      {me.areas.includes('setup') && !me.cloudCopy && <Route path="/setup" element={<SetupWizard me={me} />} />}
       {me.areas.includes('admin') && <Route path="/admin/staff" element={<Staff me={me} />} />}
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/rooms" element={<Rooms me={me} />} />}
+      {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/privacy" element={<PrivacyPage me={me} />} />}
+      {me.areas.includes('admin') && <Route path="/admin/controls" element={<ControlsPage me={me} />} />}
+      {me.areas.includes('admin') && <Route path="/admin/business" element={<BusinessDetails me={me} />} />}
+      {me.areas.includes('admin') && hasModule(me.property.plan, 'rest') && <Route path="/admin/restaurant" element={<RestaurantSetup me={me} />} />}
       {AREAS.filter(a => a.area !== 'admin').map(a => {
         const item = items.find(i => i.area === a.area);
-        const built = a.area === 'desk' ? <Desk me={me} /> : a.area === 'bookings' ? <Bookings me={me} /> : a.area === 'hk' ? <HkBoard me={me} /> : a.area === 'staffapp' ? <MyWork me={me} /> : a.area === 'billing' ? <Billing me={me} /> : <Soon item={item!} />;
+        const built = a.area === 'desk' ? <Desk me={me} /> : a.area === 'bookings' ? <Bookings me={me} /> : a.area === 'hk' ? <HkBoard me={me} /> : a.area === 'staffapp' ? <MyWork me={me} /> : a.area === 'billing' ? <Billing me={me} />
+          : a.area === 'guests' ? <Guests me={me} /> : a.area === 'registers' ? <Registers me={me} /> : a.area === 'owner' ? <OwnerView me={me} /> : a.area === 'reports' ? <Reports me={me} />
+          : a.area === 'pos' ? <Pos me={me} /> : a.area === 'kds' ? <Kds me={me} /> : <Soon item={item!} />;
         return item && <Route key={a.area} path={a.path} element={item.state === 'locked' ? <Locked item={item} /> : built} />;
       })}
       <Route path="*" element={<Navigate to={home} replace />} />

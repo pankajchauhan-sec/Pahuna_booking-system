@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { demoConfigProblems } from './demo.js';
 
 const Env = z.object({
   DATABASE_URL: z.string().url(),                               // the restricted app role (pahuna_app), never the owner
@@ -15,11 +16,34 @@ const Env = z.object({
   LICENCE_PRIVATE_KEY: z.string().optional(),
   /** Serve the web app (apps/web build) from this folder too; the API then lives under /api. */
   WEB_ROOT: z.string().optional(),
+  /**
+   * Master key for guest ID encryption (32 random bytes, base64), or a file holding it. Never in the database or git.
+   * Without it the desk still works, but passports, Form C and ID photos are refused with 503.
+   */
+  ID_KEY: z.string().optional(),
+  ID_KEY_FILE: z.string().optional(),
+  /** UIDAI's certificate(s) for Aadhaar Secure QR signatures (PEM or DER; several separated by ";"). D-57. */
+  AADHAAR_QR_CERT_FILE: z.string().optional(),
+  /** Day-end summary (S7). WhatsApp Cloud API (D-05); a template is needed for messages the owner didn't start. */
+  WHATSAPP_TOKEN: z.string().optional(),
+  WHATSAPP_PHONE_ID: z.string().optional(),
+  WHATSAPP_TEMPLATE: z.string().optional(),
+  /** The English template's language code as created in Meta (often en or en_US). */
+  WHATSAPP_TEMPLATE_LANG: z.string().optional(),
+  /** Cynatech's own WhatsApp number: an owner's "forgot password" request is sent there (and always to the console's Requests). */
+  CYNATECH_WHATSAPP: z.string().optional(),
+  /** Email: smtps://user:pass@host:465 (or smtp:// for a relay on the same network), and the From address. */
+  SMTP_URL: z.string().url().optional(),
+  SMTP_FROM: z.string().optional(),
+  /** The public sales demo only (demo.cynatech.in, infra/demo): demo logins on the sign-in page, account actions refused. See demo.ts. */
+  DEMO_MODE: z.enum(['true', 'false']).default('false').transform(v => v === 'true'),
 });
 export type Config = z.infer<typeof Env>;
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   const r = Env.safeParse(env);
   if (!r.success) throw new Error(`Bad configuration: ${r.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+  const demo = demoConfigProblems(r.data);
+  if (demo.length) throw new Error(`Bad configuration: ${demo.join(' ')}`);
   return r.data;
 }

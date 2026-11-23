@@ -3,7 +3,7 @@
  * every night, and a "no room yet" lane for bookings made by type. Drag a booking to another room or day; click an
  * empty day to book it; click a booking to manage it. Keyboard: N new booking, ← → move a week.
  */
-import { addDays, daysBetween } from '@pahuna/domain';
+import { addDays, daysBetween, isRealDate } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -38,7 +38,7 @@ export function Bookings({ me }: { me: Me }) {
   useEffect(() => { if (params.get('new') && !readOnly) { setSeed({}); setParams({}, { replace: true }); } }, [params, readOnly, setParams]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (open || seed || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName) || !d) return;
+      if (open || seed || document.querySelector('[role=dialog]') || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName) || !d) return;
       if (e.key.toLowerCase() === 'n' && !readOnly) { e.preventDefault(); setSeed({}); }
       else if (e.key === 'ArrowRight') setFrom(addDays(d.from, 7));
       else if (e.key === 'ArrowLeft') setFrom(addDays(d.from, -7));
@@ -73,7 +73,7 @@ export function Bookings({ me }: { me: Me }) {
         <Button onClick={() => setFrom(null)}>{t('billing.today')}</Button>
         <Button icon="arrow" aria-label={t('tape.next')} onClick={() => setFrom(addDays(start, 7))}>{''}</Button>
         <label className="flex min-h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3 text-sm"><Icon name="calendar" size={16} className="text-muted" />
-          <input type="date" value={start} onChange={e => e.target.value && setFrom(e.target.value)} aria-label={t('tape.jump')} className="bg-transparent outline-none" /></label>
+          <input type="date" value={start} onChange={e => isRealDate(e.target.value) && setFrom(e.target.value)} aria-label={t('tape.jump')} className="bg-transparent outline-none" /></label>
         <span className="flex-1" />
         <Legend />
         <Button kind="primary" icon="plus" disabled={readOnly} onClick={() => setSeed({})}>{t('tape.new')} <kbd className="rounded border border-white/40 px-1.5 text-xs">N</kbd></Button>
@@ -159,10 +159,11 @@ function Row({ label, sub, muted, days, stays, tp, canDrop, onDrop, onDrag, onOp
         return (
           <button key={s.id} type="button" draggable={movable} onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; onDrag(s); }} onDragEnd={() => onDrag(null)}
             onClick={() => onOpen(s)} style={{ left: left + 2, width: Math.max(right - left - 4, 24) }}
-            title={`#${s.ref} ${s.guest} · ${fmtDay(s.arrival, i18n.language)} → ${fmtDay(s.departure, i18n.language)}`}
+            title={`#${s.ref} ${s.group ? `${s.group} · ` : ''}${s.guest} · ${fmtDay(s.arrival, i18n.language)} → ${fmtDay(s.departure, i18n.language)}`}
             className={`absolute top-1.5 flex h-8 items-center gap-1 overflow-hidden rounded-lg px-2 text-left text-xs font-semibold shadow-sm ${STATUS_STYLE[s.status]} ${expired ? 'opacity-50' : ''} ${movable ? 'cursor-grab' : ''}`}>
             {s.status === 'hold' && <Icon name="clock" size={13} />}
-            <span className="truncate">{s.guest}</span>
+            {s.group && <Icon name="users" size={12} />}
+            <span className="truncate">{s.group ?? s.guest}</span>
             {s.roomsInBooking > 1 && <span className="shrink-0 rounded bg-black/15 px-1 text-[10px]">×{s.roomsInBooking}</span>}
             {expired && <span className="shrink-0 text-[10px]">{t('tape.expired')}</span>}
           </button>

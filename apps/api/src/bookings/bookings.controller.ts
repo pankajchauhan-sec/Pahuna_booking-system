@@ -1,18 +1,24 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
 import { audit, emit, nextCounter, withTenant, type Db, type Tx } from '@pahuna/db';
-import {
-  addDays, AssignRoomInput, billFor, CancelInput, freeForStay, istDate, nightsOf, NewBookingInput, PAY_MODES, pendingRoomNights, StayDatesInput,
-  type PayMode,
-} from '@pahuna/domain';
+import { addDays, AssignRoomInput, billFor, CancelInput, checkArrival, freeForStay, istDate, NewBookingInput, nightsOf, PAY_MODES, ruleMessage, StayDatesInput, zDay, type PayMode } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
-import { addLine, linesOf, pgConstraint, propertyOf, stayById, staysOfBooking, supplierOf, type StayRow } from '../desk/data.js';
-import { billing, findOrAddGuest, plannedNights, stayFacts } from '../desk/desk.controller.js';
+import { addLine, linesOf, pgConstraint, propertyOf, routedNightsOf, stayById, staysOfBooking, supplierOf, type StayRow } from '../desk/data.js';
+import { findOrAddGuest, plannedNights, stayFacts, withNights } from '../desk/desk.controller.js';
+import { groupOf } from './group.controller.js';
 import { freeNights, lockTypes } from './inventory.js';
 
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const Day = zDay;
 const SOURCE_NAMES: Record<string, string> = { phone: 'Phone', website: 'Website', ota: 'OTA', corporate: 'Company', walk_in: 'Walk-in' };
+/** A booking's arrival must be today or later, and at most a year ahead (D-95). Walk-ins arrive today and skip this. */
+function arrivalAllowed(arrival: string, today: string) {
+  const c = checkArrival(arrival, today);
+  if (c.ok) return;
+  if (c.code === 'date_past') fail(422, 'invalid_input', 'The arrival date has passed.', { fields: { arrival: 'Pick today or a later date' } });
+  const msg = ruleMessage(c.code, 'en', c.params);
+  fail(422, 'invalid_input', msg, { fields: { arrival: msg } });
+}
 const ROOM_BOOKED = 'That room is already booked for one of those nights. Leave the room unchosen, or pick another.';
 
 /**
@@ -46,7 +52,7 @@ export class BookingsController {
       const rooms = (await tx.execute(sql`select id, number, floor, room_type_id, ooo_reason from room where active order by length(number), number`)).rows as Record<string, string | null>[];
       const stays = (await tx.execute(sql`select s.id, s.booking_id, b.ref, s.room_id, s.room_type_id, s.arrival::text as arrival, s.departure::text as departure, s.status,
           s.hold_expires_at, s.plan, s.adults, g.name, g.phone, b.source, b.ota_ref,
-          (select count(*)::int from stay o where o.booking_id = s.booking_id and o.status not in ('cancelled', 'no_show')) as rooms_in_booking
+          (select count(*)::int from stay o where o.booking_id = s.booking_id and o.status not in ('cancelled', 'no_show')) as rooms_in_booking, b.group_name
         from stay s join booking b on b.id = s.booking_id join guest g on g.id = b.guest_id
         where s.status in ('hold', 'confirmed', 'in_house', 'checked_out') and s.arrival < ${to} and (s.departure > ${from} or s.status = 'in_house')
         order by s.arrival, b.ref`)).rows as Record<string, string | number | null>[];
@@ -57,7 +63,7 @@ export class BookingsController {
         rooms: rooms.map(r => ({ id: r.id, number: r.number, floor: r.floor, typeId: r.room_type_id, oooReason: r.ooo_reason })),
         stays: stays.map(s => ({ id: s.id, bookingId: s.booking_id, ref: s.ref, roomId: s.room_id, typeId: s.room_type_id, arrival: s.arrival, departure: s.departure,
           status: s.status, holdExpiresAt: s.hold_expires_at ? new Date(s.hold_expires_at as string).toISOString() : null, plan: s.plan, adults: s.adults,
-          guest: s.name, phone: s.phone, source: s.source, otaRef: s.ota_ref, roomsInBooking: s.rooms_in_booking })),
+          guest: s.name, phone: s.phone, source: s.source, otaRef: s.ota_ref, roomsInBooking: s.rooms_in_booking, group: s.group_name })),
         free,
       };
     });
@@ -68,7 +74,7 @@ export class BookingsController {
   async create(@R() req: Req, @Body() body: unknown) {
     const b = parse(NewBookingInput, body);
     const today = istDate();
-    if (b.arrival < today) return fail(422, 'invalid_input', 'The arrival date has passed.', { fields: { arrival: 'Pick today or a later date' } });
+    arrivalAllowed(b.arrival, today);
     const nights = nightsOf(b.arrival, addDays(b.arrival, b.nights));
     try {
       return await this.tx(req, async tx => {
@@ -128,15 +134,16 @@ export class BookingsController {
     return this.tx(req, async tx => {
       const stays = await staysOfBooking(tx, id);
       if (!stays.length) return fail(404, 'not_found', 'No such booking.');
-      const sup = supplierOf(await propertyOf(tx)), today = istDate(), lines = await linesOf(tx, stays.map(s => s.folioId));
+      const sup = supplierOf(await propertyOf(tx)), today = istDate(), lines = await linesOf(tx, stays.map(s => s.folioId)), routed = await routedNightsOf(tx, stays);
       const b = (await tx.execute(sql`select status, created_at, (select name from app_user u where u.id = booking.created_by) as by from booking where id = ${id}`)).rows[0] as { status: string; created_at: string; by: string };
       return {
         id, ref: stays[0]!.ref, status: b.status, createdAt: new Date(b.created_at).toISOString(), createdBy: b.by, today,
         stays: stays.map(s => {
           const posted = lines.get(s.folioId)!;
-          const pending = ['hold', 'confirmed', 'in_house'].includes(s.status) ? pendingRoomNights(billing(s), posted, plannedNights(s, today)) : [];
+          const pending = ['hold', 'confirmed', 'in_house'].includes(s.status) ? withNights(s, posted, routed.get(s.id)!, plannedNights(s, today)).pending : [];
           return stayFacts(s, billFor([...posted, ...pending], sup));
         }),
+        group: await groupOf(tx, id, sup, today),
       };
     });
   }
@@ -144,7 +151,7 @@ export class BookingsController {
   private async stayToChange(tx: Tx, id: string): Promise<StayRow> {
     const s = await stayById(tx, id, true);
     if (!s) return fail(404, 'not_found', 'No such booking.');
-    if (s.status === 'in_house') return fail(409, 'in_house', 'The guest is already in. Room moves after check-in come with manager approval.');
+    if (s.status === 'in_house') return fail(409, 'in_house', 'The guest is already in. Move them from the front desk: open the folio, then Move to another room.');
     if (s.status !== 'confirmed' && s.status !== 'hold') return fail(409, 'closed', 'This booking is closed.');
     return s;
   }
@@ -180,7 +187,7 @@ export class BookingsController {
   async dates(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
     const d = parse(StayDatesInput, body);
     const today = istDate();
-    if (d.arrival < today) return fail(422, 'invalid_input', 'The arrival date has passed.', { fields: { arrival: 'Pick today or a later date' } });
+    arrivalAllowed(d.arrival, today);
     try {
       return await this.tx(req, async tx => {
         const s = await this.stayToChange(tx, id);
@@ -243,13 +250,22 @@ export class BookingsController {
       const lines = await linesOf(tx, stays.map(s => s.folioId));
       const sup = supplierOf(await propertyOf(tx));
       const refunds = stays.map(s => { const b = billFor(lines.get(s.folioId)!, sup); return { s, paid: b.paidPaise - b.refundedPaise }; });
-      const toRefund = refunds.reduce((a, r) => a + r.paid, 0);
+      // A group's master folio (S16) closes with the booking when nobody ever stayed; money paid towards it goes back too.
+      const closesAll = all.every(s => stays.includes(s) || s.status === 'cancelled' || s.status === 'no_show');
+      const master = closesAll ? (await tx.execute(sql`select id from folio where booking_id = ${id} and kind = 'master' and status = 'open' for update`)).rows[0] as { id: string } | undefined : undefined;
+      const masterPaid = master ? (b => b.paidPaise - b.refundedPaise)(billFor((await linesOf(tx, [master.id])).get(master.id)!, sup)) : 0;
+      const toRefund = refunds.reduce((a, r) => a + r.paid, 0) + masterPaid;
       if (toRefund > 0 && !input.refundMode) return fail(422, 'refund_due', `₹${(toRefund / 100).toFixed(2)} was paid in advance. Choose how to give it back.`, { refundPaise: toRefund });
       for (const { s, paid } of refunds) {
         if (paid > 0) await addLine(tx, { folioId: s.folioId, stayId: s.id, kind: 'refund', chargeCode: null, description: input.noShow ? 'Advance returned (no-show)' : 'Advance returned (cancelled)',
           businessDate: today, quantity: 1, unitPaise: paid, amountPaise: paid, payMode: input.refundMode, reversesId: null, source: 'desk', userId: u.id });
         await tx.execute(sql`update stay set status = ${input.noShow ? 'no_show' : 'cancelled'}, cancelled_at = now(), cancel_reason = ${input.reason} where id = ${s.id}`);
         await tx.execute(sql`update folio set status = 'closed', closed_at = now() where id = ${s.folioId}`);
+      }
+      if (master) {
+        if (masterPaid > 0) await addLine(tx, { folioId: master.id, stayId: null, kind: 'refund', chargeCode: null, description: input.noShow ? 'Group advance returned (no-show)' : 'Group advance returned (cancelled)',
+          businessDate: today, quantity: 1, unitPaise: masterPaid, amountPaise: masterPaid, payMode: input.refundMode, reversesId: null, source: 'desk', userId: u.id });
+        await tx.execute(sql`update folio set status = 'closed', closed_at = now() where id = ${master.id}`);
       }
       const left = (await tx.execute(sql`select count(*)::int as n from stay where booking_id = ${id} and status not in ('cancelled', 'no_show')`)).rows[0] as { n: number };
       if (left.n === 0) await tx.execute(sql`update booking set status = ${input.noShow ? 'no_show' : 'cancelled'} where id = ${id}`);

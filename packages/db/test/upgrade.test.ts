@@ -52,3 +52,43 @@ it('0007 numbers old bookings and links each folio to its stay', async () => {
     expect((await c2.query('SELECT count(*)::int AS n FROM folio_line')).rows[0].n).toBe(1);
   } finally { await c2.end(); }
 });
+
+it('0020 splits a company’s free-text contact into the person’s name and phone', async () => {
+  const admin = new pg.Client({ connectionString: run.ownerUrl });
+  await admin.connect(); await admin.query('CREATE DATABASE upgrade_0020'); await admin.end();
+  const url20 = run.ownerUrl.replace(/\/[^/]+$/, '/upgrade_0020');
+  const c = new pg.Client({ connectionString: url20 });
+  await c.connect();
+  try {
+    await c.query('CREATE TABLE schema_migration (name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
+    for (const f of readdirSync(MIGRATIONS_DIR).filter(n => /^(000\d|001\d)_.+\.sql$/.test(n)).sort()) {
+      const body = readFileSync(MIGRATIONS_DIR + f, 'utf8');
+      await c.query(body);
+      await c.query('INSERT INTO schema_migration (name, sha256) VALUES ($1, $2)', [f, createHash('sha256').update(body).digest('hex')]);
+    }
+    const p = (await c.query(`INSERT INTO property (slug, name, legal_name, regime, invoice_prefix, plan, status) VALUES ('cohotel','Co Hotel','Co Hotel','unregistered','CH','rooms','active') RETURNING id`)).rows[0].id;
+    const add = (name: string, contact: string) => c.query('INSERT INTO company (property_id, name, contact) VALUES ($1, $2, $3)', [p, name, contact]);
+    await add('Mobile After Name', 'Neha Joshi 98800 78901');
+    await add('Phone First', '+91-98370-10001, Mr. R. K. Rawat');
+    await add('Landline', 'Accounts: 0135 2712345');
+    await add('Label', 'Suresh (Ph no. 9837012345)');
+    await add('No Phone', '  Ask for the HR desk  ');
+    await add('Empty', '');
+  } finally { await c.end(); }
+
+  expect(await migrate(url20)).toContain('0020_company_contact.sql');
+  const c2 = new pg.Client({ connectionString: url20 });
+  await c2.connect();
+  try {
+    const rows = Object.fromEntries((await c2.query('SELECT name, contact_name, contact_phone FROM company')).rows.map(r => [r.name, [r.contact_name, r.contact_phone]]));
+    expect(rows).toEqual({
+      'Mobile After Name': ['Neha Joshi', '9880078901'],
+      'Phone First': ['Mr. R. K. Rawat', '9837010001'],
+      'Landline': ['Accounts', '01352712345'],
+      'Label': ['Suresh', '9837012345'],
+      'No Phone': ['Ask for the HR desk', ''],
+      'Empty': ['', ''],
+    });
+    expect((await c2.query(`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'company' AND column_name = 'contact'`)).rows[0].n).toBe(0);
+  } finally { await c2.end(); }
+});

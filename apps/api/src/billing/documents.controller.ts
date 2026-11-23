@@ -1,17 +1,34 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
 import { audit, withTenant, type Db } from '@pahuna/db';
-import { istDate, addDays } from '@pahuna/domain';
+import { addDays, istDate, zDay } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { AllowWhenReadOnly } from '../auth/access.guard.js';
-import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
+import { AllowWhenReadOnly, AllowForSupport } from '../auth/access.guard.js';
+import { CONFIG, DB, fail, parse, RequiresArea, type Req } from '../common.js';
+import type { Config } from '../config.js';
+import { sendQueued } from '../audit/notify.js';
+import { EmailInvoiceInput, emailsOf, queueInvoiceEmail } from './mail.js';
 
-const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const Day = zDay;
 
 /** Billing → invoices: the list for a date range, one invoice as issued, and a log of every print. */
 @Controller('documents') @RequiresArea('billing')
 export class DocumentsController {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
+
+  /** Email the invoice (D-48): queued in the outbox, sent now if the internet is there, else when it is back. */
+  @Post(':id/email') @HttpCode(202)
+  async email(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const input = parse(EmailInvoiceInput, body ?? {});
+    const r = await withTenant(this.db, req.tenant!.id, tx => queueInvoiceEmail(tx, req.user!, id, input));
+    kickMail(this.db, req.tenant!.id, this.cfg);
+    return r;
+  }
+
+  @Get(':id/emails')
+  emails(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string) {
+    return withTenant(this.db, req.tenant!.id, tx => emailsOf(tx, id));
+  }
 
   @Get()
   list(@R() req: Req, @Query('from') from?: string, @Query('to') to?: string) {
@@ -41,7 +58,7 @@ export class DocumentsController {
   }
 
   /** Every print and reprint goes into the audit log (design: reprints are a common leak). Allowed when view-only. */
-  @Post(':id/printed') @HttpCode(204) @AllowWhenReadOnly()
+  @Post(':id/printed') @HttpCode(204) @AllowWhenReadOnly() @AllowForSupport()
   async printed(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
     const { format } = parse(z.object({ format: z.enum(['a4', 'r80']) }), body ?? {});
     await withTenant(this.db, req.tenant!.id, async tx => {
@@ -50,4 +67,9 @@ export class DocumentsController {
       await audit(tx, { actorId: req.user!.id, actorLabel: req.user!.name, action: 'document.print', entity: 'document', entityId: id, data: { number: d.number, format } });
     });
   }
+}
+
+/** Try the outbox now, without making the person wait for the mail server. */
+export function kickMail(db: Db, propertyId: string, cfg: Config) {
+  setTimeout(() => void sendQueued(db, propertyId, cfg).catch(e => console.error('Email:', (e as Error).message)), 0).unref?.();
 }

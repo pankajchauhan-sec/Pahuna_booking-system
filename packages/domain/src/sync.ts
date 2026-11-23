@@ -1,0 +1,95 @@
+/**
+ * Offline sync (S4): what the hotel's PC sends to the cloud, and the owner's day at a glance, worked out from those
+ * rows. The same summary works on live tables (cloud hotels, the PC itself) and on the cloud's copy of an offline hotel.
+ */
+import type { LocalDate } from './gst.js';
+import { addDays } from './stay.js';
+
+/**
+ * Tables the PC sends, and the columns that never leave it. Guest secrets (encrypted passport numbers, Form C
+ * details, ID photos), staff, passwords and sessions stay on the PC.
+ */
+export const REPLICATED: Record<string, readonly string[]> = {
+  property_setting: [], room_type: [], room: [], guest: [], booking: [], stay: [], folio: [], folio_line: [],
+  document: [], document_line: [], room_status_event: [], consent: [],
+  id_document: ['number_enc', 'number_bidx', 'key_id'],
+  form_c: ['details_enc', 'key_id'],
+  outlet: [], station: [], menu_category: [], menu_item: [], dining_table: [], pos_order: [], kot: [], pos_line: [], pos_payment: [],
+  approval: [], shift: [], company: [], ledger_entry: [], day_kpi: [],
+  stay_guest: [], pos_refund: [],
+  pos_due: [], pos_due_payment: [], room_move: [], folio_line_bill: [],
+};
+/** One row as it is now: table, key, the change it came from, and the row (minus the columns above). */
+export interface SyncRow { t: string; k: string; c: number; d: Record<string, unknown> }
+export interface SyncMeta {
+  appVersion: string; backupAt: string | null; backupCopyAt: string | null;
+  /** S10 (D-38): SHA-256 of the signed manifest of the installed build (null when unpackaged). */
+  manifestHash?: string | null;
+}
+export interface SyncBatch { v: 1; propertyId: string; fingerprint: string; from: number; to: number; rows: SyncRow[]; meta: SyncMeta; sentAt: string }
+/** Keeps each request well under the API's 1 MB body limit. */
+export const SYNC_BATCH_BYTES = 600_000;
+/** Owner warning and Cynatech alert after this long without a sync (D-16). */
+export const SYNC_STALE_HOURS = 72;
+
+// ---- the owner's day ------------------------------------------------------------------------------
+type Row = Record<string, unknown>;
+export interface OwnerDayInput { today: LocalDate; rooms: Row[]; stays: Row[]; bookings: Row[]; guests: Row[]; lines: Row[]; documents: Row[] }
+export interface OwnerDay {
+  today: LocalDate;
+  rooms: { total: number; outOfOrder: number; occupied: number; occupancyPct: number };
+  arrivals: { expected: number; arrived: number };
+  departures: { expected: number; left: number };
+  sales: { invoices: number; totalPaise: number; taxPaise: number };
+  collected: { totalPaise: number; byMode: Record<string, number> };
+  inHouse: { room: string; guest: string; departure: LocalDate; nights: number }[];
+  recentInvoices: { number: string; date: LocalDate; guest: string; totalPaise: number }[];
+  next7: { date: LocalDate; occupied: number }[];
+}
+
+const str = (v: unknown) => (v == null ? '' : String(v));
+const num = (v: unknown) => Number(v ?? 0);
+/** A timestamp's date in India. */
+export const istDay = (iso: unknown): LocalDate | null => (iso ? new Date(new Date(String(iso)).getTime() + 330 * 60_000).toISOString().slice(0, 10) : null);
+
+export function ownerDay(x: OwnerDayInput): OwnerDay {
+  const { today } = x;
+  const rooms = x.rooms.filter(r => r.active !== false);
+  const roomNo = new Map(rooms.map(r => [str(r.id), str(r.number)]));
+  const guestOf = new Map(x.bookings.map(b => [str(b.id), str(b.guest_id)]));
+  const guestName = new Map(x.guests.map(g => [str(g.id), str(g.name)]));
+  const inHouse = x.stays.filter(s => s.status === 'in_house');
+  const ooo = rooms.filter(r => r.ooo_reason).length;
+  const sellable = Math.max(1, rooms.length - ooo);
+
+  const docsToday = x.documents.filter(d => str(d.doc_date).slice(0, 10) === today);
+  const lineById = new Map(x.lines.map(l => [str(l.id), l]));
+  const byMode: Record<string, number> = {};
+  for (const l of x.lines) {
+    if (str(l.business_date).slice(0, 10) !== today) continue;
+    const orig = l.kind === 'reversal' ? lineById.get(str(l.reverses_id)) : null;
+    const kind = orig ? str(orig.kind) : str(l.kind), mode = str(orig?.pay_mode ?? l.pay_mode);
+    if (kind !== 'payment' && kind !== 'refund') continue;
+    // A reversed payment takes the money back out; a reversed refund puts it back.
+    const sign = (kind === 'payment' ? 1 : -1) * (orig ? -1 : 1);
+    byMode[mode] = (byMode[mode] ?? 0) + sign * num(l.amount_paise);
+  }
+  const holding = (s: Row, night: LocalDate) => (s.status === 'in_house' || s.status === 'confirmed') && str(s.arrival) <= night && (str(s.departure) > night || (s.status === 'in_house' && night === today));
+
+  return {
+    today,
+    rooms: { total: rooms.length, outOfOrder: ooo, occupied: inHouse.length, occupancyPct: Math.round((inHouse.length / sellable) * 100) },
+    arrivals: { expected: x.stays.filter(s => s.status === 'confirmed' && str(s.arrival) <= today && str(s.departure) > today).length,
+      arrived: x.stays.filter(s => istDay(s.checked_in_at) === today).length },
+    departures: { expected: inHouse.filter(s => str(s.departure) <= today).length, left: x.stays.filter(s => istDay(s.checked_out_at) === today).length },
+    sales: { invoices: docsToday.length, totalPaise: docsToday.reduce((a, d) => a + num(d.total_paise), 0),
+      taxPaise: docsToday.reduce((a, d) => a + num(d.cgst_paise) + num(d.sgst_paise) + num(d.igst_paise), 0) },
+    collected: { totalPaise: Object.values(byMode).reduce((a, b) => a + b, 0), byMode },
+    inHouse: inHouse.map(s => ({ room: roomNo.get(str(s.room_id)) ?? '—', guest: guestName.get(guestOf.get(str(s.booking_id)) ?? '') ?? '', departure: str(s.departure),
+      nights: Math.max(1, Math.round((Date.parse(str(s.departure)) - Date.parse(str(s.arrival))) / 86_400_000)) }))
+      .sort((a, b) => a.room.localeCompare(b.room, 'en', { numeric: true })),
+    recentInvoices: [...x.documents].sort((a, b) => str(b.created_at).localeCompare(str(a.created_at))).slice(0, 8)
+      .map(d => ({ number: str(d.number), date: str(d.doc_date).slice(0, 10), guest: str(d.recipient_name), totalPaise: num(d.total_paise) })),
+    next7: Array.from({ length: 7 }, (_, i) => addDays(today, i)).map(date => ({ date, occupied: x.stays.filter(s => holding(s, date)).length })),
+  };
+}

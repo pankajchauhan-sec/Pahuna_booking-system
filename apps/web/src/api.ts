@@ -37,13 +37,48 @@ export interface ClockStatus { state: 'ok' | 'behind' | 'ahead' | 'suspicious'; 
 export interface Site {
   name: string; city: string | null; logoUrl: string | null; mode: 'cloud' | 'local'; signIn: ('mobile' | 'email')[];
   clock?: ClockStatus; licence?: LicenceState; access?: AccessMode;
+  /** Offline PC (S10, D-77): the owner can reset their password here with Cynatech's one-time code. */
+  pcReset?: boolean;
+  /** The public demo (DEMO_MODE on the server): who to sign in as, with the shared demo password. */
+  demo?: { password: string; logins: { name: string; role: Role; roleName: Bilingual; id: string }[] };
 }
 export interface Me {
   user: { id: string; name: string; role: Role; roleName: Bilingual };
   property: { id: string; name: string; city: string | null; plan: Plan; status: string; mode: 'cloud' | 'local' };
   access: AccessMode; areas: Area[]; licence?: LicenceState; clock?: ClockStatus;
+  /** On the cloud, a hotel that runs on its own PC: only the owner's synced summary opens here. */
+  cloudCopy?: boolean;
+  /** This browser is Cynatech's "Open as client" session (S9). */
+  support?: { id: string; agent: string; readOnly: boolean; until: string };
+  /** Cynatech support is looking at this account right now: a banner for everyone. */
+  supportActive?: { agent: string; reason: string; until: string; readOnly: boolean };
+  /** S10 (D-41): a counter PIN yet? Their chosen language. `counter`: their role uses PIN switching. */
+  profile?: { hasPin: boolean; lang: 'en' | 'hi' | null; counter: boolean };
+  /** The public demo: changes are wiped every night. */
+  demo?: boolean;
 }
-export interface CounterPerson { id: string; name: string; role: Role; current: boolean; roleName: Bilingual }
+/** A message from Cynatech, shown as a banner that can be dismissed. */
+export interface Notice { id: number; en: string; hi: string | null; tone: 'info' | 'warn'; at: string; endsAt: string }
+/** S10: the first-run setup wizard. */
+export type SetupStepName = 'types' | 'rooms' | 'restaurant' | 'menu' | 'printers' | 'staff';
+export interface Wizard {
+  needed: boolean; closed: boolean; canInvite: boolean; steps: { step: SetupStepName; state: 'done' | 'skipped' | 'open' }[];
+  counts: { types: number; rooms: number; outlets: number; tables: number; stations: number; items: number; printers: number; staff: number };
+}
+/** Downloads a file from the API (GET, same cookie): templates, the data export. */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  let r: Response;
+  try { r = await fetch(`/api${path}`, { credentials: 'same-origin' }); } catch { throw new ApiError(0, 'offline', 'Can’t reach Pahuna. Check the connection to the server.'); }
+  if (!r.ok) {
+    const data = await r.json().catch(() => null) as { code?: string; message?: string } | null;
+    throw new ApiError(r.status, data?.code ?? 'error', data?.message ?? `Something went wrong (${r.status}).`);
+  }
+  const name = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await r.blob()), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+export interface CounterPerson { id: string; name: string; role: Role; hasPin: boolean; current: boolean; roleName: Bilingual }
 export interface StaffMember {
   id: string; name: string; mobile: string; email: string | null; role: Role; status: 'invited' | 'active' | 'removed';
   last_active_at: string | null; removed_at: string | null; removed_reason: 'left' | 'role_change' | 'other' | null; created_at: string; has_pin: boolean; phones: number;

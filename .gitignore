@@ -33,6 +33,10 @@ test-results/
 
 # embedded dev database
 .pgdata/
+.pgdata-*/
 .pgdata-devdb.log
 .api-dev.log
 *.log
+
+# staff help pages, generated from docs/manual by apps/web/scripts/build-help.mjs
+apps/web/public/help/

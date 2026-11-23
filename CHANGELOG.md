@@ -4,6 +4,362 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Security (2026-11-23)
+- **Dependencies with published security fixes updated:**
+  - Capacitor 7.4.3 → 7.6.10 (critical: remote content at the app origin; the Android app is rebuilt);
+  - Fastify 5.11.3 → 5.12.8 and NestJS 11.2.8 → 11.2.11 (authentication and validation bypasses);
+  - Drizzle ORM 0.44.7 → 0.45.4 (identifier escaping);
+  - Zod 3 → 4.6.7 (memory exhaustion on oversized collections).
+
+  `pnpm audit --prod` now finds nothing.
+- **Zod 4 kept the same rules:**
+  - The error options are renamed.
+  - Object defaults use `prefault` so their own defaults still apply.
+  - The split-bill categories and the cash count use `partialRecord`, so not every key is required, as before.
+  - The API's `parse()` is retyped.
+  - Every test passes unchanged.
+
+- **HTTPS without a DNS token.** Caddy gets a certificate for each name over plain HTTP: `admin`, `api`, `pahuna` and `demo` at start, and each hotel's address on its first visit, after the API confirms the hotel exists (`GET /api/health/tls`). DNS needs one wildcard record at any provider (cynatech.in stays at Hostinger). The Cloudflare wildcard is kept as an alternative.
+- **`api.cynatech.in`** has its own site block (the address offline PCs activate, renew and sync with).
+- **The product website from the same Caddy** (`pahuna.cynatech.in`, files under `WEBSITE_DIR`), so one server can run both; its enquiry form goes straight to the API.
+- `CLOUDFLARE_API_TOKEN` is optional. Steps for the first server: `docs/deploy-cynatech-server.md`.
+- **Fixed: a database restart no longer stops the API.** An idle pooled connection that PostgreSQL closes (a restart, a deploy, a restore) was an uncaught error that ended the Node process; now it's a warning and the next query opens a new connection. This was also why CI failed after all tests passed.
+
+### Release 1.0.0 (2026-11-23)
+- **First production builds:** `Pahuna-Setup-1.0.0.exe` (offline edition, talks to https://api.cynatech.in; production licence and release keys) and the Android app 1.0.0 (`in.cynatech.pahuna`; a signed APK for direct install and an AAB for the Play Store). Keys and the Android upload key are kept outside the repo, on the build PC.
+- **Android release signing:** `PAHUNA_ANDROID_SIGNING` points the release build at the upload key's settings file; without it the release is unsigned.
+- **WhatsApp:** `WHATSAPP_TEMPLATE_LANG` (the template's language code as created in Meta) and `node apps/api/scripts/whatsapp-test.mjs`, which sends one test message with the server's settings.
+
+### Fixed (owner's end-to-end test, round 2)
+- 2026-11-23: **Counter PINs are 4 digits, numbers only.** Every PIN (switch, approvals, My profile) is exactly 4 digits. Changing your PIN asks for the current one on the keypad; **Forgot your PIN? Use your password instead** switches to the password box.
+- 2026-11-23: **Setting a PIN again after a reset.** Someone whose PIN was reset (or who never had one) now appears in **Switch user** with **Set PIN**: they type their password once, then choose a new PIN twice, and the counter is theirs. Wrong passwords count towards the sign-in lock. Team PINs says where they set it. New route: `POST /auth/counter-pin`; `GET /auth/counter` now lists people without a PIN (`hasPin`).
+- 2026-11-23: **Bill without KOT, no KOT made.** Pressing **Bill** or **To room** on an order the kitchen never had saves the items with no KOT: nothing prints in the kitchen, and nothing waits on the kitchen screen or in the late-KOT alerts. Once part of an order is in the kitchen, new items still go there before the bill (the API refuses otherwise).
+- 2026-11-23: **Owner forgot the password: a request, not a phone number.** "Owner: forgot your password?" asks to confirm, sends the request to Cynatech's technical team, and shows "Reset request sent". It lands in the console's **Requests** (with **Reset link sent: mark done**) and on Cynatech's WhatsApp when `CYNATECH_WHATSAPP` is set. Once per 30 minutes; hidden from the hotel's own Business details requests. New route: `POST /auth/owner-reset-request`.
+
+### Fixed (owner's end-to-end test, round 1)
+- 2026-11-23: **Bill without a KOT.** In the restaurant, **Bill** and **To room** work straight after adding items: what isn't in the kitchen's record yet goes there first, and its slip prints only where the kitchen station has a printer. A dhaba with just a bill printer prints just the bill; the leak report still matches every bill to its items.
+- 2026-11-23: **Switch user with the keyboard's number keys.** The PIN went into the front desk's room search (typing a digit there starts a search). The PIN pad now takes digit keys first, and the desk and bookings shortcuts wait while a sheet is open.
+- 2026-11-23: **Sign-in error is readable.** "Mobile/email or password is incorrect." (Hindi too) on a dark red box with bright text. The colours of the dark sign-in screen were taken from the light theme (`@theme inline` fixes it everywhere). Edge's own eye icon no longer appears next to **Show**.
+- 2026-11-23: **Owner forgot the password.** (Replaced in round 2 by a reset request.)
+
+### Added (S16 front desk money)
+- 2026-11-19: **Change a guest's room after check-in.** From the folio or the room's panel, **Change room** lists the clean rooms free for the rest of the stay. The move counts from today's business date: nights already charged stay on the old room at the old price, the folio moves with the guest, the old room goes to housekeeping as dirty and the new one shows occupied. A room of the same type needs no approval. Another type needs a manager's PIN (on the same screen) and a reason, with a choice: keep the old price (an upgrade) or the new type's list price from tonight. A room booked by someone else for any remaining night is refused, and so is a room not yet clean. Each move is kept (who, who approved, why, the prices), shows in the leak report as a new **Room moves and price changes** section, and in the guest and police registers as "105 → 206".
+- 2026-11-19: **Split the bill at checkout.** One stay can end in 2 to 4 invoices, for example the company pays the room and its tax and the guest pays the food and laundry. Give whole kinds of charges (room, food, bar, laundry) or single lines to bill A, B, …; each bill has its own bill-to (the guest, a company on account, or another name with a GSTIN for a B2B invoice) and the cashier chooses which bill each advance pays. Each bill is a tax invoice (or bill of supply) of its own from the normal series, numbered one after the other in the same checkout, with GST worked out by the same rules as any bill, per line. A company's bill can go to its account (city ledger). The one-bill checkout stays the default; **Split the bill** is an extra step with a live preview of each bill.
+- 2026-11-19: **Group booking with a group bill (master folio).** A booking of several rooms (a tour group, a wedding) can be made a group with a name and a payer (a company on account, or a person, with an optional GSTIN). Each room sends to the group bill nothing, its room nights, or everything; the night audit, the desk, restaurant bills put on the room and checkout all follow it. Each room settles its own extras at its checkout. When every room is out, the group bill is settled with its own invoice to the payer, paid then or put on the company's account. The booking shows the group, its rooms, the group bill's lines and balance, and takes advances towards it; the calendar shows the group's name. No rooming-list import, no allotments.
+- Migration 0022 (`room_move`, `folio_line_bill`, `document.bill_part`, the group columns on `booking`, `folio.kind`, `stay.route`). New routes: `GET /desk/stays/:id/move-options`, `POST /desk/stays/:id/move`, `POST /desk/stays/:id/checkout/split/preview`, `POST /desk/stays/:id/checkout/split`, `POST /bookings/:id/group`, `POST /bookings/:id/group/payments`, `POST /bookings/:id/group/checkout`. Open questions for the CA and the owner: D-101 to D-104.
+
+### Added (S15 restaurant)
+- 2026-11-19: **Cash received and the change.** At settle the cashier types what the customer handed over, or taps a quick amount (exact, the next ₹10 / ₹50 / ₹100 / ₹500, or ₹2,000), and the screen shows the change to give back. The bill is still paid in full in cash; what was handed over is kept with the payment for the shift's cash count.
+- 2026-11-19: **UPI QR with the amount at settle**, the same QR as the front desk, for the whole bill or the UPI part of a split. With no UPI ID set, the screen says where to set it. Restaurant-only hotels can now set the UPI ID in Admin → Restaurant → Outlet (the same setting as Admin → Rooms & rates).
+- 2026-11-19: **Restaurant bills on credit.** A bill (or part of it) can go on a **company's account** (the same accounts the desk uses at checkout; the bill shows on the company's statement and in the city ledger) or on a **customer's name and mobile**. A manager approves with their PIN. A new **Dues** list on the restaurant screen collects what customers owe, all at once or in parts. Credit is never counted as money: the collection report lists it under "on account", the restaurant settlement shows "On credit" and "Dues collected" rows, the outstanding report has a "Restaurant customers' dues" table, the shift's cash counts dues collected in cash, and the owner's day summary has an "On credit" line. A credit bill can't be refunded in cash yet (it says so).
+- 2026-11-19: **Delivery orders** (D-97), a fourth tab on the restaurant floor next to Dine-in, Takeaway and Room service, with a count. The customer's name, mobile (checked like every mobile) and address, an optional landmark, the delivery charge, the rider, and cash / UPI on delivery or prepaid. Its own KOTs ("Delivery #12"). Status: preparing → out for delivery (after the bill is made, since it goes with the rider) → delivered; it stays on the tab until delivered. The address and mobile are printed on the bill and the receipt. The delivery charge is its own bill line with the restaurant's GST rate and SAC, outside the food discount and the service charge (to be confirmed with the CA under D-04). Reports: a new "Sales by order type" table (dine-in, takeaway, room service, delivery, with delivery charges apart).
+- 2026-11-19: **The customer's mobile and their visit history.** An order can carry the customer's mobile and name (optional for dine-in and takeaway, required for delivery). With a number in, the order shows their name, visits, last visit, total spent, their usual top 3 dishes and any dues. Looked up at this hotel only, by restaurant staff; there is no customer list to export. Loyalty points are not part of this.
+- Migration **0021_restaurant_s15**: delivery columns on restaurant orders, cash handed over and the credit modes on restaurant payments, and two new tables for customer dues and their payments (synced from the offline PC like the other restaurant tables). New API: `POST /pos/orders/:id/customer`, `POST /pos/orders/:id/delivery`, `GET /pos/customers?phone=`, `GET /pos/companies`, `GET /pos/dues`, `POST /pos/dues/:id/payments`, `POST /pos/admin/upi`; `POST /pos/orders` takes a delivery, `POST /pos/orders/:id/settle` takes the cash handed over and credit.
+
+### Added (S17 control and owner)
+- 2026-11-20: **The leak report shows the biggest leaks first, with who, when, how much and a link.** Three new lists in Billing → Leak report: **KOTs never billed** (food the kitchen had that was on no bill when its restaurant day ended at 4 am, or billed only the next day: the #1 restaurant leak), **orders closed at ₹0 after the KOT** (cancelled once every item was taken off, or billed at ₹0) and **early checkouts with no refund** (the guest left before the booked date, had paid more in advance than the bill, and no refund was recorded). **Bills printed more than once** now also say who printed last and the bill's amount. Tapping the order or room on a line opens that order (Restaurant) or the guest's folio (Front desk). Owner and manager only. The booked departure of an early checkout is now kept (migration 0023), so this works for checkouts from this release on.
+- 2026-11-20: **A day closed by the night audit is locked.** No charge, payment, discount, refund, undo, restaurant bill change or invoice can be dated on or before the last closed day. The database itself refuses it (migration 0023), so no screen or script can go round it, and the app says "That day is closed by the night audit. Post the correction today." (in Hindi too). Corrections are made today: undo today, a credit note today, a payment today. Checked: the night audit itself still runs day after day; checkouts, payments and undo today work; a restaurant bill from a closed day can still be paid; a table still eating when the day closes moves to the new day and is billed then (also when the audit hour is before the restaurant's 4 am, D-63); moving a charge to another room now dates it today. Backups still restore exactly as saved. Decisions to confirm: D-111.
+- 2026-11-20: **Alerts on the owner's phone.** The owner summary opens with **Alerts**: the night audit not run, food unbilled for 2 hours, cash short at a shift close, a discount or refund of ₹2,000 or more (the amount is in Admin → Controls → "Owner alert from"), the leak report's items today, Form C due within 24 hours, and empty rooms still dirty after 12 noon. Tap an alert to see each line (who, when, how much) and open the order, folio or screen to act on. Built from what Pahuna already records; nothing new is tracked. New: `GET /owner/alerts`. Thresholds to confirm: D-110.
+- 2026-11-20: **Audit log for the owner.** At the bottom of the owner summary: who did what and when, newest first, with old → new where something changed (a table moved from 3 to 7). Filter by dates (calendar), person, kind of action, or search for a room, guest or reason; tap an entry for all its details. Read-only, owner and manager only, ID numbers masked as everywhere. New: `GET /owner/audit-log`.
+- 2026-11-20: **Pahuna installs on staff phones (cloud edition).** A web app manifest (Pahuna, Midnight-indigo, full screen, the Doorway P icon) and a small service worker make it installable from Chrome on Android and Safari on iPhone. **My profile** shows a small "Install Pahuna on this phone" hint with the steps (or an Install button), which can be closed for good. The service worker keeps only the app's own files (the page, scripts, styles, fonts, icons), never anything from the API, so no guest or bill data is stored on the phone. Pages always come from the network first, so a new release shows at once; each build gets its own cache version and the old one is deleted. It registers only over https or on the PC itself (localhost); phones on the offline edition's Wi-Fi (plain http) are not affected and work as before. Decision: D-113.
+
+### Fixed (owner's third review)
+- 2026-11-19: **A photo that is too small to read says so.** Measured on the owner's 5 real Aadhaar photos forwarded on WhatsApp (checked on the PC only, no details shown): WhatsApp shrinks photos to about 800–1,200 px, which leaves the QR 0.2–1.8 pixels per square. No reader can recover that (about 2.5 is needed). For a photo under 1,700 px the desk now sees: "too small: WhatsApp shrinks photos. Ask the guest to send it as a Document (or HD), or scan the QR on their phone screen with 2× zoom."
+- 2026-11-17 (later): **Aadhaar QR on PVC copies, photos on a phone and DigiLocker (owner's live test: only mAadhaar read).** mAadhaar shows one big QR. A PVC card, a photo of the card on the guest's phone, or a DigiLocker / e-Aadhaar copy shows a small dense QR, whose squares came out only 2–3 camera pixels wide. Now:
+  - the camera asks for 4K on phones and adds **1× / 2× / 3× zoom** buttons where the phone has zoom. It switches to 2× by itself after 4 s without a read, so the phone can be held further away and still focus;
+  - the live reader also looks at the middle of the picture (the guide frame) at full sharpness, and ZXing gets it enlarged 2× on alternate looks. Looks run every 60 ms instead of every 200 ms;
+  - **"Photo or screenshot of the QR"** opens the camera *or* the gallery, so a photo or screenshot the guest sends can be used. It is read at full size and then in overlapping pieces (2×2, 3×3, then 3×3 enlarged), so a QR in one corner of a whole-card photo is found;
+  - more QR kinds: UIDAI's e-KYC XML (`OfflinePaperlessKyc`, `UidData/Poi/Poa`), and a print shop's own QR with the 12 digits in plain text (number checked, last 4 only). A QR that isn't Aadhaar now says what it is ("a web link: some print shops put their own QR on PVC copies", "a payment (UPI) QR") instead of a general refusal.
+  Test with simulated phone and webcam pictures: the photo of a phone screen showing the card, read live at 2.5 px per square with screen moiré, which the old reader missed, now reads in 2 looks (75 ms). Whole-card photos and DigiLocker screenshots read in 0.06–0.25 s. Below about 2.5 px per square nothing can read it, so the screen tells the desk to zoom or take the photo closer.
+- 2026-11-17: **A room can be booked at most 365 days ahead** (D-95). New bookings and date changes are checked in the app (the calendar stops at that day) and on the server. A walk-in is today, so it isn't affected.
+- 2026-11-17: **Company accounts: the contact person's name and phone are now two separate boxes, both required** (D-95). The phone takes a mobile, or an office landline with its STD code. The company list shows "name · phone". Migration 0020 splits each existing contact: a phone found in the old text goes into the phone box and the rest becomes the name. A company with no contact yet says so and asks for one at the next edit.
+- 2026-11-17: **Aadhaar QR: most cards wouldn't scan (software and demo).** Only the newer "Secure QR" (cards and e-Aadhaar from about 2019, mAadhaar) was accepted. Older cards and letters, and most shop-printed PVC cards made from them, carry the **old-style QR** (the details as plain text, no UIDAI signature), and those were refused as "not an Aadhaar QR". Now:
+  - both kinds are read, by camera, by a USB scanner or pasted. The old QR fills name, gender, birth year, father's/husband's name and address. Only the last 4 digits are kept. A full number must pass the Aadhaar checksum, so a misread is refused. Because the old QR has no signature, the desk sees "Read from the old-style QR (no UIDAI signature): look at the card and the guest's face". It is never marked "verified";
+  - newer Secure QR versions (V3, V4 and later) and zlib-compressed QRs are accepted, not just V1/V2 with gzip;
+  - the camera asks for full-HD video with continuous autofocus. On phones, the built-in detector takes turns with the bundled ZXing reader, since each reads codes the other misses;
+  - **"Take a photo of the QR"**: the phone's own camera app focuses far better on a small, dense card QR than a live web camera. The photo is read at several sizes. It also works where the live camera can't (no camera, or a page opened over plain http on the hotel network), so "Scan with camera" now shows on every device.
+  Tested with generated card photos: a dense Secure QR (145×145 modules, 3,535 digits) and an old QR, tilted up to 15°, blurred and grainy. All were read in under 0.25 s.
+- 2026-11-17: **The website's unused Docker files are removed** (`infra/site/Dockerfile`, `docker-compose.yml`, `Caddyfile`, `deploy.sh`, `.env.example`), with the owner's OK. The website deploys with `pack.mjs` + `install.sh` only.
+
+### Changed (owner's third review)
+- 2026-11-17: **Demo and website tested at 12 screen sizes** (320, 360, 375, 390, 414, 768, 820, 1024, 1280, 1366, 1440 and 1920 px; every demo page, the phone menu and the whole website), checking for a page wider than the screen and for script errors, plus screenshots. Fixed: rows of tabs (dates, Dine-in/Takeaway, kitchen stations, Admin) and Billing's GST table made 5 demo pages wider than a small phone, so the page slid sideways and the bottom bar drifted off-screen; the tabs now scroll inside themselves and the table has its own scroll. On tablets, "Powered by" no longer squeezes into the icon-only sidebar, the search box steps aside below 900 px so page titles stay on one line, and Admin's "Your plan" no longer stacks one word per line. Final run: no page wider than its screen and no script errors.
+- 2026-11-17: **Demo on phones (owner's test on the live site):** ☰ used to apply the desktop narrow-menu layout, squeezing the whole page into a 68 px strip. On a phone it now opens the full menu as a panel sliding in from the left, with names, counts, language and sign out. Tapping a page, the dim background or Esc closes it. The "Demo hotel" banner sits above the bottom bar as a small "Talk to Cynatech" button instead of covering it. Desktop is unchanged.
+- 2026-11-16: **Restaurant floor, like the demo, and one tap to open a table.** Tapping a free table opens its order straight away, with no "how many guests" step. It starts at 2 guests (1 at a one-seat table), and the captain corrects it any time before the bill by tapping "2 guests" on the order (new `POST /pos/orders/:id/covers`), so per-cover sales in the reports stay right. Takeaway also opens in one tap; room service asks only for the room. The floor now shows:
+  - today at a glance: restaurant sales and bills settled, running orders and what is not yet billed, KOTs in the kitchen and how many are late (20 min+), and items out of stock;
+  - Dine-in / Takeaway / Room service tabs with counts, and area tabs when the restaurant has more than one area;
+  - Menu availability, Kitchen display and Today's bills buttons;
+  - bigger table cards with the status, guests, minutes and captain, the amount, and "Food ready" when the kitchen has finished; free tables say "Tap to start".
+  English and Hindi. The phone layout is checked.
+- 2026-11-16: **The demo (/demo/) shows the pages it was missing**, with the software's wording and columns and made-up data only:
+  - **Guests:** search and profile with stays, masked IDs and the offers consent switch.
+  - **Registers:** police register, guest register and Form C (25 FRRO fields with copy buttons, mark as submitted) for three made-up foreign guests.
+  - **Owner summary:** today, the next 7 nights, invoices and 30-day trends.
+  - **Reports:** the 15 reports in 5 sections; 12 have sample tables, the other 3 say the demo has no sample data.
+  Front desk sees Guests and Registers; the manager sees all four.
+- 2026-11-16: **The product website is deployed on its own, without Docker** (`infra/site`), apart from the Pahuna software, so either can be changed, moved or go down without the other. `node infra/site/pack.mjs` makes `dist/pahuna-website.tar.gz` (site, clickable demo, brand files and `install.sh`; no software code, data or secrets, about 5 MB). On Ubuntu, `sudo ./install.sh` installs Caddy from its own apt repository, puts each version in `/var/www/pahuna-website/releases/<time>` behind a `current` link (instant switch and rollback), and writes only `/etc/caddy/sites/pahuna-website.caddy`. The main Caddyfile just imports `/etc/caddy/sites/*.caddy`, so the software can later share the server from its own folder and file. Until the software is live the enquiry form answers 503 and offers **"Send it on WhatsApp instead"** with the visitor's details typed in. `--api admin.cynatech.in` later forwards it over HTTPS. The Pahuna server trusts the visitor address only from `SITE_SERVER_IP`, so the enquiry limit still counts each visitor. The software's Caddy and image no longer carry the site. If the Pahuna server is down, the form says so and gives the phone number. Docs: `infra/site/README.md`, `docs/deploy.md`, `docs/runbook.md`. Not yet run on a real Ubuntu server (no Linux or Caddy on the dev PC). The package build and archive were checked on the PC. The Docker files in `infra/site` (Dockerfile, compose, deploy.sh, Caddyfile, .env.example) are an unused alternative.
+
+### Fixed (owner's demo review)
+- 2026-11-16: **Aadhaar QR by camera on every device.** "Scan with camera" was hidden on Windows PCs because their browsers have no built-in QR detector. The app now carries its own QR reader (ZXing in WebAssembly, `zxing-wasm` 3.1.6, loaded only when the camera opens, works with no internet), so the button shows wherever there is a camera and the page is https or localhost (cloud and the offline PC). Tested end to end with a camera feed of a sample Secure QR: read, decoded and "signed by UIDAI". The app's CSP allows WebAssembly (`'wasm-unsafe-eval'`) and `.wasm` is served as `application/wasm`.
+- 2026-11-16: **The public demo (/demo/) behaves like the product:**
+  - "Scan Aadhaar QR" opens the camera and reads a real Aadhaar card, e-Aadhaar or mAadhaar QR in the browser (name, birth year, place, last 4 digits); nothing is sent or kept. "No card handy? Use a sample" and "Fill a demo number" remain for people without a card.
+  - Phone boxes (check-in, new booking, restaurant customer) keep 10 digits, drop a pasted +91 or 0, and say when a number doesn't start with 6–9.
+  - The room rate can't be typed: it shows the owner's price with a lock, as in the product (discounts need a manager PIN).
+  - Adults and children stop at what the room takes (Standard and Deluxe 3, Premium 4, Suite 5).
+
+### Changed (S14 site, second review)
+- 2026-11-16: **Owner's second site review.**
+  - **Welcome:** the two hosts are back, redrawn, standing either side of the carved door in Garhwali dress (she in a red dhantu with nath, gulobandh and hansuli, green angra and a pleated ghagri; he in a Pahadi topi, white kurta and churidar and a brown sadri), greeting with a namaste and bowing now and then. The welcome no longer moves on by itself: it waits until the visitor scrolls down, swipes up, presses Enter or the arrow keys, or taps "Come in"; Esc still skips. A small "or scroll down" hint sits under the button.
+  - **Photos:** all three are now public domain (CC0 or "public domain" on Wikimedia Commons), so no credit line is needed: Lohajung village in Chamoli under snow, paneer butter masala with butter naan, and Kedarnath and Neelkanth peaks from Ukhimath through the door. `/credits.html`, the footer link and the caption credits are removed; sources stay on record in `apps/site/img/PHOTOS.md`.
+- 2026-11-16: **Form C "contact in India" takes a landline too** (D-95): a 10-digit mobile, or a landline with its STD code (stored as 0 + 10 digits, shown as 0135 2712345). Same rule on the screen and the API.
+
+### Changed (S14 product site)
+- 2026-11-16: **The product site's owner review, applied** (pahuna.cynatech.in, `apps/site/`). Every new text has its Hindi in `data-hi`; nothing claimed is new.
+  - **Welcome intro, redrawn:** a carved Garhwali kholi door (rosette, rope and bead bands, a cusped lintel with a lotus, a slate drip roof) whose leaves swing inward in 3D onto Kedar peak at sunrise, with warm light spilling over the threshold and two flickering diyas; "अतिथि देवो भव / Atithi Devo Bhava" in Tiro Devanagari and Fraunces. The cartoon hosts, petals and the flat orange doorway are gone. About 2.4 s, once per visitor; a click, Esc or "Come in" skips it; never shown with reduced motion; the photo loads only when the intro runs, and the page stays hidden until the last fade.
+  - **Stays & kitchens:** real, licensed photographs replace the drawings (Dhara village near Jakhol, Uttarkashi; a Pahadi meal of mandua roti and kafuli), WebP with JPEG fallback, 800/1600 px, lazy, with captions and credits. Owners can drop in their own photos under the same names (`img/CREDITS.md`). New `/credits.html` lists sources and licences (CC BY-SA 4.0).
+  - **What Pahuna does today:** the 3×3 text grid is a bento of four groups (front desk, restaurant, money and compliance, owner) with line icons, hover/focus states and fresh screenshots of the real app (front desk, kitchen screen, police register, owner summary on a phone), in Hindi when the page is. The nine claims are word for word the same.
+  - **Prices:** three plan cards with what each includes, Rooms + Restaurant marked Recommended, and an "Ask about …" button per plan that scrolls to the form and picks that plan; the trial, nothing-deleted and offline/online notes sit under the cards (no edition prices stated).
+  - **Enquiry form:** checks now mirror the API: mobile exactly 10 digits starting 6–9 (typing allows digits only; a pasted +91 or leading 0 is removed), name 2–80 letters with no digits, property 2–120, town 2–80, rooms a whole number 1–500 or empty, email valid or empty, message up to 1000 with a counter, consent required. Errors show under each field in the page's language, linked with `aria-describedby`; the first wrong field gets focus; the button can't be pressed twice while sending.
+  - **Privacy:** the "Privacy (for this form)" section is now a one-time note at the bottom of the page for new visitors (same text, "OK, got it", a link to the policy; Esc closes it; works when storage is blocked). The privacy policy now lists the third stored value.
+  - **Back to top:** the footer text link is replaced by a floating button on every page (appears after a screen of scrolling, smooth unless reduced motion, labelled in both languages, hidden on phones while the form's Send button is on screen). Footers link Terms · Privacy · Photo credits.
+
+### Changed (S14 validation)
+- 2026-11-16: **Every form checks what is typed, the same way on the screen and on the server** (web, the offline .exe, the Android app). The owner found the website's phone box took more than 10 digits; now no box in the app does.
+  - One set of rules in `packages/domain/src/validation.ts`, used by the forms, the API, the Excel import, the Android first screen and the offline CLI: Indian mobile (10 digits starting 6–9; +91, 91, 0, spaces and dashes are dropped; shown as 98370 10001), person names (2–80 letters in any script including Devanagari, no digits), email (≤120), GSTIN with its checksum, PAN, PIN code, Aadhaar (Verhoeff, masked), passport, money (rupees with at most 2 decimals, never negative, ₹10,00,000 a line, room rate ₹5,00,000), quantities, percentages (discount 0–100, service charge 0–10), GST slabs, room numbers, table names, note lengths, real calendar dates, stay length, date of birth, invoice prefix, slug, counter PIN, password, printer IP and port, server address, UPI ID, logo URL. Every message in English and Hindi.
+  - The web app's new checked fields (`apps/web/src/ui/form.tsx`): phone boxes take digits only and stop at 10, money boxes take one decimal point and two decimals, quantity boxes take digits; pasted numbers are cleaned; the error shows under the field (linked for screen readers) once you leave it or press the button; the button never sends a form with a mistake and puts the cursor on the first one; errors the server finds show on the right field, in Hindi too. Applied to every form: check-in (with companions, ID and Form C), bookings, folio charges / payments / discounts / moves, checkout, cash shift, companies, restaurant order / discount / bill / settle / refund, admin (rooms and rates, menu, tables, printers, outlets, controls, day-end summary recipients, privacy, business details), staff, profile, sign-in, setup wizard, and the Cynatech console (new client, payments, identity, users, announcements, prices, releases).
+  - The API refuses everything the screens refuse, with a plain message per field: impossible dates (31 June), names with digits, bad mobiles in the day-end summary, enquiries and Form C, a POS bill's GSTIN checksum, POS payments over ₹10,00,000, printer IPs like 192.168.1.300, room rates over ₹5,00,000, a folio line over ₹10,00,000, `javascript:` logo links, future dates of birth. No database change; existing data is untouched.
+  - Android app: the hotel address box checks for an IP address (with an optional port) or a name like pineridge.cynatech.in and says what is wrong in English or Hindi; a QR that isn't a Pahuna pairing code says so.
+  - Offline PC: `pahuna-local activate` checks the key's shape before calling the cloud, the owner's password follows the same policy as everywhere, and `backup-copy` / `update` check the folder exists.
+  - Fixed while testing: a form could forget its checks when the screen redrew without its fields, so an invalid form could slip through.
+  - The full list of fields and rules: `docs/validation.md`. Limits to confirm: D-95.
+
+### Changed (S13 Hindi)
+- 2026-11-13: **The Hindi screens are in Hindi now (D-94).** 245 labels that still showed English in Hindi were translated, in plain counter Hindi, reusing the app's existing words (बिल, किचन, कैप्टन, नकद, मंज़ूरी): restaurant setup (menu, tables, kitchen stations, printers, Hub, outlet), POS order and bill messages, cash shift, companies on credit, leak report, controls, night-audit trends and the day-end summary settings, Tally export, folio discounts and moves, checkout on a company's account, and credit notes. "Admin → Restaurant" in the POS empty state now reads एडमिन पैनल → रेस्टोरेंट.
+  - Kept in Latin script on purpose (36): GST, GSTIN, CGST/SGST/IGST, HSN / SAC, UQC, UPI, KOT, ADR, RevPAR, CSV, OTA, PC, UIDAI QR, Form C, Excel (CSV), the meal-plan codes EP/CP/MAP, the "—" placeholder and the placeholder-only "{{amount}} {{dir}}". Brand and product names (Tally Prime, Pahuna Hub, WhatsApp) and Tally's own menu path (Gateway of Tally → Import → Vouchers) stay in English inside Hindi sentences.
+  - The Hindi manual (`docs/manual/hi`) now quotes the Hindi labels (cash shift, companies, Tally, restaurant setup, printers, night audit), so the help pages match the screens.
+  - The "Open shift" button no longer wraps onto two lines on a phone.
+
+### Added (S12 go-to-market)
+- 2026-11-12: **The product site says only what is built (D-40).** Every claim on pahuna.cynatech.in was checked against this changelog.
+  - Removed: delivery orders, "advance receipts are made for you", "move online later with your data", "priced a little higher online", "internet needed only once", the "₹8k tablet".
+  - Added: a plain **What Pahuna does today** section (offline edition that syncs, GST invoices and credit notes, police register and Form C, Aadhaar QR, KOT / kitchen screen / thermal printing with Hindi KOTs, manager PIN and the leak report, night audit, reports with the GSTR-1 helper and Tally, the owner's phone summary).
+  - **Prices** (D-10): ₹699 Rooms, ₹799 Restaurant, ₹1,099 Rooms + Restaurant, per property per month + GST, with the 7-day trial and "nothing is deleted when a plan ends". The demo seed sets the same prices in Pahuna Admin → Plans & pricing.
+  - New questions in the FAQ (trial end, guest data); the stats band now shows facts (60 days between renewals, 0 full Aadhaar numbers stored, 14 nightly backups); Terms and Privacy linked in the footer. Every text stays bilingual.
+- 2026-11-12: **Staff manual, English and Hindi** (`docs/manual/en`, `docs/manual/hi`): 14 short guides by job (first-day setup, front desk, bookings, registers and Form C, restaurant and KOT, kitchen, housekeeping, bills and GST, cash shift, night audit and the owner summary, reports, backups, "what to do if…"), with real screenshots. **Printable quick cards** for the front desk, captain and kitchen, English and Hindi on one A4 page (`docs/manual/cards`).
+- 2026-11-12: **Help button in the app** (top right on every screen): opens the guide for that screen in the person's language. The guides are built into the web app as static pages (`apps/web/scripts/build-help.mjs` runs before every web build), so they open on the offline PC without internet.
+- 2026-11-12: **Legal drafts** in `docs/legal/`, each marked "DRAFT, for review by Cynatech's lawyer": Terms of Service, Privacy Policy (DPDP Act 2023: the hotel is the data fiduciary for guests, Cynatech the processor), offline-edition EULA, Data Processing Agreement, and a guest-data notice for the desk in English and Hindi. `/terms.html` and `/privacy.html` on the site (D-91).
+- 2026-11-12: **Production deployment for the self-hosted server** (D-09: the owner's HP ProLiant with Proxmox VE, an Ubuntu VM):
+  - the cloud image now serves the web app as well as the API (it served only the API before), health checks on `/api/health`;
+  - two API containers behind Caddy with health checks, so a deploy restarts one at a time (D-34); PostgreSQL on a persistent volume on a network with no internet; log rotation on every container; secrets read from files outside git;
+  - TLS for pahuna, admin, demo and `*.cynatech.in` by DNS challenge, or an optional Cloudflare Tunnel when there is no static IP;
+  - `infra/scripts/`: nightly encrypted `pg_dump` (30 daily + 12 monthly, off-site copy hook), a restore into a scratch database that checks every hotel's audit chain, and `deploy.sh` (pull, back up, migrate, rolling restart);
+  - `docs/deploy.md`: the Proxmox VM, vzdump, UPS and power loss, reaching the server, first-server steps and a pre-launch checklist. Not run yet: there is no Docker on the dev PC (YAML and scripts were syntax-checked only).
+- 2026-11-12: **Public demo hotel** (`infra/demo/`, D-93): `DEMO_MODE=true` runs Pine Ridge only (`FIXED_SITE`), on its own database that `reset.sh` wipes and re-seeds every night. The sign-in page lists the demo logins (a tap fills the form), every screen says "Demo: changes are wiped every night", and the demo refuses staff changes, passwords, phone pairing, invites, support links, licences, sync, the console and enquiries. The API refuses to start in demo mode without `FIXED_SITE` or with the licence signing key.
+- 2026-11-12: Tests: demo mode (12, on a real database), the Help link and the manual's English/Hindi pairs (4). No migration. Decisions closed: D-01, D-09, D-10, D-39, D-40; new: D-90 to D-94.
+
+### Added (S11 buyer features)
+- 2026-11-12: **Everyone in the room (D-60).** At check-in ("Others in the room") and later from the folio, the desk adds each extra adult and child: name, adult or child and age, relation, nationality, ID and Form C.
+  - Same ID rules as the main guest: Aadhaar masked only (Verhoeff checked, never photographed), passport with MRZ check and the number encrypted, licence / voter ID last 4.
+  - Every adult needs an ID; an Indian child may have none; a foreign child needs a passport and their own Form C.
+  - Each foreigner gets their own Form C in the 24-hour list. Registration consent is recorded for each person; marketing is never assumed.
+  - The police and guest registers have one line per person, with a "Main guest / with" column; people with them are counted once, on the main guest's line. The guest profile shows stays as a companion.
+- 2026-11-12: **Optional service charge on restaurant bills (D-13).** Off by default; Admin → Restaurant → Outlet & bills sets 0–10%.
+  - Its own bill line, "Service charge (optional) @ 5%", on the food after discount, with GST at the food's rate and SAC (domain `restaurantBill`, unit-tested).
+  - "Remove" is one tap when the guest asks, no manager needed, recorded in the audit log and the leak report. On a printed but unpaid bill, a credit note cancels it and a new bill is made in the same step.
+  - Into the GST register and tax summary, the item-wise report (by outlet), Tally (its own "Service Charge" ledger) and room service posted to a folio (its own line).
+- 2026-11-12: **Refunds of paid restaurant bills (D-66).** "Refund" on a settled bill (POS → Today's bills): some or all items by quantity, cash / UPI / card, a reason, a manager's PIN. A partial credit note from the credit-note series at the bill's own rate; the last refund never gives back more than the bill. Money out in daily collection, the cashier's shift, the leak report and the restaurant settlement.
+- 2026-11-12: **Send the invoice (D-48).** "Send" on any invoice or restaurant bill: "Email invoice" (HTML matching the printed bill; Hindi labels when the screen is in Hindi) through the notification outbox and SMTP, so it waits while offline and goes when the internet is back; queued / sent / failed next to the invoice; audited. "Share on WhatsApp" opens click-to-chat with the summary. HTML only, no PDF: D-85.
+- 2026-11-12: **POS → Today's bills** to reopen a bill after the table has gone (reprint, email, refund). Captains see restaurant bills through the POS (`/pos/documents/:id`).
+- 2026-11-12: Migration 0019: `stay_guest`, Form C one per person, `outlet.service_charge_bp`, service-charge removal on `pos_order`, `pos_refund`, partial credit notes (`document.partial`), invoice emails in `notification`, `guest.email`. New tests: domain (service-charge GST, refunds at the frozen rate, the email, Tally, companion rules) and end to end (companions and registers, RLS, roles, the manager's PIN, service charge removal before and after the bill, reports and Tally with the service charge, a refund in collection / shift / leaks, email queued then sent).
+- 2026-11-12: Open decisions D-85 to D-89. Loyalty points (D-19) not built (D-89).
+
+### Added (S10 go-live essentials)
+- 2026-11-12: **My profile** for everyone signed in (the person block in the menu → My profile): change password (the current one first; every other device is signed out), set or change your own **counter PIN** (4 to 6 digits; easy ones like 1111, 1234, 1212 or 123321 are refused; changing one needs the current PIN or the password), and the language Pahuna opens in, on any PC or phone. The EN / हिंदी switch in the menu saves it too.
+- 2026-11-12: **First sign-in on a shared counter** (owner, manager, front desk, captain) without a PIN asks for one on the keypad; "Later" is allowed. The PIN switch and a manager's approval take 4 to 6 digits (OK sends it; the sixth digit sends it by itself).
+- 2026-11-12: **PIN reset** in Staff & access (owner) and in My profile → Team PINs (owner and managers). A reset only clears the PIN: the person sets a new one themselves, so nobody else ever knows it. Managers reset front desk and captains only; nobody resets the owner's PIN or their own. Audited (D-41).
+- 2026-11-12: **Offline activation sets the owner's PC password** when the owner never opened the cloud invite: `pahuna-local activate` asks for it (typed twice, hidden). It is the PC's own; the cloud account is untouched. A reinstall keeps it (D-78).
+- 2026-11-12: **PC reset code** (Pahuna Admin → a client → Licence and PC): a 10-character code like `KX7Q2-M9TRD`, shown once, read to the owner on the phone. On the PC, "Owner: forgot your password?" at sign-in takes it and a new password, **without internet**. One use; it works the day it was made and the next; two a day per hotel; five wrong codes lock it for 15 minutes; never stored or logged (only its day and slot), audited in the console and on the PC. How it is checked offline: D-80.
+- 2026-11-12: **Licence reuse detection** (D-36): every renewal and sync records the PC's network (/24 or /48). Two networks used in turns at least twice each in one day (A B A B), or a second copy whose own counters go back on another network, raise a `reuse_attempt` alert, shown in System health and on the client's page with the reason. One switch to a phone hotspot (or there and back) raises nothing.
+- 2026-11-12: **Unknown builds** (D-38): every sync and renewal sends the signed manifest's SHA-256 with the version; Pahuna Admin → **Releases** lists the builds Cynatech published (version, fingerprint, date, notes; admins add them, audited). Any other fingerprint raises an `unknown_build` alert once per hotel. The packaging script prints the fingerprint.
+- 2026-11-12: **First-run setup wizard** (owner or manager, cloud and offline PC): opens by itself while a Rooms hotel has no rooms or a Restaurant hotel has no menu, and a banner offers "Continue setup" until it is closed. Steps: room types and rates (EP/CP/MAP) → rooms and floors → restaurant, tables and kitchen stations → menu → printers → staff. Each step can be skipped and resumed (the server remembers). The steps reuse the Admin screens and endpoints; Admin → Restaurant can now add kitchen stations. Managers may use the rooms and restaurant setup only while the wizard is open (D-81).
+- 2026-11-12: **Import from Excel** (.xlsx and .csv) for rooms and the menu: a downloadable template (English or Hindi headings, with a "How to fill" sheet), a preview that names every bad line in plain words ("Room 102 is also on line 3"), then **all or nothing** in one transaction. New room types, categories and kitchen stations are created as needed. The old .xls format gets a "Save As .xlsx" hint.
+- 2026-11-12: **Download all my data** (Admin → Business details, owner only, DPDP Act): one ZIP of CSV files (guests with masked ID numbers, bookings, stays, folios, invoices, payments, restaurant orders, staff, audit log and a README). No ID photos, full passport numbers, Form C details, passwords or PINs. Once an hour, audited, works on the offline PC.
+- 2026-11-12: New dependency **fflate 0.8.3** (API only): unzips .xlsx files and zips the templates and the data export. It is small (no dependencies of its own), widely used, MIT, pure JavaScript, so it works on the offline PC and in the packaged exe. The few XML parts of a sheet are read in `apps/api/src/setup/sheets.ts`, so no large spreadsheet library (SheetJS's npm package is outdated; exceljs is heavy) is needed. `@node-rs/argon2` is now also a direct dependency of the offline package (activation hashes the owner's password).
+- 2026-11-12: Migration 0018 (`app_user.lang`, `property_setting.setup_steps`, `pc_reset_use` / `pc_reset_issue`, `licence_seen`, `known_build`, the `unknown_build` alert, console actions `pc_reset_code`, `releases`, `add_release`). 462 tests (was 419).
+
+### Added (S9 Cynatech console)
+- 2026-11-11: **Pahuna Admin has a left menu of sections:** Overview, Clients, Renewals due, Requests, Enquiries, Announcements, Plans & pricing, System health, Console users, Audit log. English by default, Hindi one click away.
+- 2026-11-11: **Clients and one client's page.** Search and filters (edition, plan, status, needs a call, trial ending, renewal due). A client's page shows identity, plan and subscription, licence and PC, sync, backups, version, people, support sessions, alerts, notes and the activity timeline.
+- 2026-11-11: **New client in three steps:**
+  - the GSTIN is checked (checksum) and the state is read from it;
+  - edition, plan, and a 7-day trial or a paid-until date;
+  - the owner's invite link is sent on WhatsApp or copied, and an offline hotel's activation key is shown once.
+
+  "Convert to client" from an enquiry fills it in.
+- 2026-11-11: **Subscription controls:**
+  - change the plan and extend a trial;
+  - record a payment (amount, mode, reference, period), which sets the paid-until date;
+  - suspend or resume, with a reason;
+  - a renewals-due list (next 15 days and lapsed).
+
+  Cynatech's own tax invoices stay in Tally (D-75).
+- 2026-11-11: **Identity only Cynatech sets.** Edits show before → after. Clients ask in the new Admin → Business details, and the request lands in the Requests inbox. On the offline PC, the request goes by WhatsApp or email instead.
+- 2026-11-11: **Offline licence controls:**
+  - revoke a key;
+  - move to a new PC (the old binding stops, and a fresh key is shown once);
+  - see the PC, its version and its keys.
+
+  Plan, status, dates and identity reach the PC inside its signed licence. The sync reply tells the PC to renew at once when Cynatech changed something, and an empty sync still brings the reply.
+- 2026-11-11: **Owner account help:**
+  - a password reset link for the owner (one use, 24 hours), sent on WhatsApp or copied;
+  - unlocking a locked sign-in;
+  - signing out one person or everyone.
+- 2026-11-11: **"Open as client".** It needs a reason, lasts 30 minutes by default (up to 60) and is read-only unless an admin allows changes. The link works once, on the hotel's own address. Everyone at the hotel sees a banner while it lasts, and the hotel's audit log records it under the agent's name. An offline hotel opens its synced cloud copy.
+- 2026-11-11: **Enquiries inbox:** new, called, demo, won or lost, with notes and WhatsApp.
+- 2026-11-11: **Announcements** to all or chosen hotels, shown as a banner each person can close. Cloud hotels see them at once; offline PCs get them with the next sync.
+- 2026-11-11: **Console users with roles:** admin, support and sales. A new person gets a one-time password and an authenticator QR code, shown once. People can be deactivated. Every console action goes into an append-only console audit log, which admins can read.
+- 2026-11-11: **Plans & pricing:** demo prices per plan (flat or per room per month), editable by admins (D-10).
+- 2026-11-11: Migration 0017. The console runs every action through one database entry point that checks the session and the role again and writes the audit log. The `licences` and `platform` command lines use the same functions (`platform add … [admin|support|sales]`). New tests: roles, the audit log, identity, support sessions, owner help, and console changes reaching a real offline PC.
+
+### Added (S8 reports)
+- 2026-11-11: **Reports** (menu: Money → Reports; owners and managers, on the cloud and the offline PC alike, English and Hindi). A list of reports by section on the left; each has a calendar date picker with Today, Yesterday, This month, Last month and This FY, plain tables with a totals row, **Print** (A4: only the report, with the hotel, the dates and when it was printed; Ctrl+P prints the same) and **CSV** per table that opens cleanly in Excel (₹ amounts as plain numbers, refunds negative). Reports outside the plan show a lock.
+  - **Money:** daily collection by mode and by person (rooms, restaurant and company receipts; refunds and undone payments as money out; balances put on a company's account listed apart); outstanding (guests in house, with GST, as if leaving today; companies aged 0–30, 31–60, 61–90, 90+ days); advances held (future bookings and guests in house); discounts, undone charges and payments, moved charges, credit notes, food cancelled after the KOT and cash shortages, with who did it, who approved and why (the leak report's own data).
+  - **GST:** the sales register (every invoice and credit note: number, date, customer, GSTIN, place of supply, taxable value, CGST / SGST / IGST, total) with a tax summary by rate; a **GSTR-1 helper** (B2B, B2CS, CDNR, HSN/SAC summary, documents issued) for the CA, not a portal file (D-71).
+  - **Rooms:** occupancy and revenue by day (closed days from the night audit, today worked out live) with ADR and RevPAR, and by room type; arrivals, departures and in-house lists for a day; bookings by source with cancellations, no-shows and the revenue lost; guests (Indian / foreign, nationality, city, repeat guests); housekeeping (rooms cleaned per person, average and longest time, failed inspections, rooms out of order).
+  - **Restaurant:** item-wise sales by item, category and outlet; sales by hour (a chart); settlement by mode, posted to room and unpaid; KOT cancellations with reason and approver; kitchen prep time by station and item (KOT to Ready); captain / waiter sales and table turnover.
+  - **Staff activity:** the audit log by person, action and date, read-only, 200 a page; secrets never shown and ID numbers masked.
+- 2026-11-11: Totals reconcile by construction and are tested against the database after a day of real work: collection = the payment lines, the GST register = the invoices, the tax summary and GSTR-1 = the register; one hotel never sees another's numbers. 393 tests (was 367). No migration. New open decisions D-70 to D-74.
+
+### Changed (product site)
+- 2026-11-11: Cynatech's sales number **+91 94111 34142** (call or WhatsApp) on pahuna.cynatech.in: beside "Cynatech will call you", in the thank-you message after an enquiry, and in the footer (D-39).
+- 2026-11-11: Email **support@cynatech.in** beside the number in the enquiry section and the footer.
+
+### Added (S7: night audit, owner dashboard, day-end summary, Tally)
+- 2026-11-08: **The night audit runs by itself.** Once the business day is over (4 am by default, D-49), each property's day is closed:
+  - the night's room charge is posted for every guest in house, once (the database refuses a second);
+  - guests who never came are marked no-show when nothing was paid; those with an advance are listed for the desk to decide (D-52);
+  - the day's numbers are kept: rooms sold, occupancy, ADR, RevPAR, room / food / other revenue, money collected by mode, arrivals, departures, no-shows.
+
+  An offline PC that was switched off closes the missed days in order when it starts (D-61). "Close the day now" in the owner summary does it on demand.
+- 2026-11-08: **Owner summary → Last 30 days**:
+  - occupancy (a line) and revenue (rooms and food, stacked), each with a hover readout, and ADR, RevPAR and total revenue;
+  - "Show as a table" lists the same days;
+  - the charts use a palette checked for colour-blind readers in light and dark mode.
+
+  For offline hotels the daily numbers come through the sync, so the owner's phone shows them too.
+- 2026-11-08: **The day-end summary to the owner** (Admin → Controls → Night audit and the day-end summary: up to 5 WhatsApp numbers and 5 emails, English or Hindi):
+  - queued at the night audit, sent when there is internet;
+  - WhatsApp through Meta's Cloud API once Cynatech's account is set up (D-05), email through SMTP;
+  - a channel that isn't set up says so, and "Share yesterday on WhatsApp" opens WhatsApp with the text ready.
+- 2026-11-08: **Tally Prime export** (Billing → Tally, owner and manager):
+  - every invoice and credit note for any dates, as Sales / Credit Note vouchers with rooms, food and other sales and CGST / SGST / IGST on their own ledgers, plus round off;
+  - companies on credit post to their own party ledger, walk-ins to "Cash Sales";
+  - the ledger names are set once to match the client's Tally company;
+  - a voucher that doesn't balance is never exported.
+- 2026-11-08: Migration 0015. New settings `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE`, `SMTP_URL`, `SMTP_FROM` (runbook). Demo hotels get 30 days of sample numbers (marked "demo data").
+
+### Added (S6: controls and the advanced folio)
+- 2026-11-08: **A manager's PIN, on the same screen.** Some actions need a manager:
+  - undoing a charge or payment;
+  - a discount above the desk's limit;
+  - moving a charge to another room;
+  - cancelling food the kitchen already has;
+  - a credit note;
+  - a cash shortage at shift close.
+
+  When front-desk staff or a captain does one, a sheet asks a manager to pick their name and type their PIN; nobody signs out. Who asked, who approved and why is kept in a table that can't be changed. Five wrong PINs lock that approver for 10 minutes.
+- 2026-11-08: **Discounts** on the folio (room, food, laundry…, in ₹ or %) and on restaurant orders: their own line with a reason, never a changed price. The desk may give up to 10% alone (changeable in Admin → Controls). **A room discount is taxed on what the guest pays**: a ₹7,800 suite with ₹400 off is billed at 5%, not 18%.
+- 2026-11-08: **Move a charge to another room** (a friend pays for the dinner): a correction on one folio and the charge on the other, both with the reason.
+- 2026-11-08: **Credit notes**: an issued invoice is never edited.
+  - A credit note from its own series (e.g. `CPR/26-27/0001`, `CPRR/…` for the restaurant) cancels it and shows "against invoice … , reason …".
+  - An unpaid restaurant bill goes back to its order, to be corrected and billed again.
+  - A company's account is credited.
+- 2026-11-08: **Cash shifts** (Billing → Cash shift):
+  - open with the float;
+  - close by counting notes and coins;
+  - the screen shows expected (float + cash taken − cash given back, desk and restaurant) against counted;
+  - a difference beyond the tolerance (₹100 by default) needs a manager.
+- 2026-11-08: **Companies on credit, the city ledger** (Billing → Companies; D-50):
+  - at checkout, "on Himalaya Traders' account" puts the invoice in the company's name with its GSTIN, and the balance on its account (credit limit checked);
+  - payments are recorded with the TDS the company deducted (2% suggested on the value before GST);
+  - each company has a running statement.
+- 2026-11-08: **Leak report** (Billing, owner and manager): food cancelled after the kitchen had it, orders dropped, charges undone, discounts, invoices cancelled, bills printed more than once, cash short or over, and rooms cleaned while nobody was booked in them. Each line shows who did it, who approved, and why.
+- 2026-11-08: **Admin → Controls**: the desk's discount limit, the cash tolerance, whether cancelling cooked food needs a manager, and the approvals given lately.
+- 2026-11-08: Migration 0014. Undoing a folio line no longer needs the manager to sign in: their PIN on the desk's screen is enough (D-44).
+
+### Added (S5: restaurant, KOT, kitchen display, printing)
+- 2026-11-08: **Restaurant floor** (Petpooja-style): tables by area, coloured free / running / bill printed, with the amount, minutes since opening, guests, and a "ready" badge when the kitchen has food waiting. Takeaway and room service sit beside it. Two captains can't open the same table (the database refuses the second).
+- 2026-11-08: **Order screen**, on the counter PC and on a captain's phone (Menu / Order tabs):
+  - categories, a search (press `/`, Enter adds the first match, short codes like "DM"), veg / non-veg marks, out-of-stock greyed out live;
+  - quick notes per dish ("No onion", "Extra butter +₹30") and a free note for the kitchen;
+  - **Send KOT**: one slip per station (kitchen, tandoor, beverages), numbered per outlet per day (the day turns at 4 am).
+- 2026-11-08: **Changes:**
+  - an item already in the kitchen can only be cancelled with a reason, which goes to the audit log (leak reports, S6);
+  - **move** to a free table, **merge** two tables, **split** chosen items into their own bill.
+- 2026-11-08: **Bills:**
+  - a GST invoice from the **outlet's own series** (e.g. `DDR/26-27/0001`): SAC 996331, 5% (18% in specified premises, D-45), B2B with GSTIN;
+  - **settle** across cash / UPI / card (must match the bill exactly);
+  - print on 80 mm or A4, every print logged.
+- 2026-11-08: **Post to room / room service**: the food goes on the guest's folio before tax, and the checkout invoice charges the GST, so nothing is billed twice.
+- 2026-11-08: **Kitchen display**: big cards per station, oldest first, timer amber at 15 min and red at 25; Start → Ready (the captain's floor shows it) → Served. "Out of stock" greys a dish out on every phone at once. Hindi names on a Hindi screen.
+- 2026-11-08: **Thermal printing (ESC/POS)**:
+  - network printers on the hotel's network print straight from the offline PC (a test KOT reaches the printer well under 2 s in the automated test);
+  - cloud hotels run the **Pahuna Hub** (`apps/hub`, no dependencies) on any PC in the hotel, paired once in Admin with a token shown once;
+  - every slip is a print job, so a printer that was off prints when it is back, and reprints are counted.
+- 2026-11-08: **Hindi KOTs**: printer fonts can't join Devanagari letters, so the screen draws the slip (big table name, dish, notes) and it prints as a picture. If the picture doesn't arrive within 4 s, the English slip prints, so the kitchen never waits.
+- 2026-11-08: **Admin → Restaurant**: menu (English + Hindi, price, veg, the station that makes it, quick notes, short codes), tables by area, stations with their printer and KOT language, printers with a test print, the Hub, and the outlet's bill prefix and bill printer.
+- 2026-11-08: Demo data: Doon Dhaba and Pine Ridge's restaurant, with a bilingual menu that has a Garhwali corner (kafuli, chainsoo, mandua roti, jhangora kheer) and table 4 running.
+- 2026-11-08: Migration 0013 (restaurant tables also sync from the offline PC). Invoice series are now per outlet (rooms keep theirs).
+
+### Added (S4: offline edition sync, owner's phone, fleet, updates, apps)
+- 2026-11-08: **The offline PC syncs to the cloud whenever it is online** (every 2 minutes, and `pahuna-local sync`):
+  - every change to a hotel table is noted on the PC; the sync agent sends the changed rows, signed with the PC's device key;
+  - only the activated PC of that hotel can send;
+  - resumable: after days without internet or a power cut it starts from the last change the cloud confirmed;
+  - safe to repeat: the same batch sent three times stores nothing twice, and an older copy of a row never replaces a newer one;
+  - **guest secrets never leave the PC**: no encrypted passport numbers, no Form C details, no ID photos, no staff, passwords or sessions.
+- 2026-11-08: **Owner summary** (new menu item for owners and managers), phone first: rooms occupied, checked in / out today, money collected by mode, today's invoices, the next 7 nights and who is in house.
+  - For an offline hotel opened on the cloud, it is the PC's last synced copy, with "As of 12:42". It warns after 3 days without a sync (D-16).
+  - Once an offline hotel's PC is activated, the cloud opens only this summary for it. The hotel works on its PC, so nobody enters data in a copy that would never reach it.
+- 2026-11-08: **Pahuna Admin** at admin.cynatech.in (Cynatech only): sign-in with password **and** a 6-digit authenticator code (a code works once; 5 wrong tries lock for 15 minutes).
+  - The fleet screen shows every hotel with its edition, plan, PC, licence renewal, last sync, app version, backups and what needs a call: not activated, no sync for 3 days, old backup, no second backup copy, revoked key, serious alerts.
+  - The licence alerts can be marked handled there (until now, command line only).
+  - Accounts: `pnpm --filter @pahuna/db platform add <email> <name>`.
+- 2026-11-08: **Second backup copy**: `pahuna-local backup-copy E:\PahunaBackups` copies every nightly backup to another disk or a USB drive, with the key for guest IDs. `pahuna-local status` shows the backups, the copy and the sync.
+- 2026-11-08: **Updates from a USB drive**: `pahuna-local update E:\`. It checks Cynatech's signature, the installer's hash and that the version is newer, then runs the installer silently (data kept). Packaging now writes the signed `pahuna-update.json` next to the installer.
+- 2026-11-08: **Android and iOS app** (`apps/mobile`, Capacitor): a connect screen that scans the pairing QR or takes the hotel's address (offline PC on the Wi-Fi, or the cloud), remembers it, and opens the hotel's own Pahuna. Store builds need Android Studio / Xcode and the accounts (D-15).
+- 2026-11-08: Migration 0012. `/auth/site` (public name and city) answers other origins, so the phone app can check an address.
+
+### Added (S3: guest ID, consent, encryption, registers)
+- 2026-11-08: **Aadhaar Secure QR at check-in.** A USB QR scanner (or a phone camera) reads the QR on the Aadhaar card, e-Aadhaar or mAadhaar:
+  - it fills the name, gender, year of birth, father's / husband's name, address and city;
+  - the server checks UIDAI's RSA signature, so a fake card is refused ("not signed by UIDAI");
+  - only "XXXX XXXX 1234" is kept, marked "verified by QR"; nothing else from the QR is stored or logged;
+  - the scan's receipt is signed by the server, so a screen can't mark an ID verified on its own.
+  - Demo: a walk-in with a scanned QR took 4 seconds in the browser.
+- 2026-11-08: **Passports and Form C for foreign guests.**
+  - Scan or type the two MRZ lines: every check digit is verified, and the number, country, expiry, name and date of birth fill in.
+  - The full passport number is stored **encrypted** (D-47). A foreign guest can't be checked in without a passport and the Form C details (visa too, except Nepal and Bhutan).
+  - Registers → Form C: every foreign guest with a 24-hour deadline (To file / Overdue / Submitted). Each field is shown in the FRRO portal's order with a copy button, and the sheet can be printed. "Mark as submitted" records who filed it, when, and the FRRO reference.
+- 2026-11-08: **Encryption (envelope).**
+  - A master key lives in a file outside the database and outside git: the offline PC makes `id.key` on first start, with a copy next to the backups; dev uses `./secrets/dev-id.key`.
+  - Each hotel has its own data key, sealed by the master key. Passport numbers and Form C are AES-256-GCM under it.
+  - Each ID photo has a key of its own, so erasing the key makes the photo unreadable even in old backups.
+  - A blind index finds the same passport again without decrypting.
+- 2026-11-08: **ID photos** (licence, voter ID, passport page; never Aadhaar):
+  - taken with the PC's webcam or a phone camera, resized on screen, encrypted, and uploaded after check-in so the guest never waits;
+  - the owner or a manager can erase one when the guest asks.
+- 2026-11-08: **Guests** (new menu item): search by name or mobile. The profile shows past stays, IDs (masked; "Show full number" for passports), photos and consent, where the guest can say yes or no to offers at any time (the history is kept).
+- 2026-11-08: **Who looked at what:** every look at a full passport number, an ID photo or a Form C, and every register download, goes into a log that can't be changed. It is shown in Admin → Data & privacy.
+- 2026-11-08: **Registers** (new menu item):
+  - the police register (daily guest list: father's / husband's name, age, ID, companions, coming from and going to) and the guest register;
+  - any dates, in English or Hindi, on screen, printed (A4 landscape, only the register) or as Excel/CSV that keeps the Hindi;
+  - masked IDs only; a cell starting with "=" can't become an Excel formula.
+- 2026-11-08: **Retention (D-06)** in Admin → Data & privacy (defaults: photos 30 days after checkout, register details 3 years):
+  - it runs by itself every day (an offline PC that was switched off catches up when it starts), or on "Run now";
+  - register purge removes the address, father's name, phone, passport number and Form C, and keeps the name, which is on GST invoices.
+- 2026-11-08: Check-in has a new step, "For the register": nationality, coming from / going to, purpose of visit (with Pilgrimage), and folded-away extras for the police register.
+- 2026-11-08: Migration 0011. New settings `ID_KEY` / `ID_KEY_FILE` and `AADHAAR_QR_CERT_FILE` (runbook §2). `node apps/api/scripts/sample-aadhaar-qr.mjs` prints a test QR that verifies against the dev key.
+
 ### Added (S2, part 3: live updates)
 - 2026-11-08: **Every screen updates on its own, in under a second.** Examples:
   - a housekeeper taps Done on her phone, and the front desk tile turns Ready (tested in a real browser and by an automated test with a < 1 s limit);

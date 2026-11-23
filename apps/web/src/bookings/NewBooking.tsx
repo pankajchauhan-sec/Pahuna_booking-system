@@ -3,7 +3,7 @@
  * source → hold or advance. A booking can be for several rooms (a family or a group): one booking, one room per line.
  */
 import {
-  addDays, BOOKING_SOURCES, billFor, MEAL_PLANS, nightsOf, normaliseMobile, PAY_MODES, PLAN_CHARGE, PLAN_NAMES, type BookingSource, type MealPlan, type PayMode, type Regime,
+  addDays, BOOKING_SOURCES, billFor, checkArrival, checkMobile, checkPersonName, checkRupees, checkStayDates, checkText, latestArrival, MEAL_PLANS, nightsOf, normaliseMobile, optional, PAY_MODES, PLAN_CHARGE, PLAN_NAMES, type BookingSource, type MealPlan, type PayMode, type Regime,
 } from '@pahuna/domain';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -11,8 +11,9 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { UpiBox } from '../desk/CheckIn';
 import { typeName, type RoomType } from '../desk/types';
-import { fmtDayW, inr, toPaise } from '../format';
+import { fmtDayW, inr } from '../format';
 import { Icon } from '../ui/Icon';
+import { FormField, MoneyInput, PhoneInput, TextInput, useForm } from '../ui/form';
 import { Button, Chip, errText, Field, Input, Modal, Note, Seg, Stepper } from '../ui/kit';
 
 export interface NewBookingSeed { arrival?: string; typeId?: string; roomId?: string; roomNumber?: string }
@@ -45,39 +46,45 @@ export function NewBooking({ seed, today, types, regime, onClose, onDone }: { se
       payMode: null, reversesId: null })), { stateCode: '05', regime, specifiedPremises: false }).tax.totals.grandTotalPaise;
     return one * l.count;
   });
-  const total = totals.reduce((a, b) => a + b, 0), advPaise = keep === 'confirm' && advance.trim() ? toPaise(advance) : null;
+  const f = useForm();
+  const arrivalOk = checkArrival(arrival, today), datesOk = arrivalOk.ok ? checkStayDates(arrival, addDays(arrival, nights), 30) : arrivalOk;
+  const phoneOk = checkMobile(phone), nameOk = checkPersonName(name), cityOk = checkText(city, 60);
+  const otaOk = source === 'ota' ? checkText(otaRef, 40, 1) : null, noteOk = checkText(note, 300);
+  const advOk = keep === 'confirm' ? optional(s => checkRupees(s))(advance) : null;
+  const total = totals.reduce((a, b) => a + b, 0), advPaise = advOk?.ok && advOk.value ? advOk.value : null;
   const want = new Map<string, number>();
   for (const l of lines) want.set(l.typeId, (want.get(l.typeId) ?? 0) + l.count);
   const short = avail.data ? [...want].find(([ty, n]) => (avail.data.free[ty] ?? 0) < n) : undefined;
   const missing = [
-    !/\p{L}.*\p{L}/u.test(name) ? t('checkin.missing.name') : null,
-    !mobile ? t('checkin.missing.phone') : null,
-    source === 'ota' && !otaRef.trim() ? t('booking.otaRef') : null,
+    !nameOk.ok ? t('checkin.missing.name') : null,
+    !phoneOk.ok ? t('checkin.missing.phone') : null,
+    otaOk && !otaOk.ok ? t('booking.otaRef') : null,
     short ? t('booking.notFree') : null,
-    advance.trim() && !advPaise && keep === 'confirm' ? t('booking.advance') : null,
+    advOk && !advOk.ok ? t('booking.advance') : null,
   ].filter(Boolean) as string[];
 
-  const submit = async () => {
-    if (missing.length || busy) return;
+  const save = async () => {
+    if (short || busy || !nameOk.ok || !phoneOk.ok) return;
     setBusy(true); setErr('');
     try {
       const r = await api<{ ref: number; bookingId: string }>('/bookings', { method: 'POST', body: {
-        guest: { name: name.trim(), phone: mobile, city: city.trim() }, arrival, nights, source, otaRef: otaRef.trim(), note: note.trim(),
+        guest: { name: nameOk.value, phone: phoneOk.value, city: city.trim() }, arrival, nights, source, otaRef: otaRef.trim(), note: note.trim(),
         rooms: lines.map(l => ({ roomTypeId: l.typeId, plan: l.plan, count: l.count, adults: l.adults, roomId: l.roomId })),
         holdHours: keep === 'confirm' ? null : Number(keep), advance: advPaise ? { mode, amountPaise: advPaise } : null } });
       onDone(r.ref, r.bookingId);
-    } catch (e) { setErr(errText(e)); void avail.refetch(); } finally { setBusy(false); }
+    } catch (e) { if (!f.fromServer(e)) setErr(errText(e)); void avail.refetch(); } finally { setBusy(false); }
   };
+  const submit = () => f.submit(save);
 
   return (
     <Modal wide="xl" title={t('tape.new')} onClose={onClose}
       footer={<><span className="mr-auto text-sm text-muted">{missing.length ? <>{t('checkin.stillNeeded')}: <b className="text-due">{missing.join(', ')}</b></> : <>{t('folio.total')}: <b className="num text-ink">{inr(total)}</b></>}</span>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button kind="primary" busy={busy} disabled={missing.length > 0} onClick={() => void submit()}>
+        <Button kind="primary" busy={busy} disabled={!!short} onClick={() => submit()}>
           {keep === 'confirm' ? t('booking.book', { amount: inr(total) }) : t('booking.holdFor', { hours: keep })}</Button></>}>
       <div className="flex flex-col gap-5">
         <section className="flex flex-wrap items-end gap-4">
-          <Field label={t('booking.arrival')}>{id => <Input id={id} type="date" min={today} value={arrival} onChange={e => e.target.value && setArrival(e.target.value)} className="w-44" />}</Field>
+          <FormField form={f} name="arrival" label={t('booking.arrival')} check={datesOk}>{p => <Input {...p} type="date" min={today} max={latestArrival(today)} value={arrival} onChange={e => e.target.value && setArrival(e.target.value)} className="w-44" />}</FormField>
           <div className="flex gap-1.5 pb-0.5">{[0, 1].map(n => <Chip key={n} on={arrival === addDays(today, n)} onClick={() => setArrival(addDays(today, n))}>{t(n ? 'booking.tomorrow' : 'billing.today')}</Chip>)}</div>
           <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('checkin.nights')}</span><Stepper label={t('checkin.nights')} value={nights} min={1} max={30} onChange={setNights} /></div>
           <p className="pb-2.5 text-sm text-muted">{fmtDayW(arrival, lang)} → <b className="text-ink">{fmtDayW(addDays(arrival, nights), lang)}</b></p>
@@ -115,9 +122,9 @@ export function NewBooking({ seed, today, types, regime, onClose, onDone }: { se
         <section className="flex flex-col gap-3">
           <h3 className="font-bold">{t('desk.guest')}</h3>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label={t('checkin.phone')}>{id => <Input id={id} value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" className="num" autoFocus placeholder="98370 12345" />}</Field>
-            <Field label={t('checkin.name')}>{id => <Input id={id} value={name} onChange={e => setName(e.target.value)} maxLength={80} />}</Field>
-            <Field label={t('checkin.city')}>{id => <Input id={id} value={city} onChange={e => setCity(e.target.value)} maxLength={60} />}</Field>
+            <FormField form={f} name="guest.phone" label={t('checkin.phone')} check={phoneOk}>{p => <PhoneInput {...p} value={phone} onValue={setPhone} autoFocus autoComplete="off" />}</FormField>
+            <FormField form={f} name="guest.name" label={t('checkin.name')} check={nameOk}>{p => <TextInput {...p} value={name} onValue={setName} max={80} autoComplete="off" />}</FormField>
+            <FormField form={f} name="guest.city" label={t('checkin.city')} check={cityOk}>{p => <TextInput {...p} value={city} onValue={setCity} max={60} autoComplete="off" />}</FormField>
           </div>
           {found && <div className="flex flex-wrap items-center gap-3 rounded-xl bg-brand-soft px-3.5 py-2.5 text-sm">
             <Icon name="users" size={18} className="text-brand" /><span className="flex-1"><b>{t('checkin.returning')}</b> {found.name}{found.city && `, ${found.city}`}</span>
@@ -125,16 +132,16 @@ export function NewBooking({ seed, today, types, regime, onClose, onDone }: { se
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('booking.source')}</span>
               <Seg label={t('booking.source')} value={source} onChange={setSource} options={SOURCES.map(v => ({ v, label: t(`booking.sources.${v}`) }))} /></div>
-            {source === 'ota' && <div className="w-48"><Field label={t('booking.otaRef')}>{id => <Input id={id} value={otaRef} onChange={e => setOtaRef(e.target.value)} maxLength={40} placeholder="BDC-123456" />}</Field></div>}
+            {source === 'ota' && <div className="w-48"><FormField form={f} name="otaRef" label={t('booking.otaRef')} check={otaOk}>{p => <TextInput {...p} value={otaRef} onValue={setOtaRef} max={40} autoComplete="off" placeholder="BDC-123456" />}</FormField></div>}
           </div>
-          <Field label={t('booking.note')}>{id => <Input id={id} value={note} onChange={e => setNote(e.target.value)} maxLength={300} placeholder={t('booking.notePlaceholder')} />}</Field>
+          <FormField form={f} name="note" label={t('booking.note')} check={noteOk}>{p => <TextInput {...p} value={note} onValue={setNote} max={300} autoComplete="off" placeholder={t('booking.notePlaceholder')} />}</FormField>
         </section>
 
         <section className="flex flex-col gap-3">
           <h3 className="font-bold">{t('booking.keepOrPay')}</h3>
           <Seg label={t('booking.keepOrPay')} value={keep} onChange={setKeep} options={[{ v: 'confirm', label: t('booking.confirmed') }, ...(['2', '6', '24'] as const).map(v => ({ v, label: t('booking.holdHours', { hours: v }) }))]} />
           {keep === 'confirm' ? <div className="flex flex-wrap items-end gap-3">
-            <div className="w-40"><Field label={t('booking.advance')}>{id => <Input id={id} value={advance} onChange={e => setAdvance(e.target.value)} inputMode="decimal" className="num" placeholder="₹" />}</Field></div>
+            <div className="w-40"><FormField form={f} name="advance.amountPaise" label={t('booking.advance')} check={advOk}>{p => <MoneyInput {...p} value={advance} onValue={setAdvance} />}</FormField></div>
             {advPaise ? <Seg label={t('pay.mode')} value={mode} onChange={setMode} options={PAY_MODES.map(v => ({ v, label: t(`pay.${v}`) }))} /> : null}
           </div> : <p className="text-sm text-muted">{t('booking.holdNote', { hours: keep })}</p>}
           {advPaise && mode === 'upi' ? <UpiRack amount={advPaise} /> : null}

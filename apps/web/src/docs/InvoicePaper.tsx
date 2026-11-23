@@ -5,19 +5,19 @@
 import { isRoomCharge, type InvoiceSnapshot } from '@pahuna/domain';
 import { fmtDoc, inr2, num2 } from '../format';
 
-const MODE: Record<string, string> = { cash: 'Cash', upi: 'UPI', card: 'Card' };
+const MODE: Record<string, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', company: 'On account', due: 'Due' };
 const pct = (bp: number) => `${(bp / 100).toFixed(bp % 100 ? 1 : 0)}%`;
 const detail = (l: InvoiceSnapshot['lines'][number]) => isRoomCharge(l.chargeCode)
   ? `${l.quantity} night${l.quantity > 1 ? 's' : ''} × ₹${num2(l.unitPaise)} · ${fmtDoc(l.from)} to ${fmtDoc(l.to)}`
   : l.quantity > 1 ? `${l.quantity} × ₹${num2(l.unitPaise)}` : '';
-const title = (s: InvoiceSnapshot) => (s.docType === 'tax_invoice' ? 'Tax invoice' : 'Bill of supply');
+const title = (s: InvoiceSnapshot) => (s.docType === 'credit_note' ? 'Credit note' : s.docType === 'tax_invoice' ? 'Tax invoice' : 'Bill of supply');
 
 export function InvoicePaper({ doc, format }: { doc: InvoiceSnapshot; format: 'a4' | 'r80' }) {
   return format === 'r80' ? <R80 s={doc} /> : <A4 s={doc} />;
 }
 
 function A4({ s }: { s: InvoiceSnapshot }) {
-  const gst = s.docType === 'tax_invoice', igst = s.totals.igstPaise !== 0, t = s.totals;
+  const gst = s.docType === 'tax_invoice' || (s.docType === 'credit_note' && s.totals.cgstPaise + s.totals.igstPaise !== 0), igst = s.totals.igstPaise !== 0, t = s.totals;
   const sup = s.supplier, rec = s.recipient;
   return (
     <div className="paper a4">
@@ -36,6 +36,10 @@ function A4({ s }: { s: InvoiceSnapshot }) {
           {rec.gstin && <div>GSTIN {rec.gstin}{rec.stateName && <> · {rec.stateName} ({rec.stateCode})</>}</div>}
           {rec.address && <div className="muted">{rec.address}</div>}
           {gst && <div className="muted">Place of supply: {s.placeOfSupply.name} ({s.placeOfSupply.code})</div>}</div>
+        {s.against && <div><div className="muted">Against invoice</div><div>{s.against.number} dated {fmtDoc(s.against.date)}</div><div className="muted">Reason: {s.against.reason}</div></div>}
+        {s.pos && <div><div className="muted">Order</div><div>{s.pos.outlet} · {s.pos.where}</div>{s.pos.delivery
+          ? <div className="muted">Deliver to {s.pos.delivery.name} · {s.pos.delivery.phone} · {s.pos.delivery.pay === 'prepaid' ? 'Prepaid' : `${MODE[s.pos.delivery.pay]} on delivery`}</div>
+          : <div className="muted">Order #{s.pos.orderRef} · {s.pos.covers} cover{s.pos.covers === 1 ? '' : 's'}</div>}</div>}
         {s.stay && <div><div className="muted">Stay</div>
           <div>Room {s.stay.room}, {s.stay.roomType}</div>
           <div>{fmtDoc(s.stay.arrival)} to {fmtDoc(s.stay.departure)} · {s.stay.nights} night{s.stay.nights === 1 ? '' : 's'}</div>
@@ -80,7 +84,7 @@ function A4({ s }: { s: InvoiceSnapshot }) {
       <div className="mt-12 flex items-end justify-between gap-5">
         <div className="muted max-w-[440px] space-y-1">
           {s.notes.map((n, i) => <p key={i}>{n}</p>)}
-          <p>This is a computer-generated {gst ? 'invoice' : 'bill'}. Issued by {s.issuedBy}. Thank you for staying with us.</p>
+          <p>This is a computer-generated {gst ? 'invoice' : 'bill'}. Issued by {s.issuedBy}. {s.pos ? 'Thank you for dining with us.' : 'Thank you for staying with us.'}</p>
         </div>
         <div className="text-center"><div className="h-10" /><div className="min-w-[180px] border-t border-[#141A17] pt-1">For {sup.legalName}</div></div>
       </div>
@@ -98,6 +102,8 @@ function R80({ s }: { s: InvoiceSnapshot }) {
         <tr><td>No {s.number}</td><td className="r">{fmtDoc(s.date)}</td></tr>
         <tr><td colSpan={2}>{s.recipient.name}{s.recipient.gstin && <><br />GSTIN {s.recipient.gstin}</>}</td></tr>
         {s.stay && <tr><td colSpan={2}>Room {s.stay.room} · {fmtDoc(s.stay.arrival)}–{fmtDoc(s.stay.departure)}</td></tr>}
+        {s.pos?.delivery && <tr><td colSpan={2}><b>Deliver to {s.pos.delivery.name}</b> · {s.pos.delivery.phone}<br />{s.pos.delivery.address}{s.pos.delivery.landmark && <><br />Near {s.pos.delivery.landmark}</>}
+          <br />{s.pos.delivery.pay === 'prepaid' ? 'PREPAID' : `${MODE[s.pos.delivery.pay]?.toUpperCase()} ON DELIVERY`}</td></tr>}
       </tbody></table>
       <hr className="hr" />
       <table><tbody>{s.lines.map((l, i) => <tr key={i}><td>{l.description}{l.quantity > 1 && <><br />{l.quantity} × {num2(l.unitPaise)}</>}</td><td className="r">{num2(l.taxablePaise)}</td></tr>)}</tbody></table>

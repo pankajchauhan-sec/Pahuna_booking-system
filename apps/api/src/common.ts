@@ -1,8 +1,8 @@
 import { HttpException, SetMetadata } from '@nestjs/common';
 import type { ResolvedProperty } from '@pahuna/db';
-import type { AccessMode, Area, LicenceState, Plan, Role } from '@pahuna/domain';
+import type { AccessMode, Area, LicenceState, Notice, Plan, Role } from '@pahuna/domain';
 import type { FastifyRequest } from 'fastify';
-import type { ZodType, ZodTypeDef } from 'zod';
+import type { output, ZodType } from 'zod';
 
 export const DB = Symbol('DB');
 export const CONFIG = Symbol('CONFIG');
@@ -15,6 +15,10 @@ export const LICENCE_GATE = Symbol('LICENCE_GATE');
 export interface LicenceGate {
   propertyId: string;
   check(): { plan: Plan; access: AccessMode; licence: LicenceState; clock: ClockStatus };
+  /** Cynatech's announcements, as the last sync brought them (S9). */
+  notices?(): Notice[];
+  /** S10 (D-77): checks the owner's one-time reset code against the signed licence, on the PC's trusted clock. */
+  resetCheck?(code: string): { ok: true; day: string; slot: number } | { ok: false; reason: 'wrong' | 'expired' | 'unavailable' };
 }
 /**
  * Shown on the sign-in screen, before anyone signs in, so a wrong PC date is fixed first.
@@ -23,18 +27,26 @@ export interface LicenceGate {
  */
 export interface ClockStatus { state: 'ok' | 'behind' | 'ahead' | 'suspicious'; pcTime: string; notBefore?: string; realTime?: string }
 
-export interface SessionUser { id: string; name: string; role: Role; sessionId: string }
-export type Req = FastifyRequest & { tenant?: ResolvedProperty; user?: SessionUser; access?: AccessMode; licence?: LicenceState; clock?: ClockStatus };
+export interface SessionUser {
+  id: string; name: string; role: Role; sessionId: string;
+  /** Cynatech's "Open as client" (S9): signed in as the owner, labelled as the agent, read-only unless an admin allowed changes. */
+  support?: { id: string; agent: string; readOnly: boolean; until: string };
+}
+/**
+ * `cloudCopy`: the cloud's view of a hotel that runs on its own PC (offline edition, activated). Only the owner's
+ * summary from the synced copy is open there; the hotel works on its PC.
+ */
+export type Req = FastifyRequest & { tenant?: ResolvedProperty; user?: SessionUser; access?: AccessMode; licence?: LicenceState; clock?: ClockStatus; cloudCopy?: boolean };
 
 /** Every error the API returns: { code, message }. `code` is stable for the UI; `message` is for people. */
 export const fail = (status: number, code: string, message: string, extra: Record<string, unknown> = {}): never => {
   throw new HttpException({ code, message, ...extra }, status);
 };
 
-export function parse<T>(schema: ZodType<T, ZodTypeDef, unknown>, body: unknown): T {
+export function parse<S extends ZodType>(schema: S, body: unknown): output<S> {
   const r = schema.safeParse(body);
   if (!r.success) fail(422, 'invalid_input', r.error.issues[0]?.message ?? 'Invalid input', { fields: Object.fromEntries(r.error.issues.map(i => [i.path.join('.'), i.message])) });
-  return (r as { data: T }).data;
+  return (r as { data: output<S> }).data;
 }
 
 // Route metadata read by AccessGuard.

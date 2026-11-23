@@ -58,19 +58,25 @@ export const CHARGE_NAMES: Record<ChargeCode, { en: string; hi: string }> = {
   EXTRA_BED: { en: 'Extra bed', hi: 'अतिरिक्त बिस्तर' },
   FNB: { en: 'Food and beverages', hi: 'खाना-पीना' },
   FNB_ROOMSVC: { en: 'Food to the room', hi: 'कमरे में खाना' },
+  SERVICE_CHARGE: { en: 'Service charge (optional)', hi: 'सर्विस चार्ज (वैकल्पिक)' },
+  FNB_DELIVERY: { en: 'Delivery charge', hi: 'डिलीवरी चार्ज' },
   LAUNDRY: { en: 'Laundry', hi: 'लॉन्ड्री' },
   LIQUOR: { en: 'Liquor', hi: 'शराब' },
 };
 export const isRoomCharge = (c: ChargeCode) => c === 'ROOM' || c === 'ROOM_CP' || c === 'ROOM_MAP';
 
 // ---- folio -----------------------------------------------------------------------------------------
-export type PayMode = 'cash' | 'upi' | 'card';
+/** 'company': the balance moved to a company's account (city ledger, S6); it is not money received. */
+export type PayMode = 'cash' | 'upi' | 'card' | 'company';
 export const PAY_MODES: PayMode[] = ['cash', 'upi', 'card'];
 
-/** A folio line as stored: append-only. A mistake is undone by a `reversal` line pointing at the original. */
+/**
+ * A folio line as stored: append-only. A mistake is undone by a `reversal` line pointing at the original. A `discount`
+ * is its own line (negative amount, against a charge code, with a reason): prices are never changed.
+ */
 export interface FolioLine {
   id: string;
-  kind: 'charge' | 'payment' | 'refund' | 'reversal';
+  kind: 'charge' | 'payment' | 'refund' | 'reversal' | 'discount';
   chargeCode: ChargeCode | null;
   description: string;
   businessDate: LocalDate;
@@ -131,6 +137,8 @@ export interface InvoiceLine {
   sgstPaise: Paise;
   igstPaise: Paise;
   outsideGst: boolean;
+  /** Discount taken off this line (already out of taxablePaise). */
+  discountPaise?: Paise;
 }
 
 export interface Bill {
@@ -168,12 +176,15 @@ export function billFor(lines: Array<Omit<FolioLine, 'id'> & { id?: string }>, s
     groups.push({ chargeCode: l.chargeCode!, description: l.description, quantity: l.quantity, unitPaise: l.unitPaise, from: l.businessDate,
       to: addDays(l.businessDate, 1), taxablePaise: l.amountPaise, sac: '', rateBp: 0, cgstPaise: 0, sgstPaise: 0, igstPaise: 0, outsideGst: false });
   }
+  applyDiscounts(groups, live.filter(l => l.kind === 'discount'));
   const tax = computeTax({
     supplier: { stateCode: supplier.stateCode, regime: supplier.regime },
     recipient: recipient && { gstin: recipient.gstin, stateCode: recipient.stateCode, isSez: recipient.isSez },
     property: { specifiedPremises: supplier.specifiedPremises },
     rules,
-    lines: groups.map(g => ({ chargeCode: g.chargeCode, taxableValuePaise: g.taxablePaise, unitDayValuePaise: isRoomCharge(g.chargeCode) || g.chargeCode === 'EXTRA_BED' ? g.unitPaise : undefined, date: g.from })),
+    // A discounted room is taxed on what the guest pays per night (the slab can drop to 5%).
+    lines: groups.map(g => ({ chargeCode: g.chargeCode, taxableValuePaise: g.taxablePaise,
+      unitDayValuePaise: isRoomCharge(g.chargeCode) || g.chargeCode === 'EXTRA_BED' ? Math.round(g.taxablePaise / g.quantity) : undefined, date: g.from })),
   });
   groups.forEach((g, i) => {
     const t = tax.lines[i]!;
@@ -184,13 +195,34 @@ export function billFor(lines: Array<Omit<FolioLine, 'id'> & { id?: string }>, s
   return { lines: groups, tax, paidPaise: paid, refundedPaise: refunded, balancePaise: tax.totals.grandTotalPaise - paid + refunded };
 }
 
+/**
+ * Discount lines come off the invoice lines they belong to: a room discount spreads over the room nights (any room
+ * plan), any other over the lines with that charge code, in proportion to their value. A discount larger than what it
+ * applies to is capped (the API refuses one anyway).
+ */
+function applyDiscounts(groups: InvoiceLine[], discounts: FolioLine[]): void {
+  const family = (c: ChargeCode) => (isRoomCharge(c) ? 'ROOM' : c);
+  const byFamily = new Map<string, number>();
+  for (const d of discounts) byFamily.set(family(d.chargeCode!), (byFamily.get(family(d.chargeCode!)) ?? 0) - d.amountPaise);
+  for (const [fam, amount] of byFamily) {
+    const targets = groups.filter(g => family(g.chargeCode) === fam && g.taxablePaise > 0);
+    const base = targets.reduce((a, g) => a + g.taxablePaise, 0);
+    let left = Math.min(amount, base);
+    targets.forEach((g, i) => {
+      const share = i === targets.length - 1 ? left : Math.min(left, Math.round((amount * g.taxablePaise) / base));
+      g.taxablePaise -= share; g.discountPaise = (g.discountPaise ?? 0) + share; left -= share;
+    });
+  }
+}
+
 // ---- ID proof --------------------------------------------------------------------------------------
 export const ID_TYPES = ['aadhaar', 'passport', 'driving_licence', 'voter_id'] as const;
 export type IdType = (typeof ID_TYPES)[number];
 
 /**
  * What leaves the check-in screen: the masked number only. Aadhaar is checked (Verhoeff) in the browser and only
- * "XXXX XXXX 1234" is sent; other IDs keep their last 4 characters. Full numbers arrive with encryption in S3.
+ * "XXXX XXXX 1234" is sent; other IDs keep their last 4 characters. A passport's full number travels separately and
+ * is stored encrypted (Form C needs it).
  */
 export function maskIdNumber(type: IdType, input: string): string {
   const s = input.replace(/[\s-]/g, '').toUpperCase();
@@ -248,13 +280,23 @@ export function rupeesInWords(paise: Paise): string {
  */
 export interface InvoiceSnapshot {
   v: 1;
-  docType: 'tax_invoice' | 'bill_of_supply';
+  docType: 'tax_invoice' | 'bill_of_supply' | 'credit_note';
   number: string;
   date: LocalDate;
   supplier: { name: string; legalName: string; address: string; gstin: string | null; phone: string; stateCode: string; stateName: string; logoUrl: string | null; regime: Regime };
   recipient: { name: string; gstin: string | null; address: string; stateCode: string | null; stateName: string | null };
   placeOfSupply: { code: string; name: string };
   stay: { room: string; roomType: string; guest: string; phone: string; arrival: LocalDate; departure: LocalDate; nights: number; adults: number; children: number; plan: MealPlan } | null;
+  /** Restaurant bills (S5): the outlet, table and order. */
+  pos?: { outlet: string; where: string; orderRef: number; covers: number; serviceChargeBp?: number;
+    /** S15 delivery orders: where it goes (printed on the bill for the rider). */
+    delivery?: { name: string; phone: string; address: string; landmark: string; pay: 'cash' | 'upi' | 'prepaid' } };
+  /** Credit notes (S6): the invoice this one cancels. */
+  against?: { number: string; date: LocalDate; reason: string };
+  /** Split bill (S16): this invoice is part `part` of `of` for one stay. */
+  bill?: { part: number; of: number };
+  /** Group master folio (S16): the group's name and its rooms. */
+  group?: { name: string; rooms: string[] };
   lines: InvoiceLine[];
   totals: TaxResult['totals'];
   notes: string[];

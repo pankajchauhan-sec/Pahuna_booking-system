@@ -74,7 +74,7 @@ describe('walk-in check-in', () => {
   });
 
   it('the price is always the owner’s list price; a price sent by the desk is ignored', async () => {
-    const r = await call('pineridge', 'POST', '/desk/walk-in', desk, walkIn((await room('108')).id, { ratePaise: 100, plan: 'CP', advance: null, guest: { name: 'Price Test', phone: '9837055502' }, idProof: { type: 'passport', masked: 'XXXX4567' } }));
+    const r = await call('pineridge', 'POST', '/desk/walk-in', desk, walkIn((await room('108')).id, { ratePaise: 100, plan: 'CP', advance: null, guest: { name: 'Price Test', phone: '9837055502' }, idProof: { type: 'driving_licence', masked: 'XXXX4567' } }));
     expect(r.status).toBe(201);
     expect((await room('108')).stay).toMatchObject({ plan: 'CP', ratePaise: 430_000 }); // Deluxe with breakfast
   });
@@ -95,11 +95,11 @@ describe('walk-in check-in', () => {
     expect(all.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '')).not.toMatch(/\d{12}/);
   });
 
-  it('adds laundry; only a manager can undo it', async () => {
+  it('adds laundry; undoing it needs a manager (or their PIN)', async () => {
     const add = await call('pineridge', 'POST', `/desk/stays/${stayId}/charges`, desk, { chargeCode: 'LAUNDRY', description: '2 shirts', quantity: 2, unitPaise: 15_000 });
     expect(add.status).toBe(201);
     const wrong = await call('pineridge', 'POST', `/desk/stays/${stayId}/charges`, desk, { chargeCode: 'LAUNDRY', quantity: 1, unitPaise: 1_500_000 });
-    expect((await call('pineridge', 'POST', `/desk/lines/${wrong.body.lineId}/reverse`, desk, { reason: 'Typed ₹15,000 instead of ₹150' })).body.code).toBe('needs_manager');
+    expect((await call('pineridge', 'POST', `/desk/lines/${wrong.body.lineId}/reverse`, desk, { reason: 'Typed ₹15,000 instead of ₹150' })).body.code).toBe('approval_needed');
     expect((await call('pineridge', 'POST', `/desk/lines/${wrong.body.lineId}/reverse`, boss, { reason: 'Typed ₹15,000 instead of ₹150' })).status).toBe(201);
     expect((await call('pineridge', 'POST', `/desk/lines/${wrong.body.lineId}/reverse`, boss, { reason: 'again' })).body.code).toBe('already_reversed');
     const f = (await call('pineridge', 'GET', `/desk/stays/${stayId}`, desk)).body;

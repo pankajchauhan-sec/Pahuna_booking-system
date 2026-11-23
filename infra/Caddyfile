@@ -1,53 +1,116 @@
 {
 	email {$ACME_EMAIL}
+	# HTTPS certificates through the ordinary HTTP challenge, so the DNS can stay anywhere (cynatech.in is at Hostinger)
+	# and needs no API token. Each hotel's address gets its own certificate on its first visit, but only after Pahuna
+	# confirms that hotel exists (GET /api/health/tls); made-up names are refused, so nobody can use up the
+	# certificate authority's limits. DNS: one wildcard A record, * → this server.
+	on_demand_tls {
+		ask http://api1:3000/api/health/tls
+	}
+	# The website's enquiry form is served from this same Caddy now, so the visitor's address is the real one.
+	servers {
+		trusted_proxies static {$SITE_SERVER_IP:127.0.0.1/32}
+	}
 }
 
-# The product site: details, the clickable demo (/demo/?tour) and the purchase enquiry form.
-# An exact name wins over the wildcard below, so this never reaches a hotel's site.
-pahuna.cynatech.in {
+# Alternative: one wildcard certificate (*.cynatech.in) through the DNS-01 challenge, when the zone is on Cloudflare
+# (docs/deploy.md, "DNS"): set CLOUDFLARE_API_TOKEN and add `import tls_dns` to the sites below instead of on-demand.
+(tls_dns) {
 	tls {
 		dns cloudflare {$CLOUDFLARE_API_TOKEN}
 	}
+}
+
+(secure_headers) {
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
+}
+
+# The two API containers (api1, api2). A container that fails /api/health or refuses connections gets no new
+# requests; a request that can't connect is retried on the other one for up to 10 s, so a rolling restart
+# (infra/scripts/deploy.sh) drops nothing. Live-update streams (SSE) on a restarted container reconnect by themselves.
+(pahuna_api) {
+	reverse_proxy api1:3000 api2:3000 {
+		lb_policy least_conn
+		lb_try_duration 10s
+		lb_try_interval 250ms
+		health_uri /api/health
+		health_interval 5s
+		health_timeout 3s
+		health_status 2xx
+		fail_duration 30s
+		flush_interval -1
+	}
+}
+
+# Cynatech's console (Pahuna Admin), and the address offline PCs use for activation, licence renewal and sync.
+# The same containers serve both; the API answers console routes only on admin.
+admin.cynatech.in, api.cynatech.in {
+	import secure_headers
+	header X-Robots-Tag "noindex, nofollow"
 	encode zstd gzip
-	# Only the enquiry endpoint is reachable from the product site.
+	import pahuna_api
+}
+
+# The product website and its clickable demo: plain files from the website package (infra/site/pack.mjs), unpacked
+# under /var/www/pahuna-website on this server (mounted read-only). Its enquiry form goes straight to the API.
+pahuna.cynatech.in {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+	encode zstd gzip
 	handle /api/enquiry {
-		uri strip_prefix /api
-		reverse_proxy api:3000
+		import pahuna_api
 	}
 	handle /api/* {
 		respond 404
 	}
 	handle_path /demo/* {
-		root * /srv/demo
+		root * /var/www/pahuna-website/current/demo
 		file_server
 	}
 	handle_path /brand/* {
-		root * /srv/brand
+		root * /var/www/pahuna-website/current/brand
 		file_server
 	}
 	handle {
-		root * /srv/site
+		root * /var/www/pahuna-website/current/site
+		try_files {path} {path}.html
 		file_server
 	}
 }
 
-# Every client site: pineridge.cynatech.in, doondhaba.cynatech.in, ...
-# One wildcard certificate (DNS-01), so a new client works the moment Cynatech creates it.
-*.cynatech.in {
-	tls {
-		dns cloudflare {$CLOUDFLARE_API_TOKEN}
-	}
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		-Server
-	}
+# The public demo hotel (Hotel Pine Ridge): its own containers and database (infra/demo), wiped every night.
+# Caddy reaches it only over the pahuna-demo-edge network; the demo API can't reach the production database.
+demo.cynatech.in {
+	import secure_headers
+	header X-Robots-Tag "noindex, nofollow"
 	encode zstd gzip
-	reverse_proxy api:3000
+	reverse_proxy demo-api:3000 {
+		health_uri /api/health
+		health_interval 10s
+		lb_try_duration 5s
+	}
+	handle_errors {
+		respond "The Pahuna demo is being reset. Please try again in a few minutes." 503
+	}
+}
+
+# Every hotel: pineridge.cynatech.in, doondhaba.cynatech.in, ... Each gets its own certificate on its first visit
+# (a few seconds, once), after the API confirms the hotel exists. A new client works as soon as Cynatech creates it.
+https:// {
+	tls {
+		on_demand
+	}
+	import secure_headers
+	encode zstd gzip
+	import pahuna_api
 }

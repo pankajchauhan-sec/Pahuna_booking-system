@@ -215,7 +215,7 @@ function ciTotals(){ const g = roomGst(CI.rate), base = CI.rate * CI.nights, tax
 function ciMissing(){
   const m = [];
   if (!CI.name.trim()) m.push(L('name', 'नाम'));
-  if (CI.phone.replace(/\D/g, '').length < 10) m.push(L('phone', 'फ़ोन'));
+  if (!mobileOk(CI.phone)) m.push(L('phone', 'फ़ोन'));
   const idOk = CI.idType === 'Aadhaar' ? CI.aState === 'valid' : CI.idType === 'Passport' ? CI.passport.trim().length >= 6 && CI.nat.trim() : CI.idno.trim().length >= 5;
   if (!idOk) m.push(L('valid ID', 'सही आईडी'));
   if (!CI.consent) m.push(L('consent', 'सहमति'));
@@ -231,7 +231,7 @@ function ciRender(){
       <div class="row wrap" style="justify-content:center"><button class="btn" data-act="desk:soon">${ic('print')}${L('Print registration card', 'रजिस्ट्रेशन कार्ड प्रिंट करें')}</button><button class="btn" data-act="desk:soon">${ic('msg')}${L('Send welcome on WhatsApp', 'WhatsApp पर स्वागत भेजें')}</button></div>
       <button class="btn primary lg" style="margin-top:16px" data-act="close">${L('Back to rooms', 'कमरों पर वापस')}</button></div></div>`;
   }
-  const T = ciTotals(), missing = ciMissing(), s1 = CI.name.trim() && CI.phone.replace(/\D/g, '').length >= 10, s2 = !missing.includes(L('valid ID', 'सही आईडी'));
+  const T = ciTotals(), missing = ciMissing(), s1 = CI.name.trim() && mobileOk(CI.phone), s2 = !missing.includes(L('valid ID', 'सही आईडी'));
   const aMsg = CI.aState === 'valid' ? `<span class="ok">${ic('check')}${L('Number is valid. Only the last 4 digits will be saved.', 'नंबर सही है। सिर्फ़ आख़िरी 4 अंक सेव होंगे।')}</span>`
     : CI.aState === 'bad' ? `<span class="err">${ic('alert')}${L('This number has a typo. Please check the card again.', 'नंबर में गलती है। कार्ड दोबारा देखें।')}</span>`
     : `<span class="hint">${L('Type the 12 digits or scan the QR on the card.', '12 अंक लिखें या कार्ड का QR स्कैन करें।')}</span>`;
@@ -239,20 +239,19 @@ function ciRender(){
       <input class="inp big num ${CI.aState === 'valid' ? 'good' : CI.aState === 'bad' ? 'bad' : ''}" id="ci-aadhaar" data-in="desk:aadhaar" inputmode="numeric" autocomplete="off" maxlength="14" value="${esc(CI.masked || fmtA(CI.aadhaar))}" placeholder="0000 0000 0000"></label>
       <button class="btn lg" data-act="desk:scanqr">${ic('qr')}${L('Scan Aadhaar QR', 'आधार QR स्कैन करें')}</button></div>
       <div class="field" style="margin-top:6px">${aMsg}</div>
-      ${CI.qr === 'wait' ? `<div class="qrwait"><span class="spin"></span>${L('Waiting for scanner…', 'स्कैनर का इंतज़ार…')}</div>` : ''}
-      ${CI.qr === 'ok' ? `<div class="verified">${ic('shield')}<div><b>${L('QR signature verified (offline)', 'QR सिग्नेचर सत्यापित (ऑफ़लाइन)')}</b><br><span class="small">${L('Details filled from the card.', 'जानकारी कार्ड से भरी गई।')} ${esc(CI.name)} · 1991 · ${esc(CI.city)}</span></div></div>` : ''}
+      ${CI.qr === 'ok' || CI.qr === 'sample' ? `<div class="verified">${ic('shield')}<div><b>${CI.qr === 'ok' ? L('Read from the Aadhaar QR', 'आधार QR से पढ़ा गया') : L('Sample card (demo)', 'सैंपल कार्ड (डेमो)')}</b><br><span class="small">${L('Details filled from the card.', 'जानकारी कार्ड से भरी गई।')} ${[CI.qrInfo?.name, CI.qrInfo?.birthYear, CI.qrInfo?.place].filter(Boolean).map(esc).join(' · ')}</span>${CI.qr === 'ok' && CI.qrInfo?.old ? `<br><span class="xs muted">${L('Old-style QR (cards before 2019): it has no UIDAI signature, so look at the card and the guest’s face too.', 'पुराना QR (2019 से पहले के कार्ड): इसमें UIDAI हस्ताक्षर नहीं होता, इसलिए कार्ड और मेहमान का चेहरा भी देखें।')}</span>` : CI.qr === 'ok' ? `<br><span class="xs muted">${L('In Pahuna, UIDAI’s digital signature on the QR is checked too, so a fake card is caught.', 'Pahuna में QR पर UIDAI का डिजिटल सिग्नेचर भी जाँचा जाता है, ताकि नकली कार्ड पकड़ा जाए।')}</span>` : ''}</div></div>` : ''}
       <p class="xs muted" style="margin-top:8px">${ic('lock', 'sm')} ${L('The full Aadhaar number is never stored.', 'पूरा आधार नंबर कभी सेव नहीं होता।')} <a href="#" data-act="desk:sample">${L('Fill a demo number', 'डेमो नंबर डालें')}</a></p>`
     : CI.idType === 'Passport' ? `<div class="grid3"><label class="field">${L('Passport number', 'पासपोर्ट नंबर')}<input class="inp" id="ci-pp" data-in="desk:f" data-f="passport" value="${esc(CI.passport)}"></label><label class="field">${L('Nationality', 'राष्ट्रीयता')}<input class="inp" id="ci-nat" data-in="desk:f" data-f="nat" value="${esc(CI.nat)}" placeholder="GBR"></label><label class="field">${L('Visa number', 'वीज़ा नंबर')}<input class="inp" id="ci-visa"></label></div>
       <div class="note info" style="margin-top:10px">${ic('alert')}<span>${L('Foreign guest: Form C details will be prepared for the FRRO portal.', 'विदेशी मेहमान: FRRO पोर्टल के लिए Form C तैयार होगा।')}</span></div>`
     : `<div class="row wrap" style="align-items:flex-end"><label class="field grow">${L('ID number', 'आईडी नंबर')}<input class="inp" id="ci-idno" data-in="desk:f" data-f="idno" value="${esc(CI.idno)}"></label><button class="btn lg" data-act="desk:soon">${ic('idcard')}${L('Take photo of ID', 'आईडी की फ़ोटो लें')}</button></div>`;
-  const stepper = (k, min) => `<div class="stepper"><button data-act="desk:dec" data-k="${k}" data-min="${min}">−</button><output>${CI[k]}</output><button data-act="desk:inc" data-k="${k}">+</button></div>`;
+  const stepper = (k, min, max) => `<div class="stepper"><button data-act="desk:dec" data-k="${k}" data-min="${min}" ${CI[k] <= min ? 'disabled' : ''}>−</button><output>${CI[k]}</output><button data-act="desk:inc" data-k="${k}" data-max="${max}" ${CI[k] >= max ? 'disabled' : ''}>+</button></div>`;
   return `<div class="sh-top"><button class="btn ghost icon" data-act="close" aria-label="${t('Cancel')}">${ic('back')}</button>
     <h2 class="grow" style="font-size:17px">${CI.booking ? t('Check in') : L('Walk-in check in', 'वॉक-इन चेक-इन')} · ${t('Room')} ${CI.no} <span class="muted small" style="font-weight:500">${esc(rtName(type))}</span></h2>
     <span class="muted small">${L('Target 60 s', 'लक्ष्य 60 सेकंड')}</span><span class="timer g" id="ci-timer">${ic('clock')}<span>0:00</span></span></div>
   <div class="sh-body" data-scroll="ci"><div class="ci-wrap"><div>
     ${CI.warnDirty ? `<div class="note warn" style="margin-bottom:12px">${ic('alert')}<span>${L('Room not cleaned yet. You can check in and housekeeping will be told it’s urgent.', 'कमरा अभी साफ़ नहीं है। चेक-इन कर सकते हैं, हाउसकीपिंग को तुरंत बताया जाएगा।')}</span></div>` : ''}
     <section class="sec ${s1 ? 'done' : ''}"><div class="sec-h"><span class="sec-n">${s1 ? ic('check', 'sm') : 1}</span><h3>${t('Guest')}</h3></div>
-      <div class="grid2"><label class="field">${L('Guest phone', 'मेहमान का फ़ोन')}<input class="inp num" id="ci-phone" data-in="desk:f" data-f="phone" inputmode="tel" value="${esc(CI.phone)}" placeholder="98370 12345" autocomplete="off"><span class="hint">${L('Returning guests are found by phone.', 'पुराने मेहमान फ़ोन से मिल जाते हैं।')}</span></label>
+      <div class="grid2"><label class="field">${L('Guest phone', 'मेहमान का फ़ोन')}<input class="inp num ${mobileErr(CI.phone) ? 'bad' : ''}" id="ci-phone" data-in="desk:f" data-f="phone" inputmode="numeric" maxlength="11" value="${esc(fmtMobile(CI.phone))}" placeholder="98370 12345" autocomplete="off">${mobileErr(CI.phone) ? `<span class="err">${mobileErr(CI.phone)}</span>` : `<span class="hint">${L('10-digit mobile. Returning guests are found by phone.', '10 अंकों का मोबाइल। पुराने मेहमान फ़ोन से मिल जाते हैं।')}</span>`}</label>
       <label class="field">${L('Full name', 'पूरा नाम')}<input class="inp" id="ci-name" data-in="desk:f" data-f="name" value="${esc(CI.name)}" autocomplete="off"></label></div>
       ${CI.found ? `<div class="found">${ic('users')}<span class="grow"><b>${L('Returning guest', 'पुराने मेहमान')}:</b> ${esc(CI.found.name)}, ${esc(CI.found.city)} · ${L('6 stays, last in Oct', '6 बार ठहरे, आख़िरी अक्टूबर')}</span><button class="btn sm" data-act="desk:usefound">${L('Use these details', 'यही जानकारी लें')}</button></div>` : ''}
     </section>
@@ -261,8 +260,8 @@ function ciRender(){
       ${idBody}</section>
     <section class="sec done"><div class="sec-h"><span class="sec-n">${ic('check', 'sm')}</span><h3>${L('Stay', 'ठहराव')}</h3></div>
       <div class="row wrap" style="gap:18px;align-items:flex-end">
-        <div class="field">${L('Nights', 'रातें')}${stepper('nights', 1)}</div><div class="field">${L('Adults', 'वयस्क')}${stepper('adults', 1)}</div><div class="field">${L('Children', 'बच्चे')}${stepper('children', 0)}</div>
-        <label class="field" style="width:140px">${L('Rate a night', 'एक रात का किराया')}<input class="inp num" id="ci-rate" data-in="desk:f" data-f="rate" inputmode="numeric" value="${CI.rate}"></label>
+        <div class="field">${L('Nights', 'रातें')}${stepper('nights', 1, 30)}</div><div class="field">${L('Adults', 'वयस्क')}${stepper('adults', 1, roomCap(type) - CI.children)}</div><div class="field">${L('Children', 'बच्चे')}${stepper('children', 0, roomCap(type) - CI.adults)}</div>
+        <div class="field">${L('Rate a night', 'एक रात का किराया')}<div class="ratelock" title="${L('Set by the owner in Rooms & rates', 'मालिक ने रूम्स और रेट में तय किया')}">${ic('lock', 'sm')}<b class="num">${inr.format(CI.rate)}</b></div><span class="hint">${CI.booking ? L('As booked', 'बुकिंग के अनुसार') : L('Owner’s price. Discounts need a manager PIN.', 'मालिक का रेट। छूट के लिए मैनेजर PIN।')}</span></div>
         <span class="muted small">${L('Checkout', 'चेक-आउट')}: <b>${fDay(CI.nights)}</b></span></div>
       <div class="field" style="margin-top:12px">${L('Meal plan', 'भोजन प्लान')}<div class="chipset">${['EP','CP','MAP'].map(k => `<button class="pchip" data-act="desk:plan" data-v="${k}" aria-pressed="${CI.plan === k}">${L(...PLAN[k])} <small>${inr.format(RT[type].r[k])}</small></button>`).join('')}</div></div></section>
     <section class="sec done"><div class="sec-h"><span class="sec-n">${ic('check', 'sm')}</span><h3>${L('Advance', 'एडवांस')}</h3></div>
@@ -287,9 +286,15 @@ function ciAct(n, el){
   if (!CI) return;
   if (n === 'usefound') { CI.name = CI.found.name; CI.city = CI.found.city; CI.found = null; }
   else if (n === 'idtype') CI.idType = el.dataset.v;
-  else if (n === 'scanqr') { CI.qr = 'wait'; setTimeout(() => { if (!CI) return; CI.aState = 'valid'; CI.masked = 'XXXX XXXX ' + sampleAadhaar().slice(-4); CI.qr = 'ok'; if (!CI.name) CI.name = 'Rohit Bisht'; CI.city = 'Vasant Vihar, Dehradun'; render(); }, 900); }
+  else if (n === 'scanqr') {
+    openAadhaarScanner({
+      onRead: r => { if (!CI) return; Object.assign(CI, {aState:'valid', aadhaar:'', masked:'XXXX XXXX ' + r.last4, qr:'ok', qrInfo:r, name:r.name || CI.name, city:r.place || CI.city}); render(); toast(L('Aadhaar QR read. Details filled from the card.', 'आधार QR पढ़ लिया। जानकारी कार्ड से भरी गई।')); },
+      onSample: () => { if (!CI) return; Object.assign(CI, {aState:'valid', aadhaar:'', masked:'XXXX XXXX ' + sampleAadhaar().slice(-4), qr:'sample', qrInfo:{name:'Rohit Bisht', birthYear:1991, place:'Vasant Vihar, Dehradun'}}); if (!CI.name) CI.name = 'Rohit Bisht'; CI.city = 'Vasant Vihar, Dehradun'; render(); },
+    });
+    return;
+  }
   else if (n === 'sample') { CI.aState = 'valid'; CI.masked = 'XXXX XXXX ' + sampleAadhaar().slice(-4); CI.qr = 'idle'; }
-  else if (n === 'inc') CI[el.dataset.k]++;
+  else if (n === 'inc') { if (CI[el.dataset.k] < +el.dataset.max) CI[el.dataset.k]++; else toast(L('That’s the most this room takes.', 'इस कमरे में इससे ज़्यादा नहीं।')); }
   else if (n === 'dec') CI[el.dataset.k] = Math.max(+el.dataset.min, CI[el.dataset.k] - 1);
   else if (n === 'plan') { CI.plan = el.dataset.v; CI.rate = RT[ROOMS.find(r => r.no === CI.no).type].r[CI.plan]; }
   else if (n === 'adv') CI.adv = el.dataset.v;
@@ -318,7 +323,8 @@ function ciInput(n, el){
   }
   if (n === 'consent' || n === 'marketing') { CI[n] = el.checked; render(); return; }
   const k = el.dataset.f;
-  CI[k] = k === 'rate' ? (+el.value.replace(/\D/g, '') || 0) : el.value;
-  if (k === 'phone') { const d = el.value.replace(/\D/g, ''); CI.found = DATA.customers[d.slice(-10)] && !CI.name ? {name:DATA.customers[d.slice(-10)].name, city:'Dehradun'} : null; }
+  if (k === 'rate') return; // the price comes from Rooms & rates; staff can't type one
+  if (k === 'phone') { const d = mobileInput(el); CI.phone = d; CI.found = d.length === 10 && DATA.customers[d] && !CI.name ? {name:DATA.customers[d].name, city:'Dehradun'} : null; }
+  else CI[k] = el.value;
   render();
 }

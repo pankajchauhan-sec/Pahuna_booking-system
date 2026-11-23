@@ -7,9 +7,9 @@
  * After a renewal the cloud's real time is known: from then on the gate measures the PC clock against it (in both
  * directions), and a clock that was wrongly far ahead (BIOS reset) is put right instead of leaving the hotel stuck.
  */
-import type { ClockStatus, LicenceGate } from '@pahuna/api';
+import { checkResetCode, type ClockStatus, type LicenceGate, type ResetCheck } from '@pahuna/api';
 import {
-  CLOCK_TOLERANCE_MS, LICENCE_GRACE_DAYS, offlineAccess, trustedClock, type LicencePayload, type LicenceReportKind, type OfflineAccess, type TrustedClock,
+  CLOCK_TOLERANCE_MS, istDay, LICENCE_GRACE_DAYS, offlineAccess, trustedClock, type LicencePayload, type LicenceReportKind, type Notice, type OfflineAccess, type TrustedClock,
 } from '@pahuna/domain';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
@@ -29,6 +29,8 @@ export interface GateOptions {
   /** Monotonic milliseconds (unaffected by clock changes); for tests. */
   mono?: () => number;
   onReport?: (kind: LicenceReportKind) => void;
+  /** Cynatech's announcements from the last sync (S9). */
+  notices?: () => Notice[];
 }
 
 export class LocalLicenceGate implements LicenceGate {
@@ -38,6 +40,7 @@ export class LocalLicenceGate implements LicenceGate {
   private ceiling: number;
   private anchor: { real: number; mono: number } | null = null;
   private reportedBehind = false;
+  private trustedNow = 0;
   private readonly clock: () => Date;
   private readonly mono: () => number;
 
@@ -58,11 +61,23 @@ export class LocalLicenceGate implements LicenceGate {
       c = { now: new Date(Math.max(real, this.latest)), behindMs: Math.max(0, real - pc.getTime()), aheadMs: Math.max(0, pc.getTime() - real) };
     } else c = trustedClock(pc, [new Date(this.latest)]);
     if (c.now.getTime() <= this.ceiling) this.latest = Math.max(this.latest, c.now.getTime());
+    this.trustedNow = c.now.getTime();
     if (this.latest - this.savedAt > SAVE_EVERY_MS) this.save();
 
     const r = offlineAccess(this.payload, c);
     if (r.access.mode === 'read_only' && r.access.reason === 'clock_behind' && !this.reportedBehind) { this.reportedBehind = true; this.o.onReport?.('clock_behind'); }
     return { ...r, clock: this.status(pc, c) };
+  }
+
+  notices(): Notice[] { return this.o.notices?.() ?? []; }
+
+  /**
+   * S10 (D-77): the owner's one-time reset code, checked against the commitments in the signed licence on the trusted
+   * clock (setting the PC's date back doesn't revive an old code). Used codes are remembered in the database.
+   */
+  resetCheck(code: string): ResetCheck {
+    this.check();
+    return checkResetCode(this.payload.reset, this.payload.propertyId, code, istDay(new Date(this.trustedNow).toISOString())!);
   }
 
   /** A renewed licence arrived: its issue time is the cloud's real time. */

@@ -14,6 +14,7 @@
  * Run on the Windows build PC after `pnpm build`:
  *   PAHUNA_LICENCE_PUBLIC_KEY_FILE=licence.pem.pub   public half of the cloud's licence key (the private half stays on the cloud)
  *   PAHUNA_RELEASE_KEY_FILE=release.pem              release signing key (only on the build PC)
+ *   PAHUNA_BUILD_CLOUD_URL=http://…              optional: the cloud this build talks to (default https://api.cynatech.in), for preview builds
  *   PAHUNA_SIGN_PFX=cynatech.pfx PAHUNA_SIGN_PASSWORD=…   optional until D-32: code-signs pahuna.exe and the installer
  *   node scripts/package.mjs
  */
@@ -24,7 +25,8 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync,
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { signManifest } from '../dist/integrity.js';
+import { manifestHash, signManifest } from '../dist/integrity.js';
+import { signUpdate } from '../dist/update.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), app = join(here, '..');
 const out = join(app, 'release'), dir = join(out, 'Pahuna'), work = join(app, 'build', 'package');
@@ -73,6 +75,7 @@ const r = await build({
     'import.meta.url': '__pahunaMetaUrl',
     __PAHUNA_LICENCE_PUBLIC_KEY__: JSON.stringify(licencePub),
     __PAHUNA_RELEASE_PUBLIC_KEY__: JSON.stringify(releasePub),
+    __PAHUNA_CLOUD_URL__: JSON.stringify(process.env.PAHUNA_BUILD_CLOUD_URL ?? ''),
   },
   // Optional parts of NestJS, pg and argon2 that Pahuna doesn't use; they stay unresolved and are skipped at run time.
   external: ['@nestjs/microservices', '@nestjs/microservices/*', '@nestjs/websockets', '@nestjs/websockets/*', 'class-transformer',
@@ -104,12 +107,19 @@ cpSync(webDist, join(dir, 'web'), { recursive: true });
 const manifest = await signManifest(dir, version, releaseKey);
 writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest, null, 1));
 console.log(`Packaged Pahuna ${version}: ${Object.keys(manifest.payload.files).length} files in ${dir}`);
+console.log(`Build fingerprint for Pahuna Admin → Releases (version ${version}): ${manifestHash(manifest.payload)}`);
 
 // 5. The installer, when Inno Setup is installed.
-const iscc = [process.env.ISCC, 'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe', 'C:\\Program Files\\Inno Setup 6\\ISCC.exe'].find(p => p && existsSync(p));
+// winget installs it per user, under %LOCALAPPDATA%\Programs.
+const iscc = [process.env.ISCC, 'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe', 'C:\\Program Files\\Inno Setup 6\\ISCC.exe',
+  join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Inno Setup 6', 'ISCC.exe')].find(p => p && existsSync(p));
 if (iscc) {
   execFileSync(iscc, [`/DVersion=${version}`, `/DSource=${dir}`, `/O${out}`, join(app, 'installer', 'pahuna.iss')], { stdio: 'inherit' });
   codeSign(join(out, `Pahuna-Setup-${version}.exe`));
+  // 6. The USB update: the same installer plus a signed description (pahuna-local update E:\ checks it before running).
+  const update = await signUpdate(join(out, `Pahuna-Setup-${version}.exe`), version, releaseKey);
+  writeFileSync(join(out, 'pahuna-update.json'), JSON.stringify(update, null, 1));
+  console.log(`USB update: copy Pahuna-Setup-${version}.exe and pahuna-update.json to the root of a USB drive.`);
 } else console.log('Inno Setup not found, so no Setup.exe this time (https://jrsoftware.org/isinfo.php, or set ISCC).');
 if (!process.env.PAHUNA_SIGN_PFX) console.log('Not code-signed (D-32): Windows will say "unknown publisher".');
 

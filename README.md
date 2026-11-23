@@ -13,6 +13,9 @@ Front desk, bookings, housekeeping, restaurant POS/KOT and GST billing for small
 | [docs/03-screens.md](docs/03-screens.md) | Every screen, by app |
 | [docs/04-delivery-plan.md](docs/04-delivery-plan.md) | Slices, milestones, pilot, release freeze |
 | [docs/runbook.md](docs/runbook.md) | **Developers and ops:** set up, run, test, deploy, back up |
+| [docs/deploy.md](docs/deploy.md) | **Ops:** the self-hosted server (Proxmox VM), backups, TLS, the demo hotel, pre-launch checklist |
+| [docs/manual/en/index.md](docs/manual/en/index.md) · [हिंदी](docs/manual/hi/index.md) | **Hotel staff:** short guides by job, quick cards; also the app's Help button |
+| [docs/legal/](docs/legal/README.md) | Drafts for Cynatech's lawyer: terms, privacy, EULA, DPA, guest notice |
 | [design/](design/README.md) | Clickable prototype (v2) and the brand: logo family, colours, rules |
 | [OPEN_DECISIONS.md](OPEN_DECISIONS.md) | Decisions waiting for the product owner |
 | [CHANGELOG.md](CHANGELOG.md) | What changed, when |
@@ -29,7 +32,8 @@ apps/api          SHARED SERVER (cloud + offline). NestJS on Fastify: property f
 apps/offline      OFFLINE EDITION ONLY: activation, signed licence, local PostgreSQL + the same API, backups, pahuna.exe
 apps/web          THE APP (cloud + offline): sign-in, shell, room rack, bookings calendar, walk-in and booked check-in, housekeeping board and phone, folio, checkout → GST invoice, billing, Rooms & rates, Staff & access
 apps/site         pahuna.cynatech.in: product site, public demo (/demo/?tour), purchase enquiry form
-infra/            CLOUD ONLY: Dockerfile, docker-compose, Caddy (wildcard HTTPS + the product site)
+infra/            CLOUD ONLY: Dockerfile, docker-compose, Caddy (wildcard HTTPS for the hotels and console)
+infra/site/       the product website's own server (pahuna.cynatech.in + clickable demo), apart from the software
 ```
 
 **Online vs offline:** both are the same product from the same code. The cloud runs `apps/api` for many hotels, one per web address. The offline edition (`apps/offline`) runs the same `apps/api` on one hotel's PC for that hotel only, after a one-time activation. See [apps/offline/README.md](apps/offline/README.md) for the full picture.
@@ -38,7 +42,7 @@ Quick start (Windows, macOS or Linux; Node 22; no Docker needed). Details are in
 
 ```bash
 npx pnpm@10.34.9 install && npx pnpm@10.34.9 -r build
-npx pnpm@10.34.9 -r test          # 286 tests: GST table, real-Postgres isolation, API and offline edition end to end
+npx pnpm@10.34.9 -r test          # 367 tests: GST table, real-Postgres isolation, API and offline edition end to end
 npx pnpm@10.34.9 db:up            # PostgreSQL 16 on :54329 (leave running)
 ```
 

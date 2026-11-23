@@ -4,7 +4,7 @@
  */
 import pg from 'pg';
 
-export type EnquiryStatus = 'new' | 'called' | 'won' | 'lost';
+export type EnquiryStatus = 'new' | 'called' | 'demo' | 'won' | 'lost';
 export interface Enquiry {
   id: number; at: Date; name: string; phone: string; email: string | null; hotel: string; city: string; rooms: number | null;
   wants: string; edition: string; message: string | null; lang: string; status: EnquiryStatus; note: string | null; handledBy: string | null;

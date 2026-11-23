@@ -24,14 +24,15 @@ const P = {
   lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', key:'M15 7a4 4 0 1 1-3.9 5H3v3h3v3h3v-3h2.1A4 4 0 0 1 15 7z',
   download:'M12 3v12M7 10l5 5 5-5M4 21h16', mail:'M3 5h18v14H3zM3 6l9 7 9-7', table:'M3 4h18v16H3zM3 10h18M3 15h18M9 4v16',
   bag:'M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2', bike:'M5 17a3 3 0 1 0 0-.01M19 17a3 3 0 1 0 0-.01M5 17l4-8h6l4 8M9 9l3 8', star:'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z',
-  menu:'M4 6h16M4 12h16M4 18h16', play:'M7 4l13 8-13 8z', eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', split:'M16 3h5v5M8 3H3v5M21 3l-7 7M3 3l7 7M12 14v7'
+  menu:'M4 6h16M4 12h16M4 18h16', play:'M7 4l13 8-13 8z', eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', split:'M16 3h5v5M8 3H3v5M21 3l-7 7M3 3l7 7M12 14v7',
+  copy:'M9 9h11v11H9zM5 15H4V4h11v1', report:'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7'
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || ''}"/></svg>`;
 
 /* ---------- i18n (prototype: key strings; product uses full i18next catalogues) ---------- */
 const HI = {
   'Front desk':'फ्रंट डेस्क','Bookings':'बुकिंग','Housekeeping':'हाउसकीपिंग','Restaurant':'रेस्टोरेंट','Kitchen':'किचन','Billing':'बिलिंग','Admin panel':'एडमिन पैनल',
-  'Hotel':'होटल','Money':'पैसा','Settings':'सेटिंग्स',
+  'Hotel':'होटल','Money':'पैसा','Settings':'सेटिंग्स','Guests':'मेहमान','Registers':'रजिस्टर','Owner summary':'मालिक सारांश','Reports':'रिपोर्ट',
   'Ready':'तैयार','Occupied':'ठहरे हुए','Leaving today':'आज जा रहे हैं','Arriving today':'आज आ रहे हैं','Needs cleaning':'सफ़ाई बाकी','Out of order':'बंद',
   'Free tonight':'आज रात खाली','All rooms':'सभी कमरे','Floor':'मंज़िल','Walk-in':'वॉक-इन','New booking':'नई बुकिंग','Search':'खोजें',
   'Check in':'चेक-इन करें','Check out':'चेक-आउट करें','Mark clean':'साफ़ हो गया','Business date':'कारोबारी तारीख','Online':'ऑनलाइन',
@@ -84,7 +85,7 @@ const PLANS = {
   rest:{n:'Restaurant', hi:'रेस्टोरेंट', desc:['Restaurant POS and kitchen display', 'रेस्टोरेंट POS और किचन डिस्प्ले']},
   both:{n:'Rooms + Restaurant', hi:'कमरे + रेस्टोरेंट', desc:['Everything', 'सब कुछ']}
 };
-const ROUTE_MOD = {desk:'rooms', bookings:'rooms', hk:'rooms', pos:'rest', kds:'rest', staffapp:'rooms'}; // billing + admin are in every plan
+const ROUTE_MOD = {desk:'rooms', bookings:'rooms', hk:'rooms', guests:'rooms', registers:'rooms', pos:'rest', kds:'rest', staffapp:'rooms'}; // billing, owner, reports + admin are in every plan
 const has = mod => !mod || HOTEL.plan === 'both' || HOTEL.plan === mod;
 // Cynatech staff work in the console. "Open as client" starts a support session that shows the client's own app.
 const inConsole = () => S.role === 'cynatech' && !S.support;
@@ -96,8 +97,8 @@ const TRIAL_DAYS = 7;
 /* ---------- people: what each role can open (set by the client's owner in Admin → Staff & access) ---------- */
 const ROLES = {
   owner:{n:['Owner', 'मालिक'], routes:null, how:'web'},
-  manager:{n:['Manager', 'मैनेजर'], routes:['desk','bookings','hk','pos','kds','billing'], how:'web'},
-  frontdesk:{n:['Front desk', 'फ्रंट डेस्क'], routes:['desk','bookings','hk','billing'], how:'web'},
+  manager:{n:['Manager', 'मैनेजर'], routes:['desk','bookings','hk','guests','registers','pos','kds','billing','owner','reports'], how:'web'},
+  frontdesk:{n:['Front desk', 'फ्रंट डेस्क'], routes:['desk','bookings','hk','guests','registers','billing'], how:'web'},
   captain:{n:['Captain / waiter', 'कैप्टन / वेटर'], routes:['pos','kds'], how:'web'},
   kitchen:{n:['Kitchen', 'किचन'], routes:['kds'], how:'web'},
   hksup:{n:['Housekeeping supervisor', 'हाउसकीपिंग सुपरवाइज़र'], routes:['hk'], how:'web'},
@@ -125,6 +126,11 @@ const siteOf = (p = HOTEL) => `${p.slug || 'yourhotel'}.cynatech.in`;
 const mobileOk = m => /^[6-9]\d{9}$/.test(m);
 const emailOk = e => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e);
 const fmtMobile = d => d.length > 5 ? d.slice(0, 5) + ' ' + d.slice(5) : d;
+// Same rule as the product (packages/domain/validation.ts): digits only, at most 10; a pasted +91 or 0 is dropped.
+const typeMobile = raw => { let d = String(raw).replace(/\D/g, ''); if (d.length > 10 && d.startsWith('91')) d = d.slice(2); return d.replace(/^0+/, '').slice(0, 10); };
+const mobileErr = d => !d || d.length < 10 ? '' : mobileOk(d) ? '' : L('A mobile number starts with 6, 7, 8 or 9.', 'मोबाइल नंबर 6, 7, 8 या 9 से शुरू होता है।');
+/** Keep a phone box to 10 digits as someone types or pastes; returns the digits. */
+function mobileInput(el){ const d = typeMobile(el.value); const f = fmtMobile(d); if (el.value !== f) el.value = f; return d; }
 // Status label + renewal text, shared by the client admin panel and the Cynatech console.
 const statusTag = p => p.status === 'active' ? `<span class="tag t-vac">${L('Active', 'सक्रिय')}</span>`
   : p.status === 'trial' ? `<span class="tag t-amber">${L(`Trial · ${p.trialEnd} days left`, `ट्रायल · ${p.trialEnd} दिन`)}</span>`
@@ -152,9 +158,9 @@ const pahunaIcon = (size = 34, u = 'pi') => `<svg class="picon" width="${size}" 
 
 /* ---------- shell ---------- */
 const NAV = [
-  ['Hotel', [['desk','Front desk','bed'],['bookings','Bookings','cal'],['hk','Housekeeping','clean']]],
+  ['Hotel', [['desk','Front desk','bed'],['bookings','Bookings','cal'],['hk','Housekeeping','clean'],['guests','Guests','users'],['registers','Registers','idcard']]],
   ['Restaurant', [['pos','Restaurant','food'],['kds','Kitchen','chef']]],
-  ['Money', [['billing','Billing','chart']]],
+  ['Money', [['billing','Billing','chart'],['owner','Owner summary','home'],['reports','Reports','report']]],
   ['Settings', [['admin','Admin panel','settings']]]
 ];
 function renderShell(){
@@ -168,20 +174,26 @@ function renderShell(){
   $('#side').innerHTML = `
     <div class="brand">${logoHTML(HOTEL)}<div><b class="ellip" style="max-width:160px">${esc(HOTEL.n)}</b><small>${esc(HOTEL.city)} · ${L(PLANS[HOTEL.plan].n, PLANS[HOTEL.plan].hi)}</small></div></div>
     ${nav.map(([h, items]) => `<div class="nav-h">${t(h)}</div><nav class="nav">${items.map(([r, l, i]) => `<a href="#${r}" class="${routeOpen(r) ? '' : 'locked'}" ${S.route === r ? 'aria-current="page"' : ''} title="${routeOpen(r) ? t(l) : L('Not in your plan', 'आपके प्लान में नहीं')}">${ic(i)}<span>${t(l)}</span>${badge(r)}</a>`).join('')}</nav>`).join('')}
-    <div class="poweredby">${pahunaMark(14, 'pb')}${L('Powered by', 'द्वारा')} <b>Pahuna</b> · Cynatech</div>
+    <div class="poweredby">${pahunaMark(14, 'pb')}<span class="pb-t"><span>${L('Powered by <b>Pahuna</b>', '<b>Pahuna</b> द्वारा संचालित')}</span> <span>· Cynatech</span></span></div>
     <div class="side-foot">${conn}
       <div class="lang" role="group" aria-label="Language"><button data-act="lang" data-v="en" aria-pressed="${S.lang === 'en'}">EN</button><button data-act="lang" data-v="hi" aria-pressed="${S.lang === 'hi'}">हिंदी</button></div>
       ${S.role === 'cynatech' ? `<button class="me" data-act="soon"><span class="avatar cyna">C</span><span>Cynatech admin<small>${L('Support access · logged', 'सपोर्ट एक्सेस · दर्ज')}</small></span></button>` : `<button class="me" data-act="${counter ? 'switchuser' : 'soon'}" title="${counter ? L('Switch user with PIN', 'PIN से यूज़र बदलें') : ''}"><span class="avatar" style="background:${u.c}">${initials(u.n)}</span><span>${esc(u.n)}<small>${L(...ROLES[u.role].n)}${counter ? ' · ' + L('switch with PIN', 'PIN से बदलें') : ''}</small></span></button>`}
       <button class="signout" data-act="signout">${ic('out', 'sm')}<span>${L('Sign out', 'साइन आउट')}</span></button>
     </div>`;
   const m = MODS[S.route];
-  $('#topbar').innerHTML = `<button class="btn ghost icon" data-act="collapse" aria-label="Collapse menu">${ic('menu')}</button>
+  $('#topbar').innerHTML = `<button class="btn ghost icon" data-act="collapse" aria-label="${L('Menu', 'मेन्यू')}" aria-expanded="${phone() ? S.mnav : !S.collapsed}">${ic('menu')}</button>
     <h1>${esc(m?.title?.() || '')}</h1><span class="grow"></span>
     <div class="gsearch" data-act="soon">${ic('search', 'sm')}<span>${L('Search guest, room, bill…', 'मेहमान, कमरा, बिल खोजें…')}</span><span class="kbd">Ctrl K</span></div>
     <span class="bizdate">${t('Business date')}: <b>${fLong(0)}</b></span>`;
   $('#banner').innerHTML = bannerHTML();
-  $('#app').className = 'shell' + (S.collapsed ? ' collapsed' : '') + (S.route === 'staffapp' ? ' appmode' : '');
+  $('#app').className = 'shell' + (S.collapsed ? ' collapsed' : '') + (S.mnav ? ' mnav' : '') + (S.route === 'staffapp' ? ' appmode' : '');
+  // Phone: the menu slides in over the page, with a dim backdrop that closes it.
+  let back = $('#mnav-back');
+  if (!back) { back = document.createElement('div'); back.id = 'mnav-back'; back.className = 'mnav-back'; back.dataset.act = 'mnavclose'; document.body.append(back); }
+  back.hidden = !S.mnav;
 }
+/** Phone width: the side menu is a bar at the bottom, and ☰ opens the full menu as a panel. */
+const phone = () => matchMedia('(max-width:640px)').matches;
 function bannerHTML(){
   const b = [];
   if (S.support) b.push(`<div class="banner" style="background:var(--arr-soft)">${ic('eye')}<span class="grow">${L(`<b>Support view</b> of ${esc(HOTEL.n)}. Everything you do here is recorded in their audit log.`, `${esc(HOTEL.n)} का <b>सपोर्ट व्यू</b>। सब कुछ उनके ऑडिट लॉग में दर्ज होता है।`)}</span><button class="btn sm" data-act="exitsupport">${ic('back', 'sm')}${L('Back to Cynatech console', 'Cynatech कंसोल पर वापस')}</button></div>`);
@@ -296,7 +308,7 @@ const shiftMonth = (mo, n) => { const d = new Date(mo.y, mo.m + n, 1); return {y
 /* ---------- print: only the document, never the app ---------- */
 function setPageSize(format){
   let st = document.getElementById('page-style'); if (!st) { st = document.createElement('style'); st.id = 'page-style'; document.head.appendChild(st); }
-  st.textContent = format === 'r80' ? '@page{size:80mm auto;margin:3mm}' : '@page{size:A4 portrait;margin:12mm}';
+  st.textContent = format === 'r80' ? '@page{size:80mm auto;margin:3mm}' : format === 'a4l' ? '@page{size:A4 landscape;margin:10mm}' : '@page{size:A4 portrait;margin:12mm}';
 }
 function printDoc(html, format){
   $('#print-root').innerHTML = html; setPageSize(format);
@@ -329,7 +341,8 @@ document.addEventListener('click', e => {
   switch (act) {
     case 'lang': S.lang = a.dataset.v; render(); break;
     case 'close': closeTop(); break;
-    case 'collapse': S.collapsed = !S.collapsed; render(); break;
+    case 'collapse': if (phone()) S.mnav = !S.mnav; else S.collapsed = !S.collapsed; render(); break;
+    case 'mnavclose': S.mnav = false; render(); break;
     case 'print': if (S.printable) printDoc(S.printable.html(), S.printable.format); break;
     case 'soon': toast(L('Designed in a later slice', 'यह अगले चरण में डिज़ाइन होगा')); break;
     case 'upgrade': DATA.requests.unshift({id:'Q' + Date.now(), prop:HOTEL.id, kind:'upgrade', text:`Wants to change plan from ${PLANS[HOTEL.plan].n}.`, when:'Just now', status:'open'}); toast(L('Request sent to Cynatech. They will call you to add it to your plan.', 'Cynatech को अनुरोध भेजा गया। वे आपको कॉल करेंगे।')); break;
@@ -375,7 +388,11 @@ function route(){
   document.body.classList.remove('auth-on');
   if (inConsole()) r = 'console';
   else if (!r || !MODS[r] || (r === 'console' && S.support) || !roleAllows(r)) r = homeRoute();
-  S.route = MODS[r] ? r : 'desk'; S.pop = null; S.drawer = null; S.modal = null; S.printable = null;
+  S.route = MODS[r] ? r : 'desk'; S.pop = null; S.drawer = null; S.modal = null; S.printable = null; S.mnav = false;
   render(); window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
+// The phone menu closes when a page in it is tapped (also the page already open, which fires no hashchange), or on Esc.
+document.addEventListener('click', e => { if (S.mnav && e.target.closest('#side a[href^="#"]')) { S.mnav = false; render(); } });
+document.addEventListener('keydown', e => { if (S.mnav && e.key === 'Escape') { S.mnav = false; render(); } });
+window.addEventListener('resize', () => { if (S.mnav && !phone()) { S.mnav = false; render(); } });

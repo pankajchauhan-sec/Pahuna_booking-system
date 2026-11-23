@@ -8,6 +8,10 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 export function createDb(connectionString: string, max = 10): { db: Db; pool: pg.Pool } {
   const pool = new pg.Pool({ connectionString, max });
+  // An idle connection that PostgreSQL closes (a restart, a deploy, a restore) is reported here. Without a listener
+  // Node treats it as an uncaught exception and the whole API stops; the pool already drops that connection and opens
+  // a fresh one for the next query, so a warning is all that is needed.
+  pool.on('error', e => console.warn(`pahuna: an idle database connection closed (${(e as { code?: string }).code ?? e.message}); the next query opens a new one`));
   return { db: drizzle(pool, { schema }), pool };
 }
 

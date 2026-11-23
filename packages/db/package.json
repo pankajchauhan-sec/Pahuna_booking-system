@@ -32,12 +32,13 @@
     "migrate": "node dist/cli/migrate.js",
     "seed": "node dist/cli/seed.js",
     "licences": "node dist/cli/licences.js",
-    "enquiries": "node dist/cli/enquiries.js"
+    "enquiries": "node dist/cli/enquiries.js",
+    "platform": "node dist/cli/platform.js"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",
     "@pahuna/domain": "workspace:*",
-    "drizzle-orm": "0.44.7",
+    "drizzle-orm": "0.45.4",
     "pg": "8.23.1"
   },
   "devDependencies": {

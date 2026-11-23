@@ -1,6 +1,6 @@
 {
   "name": "@pahuna/offline",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Pahuna offline edition (Local Server) for a hotel's own Windows PC: activation, signed licence, embedded PostgreSQL, the same API, nightly backups.",
   "type": "module",
@@ -17,6 +17,7 @@
     "package": "node scripts/package.mjs"
   },
   "dependencies": {
+    "@node-rs/argon2": "2.2.2",
     "@pahuna/api": "workspace:*",
     "@pahuna/db": "workspace:*",
     "@pahuna/domain": "workspace:*",

@@ -80,7 +80,7 @@ register('bookings', {
   },
   input(n, el){
     if (n === 'type') { BK.type = el.value; render(); }
-    else if (n === 'nb') { BK.nb[el.dataset.f] = el.dataset.f === 'rate' ? (+el.value.replace(/\D/g, '') || 0) : el.value; if (el.dataset.f === 'room') BK.nb.rate = RT[ROOMS.find(r => r.no === el.value).type].r.CP; render(); }
+    else if (n === 'nb') { const f = el.dataset.f; if (f === 'rate') return; BK.nb[f] = f === 'phone' ? mobileInput(el) : el.value; if (f === 'phone' || f === 'name') return; if (el.dataset.f === 'room') BK.nb.rate = RT[ROOMS.find(r => r.no === el.value).type].r.CP; render(); }
   }
 });
 
@@ -107,9 +107,9 @@ function newBooking(room, day){
       <div class="grid2"><label class="field">${t('Room')}<select class="inp" data-in="bookings:nb" data-f="room">${ROOMS.map(x => `<option value="${x.no}" ${x.no === nb.room ? 'selected' : ''}>${x.no} · ${esc(rtName(x.type))}${clash(x.no, nb.ci, nb.ci + nb.nights) ? ' · ' + L('busy', 'बुक') : ''}</option>`).join('')}</select></label>
       <div class="field">${L('Arrival', 'आगमन')}<div class="row"><b>${fLong(nb.ci)}</b></div><span class="hint">${L('Pick another day by clicking the chart', 'चार्ट पर क्लिक करके दूसरा दिन चुनें')}</span></div></div>
       <div class="row wrap" style="gap:16px;align-items:flex-end"><div class="field">${L('Nights', 'रातें')}<div class="stepper"><button data-act="bookings:nbstep" data-v="-1">−</button><output>${nb.nights}</output><button data-act="bookings:nbstep" data-v="1">+</button></div></div>
-        <label class="field" style="width:140px">${L('Rate a night', 'किराया/रात')}<input class="inp num" id="nb-rate" data-in="bookings:nb" data-f="rate" value="${nb.rate}"></label>
+        <div class="field">${L('Rate a night', 'किराया/रात')}<div class="ratelock">${ic('lock', 'sm')}<b class="num">${inr.format(nb.rate)}</b></div><span class="hint">${L('Owner’s price', 'मालिक का रेट')}</span></div>
         <label class="field" style="width:160px">${L('Source', 'स्रोत')}<select class="inp" data-in="bookings:nb" data-f="src">${SOURCES.map(s => `<option ${s === nb.src ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
-      <div class="grid2"><label class="field">${L('Guest name', 'मेहमान का नाम')}<input class="inp" id="nb-name" data-in="bookings:nb" data-f="name" value="${esc(nb.name)}" autofocus></label><label class="field">${L('Phone', 'फ़ोन')}<input class="inp num" id="nb-phone" data-in="bookings:nb" data-f="phone" value="${esc(nb.phone)}"></label></div>
+      <div class="grid2"><label class="field">${L('Guest name', 'मेहमान का नाम')}<input class="inp" id="nb-name" data-in="bookings:nb" data-f="name" value="${esc(nb.name)}" autofocus></label><label class="field">${L('Phone', 'फ़ोन')}<input class="inp num" id="nb-phone" data-in="bookings:nb" data-f="phone" inputmode="numeric" maxlength="11" placeholder="98370 12345" value="${esc(fmtMobile(nb.phone))}"></label></div>
       ${c ? `<div class="note warn">${ic('alert')}<span>${c.why || L(`Room ${nb.room} is already booked by ${c.name} (${fDay(c.ci)} → ${fDay(c.co)}).`, `कमरा ${nb.room} पहले से ${c.name} के नाम बुक है।`)} ${free.length ? L(`${free.length} rooms are free for these dates.`, `इन तारीख़ों पर ${free.length} कमरे खाली हैं।`) : ''}</span></div>` : `<div class="note ok">${ic('check')}<span>${L(`Room ${nb.room} is free ${fDay(nb.ci)} → ${fDay(nb.ci + nb.nights)}. Total ${inr.format(Math.round(nb.rate * nb.nights * (1 + roomGst(nb.rate) / 100)))} incl. GST.`, `कमरा ${nb.room} खाली है। कुल ${inr.format(Math.round(nb.rate * nb.nights * (1 + roomGst(nb.rate) / 100)))} GST सहित।`)}</span></div>`}
     </div>
     <div class="mf"><span class="grow"></span><button class="btn" data-act="bookings:nbsave" data-v="hold" ${c ? 'aria-disabled="true"' : ''}>${ic('clock')}${L('Hold for 24 h', '24 घंटे होल्ड')}</button><button class="btn primary" data-act="bookings:nbsave" data-v="confirmed" ${c ? 'aria-disabled="true"' : ''}>${L('Confirm booking', 'बुकिंग कन्फ़र्म करें')}</button></div>`;
@@ -118,6 +118,7 @@ function newBooking(room, day){
 function saveNew(status){
   const nb = BK.nb; if (clash(nb.room, nb.ci, nb.ci + nb.nights)) { toast(L('That room is not free for these dates', 'उन तारीख़ों पर कमरा खाली नहीं')); return; }
   if (!nb.name.trim()) { toast(L('Enter the guest name', 'मेहमान का नाम डालें')); return; }
+  if (nb.phone && !mobileOk(nb.phone)) { toast(L('Enter a 10-digit mobile starting with 6, 7, 8 or 9', '6, 7, 8 या 9 से शुरू होने वाला 10 अंकों का मोबाइल डालें')); return; }
   const b = {id:'BN' + Date.now(), ref:'PR-' + (6000 + DATA.bookings.length), room:nb.room, ci:nb.ci, co:nb.ci + nb.nights, plan:'CP', rate:nb.rate, src:nb.src, name:nb.name, phone:nb.phone || '—', city:'', pax:2, status, paid:0, holdUntil: status === 'hold' ? L('tomorrow 6 pm', 'कल शाम 6 बजे') : undefined};
   DATA.bookings.push(b); S.modal = null; render();
   toast(status === 'hold' ? L(`Room ${b.room} held for ${b.name}`, `कमरा ${b.room} होल्ड`) : L(`Booked: room ${b.room} for ${b.name}`, `बुक हुआ: कमरा ${b.room}`), () => { DATA.bookings.splice(DATA.bookings.indexOf(b), 1); });

@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import fastifyCookie from '@fastify/cookie';
 import { Module, type DynamicModule } from '@nestjs/common';
-import { APP_GUARD, NestFactory } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR, NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createDb } from '@pahuna/db';
 import { RoomsSetupController } from './admin/rooms.controller.js';
@@ -10,6 +10,7 @@ import { AuthController } from './auth/auth.controller.js';
 import { Sessions } from './auth/sessions.js';
 import { DocumentsController } from './billing/documents.controller.js';
 import { BookingsController } from './bookings/bookings.controller.js';
+import { GroupController } from './bookings/group.controller.js';
 import { HkController, MyWorkController } from './hk/hk.controller.js';
 import { CONFIG, DB, LICENCE_GATE, type LicenceGate } from './common.js';
 import { DeskController } from './desk/desk.controller.js';
@@ -19,17 +20,46 @@ import { HealthController } from './health.controller.js';
 import { LiveController, LiveHub } from './live.js';
 import { LicenceController } from './licence.controller.js';
 import { StaffController } from './staff/staff.controller.js';
+import { GuestsController } from './guests/guests.controller.js';
+import { PrivacyController } from './guests/privacy.controller.js';
+import { RegistersController } from './guests/registers.controller.js';
+import { RetentionJob } from './guests/retention.job.js';
+import { Vault } from './guests/vault.js';
+import { OwnerController, SyncController } from './sync.controller.js';
+import { PlatformController } from './platform/platform.controller.js';
+import { ConsoleController } from './platform/console.controller.js';
+import { IdentityController } from './admin/identity.controller.js';
+import { HubController, PosAdminController } from './pos/pos-admin.controller.js';
+import { KdsController, PosController } from './pos/pos.controller.js';
+import { Printing } from './pos/printing.js';
+import { AuditController, SummarySettingsController, TallyController } from './audit/audit.controller.js';
+import { AuditJob } from './audit/audit.job.js';
+import { ApproversController, ControlsController, ControlSettingsController, ShiftsController } from './controls/controls.controller.js';
+import { ReportsController } from './reports/reports.controller.js';
+import { DayLockInterceptor } from './controls/day-lock.js';
+import { OwnerControlsController } from './controls/owner.controller.js';
 import { rewriteForWeb, serveWeb } from './web.js';
+import { PinsController, ProfileController } from './auth/profile.controller.js';
+import { SetupGuard, SetupWizardController } from './setup/setup.controller.js';
+import { ExportController } from './setup/export.controller.js';
+import { DEMO_REFUSED, demoRefuses } from './demo.js';
 
 @Module({})
 class AppModule {
   static forRoot(cfg: Config, db: ReturnType<typeof createDb>['db'], gate: LicenceGate | null): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController, HkController, MyWorkController, LiveController],
+      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController, GroupController, HkController, MyWorkController, LiveController,
+        GuestsController, RegistersController, PrivacyController, SyncController, OwnerController, PlatformController, ConsoleController, IdentityController,
+        PosController, KdsController, PosAdminController, HubController,
+        ShiftsController, ApproversController, ControlsController, ControlSettingsController,
+        AuditController, SummarySettingsController, TallyController, ReportsController,
+        ProfileController, PinsController, SetupWizardController, ExportController,
+        OwnerControlsController],
       providers: [
-        { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions, LiveHub,
+        { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions, LiveHub, Vault, RetentionJob, Printing, AuditJob, SetupGuard,
         { provide: APP_GUARD, useClass: AccessGuard }, // deny by default: every route goes through it
+        { provide: APP_INTERCEPTOR, useClass: DayLockInterceptor }, // a closed day's refusal from the database → 409 day_closed (S17)
       ],
     };
   }
@@ -46,6 +76,10 @@ export async function createApp(cfg: Config, opts: { licenceGate?: LicenceGate; 
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(cfg, db, opts.licenceGate ?? null), adapter, { logger: ['error', 'warn'] });
   await app.register(fastifyCookie as never);
   if (webRoot) serveWeb(app.getHttpAdapter().getInstance() as never, webRoot);
+  if (cfg.DEMO_MODE) // the public demo (demo.ts): refused before any guard or controller runs; the URL is already without /api
+    app.getHttpAdapter().getInstance().addHook('onRequest', async (req, reply) => {
+      if (demoRefuses(req.method, req.url)) return reply.code(403).header('content-type', 'application/json').send(JSON.stringify(DEMO_REFUSED));
+    });
   app.getHttpAdapter().getInstance().addHook('onSend', async (_req, reply) => {
     reply.header('x-content-type-options', 'nosniff');
     reply.header('x-frame-options', 'DENY');

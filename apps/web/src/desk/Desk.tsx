@@ -21,7 +21,7 @@ import { typeName, type Rack, type RackRoom, type StayFacts } from './types';
 
 export const STATE_ICON: Record<RoomState, IconName> = { vac: 'check', occ: 'user', dueout: 'out', arr: 'in', dirty: 'sparkle', ooo: 'wrench' };
 type Filter = RoomState | 'all' | 'free';
-export type DeskView = { kind: 'room'; roomId: string } | { kind: 'checkin'; roomId: string | null; arrival?: StayFacts } | { kind: 'folio'; stayId: string; addCharge?: boolean }
+export type DeskView = { kind: 'room'; roomId: string } | { kind: 'checkin'; roomId: string | null; arrival?: StayFacts } | { kind: 'folio'; stayId: string; addCharge?: boolean; move?: boolean }
   | { kind: 'checkout'; stayId: string } | { kind: 'invoice'; documentId: string } | null;
 
 export const useRack = () => useQuery({ queryKey: ['rack'], queryFn: () => api<Rack>('/desk/rack'), refetchInterval: 60_000 });
@@ -30,7 +30,11 @@ export function Desk({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const rack = useRack(), qc = useQueryClient(), toast = useToast();
-  const [filter, setFilter] = useState<Filter>('all'), [q, setQ] = useState(''), [view, setView] = useState<DeskView>(null);
+  // ?stay=<id> opens that guest's folio (links from the leak report and the owner's alerts, S17).
+  const [filter, setFilter] = useState<Filter>('all'), [q, setQ] = useState(''), [view, setView] = useState<DeskView>(() => {
+    const stay = new URLSearchParams(location.search).get('stay');
+    return stay ? { kind: 'folio', stayId: stay } : null;
+  });
   const search = useRef<HTMLInputElement>(null), nav = useNavigate();
   const readOnly = me.access.mode === 'read_only';
   const refresh = () => qc.invalidateQueries({ queryKey: ['rack'] });
@@ -39,7 +43,7 @@ export function Desk({ me }: { me: Me }) {
   const firstFree = rooms.find(r => r.state === 'vac') ?? rooms.find(r => r.state === 'dirty');
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (view || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
+      if (view || document.querySelector('[role=dialog]') || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
       if (e.key === '/') { e.preventDefault(); search.current?.focus(); }
       else if (e.key.toLowerCase() === 'w' && !readOnly) { e.preventDefault(); setView({ kind: 'checkin', roomId: firstFree?.id ?? null }); }
       else if (e.key.toLowerCase() === 'n' && !readOnly) { e.preventDefault(); void nav('/bookings?new=1'); }
@@ -86,7 +90,7 @@ export function Desk({ me }: { me: Me }) {
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <label className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[10px] border border-line bg-surface px-3 focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15 sm:w-auto sm:max-w-md sm:flex-1">
           <Icon name="search" size={18} className="text-muted" />
-          <input ref={search} value={q} onChange={e => setQ(e.target.value)} placeholder={t('desk.search')} aria-label={t('desk.search')} autoComplete="off"
+          <input ref={search} value={q} onChange={e => setQ(e.target.value)} maxLength={40} placeholder={t('desk.search')} aria-label={t('desk.search')} autoComplete="off"
             onKeyDown={e => { if (e.key === 'Enter' && exact) setView({ kind: 'room', roomId: exact.id }); if (e.key === 'Escape') { setQ(''); e.currentTarget.blur(); } }}
             className="min-w-0 flex-1 bg-transparent outline-none" />
           <kbd className="rounded border border-line px-1.5 text-xs text-muted">/</kbd>
@@ -156,10 +160,10 @@ export function Desk({ me }: { me: Me }) {
       </div>
 
       {view?.kind === 'room' && <RoomDrawer rack={r} roomId={view.roomId} readOnly={readOnly} onClose={() => setView(null)} onGo={setView} onDone={after} />}
-      {view?.kind === 'checkin' && <CheckIn rack={r} roomId={view.roomId} arrival={view.arrival} onClose={() => { setView(null); void refresh(); }} onFolio={stayId => setView({ kind: 'folio', stayId })} />}
-      {view?.kind === 'folio' && <FolioView stayId={view.stayId} addCharge={view.addCharge} readOnly={readOnly} onClose={() => { setView(null); void refresh(); }} onCheckout={() => setView({ kind: 'checkout', stayId: view.stayId })} />}
+      {view?.kind === 'checkin' && <CheckIn key={view.arrival?.id ?? view.roomId ?? 'walk-in'} rack={r} roomId={view.roomId} arrival={view.arrival} onClose={() => { setView(null); void refresh(); }} onFolio={stayId => setView({ kind: 'folio', stayId })} />}
+      {view?.kind === 'folio' && <FolioView stayId={view.stayId} addCharge={view.addCharge} move={view.move} readOnly={readOnly} onClose={() => { setView(null); void refresh(); }} onCheckout={() => setView({ kind: 'checkout', stayId: view.stayId })} />}
       {view?.kind === 'checkout' && <Checkout stayId={view.stayId} onClose={() => setView(null)}
-        onDone={(documentId, room) => { toast(t('checkout.done', { room })); void refresh(); setView({ kind: 'invoice', documentId }); }} />}
+        onDone={(documentId, room) => { toast(t('checkout.done', { room })); void refresh(); setView(documentId ? { kind: 'invoice', documentId } : null); }} />}
       {view?.kind === 'invoice' && <InvoiceView id={view.documentId} onClose={() => setView(null)} />}
     </div>
   );

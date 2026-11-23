@@ -1,0 +1,12 @@
+{
+  "appId": "in.cynatech.pahuna",
+  "appName": "Pahuna",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true,
+    "allowNavigation": ["*.cynatech.in", "*"]
+  },
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "always", "limitsNavigationsToAppBoundDomains": false }
+}

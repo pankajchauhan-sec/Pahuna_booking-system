@@ -10,6 +10,8 @@ type Type = { key: string; en: string; hi: string; max: number; ep: number; cp: 
 type Guest = { room: string; name: string; phone: string; city: string; from: number; to: number; plan: MealPlan; adults: number; adv?: [string, number]; extras?: [string, string, number, number][] };
 interface DemoDesk { address: string; phone: string; upi: string; checkout: string; types: Type[]; rooms: [string, string, string][]; guests: Guest[]; dirty: string[]; ooo?: [string, string] }
 
+const FEMALE = new Set(['Anjali', 'Priya', 'Neha', 'Sunita', 'Meera', 'Ritu', 'Shalini', 'Pooja', 'Kavita', 'Asha']);
+
 const DESKS: Record<string, DemoDesk> = {
   pineridge: {
     address: 'Camel’s Back Road, Mussoorie, Uttarakhand 248179', phone: '+91 135 263 0000', upi: 'pineridge@okaxis', checkout: '11:00',
@@ -96,6 +98,15 @@ export async function seedFrontDesk(c: pg.Client, now = new Date()): Promise<voi
         const checkedIn = new Date(Date.parse(`${arrival}T13:30:00+05:30`));
         const stay = (await c.query<{ id: string }>(`INSERT INTO stay (property_id, booking_id, room_id, room_type_id, arrival, departure, status, plan, rate_paise, adults, checked_in_at, checked_in_by)
           VALUES ($1,$2,$3,$4,$5,$6,'in_house',$7,$8,$9,$10,$11) RETURNING id`, [p.id, booking, roomId[g.room], typeId[type], arrival, departure, g.plan, rate, g.adults, checkedIn, staff])).rows[0]!.id;
+        // What the guest and police registers ask for (S3).
+        const k = d.guests.indexOf(g);
+        // Gender and "S/O, D/O, W/O" must agree with the name: the demo is shown to buyers.
+        const female = FEMALE.has(g.name.split(' ')[0]!);
+        await c.query(`UPDATE id_document SET stay_id = $1 WHERE guest_id = $2`, [stay, guest]);
+        await c.query(`UPDATE guest SET gender = $2, birth_year = $3, care_of = $4, address = $5 WHERE id = $1`,
+          [guest, female ? 'F' : 'M', 1975 + k * 4, female ? (k % 2 ? 'W/O Ramesh Chandra' : 'D/O Harish Kumar') : (k % 2 ? 'S/O Ramesh Chandra' : 'S/O Harish Kumar'), `${12 + k * 7}, Sector ${k + 3}, ${g.city}`]);
+        await c.query(`UPDATE stay SET coming_from = $2, going_to = $3, purpose = $4 WHERE id = $1`,
+          [stay, g.city, ['Badrinath', 'Mussoorie', 'Rishikesh', 'Delhi'][k % 4], ['tourism', 'pilgrimage', 'business', 'family'][k % 4]]);
         const folio = (await c.query<{ id: string }>(`INSERT INTO folio (property_id, booking_id, stay_id) VALUES ($1,$2,$3) RETURNING id`, [p.id, booking, stay])).rows[0]!.id;
         const line = (kind: string, code: string | null, text: string, date: string, qty: number, unit: number, mode: string | null, source: string) =>
           c.query(`INSERT INTO folio_line (property_id, folio_id, stay_id, kind, charge_code, description, business_date, quantity, unit_paise, amount_paise, pay_mode, source, created_by)

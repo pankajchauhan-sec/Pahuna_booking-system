@@ -12,90 +12,173 @@
 <link rel="icon" href="/brand/pahuna-app-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=Mukta:wght@400;500;600;700;800&family=Yatra+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=Mukta:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">
 </head>
 <body>
 <div class="scrollbar" aria-hidden="true"><i></i></div>
 
-<!-- Welcome at the door: shown on the first visit only (site.js); opens on scroll, Enter or the button. -->
+<!-- Welcome at the door: first visit only (site.js). Two hosts in Garhwali dress greet with a namaste and the carved
+     doors open onto the Garhwal Himalaya. It stays until the visitor scrolls down, swipes up, or presses "Come in";
+     Esc skips it; never shown with reduced motion. -->
 <div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" hidden>
-  <div class="intro-sky" aria-hidden="true"><div class="stars"></div></div>
-  <div class="petals" aria-hidden="true"></div>
-  <div class="intro-stage">
-    <!-- Woman in Garhwali dress: ghagra, angra, pichhaura over the head, nath and gulbandh; hands in namaskar -->
-    <svg class="person woman" viewBox="0 0 220 480" aria-hidden="true">
-      <path d="M58 64Q110 0 162 64L178 300Q168 312 158 292L146 112Q110 96 74 112L62 292Q52 312 42 300Z" fill="#F2B705" stroke="#C81E3A" stroke-width="4"/>
-      <g fill="#C81E3A"><circle cx="60" cy="180" r="3"/><circle cx="56" cy="220" r="3"/><circle cx="54" cy="260" r="3"/><circle cx="160" cy="180" r="3"/><circle cx="164" cy="220" r="3"/><circle cx="166" cy="260" r="3"/></g>
-      <path d="M70 236h80l42 214q-82 22-164 0z" fill="#16604F"/>
-      <path d="M36 404q74 20 148 0l6 26q-80 22-160 0z" fill="#E9B949"/>
-      <path d="M44 372q66 16 132 0l3 12q-69 18-138 0z" fill="#C81E3A"/>
-      <path d="M72 120q38-14 76 0l8 120H64z" fill="#9B1B30"/>
-      <rect x="100" y="94" width="20" height="20" rx="6" fill="#C68A5B"/>
-      <rect x="96" y="106" width="28" height="9" rx="4" fill="#C81E3A"/><g fill="#E9B949"><circle cx="102" cy="110.5" r="2"/><circle cx="110" cy="110.5" r="2"/><circle cx="118" cy="110.5" r="2"/></g>
-      <ellipse cx="110" cy="76" rx="22" ry="26" fill="#C68A5B"/>
-      <path d="M88 70q22-24 44 0q-4-16-22-18q-18 2-22 18z" fill="#1B1410"/>
-      <path d="M82 70q28-40 56 0q-28-26-56 0z" fill="#F2B705" stroke="#C81E3A" stroke-width="3"/>
-      <circle cx="110" cy="66" r="2.4" fill="#C81E3A"/>
-      <path d="M98 80q5 4 10 0M113 80q5 4 10 0" stroke="#3B2416" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <path d="M104 92q6 5 12 0" stroke="#7A2E1F" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <circle cx="100" cy="89" r="8" fill="none" stroke="#E9B949" stroke-width="2"/><path d="M92 88q-6-10-2-18" stroke="#E9B949" fill="none"/>
-      <path d="M76 126q-18 46 22 54l8-10q-22-8-14-38z" fill="#9B1B30"/><path d="M144 126q18 46-22 54l-8-10q22-8 14-38z" fill="#9B1B30"/>
-      <path d="M110 136q-12 22-6 48h12q6-26-6-48z" fill="#C68A5B"/><path d="M110 140v42" stroke="#9C6640"/>
-      <rect x="98" y="172" width="24" height="5" rx="2" fill="#E9B949"/>
-      <ellipse cx="88" cy="458" rx="14" ry="6" fill="#7A2E1F"/><ellipse cx="132" cy="458" rx="14" ry="6" fill="#7A2E1F"/>
-    </svg>
-
-    <div class="door">
-      <svg class="door-frame" viewBox="0 0 400 620" aria-hidden="true">
-        <defs>
-          <linearGradient id="wood" x1="0" x2="1"><stop offset="0" stop-color="#4A2812"/><stop offset=".5" stop-color="#6B3A1E"/><stop offset="1" stop-color="#4A2812"/></linearGradient>
-          <pattern id="carve" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#5A3218"/><circle cx="8" cy="8" r="4" fill="none" stroke="#9A6233" stroke-width="2"/><path d="M8 0v4M8 12v4M0 8h4M12 8h4" stroke="#9A6233"/></pattern>
-        </defs>
-        <path d="M-6 74 200 6l206 68z" fill="#3B3F58"/><path d="M40 62h320M80 48h240M120 34h160" stroke="#555A7A" stroke-width="3"/>
-        <rect x="14" y="70" width="372" height="550" fill="url(#carve)"/>
-        <rect x="40" y="96" width="320" height="524" fill="url(#wood)"/>
-        <path d="M70 620V232q0-62 56-74q30-48 74-48t74 48q56 12 56 74v388" fill="#2A1408" stroke="#A86B35" stroke-width="6"/>
-        <path d="M84 620V236q0-50 48-60q26-40 68-40t68 40q48 10 48 60v384" fill="none" stroke="#7A4A22" stroke-width="3" stroke-dasharray="6 5"/>
-        <g fill="#A86B35"><circle cx="54" cy="130" r="6"/><circle cx="346" cy="130" r="6"/><circle cx="54" cy="600" r="6"/><circle cx="346" cy="600" r="6"/></g>
-        <g class="toran"></g>
-      </svg>
-      <div class="doorway">
-        <div class="inner-light"></div>
-        <div class="leaf l"><i class="ring"></i></div>
-        <div class="leaf r"><i class="ring"></i></div>
-        <div class="plaque"><span class="sanskrit">अतिथि देवो भव</span><small data-hi="मेहमान भगवान का रूप है">The guest is God</small></div>
-      </div>
-      <span class="diya dl" aria-hidden="true"><i></i></span><span class="diya dr" aria-hidden="true"><i></i></span>
+  <div class="intro-glow" aria-hidden="true"></div>
+  <div class="portal" aria-hidden="true">
+    <div class="beyond">
+      <picture>
+        <source type="image/webp" data-srcset="/img/photos/welcome.webp">
+        <img data-src="/img/photos/welcome.jpg" alt="" width="1400" height="1050" decoding="async">
+      </picture>
     </div>
-
-    <!-- Man in Garhwali dress: white kurta and churidar, black sadri, Pahadi topi; hands in namaskar -->
-    <svg class="person man" viewBox="0 0 220 480" aria-hidden="true">
-      <rect x="86" y="320" width="20" height="134" rx="8" fill="#F1ECE1"/><rect x="114" y="320" width="20" height="134" rx="8" fill="#F1ECE1"/>
-      <path d="M70 118q40-14 80 0l14 228H56z" fill="#F7F3EA" stroke="#DDD5C4" stroke-width="2"/>
-      <path d="M72 120q18-8 32-4l-4 190H64z" fill="#1F2233"/><path d="M148 120q-18-8-32-4l4 190h36z" fill="#1F2233"/>
-      <g fill="#E9B949"><circle cx="101" cy="160" r="2.5"/><circle cx="100" cy="200" r="2.5"/><circle cx="99" cy="240" r="2.5"/><circle cx="119" cy="160" r="2.5"/><circle cx="120" cy="200" r="2.5"/><circle cx="121" cy="240" r="2.5"/></g>
-      <rect x="100" y="94" width="20" height="22" rx="6" fill="#B97A4E"/>
-      <ellipse cx="110" cy="76" rx="22" ry="25" fill="#B97A4E"/>
-      <ellipse cx="88" cy="78" rx="4" ry="7" fill="#A86C43"/><ellipse cx="132" cy="78" rx="4" ry="7" fill="#A86C43"/>
-      <path d="M86 58h48l-4-20q-20-10-40 0z" fill="#1A1A22"/><rect x="86" y="54" width="48" height="5" fill="#7B2D3E"/>
-      <path d="M98 78q5 4 10 0M113 78q5 4 10 0" stroke="#2A170C" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <path d="M98 90q12-8 24 0q-12 5-24 0z" fill="#20140E"/>
-      <path d="M105 96q5 3 10 0" stroke="#5E2A17" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <path d="M74 124q-18 46 24 56l8-10q-22-8-16-40z" fill="#F7F3EA" stroke="#DDD5C4"/><path d="M146 124q18 46-24 56l-8-10q22-8 16-40z" fill="#F7F3EA" stroke="#DDD5C4"/>
-      <path d="M110 136q-12 22-6 48h12q6-26-6-48z" fill="#B97A4E"/><path d="M110 140v42" stroke="#8E5A35"/>
-      <ellipse cx="94" cy="458" rx="15" ry="6" fill="#5B341C"/><ellipse cx="126" cy="458" rx="15" ry="6" fill="#5B341C"/>
+    <div class="doorway">
+      <div class="leaf l"><i class="ring"></i></div>
+      <div class="leaf r"><i class="ring"></i></div>
+      <i class="crack"></i>
+    </div>
+    <svg class="frame" viewBox="0 0 400 560" focusable="false">
+      <defs>
+        <linearGradient id="iw-wood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#6A3E20"/><stop offset=".6" stop-color="#4E2C16"/><stop offset="1" stop-color="#3A200F"/></linearGradient>
+        <linearGradient id="iw-slate" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3A3F5E"/><stop offset="1" stop-color="#22253C"/></linearGradient>
+        <radialGradient id="iw-wallfade" cx="200" cy="330" r="330" gradientUnits="userSpaceOnUse"><stop offset=".3" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+        <mask id="iw-wallmask" maskUnits="userSpaceOnUse" x="-240" y="-80" width="880" height="720"><rect x="-240" y="-80" width="880" height="720" fill="url(#iw-wallfade)"/><rect x="120" y="200" width="160" height="340" fill="#000"/></mask>
+        <pattern id="iw-stone" width="64" height="28" patternUnits="userSpaceOnUse"><rect width="64" height="28" fill="#1A1C30"/><path d="M0 .5h64M0 14.5h64M20 0v14M52 0v14M6 14v14M38 14v14" stroke="#2B2E4C" stroke-width="1.4"/><path d="M2 2h16v10H2zM22 2h28v10H22zM8 16h28v10H8zM40 16h22v10H40z" fill="#202339"/></pattern>
+        <pattern id="iw-rosette" x="80" y="110" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#4A2915"/><rect x="1" y="1" width="18" height="18" rx="2" fill="#5C341A"/><g fill="#9A6535"><ellipse cx="10" cy="5.6" rx="2.2" ry="3.4"/><ellipse cx="10" cy="14.4" rx="2.2" ry="3.4"/><ellipse cx="5.6" cy="10" rx="3.4" ry="2.2"/><ellipse cx="14.4" cy="10" rx="3.4" ry="2.2"/></g><circle cx="10" cy="10" r="2" fill="#D3A061"/></pattern>
+        <pattern id="iw-rope" x="100" y="130" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#55301A"/><path d="M-3 9 9-3M3 15 15 3" stroke="#8C5A31" stroke-width="4.2"/><path d="M-3 11 11-3M3 17 17 3" stroke="#3A200F" stroke-width="1"/></pattern>
+        <pattern id="iw-bead" x="112" y="130" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#3F2312"/><circle cx="4" cy="4" r="2.7" fill="#9C6A3A"/><circle cx="3.3" cy="3.2" r="1" fill="#D9AA6E"/></pattern>
+      </defs>
+      <!-- stone wall, fading into the night -->
+      <rect x="-240" y="-80" width="880" height="720" fill="url(#iw-stone)" mask="url(#iw-wallmask)"/>
+      <!-- carved surround: rosettes, rope twist, beads (Garhwali kholi door frame) -->
+      <path fill="url(#iw-rosette)" fill-rule="evenodd" d="M80 110h240v430H80z M100 130h200v410H100z"/>
+      <path fill="url(#iw-rope)" fill-rule="evenodd" d="M100 130h200v410H100z M112 130h176v410H112z"/>
+      <path fill="url(#iw-bead)" fill-rule="evenodd" d="M112 200h176v340H112z M120 200h160v340H120z"/>
+      <!-- lintel with a cusped arch and a lotus -->
+      <rect x="112" y="130" width="176" height="70" fill="url(#iw-wood)"/>
+      <path d="M120 200v-14q0-16 16-18q4-16 20-17q10-16 44-18q34 2 44 18q16 1 20 17q16 2 16 18v14z" fill="#24130A" stroke="#C08A52" stroke-width="2"/>
+      <path d="M128 200v-12q0-11 12-13q4-13 18-14q10-13 42-15q32 2 42 15q14 1 18 14q12 2 12 13v12" fill="none" stroke="#7A4C28" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <g transform="translate(200 160)"><g fill="#C08A52"><ellipse cy="-8" rx="3.6" ry="7"/><ellipse cy="-8" rx="3.6" ry="7" transform="rotate(45)"/><ellipse cy="-8" rx="3.6" ry="7" transform="rotate(-45)"/><ellipse cy="-8" rx="3.6" ry="7" transform="rotate(90)"/><ellipse cy="-8" rx="3.6" ry="7" transform="rotate(-90)"/></g><circle r="3.4" fill="#E6B877"/></g>
+      <g fill="#8C5A31"><circle cx="132" cy="146" r="4"/><circle cx="268" cy="146" r="4"/></g>
+      <path d="M112 130h176M112 200h176" stroke="#2A160B" stroke-width="2"/>
+      <!-- slate drip roof on carved brackets -->
+      <path d="M44 112h312l-18-26H62z" fill="url(#iw-slate)"/>
+      <path d="M58 92h284M51 102h298" stroke="#4B5174" stroke-width="1.5"/>
+      <path d="M90 86v26M130 86v26M170 86v26M210 86v26M250 86v26M290 86v26M330 86v26" stroke="#1C1F33" stroke-width="1"/>
+      <path d="M44 112h312" stroke="#14162A" stroke-width="3"/>
+      <path d="M80 112h22l-6 18q-8 4-16-2zM298 112h22v16q-8 6-16 2z" fill="#5C341A" stroke="#2A160B"/>
+      <!-- threshold stone -->
+      <path d="M66 540h268l10 16H56z" fill="#3A3E58"/><path d="M66 540h268" stroke="#565C80" stroke-width="2"/>
+    </svg>
+    <i class="spill"></i>
+    <span class="diya dl"><i class="halo"></i><i class="flame"></i><svg viewBox="0 0 40 16"><path d="M2 3h36q-2 12-18 12T2 3z" fill="#9A4A1F"/><path d="M2 3h36" stroke="#C9733A" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+    <span class="diya dr"><i class="halo"></i><i class="flame"></i><svg viewBox="0 0 40 16"><path d="M2 3h36q-2 12-18 12T2 3z" fill="#9A4A1F"/><path d="M2 3h36" stroke="#C9733A" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+    <!-- Hostess in Garhwali dress: red dhantu over the head, nath, gulobandh and hansuli, green angra, pleated ghagri with a gold border; namaste -->
+    <svg class="host woman" viewBox="0 0 200 460" focusable="false">
+      <defs>
+        <linearGradient id="hw-skirt" x1="0" x2="1"><stop offset="0" stop-color="#4E0C1D"/><stop offset=".5" stop-color="#8A1A33"/><stop offset="1" stop-color="#4E0C1D"/></linearGradient>
+        <linearGradient id="hw-scarf" x1="0" x2="1"><stop offset="0" stop-color="#9B1530"/><stop offset=".5" stop-color="#D02845"/><stop offset="1" stop-color="#9B1530"/></linearGradient>
+        <linearGradient id="hw-blouse" x1="0" x2="1"><stop offset="0" stop-color="#145240"/><stop offset=".5" stop-color="#1F7458"/><stop offset="1" stop-color="#145240"/></linearGradient>
+      </defs>
+      <ellipse cx="100" cy="452" rx="62" ry="7" fill="#000" opacity=".35"/>
+      <path d="M72 62Q100 22 128 62L150 236Q100 250 50 236Z" fill="url(#hw-scarf)"/>
+      <path d="M64 204H136L160 440Q100 454 40 440Z" fill="url(#hw-skirt)"/>
+      <path d="M83 212 72 444M92 212 86 447M100 212V449M108 212 114 447M117 212 128 444" stroke="#3A0814" stroke-width="1.6" opacity=".55"/>
+      <path d="M44 404Q100 418 156 404L159 424Q100 438 41 424Z" fill="#D9A441"/>
+      <path d="M46 414Q100 427 154 414" fill="none" stroke="#8A1A33" stroke-width="2" stroke-dasharray="4 3"/>
+      <ellipse cx="86" cy="447" rx="11" ry="5" fill="#C48558"/><ellipse cx="114" cy="447" rx="11" ry="5" fill="#C48558"/>
+      <path d="M66 116Q100 104 134 116L138 208H62Z" fill="url(#hw-blouse)"/>
+      <rect x="60" y="198" width="80" height="14" rx="5" fill="#D9A441"/><path d="M62 205h76" stroke="#8A1A33" stroke-width="2" stroke-dasharray="5 4"/>
+      <path d="M92 88h16v22q-8 6-16 0Z" fill="#B97A4E"/>
+      <path d="M82 116Q100 136 118 116" fill="none" stroke="#E6B54A" stroke-width="5" stroke-linecap="round"/>
+      <rect x="89" y="102" width="22" height="8" rx="3" fill="#2B0F14"/><g fill="#E6B54A"><rect x="91.5" y="104" width="4" height="4" rx="1"/><rect x="98" y="104" width="4" height="4" rx="1"/><rect x="104.5" y="104" width="4" height="4" rx="1"/></g>
+      <ellipse cx="100" cy="70" rx="20" ry="24" fill="#C98A5E"/>
+      <path d="M80 70Q80 46 100 45Q120 46 120 70Q116 56 100 55Q84 56 80 70Z" fill="#1B120D"/>
+      <path d="M73 80Q70 36 100 32Q130 36 127 80Q125 50 100 46Q75 50 73 80Z" fill="url(#hw-scarf)"/>
+      <path d="M76 78Q75 42 100 38Q125 42 124 78" fill="none" stroke="#E6B54A" stroke-width="2.6"/>
+      <circle cx="100" cy="59" r="2.4" fill="#B3122E"/>
+      <path d="M88 69q4 3 8 0M104 69q4 3 8 0" stroke="#3B2416" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <path d="M100 71v8q-1 2-3 2" stroke="#9E6440" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+      <path d="M94 87q6 4 12 0" stroke="#8A3B2A" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <circle cx="94.5" cy="86" r="8.5" fill="none" stroke="#E6B54A" stroke-width="1.8"/><circle cx="87" cy="88" r="1.6" fill="#B3122E"/>
+      <path d="M86.5 84Q80 74 80 62" stroke="#E6B54A" stroke-width="1" fill="none"/>
+      <circle cx="80.5" cy="80" r="2.4" fill="#E6B54A"/><circle cx="119.5" cy="80" r="2.4" fill="#E6B54A"/>
+      <path d="M73 78Q64 100 66 120L78 124Q78 102 82 88Z" fill="url(#hw-scarf)"/><path d="M127 78Q136 100 134 120L122 124Q122 102 118 88Z" fill="url(#hw-scarf)"/>
+      <path d="M68 118Q55 152 62 188Q67 198 78 192L98 172 94 158 78 172Q75 150 81 126Z" fill="url(#hw-blouse)"/>
+      <path d="M132 118Q145 152 138 188Q133 198 122 192L102 172 106 158 122 172Q125 150 119 126Z" fill="url(#hw-blouse)"/>
+      <path d="M92 156 97 170M89 159 94 173M108 156 103 170M111 159 106 173" stroke="#E6B54A" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M100 134Q92 148 93 168L100 176 107 168Q108 148 100 134Z" fill="#C98A5E"/><path d="M100 137V172" stroke="#9E6440" stroke-width="1"/>
+    </svg>
+    <!-- Host in Garhwali dress: Pahadi topi with the coloured band, white kurta and churidar, brown sadri, juttis; namaste -->
+    <svg class="host man" viewBox="0 0 200 460" focusable="false">
+      <defs>
+        <linearGradient id="hm-kurta" x1="0" x2="1"><stop offset="0" stop-color="#E3DCCB"/><stop offset=".5" stop-color="#FAF7F0"/><stop offset="1" stop-color="#E3DCCB"/></linearGradient>
+        <linearGradient id="hm-sadri" x1="0" x2="1"><stop offset="0" stop-color="#2E2018"/><stop offset=".5" stop-color="#4A3426"/><stop offset="1" stop-color="#2E2018"/></linearGradient>
+      </defs>
+      <ellipse cx="100" cy="452" rx="58" ry="7" fill="#000" opacity=".35"/>
+      <path d="M79 318 77 444H96L99 318ZM101 318 104 444H123L121 318Z" fill="url(#hm-kurta)"/>
+      <path d="M78 424h18M78 430h18M78 436h18M104 424h18M104 430h18M104 436h18" stroke="#CFC6B2" stroke-width="1.4"/>
+      <path d="M72 442h25q3 9-6 11H70q-5-7 2-11ZM103 442h25q7 4 2 11h-21q-9-2-6-11Z" fill="#6B4221"/>
+      <path d="M64 114Q100 102 136 114L146 336Q100 346 54 336Z" fill="url(#hm-kurta)"/>
+      <path d="M100 118V300" stroke="#D4CBB8" stroke-width="1.4"/>
+      <path d="M66 116Q82 107 95 112L98 252 70 248Q63 180 66 116ZM134 116Q118 107 105 112L102 252 130 248Q137 180 134 116Z" fill="url(#hm-sadri)"/>
+      <g fill="#D9A441"><circle cx="96" cy="140" r="2.2"/><circle cx="96.5" cy="170" r="2.2"/><circle cx="97" cy="200" r="2.2"/><circle cx="97.5" cy="230" r="2.2"/></g>
+      <path d="M90 90h20v22q-10 7-20 0Z" fill="#AD7146"/>
+      <path d="M88 108q12 8 24 0v8q-12 7-24 0Z" fill="#EDE7DA"/>
+      <ellipse cx="100" cy="70" rx="21" ry="24" fill="#B87B4F"/>
+      <ellipse cx="79" cy="72" rx="3.5" ry="6.5" fill="#A86C43"/><ellipse cx="121" cy="72" rx="3.5" ry="6.5" fill="#A86C43"/>
+      <path d="M80 62Q80 54 86 52H114Q120 54 120 62Q114 58 100 58Q86 58 80 62Z" fill="#1E140E"/>
+      <path d="M78 56 81 30Q100 22 119 30L122 56Z" fill="#2A2D3A"/>
+      <path d="M78.6 48h42.8" stroke="#C81E3A" stroke-width="2.4"/><path d="M78.2 51.5h43.6" stroke="#E6B54A" stroke-width="2.4"/><path d="M77.8 55h44.4" stroke="#1F7458" stroke-width="2.4"/>
+      <g transform="translate(110 40)"><g fill="#F2EEE4"><ellipse cy="-3.2" rx="1.6" ry="3.2"/><ellipse cy="-3.2" rx="1.6" ry="3.2" transform="rotate(50)"/><ellipse cy="-3.2" rx="1.6" ry="3.2" transform="rotate(-50)"/></g><circle r="1.2" fill="#E6B54A"/></g>
+      <path d="M88 69q4 3 8 0M104 69q4 3 8 0" stroke="#2A170C" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <path d="M100 71v8q-1 2-3 2" stroke="#8E5A35" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+      <path d="M89 84Q100 78 111 84Q105 88 100 86Q95 88 89 84Z" fill="#1E140E"/>
+      <path d="M95 90q5 3 10 0" stroke="#6A2E1A" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <path d="M68 118Q55 152 62 188Q67 198 78 192L98 172 94 158 78 172Q75 150 81 126Z" fill="url(#hm-kurta)" stroke="#D4CBB8" stroke-width="1"/>
+      <path d="M132 118Q145 152 138 188Q133 198 122 192L102 172 106 158 122 172Q125 150 119 126Z" fill="url(#hm-kurta)" stroke="#D4CBB8" stroke-width="1"/>
+      <path d="M100 134Q92 148 93 168L100 176 107 168Q108 148 100 134Z" fill="#B87B4F"/><path d="M100 137V172" stroke="#8E5A35" stroke-width="1"/>
     </svg>
   </div>
-  <div class="intro-text">
-    <p class="welcome"><span class="hi-big">स्वागत है</span> <span data-hi="पहुना में आपका">Welcome to Pahuna</span></p>
-    <p class="meaning" data-hi="गढ़वाली में &quot;पहुना&quot; का मतलब है मेहमान, और मेहमान भगवान का रूप है।">In Garhwali, “pahuna” means guest, and every guest is God.</p>
-    <button class="btn glow" type="button" id="intro-enter"><span data-hi="अंदर आइए">Come in</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-    <p class="scroll-hint" aria-hidden="true"><span data-hi="दरवाज़ा खोलने के लिए स्क्रॉल करें">Scroll to open the door</span><i></i></p>
+  <div class="intro-copy">
+    <p class="mantra" lang="sa">अतिथि देवो भव</p>
+    <p class="mantra-sub"><span class="latin">Atithi Devo Bhava</span> <span class="sep" aria-hidden="true"></span> <span data-hi="मेहमान भगवान का रूप है">the guest is God</span></p>
+    <button class="intro-enter" type="button" id="intro-enter"><span data-hi="अंदर आइए">Come in</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <p class="intro-hint" aria-hidden="true"><i class="wheel"></i><span data-hi="या नीचे स्क्रॉल करें">or scroll down</span></p>
   </div>
-  <h2 id="intro-title" class="sr-only">Atithi Devo Bhava: welcome to Pahuna</h2>
+  <h2 id="intro-title" class="sr-only" data-hi="अतिथि देवो भव: Pahuna में आपका स्वागत है">Atithi Devo Bhava: welcome to Pahuna</h2>
 </div>
 <a class="skip" href="#main" data-hi="सीधे पेज पर जाएँ">Skip to content</a>
+
+<!-- Line icons (24px grid, 1.7 stroke) used by the bento and prices -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-desk" viewBox="0 0 24 24"><path d="M3 18v-6.5A1.5 1.5 0 0 1 4.5 10H19a2 2 0 0 1 2 2v6M3 15h18M3 18v2M21 18v2"/><path d="M7 10V8.5A1.5 1.5 0 0 1 8.5 7h1A1.5 1.5 0 0 1 11 8.5V10"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2h-2zM17 16v2"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-4M12 16V7M17 16v-7"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M7.5 18.5H6.8a4.3 4.3 0 0 1-.6-8.6 6 6 0 0 1 11.5 1.3 3.7 3.7 0 0 1-.5 7.3h-.7"/><path d="M12 12v8M9 17l3 3 3-3"/></symbol>
+  <symbol id="i-chef" viewBox="0 0 24 24"><path d="M7 14.5a4 4 0 0 1-.8-7.9 5.9 5.9 0 0 1 11.6 0 4 4 0 0 1-.8 7.9V20H7z"/><path d="M7 17h10"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6z"/><path d="m9 12 2 2 4-4.5"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8.5h5M9.5 12h5M14 15.5h.5"/></symbol>
+  <symbol id="i-idcard" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.5-1.5 1.6-2.2 3-2.2s2.5.7 3 2.2M14 10h4M14 13.5h3"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9S10.5 4 8 4.5 7 9 12 9zM12 9s1.5-5 4-4.5S17 9 12 9z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M4 7h16v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19zM3 4h18v3H3zM9.5 11h5"/></symbol>
+</svg>
+
+<!-- Privacy note for new visitors: what the enquiry form keeps. Not modal; "OK, got it" or Esc hides it for good (site.js). -->
+<section class="pv" id="pv" aria-labelledby="pv-title" hidden>
+  <svg class="pv-ico" aria-hidden="true"><use href="#i-shield"/></svg>
+  <div class="pv-text">
+    <h2 id="pv-title" data-hi="आपकी जानकारी, सीधी बात">Your details, plainly</h2>
+    <p data-hi="पूछताछ फ़ॉर्म में आपका नाम, मोबाइल, ईमेल और होटल की जानकारी ली जाती है, सिर्फ़ इसलिए कि Cynatech आपको Pahuna के बारे में कॉल कर सके। हम इसे न बेचते हैं, न किसी को देते हैं। ग्राहक न बनें तो आख़िरी बातचीत के 12 महीने बाद यह मिट जाती है। देखना या मिटवाना हो तो Cynatech से कहें।">The enquiry form asks for your name, mobile, email and property details, only so Cynatech can call you about Pahuna. We don’t sell or share them. If you don’t become a client, they are deleted 12 months after the last contact. Ask Cynatech any time to see or delete them.</p>
+  </div>
+  <div class="pv-act">
+    <a href="/privacy.html" data-hi="प्राइवेसी पॉलिसी">Privacy policy</a>
+    <button class="btn small" type="button" id="pv-ok" data-hi="ठीक है, समझ लिया">OK, got it</button>
+  </div>
+</section>
 
 <header class="top" id="top">
   <div class="wrap top-in">
@@ -104,6 +187,7 @@
       <a href="#stays" data-hi="होमस्टे और रेस्टोरेंट">Stays &amp; kitchens</a>
       <a href="#tour" data-hi="स्क्रीन देखें">See the screens</a>
       <a href="#offline" data-hi="बिना इंटरनेट">Without internet</a>
+      <a href="#prices" data-hi="कीमत">Prices</a>
       <a href="#faq" data-hi="सवाल">Questions</a>
     </nav>
     <div class="top-act">
@@ -151,7 +235,7 @@
       </div>
       <ul class="trust">
         <li data-hi="साइन-अप नहीं">No sign-up</li>
-        <li data-hi="एक बार इंटरनेट, फिर ऑफ़लाइन">Internet once, then offline</li>
+        <li data-hi="बिना इंटरनेट भी चलता है">Works without internet</li>
         <li data-hi="हिंदी + English">Hindi + English</li>
       </ul>
     </div>
@@ -181,10 +265,10 @@
 <!-- ============ NUMBERS ============ -->
 <section class="stats" aria-label="At a glance">
   <div class="wrap stats-in">
-    <div class="stat reveal"><b><span class="count" data-to="1">1</span>×</b><span data-hi="इंटरनेट बस एक बार चाहिए, चालू करने को">internet needed once, to activate</span></div>
-    <div class="stat reveal" data-delay="1"><b><span class="count" data-to="2">2</span></b><span data-hi="भाषाएँ, हर स्टाफ़ अपनी चुने">languages; each person picks theirs</span></div>
-    <div class="stat reveal" data-delay="2"><b><span class="count" data-to="6">6</span></b><span data-hi="काम एक सॉफ़्टवेयर में: डेस्क से बिल तक">jobs in one system, desk to bill</span></div>
-    <div class="stat reveal" data-delay="3"><b><span class="count" data-to="14">14</span></b><span data-hi="रातों के बैकअप हमेशा आपके पास">nightly backups always kept</span></div>
+    <div class="stat reveal"><b><span class="count" data-to="60">60</span></b><span data-hi="दिन बिना इंटरनेट; फिर कुछ मिनट का इंटरनेट (फ़ोन हॉटस्पॉट भी चलेगा) और लाइसेंस रिन्यू">days without internet; then a few minutes online (a phone hotspot is fine) renews the licence</span></div>
+    <div class="stat reveal" data-delay="1"><b><span class="count" data-to="2">2</span></b><span data-hi="भाषाएँ, हर स्टाफ़ अपनी चुने; बिल और KOT भी हिंदी में">languages; each person picks theirs, KOT slips too</span></div>
+    <div class="stat reveal" data-delay="2"><b><span class="count" data-to="0">0</span></b><span data-hi="पूरे आधार नंबर सेव होते हैं: सिर्फ़ XXXX XXXX 1234">full Aadhaar numbers stored: only XXXX XXXX 1234</span></div>
+    <div class="stat reveal" data-delay="3"><b><span class="count" data-to="14">14</span></b><span data-hi="रातों के बैकअप PC पर, और पेन ड्राइव पर दूसरी कॉपी">nightly backups kept on the PC, plus a copy on a pen drive</span></div>
   </div>
 </section>
 
@@ -196,89 +280,50 @@
     <p class="sub reveal" data-hi="एक कमरे का होमस्टे हो या 40 कमरों का होटल, एक ढाबा हो या पूरा रेस्टोरेंट। जो चाहिए वही लें।">A one-room homestay or a forty-room hotel, a roadside dhaba or a full restaurant. Take only what you need.</p>
     <div class="scenes">
       <article class="scene reveal" data-reveal="left">
-        <svg class="art" viewBox="0 0 480 260" role="img" aria-label="A homestay in the hills at night, windows lit">
-          <defs>
-            <linearGradient id="hs-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151a4a"/><stop offset="1" stop-color="#2b1f5c"/></linearGradient>
-            <radialGradient id="hs-moon"><stop offset=".6" stop-color="#FFF6D8"/><stop offset="1" stop-color="#FFF6D8" stop-opacity="0"/></radialGradient>
-            <filter id="hs-blur" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="6"/></filter>
-          </defs>
-          <rect width="480" height="260" fill="url(#hs-sky)"/>
-          <circle cx="392" cy="56" r="34" fill="url(#hs-moon)" opacity=".9"/>
-          <g fill="#fff" class="twinkle"><circle cx="40" cy="30" r="1.2"/><circle cx="120" cy="60" r="1"/><circle cx="200" cy="24" r="1.4"/><circle cx="300" cy="44" r="1"/><circle cx="440" cy="110" r="1.2"/><circle cx="80" cy="96" r="1"/></g>
-          <path d="M0 170l70-60 60 40 80-80 90 70 60-40 120 80v80H0z" fill="#33307a"/>
-          <path d="M0 200l90-40 80 26 100-50 110 56 100-30v98H0z" fill="#232158"/>
-          <!-- string lights -->
-          <path d="M150 150q60 26 140 0" stroke="#4a4790" fill="none"/>
-          <g class="bulbs"><circle cx="170" cy="157" r="3"/><circle cx="195" cy="162" r="3"/><circle cx="220" cy="163" r="3"/><circle cx="245" cy="161" r="3"/><circle cx="270" cy="156" r="3"/></g>
-          <!-- cottage -->
-          <path d="M170 210v-52l50-40 50 40v52z" fill="#141233"/>
-          <path d="M158 160l62-52 62 52" stroke="#8F86FF" stroke-width="6" fill="none" stroke-linejoin="round"/>
-          <rect x="186" y="164" width="22" height="20" rx="2" fill="#FFB547"/><rect x="186" y="164" width="22" height="20" fill="#FFB547" filter="url(#hs-blur)" class="lit"/>
-          <rect x="232" y="164" width="22" height="20" rx="2" fill="#FFC567"/><rect x="232" y="164" width="22" height="20" fill="#FFC567" filter="url(#hs-blur)" class="lit d2"/>
-          <path d="M210 210v-26a10 10 0 0 1 20 0v26z" fill="#FF9F3D" opacity=".9"/>
-          <rect x="246" y="112" width="10" height="24" fill="#141233"/>
-          <g class="smoke" fill="#cfd0ff"><circle cx="251" cy="104" r="5"/><circle cx="256" cy="92" r="7"/><circle cx="262" cy="78" r="9"/></g>
-          <!-- deodars -->
-          <g fill="#0d0c26"><path d="M100 222l22-70 22 70z"/><path d="M110 186l12-40 12 40z"/><path d="M330 222l26-84 26 84z"/><path d="M342 180l14-46 14 46z"/><path d="M400 226l18-58 18 58z"/></g>
-          <rect y="222" width="480" height="38" fill="#0d0c26"/>
-        </svg>
-        <div class="scene-body">
+        <figure class="photo">
+          <!-- Owner's own photo: replace img/photos/stay(.webp/.jpg) and stay-800(.webp/.jpg), 16:10 (see img/PHOTOS.md) -->
+          <picture>
+            <source type="image/webp" srcset="/img/photos/stay-800.webp 800w, /img/photos/stay.webp 1600w" sizes="(max-width:1000px) 100vw, 590px">
+            <img src="/img/photos/stay.jpg" srcset="/img/photos/stay-800.jpg 800w, /img/photos/stay.jpg 1600w" sizes="(max-width:1000px) 100vw, 590px" width="1600" height="1000" loading="lazy" decoding="async"
+              alt="Houses of Lohajung village in Chamoli dusted with January snow, clouds in the valley and Garhwal peaks behind" data-hi-alt="चमोली का लोहाजंग गाँव: जनवरी की बर्फ़ से ढके घर, घाटी में बादल और पीछे गढ़वाल की चोटियाँ">
+          </picture>
+          <figcaption><span data-hi="लोहाजंग गाँव · चमोली">Lohajung village · Chamoli</span></figcaption>
+        </figure>
+<div class="scene-body">
           <span class="tag" data-hi="कमरे">Rooms</span>
           <h3 data-hi="होमस्टे और होटल">Homestays and hotels</h3>
           <ul>
             <li data-hi="हर कमरा एक नज़र में: तैयार, ठहरे हुए, आज जा रहे हैं, सफ़ाई बाकी">Every room at a glance: ready, occupied, leaving today, needs cleaning</li>
             <li data-hi="तेज़ चेक-इन; आधार QR स्कैनर से और भी तेज़, नंबर हमेशा छिपा">Quick check-in; faster with an Aadhaar QR scanner, number always masked</li>
             <li data-hi="सफ़ाई स्टाफ़ फ़ोन पर; कमरा साफ़ होते ही डेस्क को पता">Housekeeping on the phone; the desk knows the moment a room is clean</li>
-            <li data-hi="पुलिस / गेस्ट रजिस्टर एक क्लिक में">Police and guest register in one click</li>
+            <li data-hi="पुलिस / गेस्ट रजिस्टर एक क्लिक में, विदेशी मेहमानों का Form C भी">Police and guest register in one click, and Form C for foreign guests</li>
           </ul>
         </div>
       </article>
 
       <article class="scene reveal" data-reveal="right">
-        <svg class="art" viewBox="0 0 480 260" role="img" aria-label="A restaurant kitchen: glowing tandoor and steaming chai">
-          <defs>
-            <linearGradient id="rs-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1630"/><stop offset="1" stop-color="#1a1030"/></linearGradient>
-            <radialGradient id="rs-fire" cy=".2"><stop offset="0" stop-color="#FFE29A"/><stop offset=".45" stop-color="#FF8A2B"/><stop offset="1" stop-color="#C2410C" stop-opacity="0"/></radialGradient>
-            <radialGradient id="rs-lamp"><stop offset="0" stop-color="#FFD58A" stop-opacity=".55"/><stop offset="1" stop-color="#FFD58A" stop-opacity="0"/></radialGradient>
-          </defs>
-          <rect width="480" height="260" fill="url(#rs-bg)"/>
-          <!-- hanging lamps -->
-          <g><path d="M120 0v40M360 0v30" stroke="#5b4a6e"/><circle cx="120" cy="80" r="70" fill="url(#rs-lamp)" class="lit"/><circle cx="360" cy="70" r="60" fill="url(#rs-lamp)" class="lit d2"/><path d="M106 40h28l-6 14h-16z" fill="#FFB547"/><path d="M348 30h24l-5 12h-14z" fill="#FFB547"/></g>
-          <!-- counter -->
-          <rect y="196" width="480" height="64" fill="#120a20"/><rect y="190" width="480" height="8" fill="#3b2650"/>
-          <!-- tandoor -->
-          <path d="M60 196c-6-50 10-86 50-90h40c40 4 56 40 50 90z" fill="#8a4b2e"/>
-          <path d="M60 196c-6-50 10-86 50-90h40c40 4 56 40 50 90z" fill="none" stroke="#b56a43" stroke-width="3"/>
-          <ellipse cx="130" cy="108" rx="40" ry="10" fill="#2a0f06"/>
-          <ellipse cx="130" cy="106" rx="34" ry="30" fill="url(#rs-fire)" class="flame"/>
-          <path d="M100 150h60M96 168h68" stroke="#6e3a22" stroke-width="3"/>
-          <!-- naan & skewers -->
-          <path d="M170 92l60-50M182 98l60-50" stroke="#c9c2d6" stroke-width="3" stroke-linecap="round"/>
-          <!-- chai glasses -->
-          <g transform="translate(300 150)">
-            <path d="M0 0h26l-3 40H3z" fill="#C2410C" opacity=".9"/><path d="M0 0h26l-3 40H3z" fill="none" stroke="#f3d6b0" stroke-width="2"/>
-            <path d="M40 4h26l-3 36H43z" fill="#C2410C" opacity=".9"/><path d="M40 4h26l-3 36H43z" fill="none" stroke="#f3d6b0" stroke-width="2"/>
-            <g class="steam" stroke="#f1e6ff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".8"><path d="M8-6c-6-8 6-12 0-22"/><path d="M18-6c-6-8 6-12 0-22"/><path d="M50-2c-6-8 6-12 0-22"/></g>
-          </g>
-          <!-- thali -->
-          <ellipse cx="410" cy="190" rx="54" ry="12" fill="#c9c2d6"/><ellipse cx="410" cy="186" rx="46" ry="9" fill="#e9e4f2"/>
-          <circle cx="392" cy="184" r="8" fill="#F59E0B"/><circle cx="414" cy="182" r="8" fill="#16a34a" opacity=".85"/><circle cx="432" cy="186" r="7" fill="#B91C1C" opacity=".85"/>
-          <!-- KOT ticket -->
-          <g transform="translate(232 120) rotate(-6)"><rect width="46" height="58" rx="3" fill="#fff"/><path d="M8 12h30M8 22h22M8 32h28M8 42h18" stroke="#8a86a8" stroke-width="3"/></g>
-        </svg>
-        <div class="scene-body">
+        <figure class="photo">
+          <!-- Owner's own photo: replace img/photos/food(.webp/.jpg) and food-800(.webp/.jpg), 16:10 (see img/PHOTOS.md) -->
+          <picture>
+            <source type="image/webp" srcset="/img/photos/food-800.webp 800w, /img/photos/food.webp 1600w" sizes="(max-width:1000px) 100vw, 590px">
+            <img src="/img/photos/food.jpg" srcset="/img/photos/food-800.jpg 800w, /img/photos/food.jpg 1600w" sizes="(max-width:1000px) 100vw, 590px" width="1600" height="1000" loading="lazy" decoding="async"
+              alt="A restaurant plate: paneer butter masala and a butter naan with coriander, served on a banana leaf" data-hi-alt="रेस्टोरेंट की प्लेट: केले के पत्ते पर पनीर बटर मसाला और धनिया वाला बटर नान">
+          </picture>
+          <figcaption><span data-hi="पनीर बटर मसाला और बटर नान">Paneer butter masala, butter naan</span></figcaption>
+        </figure>
+<div class="scene-body">
           <span class="tag" data-hi="रेस्टोरेंट">Restaurant</span>
           <h3 data-hi="रेस्टोरेंट, ढाबा और कैफ़े">Restaurants, dhabas and cafés</h3>
           <ul>
-            <li data-hi="टेबल, टेकअवे, डिलीवरी और रूम सर्विस">Tables, takeaway, delivery and room service</li>
-            <li data-hi="KOT सीधे तंदूर, किचन और बार में, &quot;कम तीखा&quot; के साथ">KOTs straight to the tandoor, kitchen and bar, “less spicy” included</li>
+            <li data-hi="टेबल, टेकअवे और रूम सर्विस; कैप्टन फ़ोन से ऑर्डर लेते हैं">Tables, takeaway and room service; captains order from their phones</li>
+            <li data-hi="KOT सीधे तंदूर, किचन और ड्रिंक्स काउंटर पर, &quot;कम तीखा&quot; के साथ; थर्मल प्रिंटर पर हिंदी KOT भी">KOTs straight to the tandoor, kitchen and drinks counter, “less spicy” included; Hindi KOT slips on thermal printers</li>
             <li data-hi="बिल कमरे के खाते में; चेक-आउट पर एक बिल">Post to the room; one bill at checkout</li>
             <li data-hi="सिर्फ़ बिल प्रिंट होता है, कोई फ़ालतू पर्ची नहीं">Prints only the bill, nothing extra</li>
           </ul>
         </div>
       </article>
     </div>
-    <p class="every reveal"><span data-hi="हर प्लान में:">In every plan:</span> <b data-hi="GST बिल अपने आप">GST bills done for you</b> · <b data-hi="मैनेजर PIN से छूट और रिफ़ंड">manager PIN for discounts and refunds</b> · <b data-hi="न मिटने वाला रिकॉर्ड">a record that can’t be erased</b> · <b data-hi="Tally एक्सपोर्ट">Tally export</b></p>
+    <p class="every reveal"><span data-hi="हर प्लान में:">In every plan:</span> <b data-hi="GST बिल अपने आप">GST bills done for you</b> · <b data-hi="छूट, रद्द और क्रेडिट नोट पर मैनेजर का PIN">manager PIN for discounts, voids and credit notes</b> · <b data-hi="न मिटने वाला रिकॉर्ड">a record that can’t be erased</b> · <b data-hi="Tally एक्सपोर्ट">Tally export</b></p>
   </div>
 </section>
 
@@ -299,11 +344,11 @@
       <div class="tour-body">
         <div class="tour-text">
           <div class="tt" data-i="0"><h3 data-hi="सुबह से रात तक, पूरा होटल एक स्क्रीन पर">The whole property on one screen</h3><p data-hi="कौन आ रहा है, कौन जा रहा है, किसका पैसा बाकी है और कौन-सा कमरा सफ़ाई का इंतज़ार कर रहा है। रंग, आइकन और शब्द, तीनों साथ।">Who’s arriving, who’s leaving, who still owes money and which room is waiting to be cleaned. Colour, icon and words together, so it reads at a glance.</p></div>
-          <div class="tt" data-i="1"><h3 data-hi="बुकिंग कैलेंडर">Bookings calendar</h3><p data-hi="फ़ोन, वेबसाइट या OTA की बुकिंग, सब एक कैलेंडर में। एडवांस की रसीद अपने आप।">Phone, website and OTA bookings in one calendar. Advance receipts are made for you.</p></div>
+          <div class="tt" data-i="1"><h3 data-hi="बुकिंग कैलेंडर">Bookings calendar</h3><p data-hi="फ़ोन, वेबसाइट या OTA की बुकिंग, सब एक कैलेंडर में। बिना एडवांस वाली होल्ड समय पर अपने आप छूट जाती है, और आख़िरी कमरा दो बार नहीं बिकता।">Phone, website and OTA bookings in one calendar. Holds without an advance free themselves on time, and the last room can’t be sold twice.</p></div>
           <div class="tt" data-i="2"><h3 data-hi="हर टेबल का हाल">Every table, live</h3><p data-hi="कौन-सी टेबल चल रही है, किसका बिल छप गया और कितने मिनट हुए। टेबल बदलें, जोड़ें या बिल बाँटें।">Which tables are running, which bills are printed and for how long. Move, merge or split in a tap.</p></div>
-          <div class="tt" data-i="3"><h3 data-hi="किचन डिस्प्ले">Kitchen display</h3><p data-hi="₹8 हज़ार के टैबलेट या TV पर। हर स्टेशन को सिर्फ़ उसका KOT, देर होने पर लाल।">On an ₹8k tablet or a TV. Each station sees only its KOTs, and late ones turn red.</p></div>
+          <div class="tt" data-i="3"><h3 data-hi="किचन डिस्प्ले">Kitchen display</h3><p data-hi="किसी भी टैबलेट, TV या PC पर। हर स्टेशन को सिर्फ़ उसका KOT; 15 मिनट पर पीला, 25 पर लाल। कोई चीज़ ख़त्म हो तो हर कैप्टन के फ़ोन पर तुरंत धूसर।">On any tablet, TV or PC. Each station sees only its KOTs, amber at 15 minutes, red at 25. A dish marked out of stock greys out on every captain’s phone at once.</p></div>
           <div class="tt" data-i="4"><h3 data-hi="हाउसकीपिंग">Housekeeping</h3><p data-hi="किस कमरे को सफ़ाई चाहिए, कौन कर रहा है, और कब तैयार हुआ। स्टाफ़ फ़ोन से अपडेट करता है।">Which rooms need cleaning, who’s on it and when it’s ready. Staff update it from their phone.</p></div>
-          <div class="tt" data-i="5"><h3 data-hi="बिल, GST और हिसाब">Bills, GST and the day’s numbers</h3><p data-hi="कमरे और रेस्टोरेंट की बिक्री, GST, किसने कैसे पैसे दिए और कितना बाकी है। CA के लिए GST रिपोर्ट और Tally XML।">Room and restaurant sales, GST collected, how guests paid and what’s still to collect. GST report and Tally XML for your CA.</p></div>
+          <div class="tt" data-i="5"><h3 data-hi="बिल, GST और हिसाब">Bills, GST and the day’s numbers</h3><p data-hi="कमरे और रेस्टोरेंट की बिक्री, GST, किसने कैसे पैसे दिए और कितना बाकी है। CA के लिए GST सेल्स रजिस्टर, GSTR-1 हेल्पर और Tally XML।">Room and restaurant sales, GST collected, how guests paid and what’s still to collect. GST sales register, GSTR-1 helper and Tally XML for your CA.</p></div>
           <a class="btn" href="/demo/?tour" data-hi="ख़ुद चलाकर देखें">Try it yourself</a>
         </div>
         <div class="tour-shot">
@@ -319,6 +364,57 @@
   </div>
 </section>
 
+<!-- ============ WHAT IT DOES TODAY (every line is built: CHANGELOG S1–S9; screenshots from the real app, demo hotel) ============ -->
+<section class="sec" id="built">
+  <div class="wrap">
+    <div class="built-head">
+      <h2 class="reveal" data-hi="आज Pahuna क्या-क्या करता है">What Pahuna does today</h2>
+      <p class="sub reveal" data-hi="यह सब बना हुआ है और डेमो होटल में चलता है। जो अभी नहीं बना, वह यहाँ नहीं लिखा।">All of this is built and runs in the demo hotel. Anything not built yet isn’t listed here.</p>
+    </div>
+    <div class="bento">
+      <article class="tile t-desk reveal">
+        <header class="tile-h"><svg class="gi" aria-hidden="true"><use href="#i-desk"/></svg><span data-hi="फ्रंट डेस्क">Front desk</span></header>
+        <div class="tile-text">
+          <div class="claim"><svg class="ci" aria-hidden="true"><use href="#i-qr"/></svg><div><h3 data-hi="चेक-इन पर आधार QR">Aadhaar QR at check-in</h3><p data-hi="स्कैनर या फ़ोन कैमरे से आधार QR पढ़ें: नाम और पता अपने आप भरता है, UIDAI का सिग्नेचर जाँचा जाता है, और सिर्फ़ XXXX XXXX 1234 रखा जाता है। पासपोर्ट नंबर एन्क्रिप्ट होकर रहते हैं।">Read the Aadhaar QR with a scanner or phone camera: name and address fill in, UIDAI’s signature is checked, and only XXXX XXXX 1234 is kept. Passport numbers are stored encrypted.</p></div></div>
+          <div class="claim"><svg class="ci" aria-hidden="true"><use href="#i-moon"/></svg><div><h3 data-hi="नाइट ऑडिट अपने आप">Night audit that runs itself</h3><p data-hi="सुबह 4 बजे दिन बंद: रात का किराया पोस्ट, न आने वाले मेहमान नो-शो, और दिन के आँकड़े सेव। PC रात भर बंद रहा हो तो चालू होते ही छूटे दिन बंद होते हैं।">At 4 am the day closes: the night’s room charge is posted, no-shows are marked and the day’s numbers are kept. A PC that was off catches up when it starts.</p></div></div>
+          <a class="tile-link" href="/demo/?tour" data-demo-hash="#desk"><span data-hi="डेमो में फ्रंट डेस्क देखें">See the front desk in the demo</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+        <figure class="shot win"><picture><source type="image/webp" srcset="/img/app/desk-en.webp" data-hi-srcset="/img/app/desk-hi.webp"><img src="/img/app/desk-en.jpg" data-hi-src="/img/app/desk-hi.jpg" width="1134" height="768" loading="lazy" decoding="async" alt="Pahuna’s front desk for Hotel Pine Ridge: room counts at the top, then every room as a card showing ready, leaving today, needs cleaning or occupied" data-hi-alt="Hotel Pine Ridge का फ्रंट डेस्क: ऊपर कमरों की गिनती, फिर हर कमरा कार्ड में, तैयार, आज जा रहे, सफ़ाई बाकी या ठहरे हुए"></picture></figure>
+      </article>
+
+      <article class="tile t-kitchen reveal" data-delay="1">
+        <header class="tile-h"><svg class="gi" aria-hidden="true"><use href="#i-chef"/></svg><span data-hi="रेस्टोरेंट">Restaurant</span></header>
+        <div class="tile-text">
+          <div class="claim"><svg class="ci" aria-hidden="true"><use href="#i-ticket"/></svg><div><h3 data-hi="KOT, किचन स्क्रीन, थर्मल प्रिंटिंग">KOT, kitchen screen, thermal printing</h3><p data-hi="हर स्टेशन का अपना KOT, उसके प्रिंटर या स्क्रीन पर। हिंदी KOT भी छपते हैं। प्रिंटर बंद हो तो पर्ची रुकी रहती है और चालू होते ही छपती है।">Each station gets its own KOT, on its printer or screen, Hindi slips included. If a printer is off, the slip waits and prints when it’s back.</p></div></div>
+          <a class="tile-link" href="/demo/?tour" data-demo-hash="#kds"><span data-hi="डेमो में किचन देखें">See the kitchen in the demo</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+        <figure class="shot win"><picture><source type="image/webp" srcset="/img/app/kitchen-en.webp" data-hi-srcset="/img/app/kitchen-hi.webp"><img src="/img/app/kitchen-en.jpg" data-hi-src="/img/app/kitchen-hi.jpg" width="820" height="400" loading="lazy" decoding="async" alt="The kitchen screen with station filters and a KOT for table 4: one dal makhani, no onion, with a Ready button" data-hi-alt="किचन स्क्रीन: स्टेशन चुनने के बटन और टेबल 4 का KOT, एक दाल मखनी, बिना प्याज़, साथ में तैयार बटन"></picture></figure>
+      </article>
+
+      <article class="tile t-money reveal">
+        <header class="tile-h"><svg class="gi" aria-hidden="true"><use href="#i-shield"/></svg><span data-hi="पैसा और नियम-क़ानून">Money and compliance</span></header>
+        <div class="tile-text cols">
+          <div class="claim"><svg class="ci" aria-hidden="true"><use href="#i-receipt"/></svg><div><h3 data-hi="GST बिल और क्रेडिट नोट">GST invoices and credit notes</h3><p data-hi="कमरे के किराए के हिसाब से 5% या 18%, SAC, CGST/SGST, साल के हिसाब से बिना गैप वाले नंबर। जारी बिल कभी बदला नहीं जाता; रद्द करने पर अपनी सीरीज़ का क्रेडिट नोट बनता है।">5% or 18% by room tariff, SAC codes, CGST/SGST, gap-free numbers per financial year. An issued bill is never edited; cancelling makes a credit note from its own series.</p></div></div>
+          <div class="claim"><svg class="ci" aria-hidden="true"><use href="#i-idcard"/></svg><div><h3 data-hi="पुलिस रजिस्टर और Form C">Police register and Form C</h3><p data-hi="किसी भी तारीख़ का पुलिस और गेस्ट रजिस्टर, हिंदी या अंग्रेज़ी में, प्रिंट या Excel। विदेशी मेहमानों का Form C 24 घंटे की गिनती के साथ, FRRO पोर्टल के क्रम में।">Police and guest registers for any dates, in Hindi or English, printed or in Excel. Form C for foreign guests with the 24-hour countdown, in the FRRO portal’s order.</p></div></div>
+          <div class="claim"><svg class="ci" aria-hidden="true"><use href="#i-key"/></svg><div><h3 data-hi="मैनेजर PIN और लीक रिपोर्ट">Manager PIN and the leak report</h3><p data-hi="छूट, गलती सुधारना, किचन में जा चुका खाना रद्द करना, क्रेडिट नोट और कैश की कमी पर उसी स्क्रीन पर मैनेजर का PIN। मालिक की लीक रिपोर्ट में हर लाइन: किसने किया, किसने मंज़ूरी दी, क्यों।">Discounts, corrections, cancelling food the kitchen already has, credit notes and cash shortages need a manager’s PIN on the same screen. The owner’s leak report shows who did it, who approved, and why.</p></div></div>
+          <div class="claim"><svg class="ci" aria-hidden="true"><use href="#i-chart"/></svg><div><h3 data-hi="रिपोर्ट, GSTR-1 हेल्पर, Tally">Reports, GSTR-1 helper, Tally</h3><p data-hi="कलेक्शन, बकाया, ऑक्यूपेंसी, ADR, RevPAR, आइटम-वाइज़ बिक्री और कई रिपोर्ट, प्रिंट या CSV में। CA के लिए GST रजिस्टर, GSTR-1 हेल्पर और Tally Prime XML।">Collection, outstanding, occupancy, ADR, RevPAR, item-wise sales and more, printed or as CSV. For your CA: the GST register, a GSTR-1 helper and Tally Prime XML.</p></div></div>
+          <a class="tile-link" href="/demo/?tour" data-demo-hash="#billing"><span data-hi="डेमो में बिल और GST देखें">See billing and GST in the demo</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+        <figure class="shot win"><picture><source type="image/webp" srcset="/img/app/registers-en.webp" data-hi-srcset="/img/app/registers-hi.webp"><img src="/img/app/registers-en.jpg" data-hi-src="/img/app/registers-hi.jpg" width="1134" height="600" loading="lazy" decoding="async" alt="The police register in Pahuna: today’s guests with arrival time, name, father’s or husband’s name, age, nationality, address and a masked ID number, with Excel and Print buttons" data-hi-alt="Pahuna का पुलिस रजिस्टर: आज के मेहमान, आने का समय, नाम, पिता या पति का नाम, उम्र, राष्ट्रीयता, पता और छिपा हुआ ID नंबर, साथ में Excel और प्रिंट बटन"></picture></figure>
+      </article>
+
+      <article class="tile t-owner reveal" data-delay="1">
+        <header class="tile-h"><svg class="gi" aria-hidden="true"><use href="#i-phone"/></svg><span data-hi="मालिक">Owner</span></header>
+        <div class="tile-text">
+          <div class="claim"><svg class="ci" aria-hidden="true"><use href="#i-chart"/></svg><div><h3 data-hi="मालिक के फ़ोन पर दिन का हिसाब">The owner’s summary on the phone</h3><p data-hi="कितने कमरे भरे, कौन आया-गया, किस तरीके से कितना पैसा आया, अगली 7 रातें और पिछले 30 दिन। रात को दिन का सार ईमेल पर, या एक टैप में WhatsApp पर भेजें।">Rooms occupied, arrivals and departures, money by mode, the next 7 nights and the last 30 days. The day-end summary by email, or shared on WhatsApp in one tap.</p></div></div>
+          <div class="claim"><svg class="ci" aria-hidden="true"><use href="#i-sync"/></svg><div><h3 data-hi="ऑफ़लाइन एडिशन, जो सिंक होता है">An offline edition that syncs</h3><p data-hi="होटल के अपने Windows PC पर, बिना इंटरनेट। जब भी इंटरनेट मिले, बदलाव Cynatech के क्लाउड पर चले जाते हैं; बिजली या इंटरनेट जाने के बाद वहीं से शुरू होता है जहाँ रुका था।">On the hotel’s own Windows PC, without internet. Whenever the internet is there, changes go to Cynatech’s cloud, and after a power cut or days offline it picks up where it stopped.</p></div></div>
+        </div>
+        <figure class="shot phone"><picture><source type="image/webp" srcset="/img/app/owner-en.webp" data-hi-srcset="/img/app/owner-hi.webp"><img src="/img/app/owner-en.jpg" data-hi-src="/img/app/owner-hi.jpg" width="390" height="844" loading="lazy" decoding="async" alt="The owner summary on a phone: 8 of 21 rooms occupied, check-ins and check-outs today, money collected and a chart of the next 7 nights" data-hi-alt="फ़ोन पर मालिक का सार: 21 में से 8 कमरे भरे, आज के चेक-इन और चेक-आउट, आया पैसा और अगली 7 रातों का चार्ट"></picture></figure>
+      </article>
+    </div>
+  </div>
+</section>
+
 <!-- ============ A DAY ============ -->
 <section class="sec dark day-sec" id="day">
   <div class="wrap">
@@ -330,7 +426,7 @@
       <li class="reveal" data-delay="2"><time>13:30</time><b data-hi="लंच की भीड़">Lunch rush</b><span data-hi="KOT सीधे तंदूर और किचन में">KOTs straight to tandoor and kitchen</span></li>
       <li class="reveal" data-delay="3"><time>16:00</time><b data-hi="नए मेहमान">New guests</b><span data-hi="आधार QR से फटाफट चेक-इन">Quick check-in with Aadhaar QR</span></li>
       <li class="reveal" data-delay="4"><time>20:30</time><b data-hi="डिनर और रूम सर्विस">Dinner and room service</b><span data-hi="बिल कमरे के खाते में">Posted to the room</span></li>
-      <li class="reveal" data-delay="5"><time>23:30</time><b data-hi="दिन का हिसाब">Day closed</b><span data-hi="कैश मिलान, और रात का बैकअप अपने आप">Cash tallied; the nightly backup runs itself</span></li>
+      <li class="reveal" data-delay="5"><time>23:30</time><b data-hi="दिन का हिसाब">Day closed</b><span data-hi="कैश गिनकर शिफ़्ट बंद; सुबह 4 बजे नाइट ऑडिट दिन ख़ुद बंद करता है">Cash counted, shift closed; at 4 am the night audit closes the day by itself</span></li>
     </ol>
   </div>
 </section>
@@ -340,16 +436,17 @@
   <div class="wrap">
     <p class="kicker reveal" data-hi="दो एडिशन, एक सॉफ़्टवेयर">Two editions, one product</p>
     <h2 class="reveal" data-hi="पहाड़ों का इंटरनेट? कोई बात नहीं।">Hill-station internet? Not a problem.</h2>
-    <p class="sub reveal" data-hi="ज़्यादातर होटल ऑफ़लाइन एडिशन लेते हैं। बाद में ऑनलाइन पर जा सकते हैं, डेटा साथ जाता है।">Most properties choose the offline edition. You can move online later; your data comes with you.</p>
+    <p class="sub reveal" data-hi="ज़्यादातर होटल ऑफ़लाइन एडिशन लेते हैं। दोनों एक ही सॉफ़्टवेयर हैं, स्क्रीन भी वही।">Most properties choose the offline edition. Both are the same software, with the same screens.</p>
     <div class="eds">
       <article class="ed primary reveal">
         <span class="tag" data-hi="ज़्यादातर यही लेते हैं">Most choose this</span>
         <h3 data-hi="ऑफ़लाइन एडिशन">Offline edition</h3>
         <p data-hi="आपके होटल के कंप्यूटर पर चलता है (i3 या बेहतर, 8 GB RAM)।">Runs on your property’s own computer (i3 or better, 8 GB RAM).</p>
         <ul>
-          <li data-hi="इंटरनेट सिर्फ़ एक बार चाहिए, चालू करने के लिए">Needs the internet once, to activate</li>
-          <li data-hi="होटल के Wi-Fi पर स्टाफ़ के फ़ोन जुड़ते हैं">Staff phones connect over the hotel Wi-Fi</li>
-          <li data-hi="हर रात बैकअप, अपने आप">Backed up every night, automatically</li>
+          <li data-hi="चालू करने के लिए एक बार इंटरनेट; फिर हर 60 दिन में कुछ मिनट, लाइसेंस रिन्यू के लिए">Internet once to activate; then a few minutes every 60 days to renew the licence</li>
+          <li data-hi="होटल के Wi-Fi पर स्टाफ़ के फ़ोन, किचन टैबलेट और प्रिंटर जुड़ते हैं">Staff phones, the kitchen tablet and printers connect over the hotel Wi-Fi</li>
+          <li data-hi="जब भी इंटरनेट मिले, डेटा Cynatech के क्लाउड पर सिंक; मालिक फ़ोन पर दिन का हिसाब देखते हैं">Syncs to Cynatech’s cloud whenever online; the owner sees the day’s numbers on the phone</li>
+          <li data-hi="हर रात बैकअप अपने आप, पेन ड्राइव पर दूसरी कॉपी भी">Backed up every night, automatically, with a second copy on a pen drive</li>
           <li data-hi="बिजली गई तब भी बिल सुरक्षित (UPS के साथ)">Bills stay safe through a power cut (with a UPS)</li>
         </ul>
       </article>
@@ -361,11 +458,67 @@
           <li data-hi="किसी भी कंप्यूटर, टैबलेट या फ़ोन से">Any computer, tablet or phone</li>
           <li data-hi="मालिक कहीं से भी देख सकते हैं">Owners can check in from anywhere</li>
           <li data-hi="सर्वर, अपडेट और बैकअप Cynatech संभालता है">Cynatech runs the server, updates and backups</li>
-          <li data-hi="ऑफ़लाइन से थोड़ा महँगा">Priced a little higher than offline</li>
+          <li data-hi="कुछ इंस्टॉल नहीं करना; प्रिंटर के लिए होटल के किसी PC पर Pahuna Hub">Nothing to install; printers work through the Pahuna Hub on any PC at the hotel</li>
         </ul>
       </article>
     </div>
     <p class="note reveal" data-hi="आपका डेटा आपका है: ऑफ़लाइन एडिशन में यह आपके कंप्यूटर पर रहता है। आधार नंबर हमेशा छिपा रहता है (XXXX XXXX 1234)।">Your data is yours: in the offline edition it stays on your computer. Aadhaar numbers are always masked (XXXX XXXX 1234).</p>
+  </div>
+</section>
+
+<!-- ============ PRICES (D-10, 2026-11-12) ============ -->
+<section class="sec" id="prices">
+  <div class="wrap">
+    <div class="price-head">
+      <h2 class="reveal" data-hi="कीमत">Prices</h2>
+      <p class="sub reveal" data-hi="हर प्रॉपर्टी के लिए, हर महीने, + GST। कमरों की संख्या से कीमत नहीं बदलती।">Per property, per month, + GST. The price doesn’t change with the number of rooms.</p>
+    </div>
+    <div class="plans">
+      <article class="plan reveal">
+        <h3 data-hi="कमरे">Rooms</h3>
+        <p class="for" data-hi="होमस्टे और होटल के लिए">For homestays and hotels</p>
+        <p class="amount"><b>₹699</b><span data-hi="/ महीना + GST">/ month + GST</span></p>
+        <ul class="incl">
+          <li data-hi="फ्रंट डेस्क और बुकिंग">Front desk and bookings</li>
+          <li data-hi="हाउसकीपिंग">Housekeeping</li>
+          <li data-hi="पुलिस / गेस्ट रजिस्टर और Form C">Police and guest registers, Form C</li>
+          <li data-hi="GST बिल">GST bills</li>
+          <li data-hi="रिपोर्ट">Reports</li>
+        </ul>
+        <a class="btn line" href="#enquire" data-plan="rooms"><span data-hi="कमरे वाला प्लान पूछें">Ask about Rooms</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </article>
+      <article class="plan best reveal" data-delay="1" aria-labelledby="plan-both">
+        <p class="ribbon" data-hi="सुझाया गया">Recommended</p>
+        <h3 id="plan-both" data-hi="कमरे + रेस्टोरेंट">Rooms + Restaurant</h3>
+        <p class="for" data-hi="जहाँ ठहरना भी है और खाना भी">Where guests stay and eat</p>
+        <p class="amount"><b>₹1,099</b><span data-hi="/ महीना + GST">/ month + GST</span></p>
+        <ul class="incl">
+          <li data-hi="कमरे वाले प्लान का सब कुछ">Everything in Rooms</li>
+          <li data-hi="रेस्टोरेंट वाले प्लान का सब कुछ">Everything in Restaurant</li>
+          <li data-hi="खाना सीधे कमरे के बिल में">Food posted straight to the room’s bill</li>
+          <li data-hi="चेक-आउट पर एक बिल">One bill at checkout</li>
+        </ul>
+        <a class="btn" href="#enquire" data-plan="both"><span data-hi="दोनों वाला प्लान पूछें">Ask about Rooms + Restaurant</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </article>
+      <article class="plan reveal" data-delay="2">
+        <h3 data-hi="रेस्टोरेंट">Restaurant</h3>
+        <p class="for" data-hi="रेस्टोरेंट, ढाबा और कैफ़े के लिए">For restaurants, dhabas and cafés</p>
+        <p class="amount"><b>₹799</b><span data-hi="/ महीना + GST">/ month + GST</span></p>
+        <ul class="incl">
+          <li data-hi="टेबल और टेकअवे">Tables and takeaway</li>
+          <li data-hi="KOT और किचन स्क्रीन">KOTs and the kitchen screen</li>
+          <li data-hi="थर्मल प्रिंटिंग, हिंदी KOT भी">Thermal printing, Hindi KOT slips too</li>
+          <li data-hi="GST बिल">GST bills</li>
+          <li data-hi="रिपोर्ट">Reports</li>
+        </ul>
+        <a class="btn line" href="#enquire" data-plan="rest"><span data-hi="रेस्टोरेंट वाला प्लान पूछें">Ask about Restaurant</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </article>
+    </div>
+    <ul class="terms reveal">
+      <li><svg aria-hidden="true"><use href="#i-gift"/></svg><span data-hi="<b>7 दिन मुफ़्त</b>, सब कुछ खुला">A <b>7-day free trial</b> with everything open</span></li>
+      <li><svg aria-hidden="true"><use href="#i-lock"/></svg><span data-hi="प्लान ख़त्म होने पर भी <b>कुछ नहीं मिटता</b>: सब देख, छाप और एक्सपोर्ट कर सकते हैं; भुगतान करते ही सब फिर चालू">If a plan ends, <b>nothing is deleted</b>: view, print and export everything; paying turns it all back on</span></li>
+      <li><svg aria-hidden="true"><use href="#i-sync"/></svg><span data-hi="<b>ऑफ़लाइन या ऑनलाइन एडिशन</b>: दोनों मिलते हैं। कॉल पर बताएँगे कि आपके लिए कौन-सा ठीक है।"><b>Offline or online edition</b>: both are available. On the call we’ll suggest which suits your property.</span></li>
+    </ul>
   </div>
 </section>
 
@@ -376,22 +529,25 @@
       <p class="kicker" data-hi="शुरू करें">Get started</p>
       <h2 data-hi="Cynatech आपको कॉल करेगा">Cynatech will call you</h2>
       <p class="sub" data-hi="अपने होटल या रेस्टोरेंट के बारे में थोड़ा बताइए। हम कॉल पर सही प्लान और कीमत बताएँगे, और चाहें तो आपके कंप्यूटर पर सेट-अप भी कर देंगे।">Tell us a little about your property. On the call we’ll suggest the right plan and price, and can set it up on your computer.</p>
+      <p class="direct"><span data-hi="या अभी बात कीजिए:">Or talk to us now:</span>
+        <a href="tel:+919411134142" class="num">+91 94111 34142</a> · <a href="https://wa.me/919411134142" target="_blank" rel="noopener" data-hi="WhatsApp पर लिखें">WhatsApp us</a> · <a href="mailto:support@cynatech.in">support@cynatech.in</a></p>
       <ul class="ticks">
-        <li data-hi="कीमत कमरों और मॉड्यूल के हिसाब से">Price depends on rooms and modules</li>
+        <li data-hi="₹699 से, हर महीने + GST">From ₹699 a month + GST</li>
         <li data-hi="हिंदी या अंग्रेज़ी में बात">We talk in Hindi or English</li>
         <li data-hi="कोई ज़बरदस्ती नहीं, कोई स्पैम नहीं">No pressure, no spam</li>
       </ul>
     </div>
     <form class="card form reveal" data-delay="1" id="enquiry-form" novalidate>
+      <!-- Client checks mirror apps/api/src/enquiry.controller.ts; the server still decides. -->
       <div class="grid2">
-        <label class="f"><span data-hi="आपका नाम">Your name</span><input name="name" autocomplete="name" required minlength="2" maxlength="80"></label>
-        <label class="f"><span data-hi="मोबाइल नंबर">Mobile number</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" required placeholder="98XXXXXXXX" maxlength="16"></label>
-        <label class="f"><span data-hi="होटल / होमस्टे / रेस्टोरेंट का नाम">Property name</span><input name="hotel" required minlength="2" maxlength="120"></label>
-        <label class="f"><span data-hi="शहर / जगह">Town or place</span><input name="city" required minlength="2" maxlength="80" placeholder="Rishikesh, Chopta, Mussoorie…" data-hi-placeholder="ऋषिकेश, चोपता, मसूरी…"></label>
-        <label class="f"><span data-hi="कितने कमरे? (अगर हैं)">How many rooms? (if any)</span><input name="rooms" type="number" inputmode="numeric" min="1" max="500"></label>
-        <label class="f"><span data-hi="ईमेल (ज़रूरी नहीं)">Email (optional)</span><input name="email" type="email" autocomplete="email" maxlength="120"></label>
+        <div class="f"><label for="f-name" data-hi="आपका नाम">Your name</label><input id="f-name" name="name" autocomplete="name" required minlength="2" maxlength="80" aria-describedby="err-name"><span class="why" id="err-name" aria-live="polite"></span></div>
+        <div class="f"><label for="f-phone" data-hi="मोबाइल नंबर (10 अंक)">Mobile number (10 digits)</label><input id="f-phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" required maxlength="10" placeholder="98XXXXXXXX" aria-describedby="err-phone"><span class="why" id="err-phone" aria-live="polite"></span></div>
+        <div class="f"><label for="f-hotel" data-hi="होटल / होमस्टे / रेस्टोरेंट का नाम">Property name</label><input id="f-hotel" name="hotel" required minlength="2" maxlength="120" aria-describedby="err-hotel"><span class="why" id="err-hotel" aria-live="polite"></span></div>
+        <div class="f"><label for="f-city" data-hi="शहर / जगह">Town or place</label><input id="f-city" name="city" required minlength="2" maxlength="80" placeholder="Rishikesh, Chopta, Mussoorie…" data-hi-placeholder="ऋषिकेश, चोपता, मसूरी…" aria-describedby="err-city"><span class="why" id="err-city" aria-live="polite"></span></div>
+        <div class="f"><label for="f-rooms" data-hi="कितने कमरे? (अगर हैं)">How many rooms? (if any)</label><input id="f-rooms" name="rooms" inputmode="numeric" maxlength="3" aria-describedby="err-rooms"><span class="why" id="err-rooms" aria-live="polite"></span></div>
+        <div class="f"><label for="f-email" data-hi="ईमेल (ज़रूरी नहीं)">Email (optional)</label><input id="f-email" name="email" type="email" autocomplete="email" maxlength="120" aria-describedby="err-email"><span class="why" id="err-email" aria-live="polite"></span></div>
       </div>
-      <fieldset class="f"><legend data-hi="क्या चाहिए?">What do you need?</legend>
+      <fieldset class="f" id="f-wants"><legend data-hi="क्या चाहिए?">What do you need?</legend>
         <div class="chips">
           <label><input type="radio" name="wants" value="rooms"><span data-hi="कमरे">Rooms</span></label>
           <label><input type="radio" name="wants" value="rest"><span data-hi="रेस्टोरेंट">Restaurant</span></label>
@@ -405,14 +561,15 @@
           <label><input type="radio" name="edition" value="unsure" checked><span data-hi="पता नहीं, बताइए">Not sure, advise me</span></label>
         </div>
       </fieldset>
-      <label class="f"><span data-hi="कुछ और बताना है? (ज़रूरी नहीं)">Anything else? (optional)</span><textarea name="message" rows="3" maxlength="1000"></textarea></label>
+      <div class="f"><label for="f-message" data-hi="कुछ और बताना है? (ज़रूरी नहीं)">Anything else? (optional)</label><textarea id="f-message" name="message" rows="3" maxlength="1000" aria-describedby="msg-count err-message"></textarea>
+        <span class="count-line"><span class="why" id="err-message" aria-live="polite"></span><span class="counter" id="msg-count">0 / 1000</span></span></div>
       <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
-      <label class="consent"><input type="checkbox" name="consent" required><span data-hi="Cynatech मुझे Pahuna के बारे में कॉल कर सकता है। मेरी जानकारी सिर्फ़ इसी के लिए है (<a href='#privacy'>प्राइवेसी</a>)।">Cynatech may call me about Pahuna. My details are used only for that (<a href="#privacy">privacy</a>).</span></label>
+      <div class="f consent-f"><label class="consent"><input type="checkbox" name="consent" id="f-consent" required aria-describedby="err-consent"><span data-hi="Cynatech मुझे Pahuna के बारे में कॉल कर सकता है। मेरी जानकारी सिर्फ़ इसी के लिए है (<a href='/privacy.html'>प्राइवेसी</a>)।">Cynatech may call me about Pahuna. My details are used only for that (<a href="/privacy.html">privacy</a>).</span></label><span class="why" id="err-consent" aria-live="polite"></span></div>
       <p class="err" id="form-error" role="alert" hidden></p>
-      <button class="btn glow wide" type="submit" data-hi="कॉल के लिए भेजें">Send, and get a call</button>
+      <button class="btn glow wide" type="submit"><span data-hi="कॉल के लिए भेजें">Send, and get a call</span></button>
       <div class="done" id="form-done" hidden tabindex="-1">
         <b data-hi="धन्यवाद!">Thank you!</b>
-        <p data-hi="Cynatech जल्द ही आपको कॉल करेगा। तब तक डेमो देखिए।">Cynatech will call you soon. Meanwhile, have a look at the demo.</p>
+        <p data-hi="Cynatech जल्द ही आपको कॉल करेगा। तब तक डेमो देखिए। जल्दी हो तो कॉल या WhatsApp करें: <a href='tel:+919411134142'>+91 94111 34142</a>।">Cynatech will call you soon. Meanwhile, have a look at the demo. In a hurry? Call or WhatsApp <a href="tel:+919411134142">+91 94111 34142</a>.</p>
         <a class="btn" href="/demo/?tour" data-hi="डेमो खोलें">Open the demo</a>
       </div>
     </form>
@@ -427,25 +584,21 @@
     <details><summary data-hi="कौन-सा कंप्यूटर चाहिए?">What computer do I need?</summary><p data-hi="Windows 10 या 11 वाला कोई भी PC या लैपटॉप, Intel i3 या बेहतर, 8 GB RAM और SSD। बिल के लिए थर्मल प्रिंटर, और बिजली के लिए UPS की सलाह देते हैं।">Any Windows 10 or 11 PC or laptop with an Intel i3 or better, 8 GB RAM and an SSD. We recommend a thermal printer for bills and a UPS for power cuts.</p></details>
     <details><summary data-hi="सिर्फ़ रेस्टोरेंट या ढाबा है, कमरे नहीं?">I only have a restaurant or dhaba, no rooms.</summary><p data-hi="कोई बात नहीं। सिर्फ़ रेस्टोरेंट प्लान लें: टेबल, KOT, किचन डिस्प्ले और GST बिल। बाद में कमरे जोड़ सकते हैं।">That’s fine. Take the Restaurant plan: tables, KOTs, the kitchen display and GST bills. You can add rooms later.</p></details>
     <details><summary data-hi="GST सही लगेगा?">Will the GST be right?</summary><p data-hi="हाँ। कमरे के किराए के हिसाब से दर, CGST/SGST या IGST, SAC कोड और साल के हिसाब से इनवॉइस नंबर, सब अपने आप। रजिस्टर्ड न हों तो बिल ऑफ़ सप्लाई बनता है।">Yes. The rate by room tariff, CGST/SGST or IGST, SAC codes and invoice numbers per financial year are all worked out for you. If you aren’t GST-registered, it issues a bill of supply.</p></details>
-    <details><summary data-hi="स्टाफ़ अंग्रेज़ी नहीं जानता तो?">My staff don’t read English.</summary><p data-hi="हर व्यक्ति हिंदी या अंग्रेज़ी चुन सकता है, और स्क्रीन पहले हिंदी में जाँची जाती हैं। डेमो में नीचे-बाएँ &quot;हिंदी&quot; दबाकर देखिए।">Each person picks Hindi or English, and the screens are tested in Hindi first. In the demo, press “हिंदी” at the bottom left.</p></details>
-    <details><summary data-hi="कीमत क्या है?">What does it cost?</summary><p data-hi="कमरों की संख्या और मॉड्यूल पर निर्भर है। फ़ॉर्म भरिए, Cynatech कॉल पर सही कीमत बताएगा।">It depends on the number of rooms and the modules. Fill in the form and Cynatech will give you the price on the call.</p></details>
-    <details><summary data-hi="बाद में ऑनलाइन पर जा सकते हैं?">Can I move online later?</summary><p data-hi="हाँ, सारा डेटा साथ जाता है। एक ही सॉफ़्टवेयर है, सिर्फ़ चलने की जगह बदलती है।">Yes, with all your data. It’s the same software; only where it runs changes.</p></details>
+    <details><summary data-hi="स्टाफ़ अंग्रेज़ी नहीं जानता तो?">My staff don’t read English.</summary><p data-hi="हर व्यक्ति हिंदी या अंग्रेज़ी चुन सकता है। मेनू, रजिस्टर और KOT पर्ची भी हिंदी में। हर काम की छोटी गाइड हिंदी में ऐप के &quot;मदद&quot; बटन में है। डेमो में नीचे-बाएँ &quot;हिंदी&quot; दबाकर देखिए।">Each person picks Hindi or English. Menus, registers and KOT slips come in Hindi too, and the app’s “Help” button opens a short Hindi guide for every job. In the demo, press “हिंदी” at the bottom left.</p></details>
+    <details><summary data-hi="कीमत क्या है?">What does it cost?</summary><p data-hi="हर प्रॉपर्टी के लिए हर महीने: कमरे ₹699, रेस्टोरेंट ₹799, दोनों ₹1,099, + GST। 7 दिन मुफ़्त।">Per property per month: Rooms ₹699, Restaurant ₹799, both ₹1,099, + GST. The first 7 days are free.</p></details>
+    <details><summary data-hi="ट्रायल या प्लान ख़त्म होने पर क्या होता है?">What happens when the trial or plan ends?</summary><p data-hi="कुछ नहीं मिटता। आप सब देख, छाप और एक्सपोर्ट कर सकते हैं, बस नई एंट्री नहीं होती। भुगतान करते ही सब फिर से चालू।">Nothing is deleted. You can still view, print and export everything; only new entries stop. Paying turns it all back on.</p></details>
+    <details><summary data-hi="मेहमानों का डेटा सुरक्षित है?">Is guest data safe?</summary><p data-hi="आधार का पूरा नंबर कभी सेव नहीं होता और आधार की फ़ोटो नहीं ली जाती। पासपोर्ट नंबर और ID फ़ोटो एन्क्रिप्ट होकर रहते हैं, और तय दिनों बाद अपने आप मिट जाते हैं। किसने किस मेहमान की ID देखी, यह सब रिकॉर्ड होता है।">A full Aadhaar number is never stored, and Aadhaar cards are never photographed. Passport numbers and ID photos are encrypted and erased on schedule. Every look at a guest’s ID is recorded with the person’s name.</p></details>
   </div>
 </section>
 
-<section class="sec" id="privacy">
-  <div class="wrap narrow small">
-    <h2 data-hi="प्राइवेसी (इस फ़ॉर्म के लिए)">Privacy (for this form)</h2>
-    <p data-hi="आप जो नाम, मोबाइल, ईमेल और होटल की जानकारी भेजते हैं, उसे Cynatech सिर्फ़ आपको Pahuna के बारे में कॉल करने के लिए रखता है। हम इसे किसी को नहीं बेचते या देते। अगर आप ग्राहक नहीं बनते, तो आख़िरी बातचीत के 12 महीने बाद यह मिटा दी जाती है। अपनी जानकारी देखने या मिटवाने के लिए Cynatech से कहें।">The name, mobile number, email and property details you send are kept by Cynatech only to call you about Pahuna. We don’t sell or share them. If you don’t become a client, they are deleted 12 months after the last contact. Ask Cynatech to see or delete your details.</p>
-  </div>
-</section>
 </main>
 
 <footer class="foot">
   <div class="wrap foot-in">
     <img src="/brand/pahuna-logo-dark.svg" alt="Pahuna" width="140" height="29">
     <p data-hi="Pahuna, <a href='https://cynatech.in'>Cynatech</a> का प्रोडक्ट। उत्तराखंड में बना।">Pahuna is made by <a href="https://cynatech.in">Cynatech</a> in Uttarakhand.</p>
-    <a href="#top" data-hi="ऊपर जाएँ">Back to top</a>
+    <p class="foot-contact"><a href="tel:+919411134142">+91 94111 34142</a> · <a href="https://wa.me/919411134142" target="_blank" rel="noopener">WhatsApp</a> · <a href="mailto:support@cynatech.in">support@cynatech.in</a></p>
+    <p class="foot-contact foot-legal"><a href="/terms.html" data-hi="शर्तें">Terms</a> · <a href="/privacy.html" data-hi="प्राइवेसी">Privacy</a></p>
   </div>
 </footer>
 <script src="/site.js"></script>

@@ -123,3 +123,17 @@ describe('invoice numbers', () => {
     } finally { await owner.end(); }
   });
 });
+
+describe('a database restart', () => {
+  it('an idle pooled connection closed by PostgreSQL is a warning, not a crash; the next query works', async () => {
+    const own = createDb(run.ownerUrl, 2);
+    try {
+      await own.db.execute(sql`select 1`);                       // one idle connection now sits in the pool
+      const killer = new pg.Client({ connectionString: run.ownerUrl }); await killer.connect();
+      await killer.query(`select pg_terminate_backend(pid) from pg_stat_activity where usename = 'postgres' and pid <> pg_backend_pid() and datname = current_database()`);
+      await killer.end();
+      await new Promise(r => setTimeout(r, 200));               // the pool hears about it; without a listener this throws
+      expect(((await own.db.execute(sql`select 2 as n`)).rows[0] as { n: number }).n).toBe(2);
+    } finally { await own.pool.end(); }
+  });
+});
