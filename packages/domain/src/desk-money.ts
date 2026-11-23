@@ -105,7 +105,7 @@ export const SplitBillInput = z.object({
 });
 export const SplitCheckoutInput = z.object({
   bills: z.array(SplitBillInput).min(2, 'A split needs at least two bills').max(MAX_BILLS),
-  categories: z.record(z.enum(SPLIT_CATEGORIES), BillNo).default({}),
+  categories: z.partialRecord(z.enum(SPLIT_CATEGORIES), BillNo).default({}),
   lines: z.record(z.string().uuid(), BillNo).default({}),
   /** Money taken now, each on the bill it pays. */
   payments: z.array(PaymentInput.extend({ bill: BillNo })).max(8).default([]),

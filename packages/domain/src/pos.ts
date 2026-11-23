@@ -110,14 +110,14 @@ export type PosPayMode = (typeof POS_PAY_MODES)[number];
 export const POS_CREDIT_MODES: readonly PosPayMode[] = ['company', 'due'];
 /** Who the bill is made out to (optional; a GSTIN for a company bill). */
 export const BillCustomer = z.object({ name: zText(60).default(''), gstin: zOptionalGstin.default('') });
-export const BillInput = z.object({ customer: BillCustomer.default({}) });
+export const BillInput = z.object({ customer: BillCustomer.prefault({}) });
 export const SettleInput = z.object({
   payments: z.array(z.object({
     mode: z.enum(POS_PAY_MODES), amountPaise: zPaise(1, MONEY_LINE_MAX_PAISE),
     /** S15: cash the customer handed over (the change is given back); kept for the shift's cash count. */
     tenderedPaise: z.number().int().min(0).max(MONEY_LINE_MAX_PAISE).optional(),
   })).min(1).max(4),
-  customer: BillCustomer.default({}),
+  customer: BillCustomer.prefault({}),
   /** S15 credit: the company account, or the customer who will pay later (name and mobile). */
   companyId: z.string().uuid().optional(),
   due: z.object({ name: zPersonName(60), phone: zMobile }).optional(),

@@ -4,7 +4,21 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
-### Cloud server (2026-11-23)
+### Security (2026-11-23)
+- **Dependencies with published security fixes updated:**
+  - Capacitor 7.4.3 → 7.6.10 (critical: remote content at the app origin; the Android app is rebuilt);
+  - Fastify 5.11.3 → 5.12.8 and NestJS 11.2.8 → 11.2.11 (authentication and validation bypasses);
+  - Drizzle ORM 0.44.7 → 0.45.4 (identifier escaping);
+  - Zod 3 → 4.6.7 (memory exhaustion on oversized collections).
+
+  `pnpm audit --prod` now finds nothing.
+- **Zod 4 kept the same rules:**
+  - The error options are renamed.
+  - Object defaults use `prefault` so their own defaults still apply.
+  - The split-bill categories and the cash count use `partialRecord`, so not every key is required, as before.
+  - The API's `parse()` is retyped.
+  - Every test passes unchanged.
+
 - **HTTPS without a DNS token.** Caddy gets a certificate for each name over plain HTTP: `admin`, `api`, `pahuna` and `demo` at start, and each hotel's address on its first visit, after the API confirms the hotel exists (`GET /api/health/tls`). DNS needs one wildcard record at any provider (cynatech.in stays at Hostinger). The Cloudflare wildcard is kept as an alternative.
 - **`api.cynatech.in`** has its own site block (the address offline PCs activate, renew and sync with).
 - **The product website from the same Caddy** (`pahuna.cynatech.in`, files under `WEBSITE_DIR`), so one server can run both; its enquiry form goes straight to the API.

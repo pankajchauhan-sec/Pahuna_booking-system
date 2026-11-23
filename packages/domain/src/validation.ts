@@ -396,7 +396,7 @@ export function checkServerAddress(input: string): Check {
 
 // ---- zod: the same rules on the server -----------------------------------------------------------------
 /** A zod string that runs a rule and keeps its cleaned value; the issue message is the rule's English text. */
-export const zRule = <T>(rule: (s: string) => Check<T>) => z.string({ required_error: RULE_MESSAGES.required.en, invalid_type_error: RULE_MESSAGES.required.en })
+export const zRule = <T>(rule: (s: string) => Check<T>) => z.string({ error: RULE_MESSAGES.required.en })
   .max(2000).transform((v, ctx): T => {
     const r = rule(v);
     if (!r.ok) { ctx.addIssue({ code: 'custom', message: ruleMessage(r.code, 'en', r.params) }); return z.NEVER; }
@@ -426,12 +426,12 @@ export const zOptionalUrl = zRule(optional(checkUrl));
 export const zPassword = zRule(checkPassword);
 export const zNewPin = zRule(checkNewPin);
 /** A real calendar date, YYYY-MM-DD. */
-export const zDay = z.string({ required_error: RULE_MESSAGES.date.en }).refine(isRealDate, RULE_MESSAGES.date.en);
+export const zDay = z.string({ error: RULE_MESSAGES.date.en }).refine(isRealDate, RULE_MESSAGES.date.en);
 /** Paise as a whole number from min to max; `max` defaults to ₹10,00,000. */
-export const zPaise = (min = 100, max = MONEY_LINE_MAX_PAISE) => z.number({ invalid_type_error: RULE_MESSAGES.money.en, required_error: RULE_MESSAGES.required.en })
+export const zPaise = (min = 100, max = MONEY_LINE_MAX_PAISE) => z.number({ error: iss => (iss.input === undefined ? RULE_MESSAGES.required.en : RULE_MESSAGES.money.en) })
   .int(RULE_MESSAGES.money_decimals.en)
   .min(min, ruleMessage('money_min', 'en', { min: rupeeText(min) }))
   .max(max, ruleMessage('money_max', 'en', { max: rupeeText(max) }));
-export const zQty = (min = 1, max = QTY_MAX) => z.number({ invalid_type_error: RULE_MESSAGES.int.en }).int(RULE_MESSAGES.int.en)
+export const zQty = (min = 1, max = QTY_MAX) => z.number({ error: RULE_MESSAGES.int.en }).int(RULE_MESSAGES.int.en)
   .min(min, ruleMessage('int_range', 'en', { min, max })).max(max, ruleMessage('int_range', 'en', { min, max }));
 export const zGstRateBp = z.number().int().refine(isGstSlab, RULE_MESSAGES.gst_slab.en);

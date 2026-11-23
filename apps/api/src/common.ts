@@ -2,7 +2,7 @@ import { HttpException, SetMetadata } from '@nestjs/common';
 import type { ResolvedProperty } from '@pahuna/db';
 import type { AccessMode, Area, LicenceState, Notice, Plan, Role } from '@pahuna/domain';
 import type { FastifyRequest } from 'fastify';
-import type { ZodType, ZodTypeDef } from 'zod';
+import type { output, ZodType } from 'zod';
 
 export const DB = Symbol('DB');
 export const CONFIG = Symbol('CONFIG');
@@ -43,10 +43,10 @@ export const fail = (status: number, code: string, message: string, extra: Recor
   throw new HttpException({ code, message, ...extra }, status);
 };
 
-export function parse<T>(schema: ZodType<T, ZodTypeDef, unknown>, body: unknown): T {
+export function parse<S extends ZodType>(schema: S, body: unknown): output<S> {
   const r = schema.safeParse(body);
   if (!r.success) fail(422, 'invalid_input', r.error.issues[0]?.message ?? 'Invalid input', { fields: Object.fromEntries(r.error.issues.map(i => [i.path.join('.'), i.message])) });
-  return (r as { data: T }).data;
+  return (r as { data: output<S> }).data;
 }
 
 // Route metadata read by AccessGuard.

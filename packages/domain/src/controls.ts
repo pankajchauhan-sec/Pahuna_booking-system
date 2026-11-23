@@ -42,8 +42,8 @@ export type PosRefundInput = z.infer<typeof PosRefundInput>;
 
 /** Indian notes and coins, largest first, for counting the drawer. */
 export const DENOMINATIONS = [500, 200, 100, 50, 20, 10, 5, 2, 1] as const;
-export const Counts = z.record(z.enum(DENOMINATIONS.map(String) as [string, ...string[]]), z.number().int().min(0).max(10_000));
-export const countPaise = (counts: Record<string, number>) => Object.entries(counts).reduce((a, [d, n]) => a + Number(d) * 100 * n, 0);
+export const Counts = z.partialRecord(z.enum(DENOMINATIONS.map(String) as [string, ...string[]]), z.number().int().min(0).max(10_000));
+export const countPaise = (counts: Partial<Record<string, number>>) => Object.entries(counts).reduce((a, [d, n]) => a + Number(d) * 100 * (n ?? 0), 0);
 export const ShiftOpenInput = z.object({ openingPaise: z.number().int().min(0).max(100_000_000) });
 export const ShiftCloseInput = z.object({ counts: Counts, note: z.string().trim().max(200).default(''), approval: ApprovalInput.optional() });
 

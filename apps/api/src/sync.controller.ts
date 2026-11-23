@@ -6,7 +6,7 @@ import { createPublicKey, verify } from 'node:crypto';
 import { z } from 'zod';
 import { DB, fail, NoTenant, parse, RequiresArea, type Req } from './common.js';
 
-const SyncRowIn = z.object({ t: z.string().refine(t => t in REPLICATED, 'unknown table'), k: z.string().max(80), c: z.number().int().positive(), d: z.record(z.unknown()) });
+const SyncRowIn = z.object({ t: z.string().refine(t => t in REPLICATED, 'unknown table'), k: z.string().max(80), c: z.number().int().positive(), d: z.record(z.string(), z.unknown()) });
 const PushInput = z.object({
   batch: z.object({
     v: z.literal(1), propertyId: z.string().uuid(), fingerprint: z.string().min(8).max(200), from: z.number().int().min(0), to: z.number().int().min(0),

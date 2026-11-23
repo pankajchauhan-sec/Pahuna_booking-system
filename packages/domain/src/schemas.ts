@@ -166,10 +166,10 @@ export const WalkInInput = z.object({
   plan: z.enum(MEAL_PLANS),
   // No price here: the room is always sold at the owner's price from Rooms & rates (the server looks it up).
   advance: PaymentInput.nullable().default(null),
-  registration: RegistrationInput.default({}),
+  registration: RegistrationInput.prefault({}),
   companions: Companions,
   consent: z.object({
-    registration: z.literal(true, { errorMap: () => ({ message: 'The guest must agree to the registration record' }) }),
+    registration: z.literal(true, { error: 'The guest must agree to the registration record' }),
     marketing: z.boolean().default(false),
   }),
 }).superRefine((v, ctx) => { const p = foreignGuestProblem(v.registration, v.idProof); if (p) ctx.addIssue({ code: 'custom', path: ['registration'], message: p }); });
