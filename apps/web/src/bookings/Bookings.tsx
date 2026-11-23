@@ -38,7 +38,7 @@ export function Bookings({ me }: { me: Me }) {
   useEffect(() => { if (params.get('new') && !readOnly) { setSeed({}); setParams({}, { replace: true }); } }, [params, readOnly, setParams]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (open || seed || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName) || !d) return;
+      if (open || seed || document.querySelector('[role=dialog]') || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName) || !d) return;
       if (e.key.toLowerCase() === 'n' && !readOnly) { e.preventDefault(); setSeed({}); }
       else if (e.key === 'ArrowRight') setFrom(addDays(d.from, 7));
       else if (e.key === 'ArrowLeft') setFrom(addDays(d.from, -7));

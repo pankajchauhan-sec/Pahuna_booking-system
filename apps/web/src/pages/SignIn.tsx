@@ -91,7 +91,7 @@ export function SignIn() {
       const from = (loc.state as { from?: string } | null)?.from;
       void nav(from && from !== '/login' ? from : homePath(me), { replace: true });
     } catch (e) {
-      setErr({ form: e instanceof ApiError ? e.message : String(e) }); setShake(n => n + 1); setPw('');
+      setErr({ form: e instanceof ApiError ? (e.code === 'invalid_credentials' ? t('auth.wrong') : e.message) : String(e) }); setShake(n => n + 1); setPw('');
     } finally { setBusy(false); }
   };
   // No shake on a field error: the form would be re-created and focus would leave the field that needs fixing.
@@ -113,7 +113,7 @@ export function SignIn() {
             pc: when(s.clock.pcTime, lang), good: when(s.clock.state === 'ahead' ? s.clock.realTime : s.clock.notBefore, lang) })} /></span></Note>}
           {s.licence?.state === 'grace' && <Note tone="warn"><span className="text-[#F3E3C8]">{t('licence.grace', { count: s.licence.daysLeft })}</span></Note>}
           {s.licence?.state === 'expired' && <Note tone="danger"><span className="text-[#F8D4D0]">{t('licence.expired')}</span></Note>}
-          {err.form && <Note tone="danger"><span className="text-[#F8D4D0]">{err.form}</span></Note>}
+          {err.form && <Note tone="danger"><span className="font-semibold text-[#FFD9D4]">{err.form}</span></Note>}
         </div>
         <div className="flex flex-col gap-4 [&_label]:text-[#D6D8EE]">
           <Field label={t(emailOnly ? 'auth.idEmail' : 'auth.id')} error={idErr} hint={emailOnly ? t('auth.idHintLocal') : undefined}>
@@ -130,7 +130,7 @@ export function SignIn() {
           <Button kind="primary" type="submit" busy={busy} className="mt-1 min-h-12 w-full text-base">{t(busy ? 'auth.busy' : 'auth.submit')}</Button>
           {s.pcReset
             ? <button type="button" onClick={() => setResetting(true)} className="min-h-10 text-center text-sm font-semibold text-[#C9C6F5] underline-offset-4 hover:underline">{t('pcreset.link')}</button>
-            : <p className="text-center text-sm text-[#A6ABCB]">{t('auth.forgot')}</p>}
+            : <div className="text-center text-sm text-[#A6ABCB]"><p>{t('auth.forgot')}</p><p className="mt-1">{t('auth.forgotOwner')}</p></div>}
         </div>
       </form>
       {s.demo && <DemoLogins demo={s.demo} lang={lang} onPick={l => { setId(l.id); setPw(s.demo!.password); setErr({}); f.reset(); }} />}

@@ -60,7 +60,7 @@ export class AuthController {
           await tx.execute(sql`update app_user set failed_logins = ${n}, locked_until = ${n >= MAX_TRIES ? sql`now() + make_interval(mins => ${LOCK_MINUTES})` : null} where id = ${u.id}`);
           await audit(tx, { actorId: u.id, actorLabel: u.name, action: 'auth.login_failed', data: { attempt: n } });
         }
-        return { ok: false, status: 401, code: 'invalid_credentials', message: 'Mobile/email or password is not right.' };
+        return { ok: false, status: 401, code: 'invalid_credentials', message: 'Mobile/email or password is incorrect.' };
       }
       if (u.status === 'removed') return { ok: false, status: 403, code: 'access_removed', message: `This account no longer has access to ${req.tenant!.name}. Talk to the owner.` };
       if (u.status === 'invited') return { ok: false, status: 403, code: 'invite_pending', message: 'Finish setting your password from the WhatsApp invite first.' };

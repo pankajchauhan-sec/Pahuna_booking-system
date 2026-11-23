@@ -57,14 +57,14 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
     try { const r = await approved<Record<string, unknown>>(url, (body ?? {}) as Record<string, unknown>); if (msg) toast(msg); refresh(); return r; }
     catch (e) { if (worthShowing(e)) toast(errText(e), 'error'); return null; } finally { setBusy(''); }
   };
-  const sendKot = async () => {
-    if (!pending.length) return;
+  const sendKot = async (key = 'kot') => {
+    if (!pending.length) return true;
     const sending = pending;
-    const r = await act('kot', `/pos/orders/${id}/lines`, { lines: sending.map(p => ({ itemId: p.itemId, qty: p.qty, notes: p.notes, text: p.text })), sendKot: true });
-    if (!r) return;
+    const r = await act(key, `/pos/orders/${id}/lines`, { lines: sending.map(p => ({ itemId: p.itemId, qty: p.qty, notes: p.notes, text: p.text })), sendKot: true });
+    if (!r) return false;
     setPending([]);
     const kots = r.kots as { id: string; number: number; station: string; hindi: boolean }[];
-    toast(t('pos.kotSent', { count: kots.length }));
+    if (key === 'kot') toast(t('pos.kotSent', { count: kots.length })); // from Bill: the bill sheet opens instead
     // Stations that print in Hindi: draw each slip here (the browser has the fonts) and send it as a picture.
     for (const k of kots.filter(x => x.hindi)) {
       const st = live.data.stations.find(x => x.nameEn === k.station), pr = live.data.printers.find(x => x.id === st?.printerId);
@@ -75,6 +75,18 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
       const pic = kotPicture({ where: o!.where, title: `KOT ${k.number} · ${st?.nameHi || k.station}`, lines, footer: `${me.user.name} · ${new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' })}` }, pr?.width ?? 80);
       void api(`/pos/kots/${k.id}/raster`, { method: 'POST', body: pic }).catch(() => {}); // if this fails, the English slip prints by itself
     }
+    return true;
+  };
+  /**
+   * Bill or To room straight away, without pressing Send KOT first (a dhaba that only prints bills): whatever is not in
+   * the kitchen's record yet goes there first. The KOT slip prints only where the kitchen station has a printer, so a
+   * counter with just a bill printer prints only the bill, and the leak report still matches every bill to its items.
+   */
+  const thenOpen = async (key: string, next: 'bill' | 'room') => {
+    if (pending.length) { if (!(await sendKot(key))) return; }
+    else if (o?.lines.some(l => !l.kotId && !l.cancelled) && !(await act(key, `/pos/orders/${id}/kot`, {}))) return;
+    await q.refetch(); // the bill sheet shows the order as it is now
+    setSheet(next);
   };
 
   if (!o) return <div className="fixed inset-0 z-40 grid place-items-center bg-bg">{q.isError ? <Note tone="danger">{errText(q.error)}</Note> : t('common.loading')}</div>;
@@ -220,8 +232,8 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
         ) : open ? (
           <div className="mt-2 grid grid-cols-2 gap-2">
             <Button kind="primary" icon="chef" className="col-span-2 !min-h-12 text-base" disabled={!pending.length} busy={busy === 'kot'} onClick={() => void sendKot()}>{t('pos.sendKot')}{count ? ` (${count})` : ''}</Button>
-            <Button icon="receipt" disabled={!sent.length || pending.length > 0 || unsent.length > 0} busy={busy === 'bill'} onClick={() => setSheet('bill')}>{t('pos.bill')}</Button>
-            {o.kind !== 'delivery' && <Button icon="bed" disabled={!sent.length || pending.length > 0 || unsent.length > 0 || !setup.inHouse.length} onClick={() => setSheet('room')}>{t('pos.toRoom')}</Button>}
+            <Button icon="receipt" disabled={!sent.length && !unsent.length && !pending.length} busy={busy === 'bill'} onClick={() => void thenOpen('bill', 'bill')}>{t('pos.bill')}</Button>
+            {o.kind !== 'delivery' && <Button icon="bed" disabled={(!sent.length && !unsent.length && !pending.length) || !setup.inHouse.length} busy={busy === 'room'} onClick={() => void thenOpen('room', 'room')}>{t('pos.toRoom')}</Button>}
           </div>
         ) : billed ? (
           <div className="mt-2 grid grid-cols-2 gap-2">

@@ -21,14 +21,18 @@ export function PinPad({ value, onChange, onSubmit, busy, shake = 0, label }: {
   };
   const ok = () => { if (!busy && value.length >= PIN_MIN) onSubmit(value); };
   useEffect(() => {
+    // Captured first and kept here: the page underneath must not also take the digits (the front desk would start a
+    // room search with them).
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return;
+      if (/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement | null)?.tagName ?? '') || e.ctrlKey || e.metaKey || e.altKey) return;
       if (/^\d$/.test(e.key)) press(e.key);
       else if (e.key === 'Backspace') onChange(value.slice(0, -1));
       else if (e.key === 'Enter') ok();
+      else return;
+      e.preventDefault(); e.stopImmediatePropagation();
     };
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
+    document.addEventListener('keydown', key, true);
+    return () => document.removeEventListener('keydown', key, true);
   });
   return (
     <div className="flex flex-col items-center gap-5">

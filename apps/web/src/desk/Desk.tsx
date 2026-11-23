@@ -43,7 +43,7 @@ export function Desk({ me }: { me: Me }) {
   const firstFree = rooms.find(r => r.state === 'vac') ?? rooms.find(r => r.state === 'dirty');
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (view || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
+      if (view || document.querySelector('[role=dialog]') || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
       if (e.key === '/') { e.preventDefault(); search.current?.focus(); }
       else if (e.key.toLowerCase() === 'w' && !readOnly) { e.preventDefault(); setView({ kind: 'checkin', roomId: firstFree?.id ?? null }); }
       else if (e.key.toLowerCase() === 'n' && !readOnly) { e.preventDefault(); void nav('/bookings?new=1'); }

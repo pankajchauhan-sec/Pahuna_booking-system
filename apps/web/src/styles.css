@@ -12,7 +12,8 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
+/* inline: a utility reads the token where it is used, so a .dark part of a light page (sign-in) gets its dark colours. */
+@theme inline {
   --font-sans: "Onest", "Mukta", system-ui, "Segoe UI", sans-serif;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -68,6 +69,8 @@
 }
 
 html, body, #root { height: 100%; }
+/* Edge adds its own eye to password boxes; ours is the Show button. */
+input::-ms-reveal, input::-ms-clear { display: none; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; }
 html[lang="hi"] body { line-height: 1.6; }
 .num { font-variant-numeric: tabular-nums; }
