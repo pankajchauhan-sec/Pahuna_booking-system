@@ -9,6 +9,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - **`api.cynatech.in`** has its own site block (the address offline PCs activate, renew and sync with).
 - **The product website from the same Caddy** (`pahuna.cynatech.in`, files under `WEBSITE_DIR`), so one server can run both; its enquiry form goes straight to the API.
 - `CLOUDFLARE_API_TOKEN` is optional. Steps for the first server: `docs/deploy-cynatech-server.md`.
+- **Fixed: a database restart no longer stops the API.** An idle pooled connection that PostgreSQL closes (a restart, a deploy, a restore) was an uncaught error that ended the Node process; now it's a warning and the next query opens a new connection. This was also why CI failed after all tests passed.
 
 ### Release 1.0.0 (2026-11-23)
 - **First production builds:** `Pahuna-Setup-1.0.0.exe` (offline edition, talks to https://api.cynatech.in; production licence and release keys) and the Android app 1.0.0 (`in.cynatech.pahuna`; a signed APK for direct install and an AAB for the Play Store). Keys and the Android upload key are kept outside the repo, on the build PC.
