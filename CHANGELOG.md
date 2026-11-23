@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Cloud server (2026-11-23)
+- **HTTPS without a DNS token.** Caddy gets a certificate for each name over plain HTTP: `admin`, `api`, `pahuna` and `demo` at start, and each hotel's address on its first visit, after the API confirms the hotel exists (`GET /api/health/tls`). DNS needs one wildcard record at any provider (cynatech.in stays at Hostinger). The Cloudflare wildcard is kept as an alternative.
+- **`api.cynatech.in`** has its own site block (the address offline PCs activate, renew and sync with).
+- **The product website from the same Caddy** (`pahuna.cynatech.in`, files under `WEBSITE_DIR`), so one server can run both; its enquiry form goes straight to the API.
+- `CLOUDFLARE_API_TOKEN` is optional. Steps for the first server: `docs/deploy-cynatech-server.md`.
+
 ### Release 1.0.0 (2026-11-23)
 - **First production builds:** `Pahuna-Setup-1.0.0.exe` (offline edition, talks to https://api.cynatech.in; production licence and release keys) and the Android app 1.0.0 (`in.cynatech.pahuna`; a signed APK for direct install and an AAB for the Play Store). Keys and the Android upload key are kept outside the repo, on the build PC.
 - **Android release signing:** `PAHUNA_ANDROID_SIGNING` points the release build at the upload key's settings file; without it the release is unsigned.

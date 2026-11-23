@@ -73,7 +73,7 @@ services:
   api1: *api
   api2: *api
 
-  caddy:     # HTTPS: admin / demo / *.cynatech.in (wildcard certificate via the DNS-01 challenge). The website: infra/site
+  caddy:     # HTTPS for admin / api / pahuna (website) / demo and every hotel (a certificate per hotel on its first visit)
     profiles: [cloud]
     build: { context: .., dockerfile: infra/Caddy.Dockerfile }
     image: pahuna-caddy:${PAHUNA_TAG:-latest}
@@ -82,9 +82,10 @@ services:
     ports: ["80:80", "443:443", "443:443/udp"]
     environment:
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
-      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN in .env}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}   # only for the DNS-01 alternative in the Caddyfile
       SITE_SERVER_IP: ${SITE_SERVER_IP:-127.0.0.1/32}   # the website server (infra/site): its enquiries carry the visitor's IP
-    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddydata:/data, caddyconfig:/config]
+    # The product website's files (infra/site/pack.mjs), same path inside so the `current` link resolves.
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddydata:/data, caddyconfig:/config, "${WEBSITE_DIR:-/var/www/pahuna-website}:/var/www/pahuna-website:ro"]
     networks: [edge, demo-edge]
     healthcheck: { test: ["CMD", "caddy", "version"], interval: 30s, timeout: 3s }
     logging: *logging

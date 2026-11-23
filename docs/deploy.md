@@ -4,6 +4,8 @@ Step by step, for the first server and every deploy after it. The offline Window
 
 **Where it runs (D-09, decided):** self-hosted on Cynatech's own **HP ProLiant server (Intel Xeon) running Proxmox VE**, in an **Ubuntu 24.04 VM**. Nothing below depends on that VM: any Linux machine with Docker runs the same files, which is also the way out if the server dies (see "Risk").
 
+> **The first real server (2026-11-23):** the website's own server, DNS at Hostinger, certificates per name (on-demand for hotels, no DNS token). Its exact steps are in [deploy-cynatech-server.md](deploy-cynatech-server.md). The Caddyfile now uses on-demand certificates by default; the Cloudflare wildcard (DNS-01) below is the alternative.
+
 > **Status (2026-11-12): written, not yet run.** Docker isn't installed on the development PC, so these files were checked by reading them, by `bash -n` on every script, and by parsing both Compose files. The first run must be on a staging VM (step 11), before any client is moved there.
 
 ## Risk: one server, one internet line
