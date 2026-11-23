@@ -218,6 +218,8 @@ Cynatech's console: http://admin.localhost:5173 in development (`ops@cynatech.in
 
 - The audit runs in the API process, checked every hour (first check 5 minutes after start); nothing to schedule. Each property closes its day after its audit hour.
 - WhatsApp: `WHATSAPP_TOKEN` (a permanent system-user token), `WHATSAPP_PHONE_ID` (the sender number's id), and `WHATSAPP_TEMPLATE` (an approved template with one body parameter, D-68). `CYNATECH_WHATSAPP`: Cynatech's own number, where an owner's "forgot password" request is sent (it always reaches the console's Requests too).
+  - `WHATSAPP_TEMPLATE_LANG`: the template's language code as created in Meta (`en` by default; often `en_US`).
+  - Check the settings on the server: `node apps/api/scripts/whatsapp-test.mjs` sends one test message to `CYNATECH_WHATSAPP` (or to a number given after it). It never prints the token.
 - Email: `SMTP_URL=smtps://user:password@smtp.example.com:465` and `SMTP_FROM="Pahuna <noreply@cynatech.in>"`. Plain `smtp://` is only for a relay on the same network.
 - On the offline PC these come from the same settings. Without internet, messages stay queued.
 - Invoices by email (S11, D-48) use the same SMTP settings and the same outbox: "Email invoice" queues the HTML invoice and tries at once; anything still queued is tried again by the hourly job and with each new send. The invoice screen shows queued / sent / failed.

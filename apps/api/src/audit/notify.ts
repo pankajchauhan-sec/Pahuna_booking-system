@@ -19,7 +19,7 @@ class Permanent extends Error {}
 async function whatsapp(cfg: Config, to: string, body: string, lang: string): Promise<void> {
   const number = to.replace(/\D/g, '').replace(/^(\d{10})$/, '91$1');
   const msg = cfg.WHATSAPP_TEMPLATE
-    ? { type: 'template', template: { name: cfg.WHATSAPP_TEMPLATE, language: { code: lang === 'hi' ? 'hi' : 'en' }, components: [{ type: 'body', parameters: [{ type: 'text', text: body.replace(/\n/g, ' · ') }] }] } }
+    ? { type: 'template', template: { name: cfg.WHATSAPP_TEMPLATE, language: { code: lang === 'hi' ? 'hi' : (cfg.WHATSAPP_TEMPLATE_LANG ?? 'en') }, components: [{ type: 'body', parameters: [{ type: 'text', text: body.replace(/\n/g, ' · ') }] }] } }
     : { type: 'text', text: { body } };
   const r = await fetch(`https://graph.facebook.com/v21.0/${cfg.WHATSAPP_PHONE_ID}/messages`, {
     method: 'POST', headers: { authorization: `Bearer ${cfg.WHATSAPP_TOKEN}`, 'content-type': 'application/json' },

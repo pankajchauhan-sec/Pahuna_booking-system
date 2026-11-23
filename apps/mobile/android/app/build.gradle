@@ -8,7 +8,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +16,24 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release signing: the upload key lives outside the repo (D:/secure on the build PC). Point PAHUNA_ANDROID_SIGNING at
+    // its .properties file (storeFile, storePassword, keyAlias, keyPassword). Without it, a release build is unsigned.
+    def signingProps = System.getenv("PAHUNA_ANDROID_SIGNING")
+    if (signingProps && file(signingProps).exists()) {
+        def p = new Properties()
+        file(signingProps).withInputStream { p.load(it) }
+        signingConfigs {
+            release {
+                storeFile file(p.getProperty("storeFile"))
+                storePassword p.getProperty("storePassword")
+                keyAlias p.getProperty("keyAlias")
+                keyPassword p.getProperty("keyPassword")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (signingConfigs.findByName("release")) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Release 1.0.0 (2026-11-23)
+- **First production builds:** `Pahuna-Setup-1.0.0.exe` (offline edition, talks to https://api.cynatech.in; production licence and release keys) and the Android app 1.0.0 (`in.cynatech.pahuna`; a signed APK for direct install and an AAB for the Play Store). Keys and the Android upload key are kept outside the repo, on the build PC.
+- **Android release signing:** `PAHUNA_ANDROID_SIGNING` points the release build at the upload key's settings file; without it the release is unsigned.
+- **WhatsApp:** `WHATSAPP_TEMPLATE_LANG` (the template's language code as created in Meta) and `node apps/api/scripts/whatsapp-test.mjs`, which sends one test message with the server's settings.
+
 ### Fixed (owner's end-to-end test, round 2)
 - 2026-11-23: **Counter PINs are 4 digits, numbers only.** Every PIN (switch, approvals, My profile) is exactly 4 digits. Changing your PIN asks for the current one on the keypad; **Forgot your PIN? Use your password instead** switches to the password box.
 - 2026-11-23: **Setting a PIN again after a reset.** Someone whose PIN was reset (or who never had one) now appears in **Switch user** with **Set PIN**: they type their password once, then choose a new PIN twice, and the counter is theirs. Wrong passwords count towards the sign-in lock. Team PINs says where they set it. New route: `POST /auth/counter-pin`; `GET /auth/counter` now lists people without a PIN (`hasPin`).
