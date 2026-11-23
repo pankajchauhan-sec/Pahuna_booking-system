@@ -189,7 +189,7 @@ The team's phone gets "Pahuna test message…". If it doesn't arrive, the comman
 
 In the console, go to **Releases → Add**:
 - version `1.0.0`;
-- fingerprint `19f3a2e51431ade50b092d472c2cfe344b1357e4289f904268ee09236d959044`.
+- fingerprint `3667b5db9ca4c973a1af9f7af25cd3d5d28b0ede2a7cfce32ed533907338071d`.
 
 ## 12. Backups (before the first real hotel)
 
