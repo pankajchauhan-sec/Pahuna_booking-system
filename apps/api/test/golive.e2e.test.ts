@@ -78,18 +78,18 @@ describe('My profile (D-41)', () => {
     expect(audited.d ?? '').not.toMatch(/Himalaya/);
   });
 
-  it('own PIN: 4–6 digits, not trivial; changing it needs the current PIN or password; the switch takes it', async () => {
+  it('own PIN: 4 digits, not trivial; changing it needs the current PIN or password; the switch takes it', async () => {
     const c = await login('pineridge', '98370 10001');
-    expect((await call('pineridge', 'POST', '/profile/pin', { cookie: c, body: { pin: '40719' } })).body.code).toBe('wrong_current');
+    expect((await call('pineridge', 'POST', '/profile/pin', { cookie: c, body: { pin: '4071' } })).body.code).toBe('wrong_current');
     for (const pin of ['1111', '1234', '121212', '987654', '12'])
       expect((await call('pineridge', 'POST', '/profile/pin', { cookie: c, body: { pin, current: '1234' } })).status, pin).toBe(422);
-    expect((await call('pineridge', 'POST', '/profile/pin', { cookie: c, body: { pin: '40719', current: '1234' } })).status).toBe(200);
+    expect((await call('pineridge', 'POST', '/profile/pin', { cookie: c, body: { pin: '4071', current: '1234' } })).status).toBe(200);
     const boss = await login('pineridge', 'negi@pineridge.in');
     const ramesh = await idOf('9837010001');
     expect((await call('pineridge', 'POST', '/auth/switch', { cookie: boss, body: { userId: ramesh, pin: '1234' } })).status).toBe(401);
-    expect((await call('pineridge', 'POST', '/auth/switch', { cookie: await login('pineridge', 'negi@pineridge.in'), body: { userId: ramesh, pin: '40719' } })).status).toBe(200);
+    expect((await call('pineridge', 'POST', '/auth/switch', { cookie: await login('pineridge', 'negi@pineridge.in'), body: { userId: ramesh, pin: '4071' } })).status).toBe(200);
     // Kitchen staff don't use counter PINs.
-    expect((await call('pineridge', 'POST', '/profile/pin', { cookie: await login('pineridge', '98370 10003'), body: { pin: '40719' } })).status).toBe(403);
+    expect((await call('pineridge', 'POST', '/profile/pin', { cookie: await login('pineridge', '98370 10003'), body: { pin: '4071' } })).status).toBe(403);
   });
 
   it('first sign-in on a counter without a PIN: the profile says so; setting the first one needs nothing else', async () => {
@@ -256,5 +256,33 @@ describe('Releases in the console (D-38)', () => {
     const app = new pg.Client({ connectionString: run.appUrl }); await app.connect();
     try { await expect(app.query(`INSERT INTO known_build (version, manifest_hash, released_on, added_by) VALUES ('9.9.9', '${'cd'.repeat(32)}', '2026-11-12', 'x')`)).rejects.toThrow(/permission denied/); }
     finally { await app.end(); }
+  });
+});
+
+describe('owner review, 2026-11-23', () => {
+  it('a counter person whose PIN was reset sets a new one at Switch user with their password', async () => {
+    const boss = await login('pineridge', 'negi@pineridge.in');
+    const sunil = await idOf('9837010002'), sunilPw = 'Himalaya#2027'; // changed in My profile above
+    expect((await call('pineridge', 'POST', `/pins/${sunil}/reset`, { cookie: boss })).status).toBe(200);
+    const list = (await call('pineridge', 'GET', '/auth/counter', { cookie: boss })).body as { id: string; hasPin: boolean }[];
+    expect(list.find(p => p.id === sunil)).toMatchObject({ hasPin: false });
+    expect((await call('pineridge', 'POST', '/auth/switch', { cookie: boss, body: { userId: sunil, pin: '4071' } })).body.code).toBe('no_pin');
+    expect((await call('pineridge', 'POST', '/auth/counter-pin', { cookie: boss, body: { userId: sunil, password: 'wrong-one', pin: '4071' } })).body.code).toBe('wrong_password');
+    expect((await call('pineridge', 'POST', '/auth/counter-pin', { cookie: boss, body: { userId: sunil, password: sunilPw, pin: '40719' } })).status).toBe(422); // 4 digits only
+    const r = await call('pineridge', 'POST', '/auth/counter-pin', { cookie: boss, body: { userId: sunil, password: sunilPw, pin: '4071' } });
+    expect(r.status).toBe(200);
+    expect(r.body.user.name).toBe('Sunil Rana');
+    expect((await call('pineridge', 'POST', '/auth/counter-pin', { cookie: r.cookie, body: { userId: sunil, password: sunilPw, pin: '5830' } })).body.code).toBe('has_pin');
+    expect((await call('pineridge', 'POST', '/auth/switch', { cookie: await login('pineridge', 'negi@pineridge.in'), body: { userId: sunil, pin: '4071' } })).status).toBe(200);
+  });
+
+  it('"Owner: forgot your password?" reaches Cynatech once per half hour, and stays out of the hotel’s own requests', async () => {
+    expect((await call('pineridge', 'POST', '/auth/owner-reset-request')).status).toBe(200);
+    expect((await call('pineridge', 'POST', '/auth/owner-reset-request')).status).toBe(200);
+    const rows = (await owner.db.execute(sql`select r.changes, r.note from identity_request r join property p on p.id = r.property_id where p.slug = 'pineridge' and r.changes ? 'ownerReset'`)).rows as { changes: { ownerReset: string } }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.changes.ownerReset).toContain('Mr. Negi');
+    const mine = (await call('pineridge', 'GET', '/admin/identity', { cookie: await login('pineridge', 'negi@pineridge.in') })).body;
+    expect(JSON.stringify(mine)).not.toContain('ownerReset');
   });
 });

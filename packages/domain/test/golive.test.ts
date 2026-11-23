@@ -11,11 +11,12 @@ describe('counter PINs (D-41)', () => {
     expect(NewPin.safeParse('1234').success).toBe(false);
     expect(NewPin.safeParse('123').success).toBe(false);
     expect(NewPin.safeParse('1234567').success).toBe(false);
-    expect(NewPin.safeParse('40719').success).toBe(true);
+    expect(NewPin.safeParse('4071').success).toBe(true);
+    expect(NewPin.safeParse('40719').success).toBe(false); // exactly 4 digits
   });
-  it('a switch accepts 4 to 6 digits (older PINs have 4)', () => {
+  it('a switch accepts exactly 4 digits', () => {
     expect(PinInput.safeParse('1234').success).toBe(true);
-    expect(PinInput.safeParse('503816').success).toBe(true);
+    expect(PinInput.safeParse('503816').success).toBe(false);
     expect(PinInput.safeParse('12a4').success).toBe(false);
   });
   it('who may reset whose PIN', () => {

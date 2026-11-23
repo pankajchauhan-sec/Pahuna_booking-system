@@ -154,6 +154,22 @@ describe('a table orders', () => {
   });
 });
 
+describe('a counter that only prints bills (owner review, 2026-11-23)', () => {
+  it('bills an order that never went to the kitchen, with no KOT; once part of an order did, the rest must follow first', async () => {
+    const o = (await call('pineridge', 'POST', '/pos/orders', captain, { outletId: s.outlets[0]!.id, kind: 'dine_in', tableId: table('8'), covers: 2 })).body.id;
+    expect((await call('pineridge', 'POST', `/pos/orders/${o}/lines`, captain, { lines: [{ itemId: item('Masala chai'), qty: 2 }], sendKot: false })).body.kots).toEqual([]);
+    expect((await call('pineridge', 'POST', `/pos/orders/${o}/bill`, captain, {})).status).toBe(200);
+    expect((await owner.db.execute(sql`select count(*)::int as n from kot where order_id = ${o}`)).rows[0]).toEqual({ n: 0 });
+
+    const o2 = (await call('pineridge', 'POST', '/pos/orders', captain, { outletId: s.outlets[0]!.id, kind: 'dine_in', tableId: table('7'), covers: 2 })).body.id;
+    await call('pineridge', 'POST', `/pos/orders/${o2}/lines`, captain, { lines: [{ itemId: item('Dal makhani'), qty: 1 }], sendKot: true });
+    await call('pineridge', 'POST', `/pos/orders/${o2}/lines`, captain, { lines: [{ itemId: item('Gulab jamun'), qty: 1 }], sendKot: false });
+    expect((await call('pineridge', 'POST', `/pos/orders/${o2}/bill`, captain, {})).body.code).toBe('kot_pending');
+    expect((await call('pineridge', 'POST', `/pos/orders/${o2}/kot`, captain)).status).toBe(200);
+    expect((await call('pineridge', 'POST', `/pos/orders/${o2}/bill`, captain, {})).status).toBe(200);
+  });
+});
+
 describe('Hindi KOTs', () => {
   it('the screen sends the slip as a picture and it prints; without the picture, the English slip prints after 4 seconds', async () => {
     const tandoor = s.stations.find(x => x.nameEn === 'Tandoor')!;

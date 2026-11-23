@@ -185,9 +185,9 @@ describe('dates', () => {
 });
 
 describe('PINs, passwords, addresses', () => {
-  it('counter PIN: 4–6 digits, trivial ones refused', () => {
+  it('counter PIN: exactly 4 digits, trivial ones refused', () => {
     expect(checkNewPin('4829').ok).toBe(true);
-    for (const [p, c] of [['1234', 'pin_trivial'], ['1111', 'pin_trivial'], ['121212', 'pin_trivial'], ['123', 'pin'], ['1234567', 'pin'], ['12a4', 'pin']]) expect(code(checkNewPin(p!)), p).toBe(c);
+    for (const [p, c] of [['1234', 'pin_trivial'], ['1111', 'pin_trivial'], ['121212', 'pin'], ['40719', 'pin'], ['123', 'pin'], ['1234567', 'pin'], ['12a4', 'pin']]) expect(code(checkNewPin(p!)), p).toBe(c);
   });
   it('password policy', () => {
     expect(checkPassword('Pahuna@2026').ok).toBe(true);

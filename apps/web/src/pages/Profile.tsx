@@ -105,13 +105,14 @@ function PasswordForm({ disabled }: { disabled: boolean }) {
 /** New PIN twice on the keypad (and the current PIN or password first, when changing one). */
 export function SetPinDialog({ hasPin, onClose, onDone, later }: { hasPin: boolean; onClose: () => void; onDone: () => void; later?: boolean }) {
   const { t, i18n } = useTranslation();
-  const [phase, setPhase] = useState<'current' | 'new' | 'again'>(hasPin ? 'current' : 'new');
+  const [phase, setPhase] = useState<'current' | 'new' | 'again'>(hasPin ? 'current' : 'new'), [byPassword, setByPassword] = useState(false);
   const [current, setCurrent] = useState(''), [pin, setPin] = useState(''), [first, setFirst] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [shake, setShake] = useState(0);
   const toast = useToast();
   const wrong = (m: string) => { setErr(m); setPin(''); setShake(n => n + 1); };
   const submit = async (v: string) => {
+    if (phase === 'current') { setCurrent(v); setPin(''); setErr(''); setPhase('new'); return; }
     if (phase === 'new') {
-      const r = checkNewPin(v); // the same rule as the API: 4 to 6 digits, not 1111 / 1234 / 1212 …
+      const r = checkNewPin(v); // the same rule as the API: 4 digits, not 1111 / 1234 / 1212 …
       if (!r.ok) return wrong(r.code === 'pin_trivial' ? t('profile.pinTrivial') : checkMessage(r, i18n.language.startsWith('hi') ? 'hi' : 'en')!);
       setFirst(v); setPin(''); setErr(''); setPhase('again'); return;
     }
@@ -127,13 +128,18 @@ export function SetPinDialog({ hasPin, onClose, onDone, later }: { hasPin: boole
     <Modal title={t(hasPin ? 'profile.changePin' : 'profile.setPin')} onClose={onClose}
       footer={later ? <Button kind="ghost" onClick={onClose}>{t('profile.later')}</Button> : undefined}>
       <div className="flex flex-col items-center gap-4">
-        {phase === 'current' ? (
+        {phase === 'current' && byPassword ? (
           <form className="flex w-full flex-col gap-4" onSubmit={e => { e.preventDefault(); if (current) { setErr(''); setPhase('new'); } }}>
-            <p className="text-muted">{t('profile.currentFirst')}</p>
-            <Field label={t('profile.currentPinOrPw')} error={err || null}>{(id, d) => <Input id={id} aria-describedby={d} type="password" value={current} onChange={e => setCurrent(e.target.value)} maxLength={128} autoFocus autoComplete="off" />}</Field>
+            <Field label={t('profile.yourPassword')} error={err || null}>{(id, d) => <Input id={id} aria-describedby={d} type="password" value={current} onChange={e => setCurrent(e.target.value)} maxLength={128} autoFocus autoComplete="current-password" />}</Field>
             <Button kind="primary" type="submit" disabled={!current}>{t('setup.next')}</Button>
+            <button type="button" onClick={() => { setByPassword(false); setCurrent(''); setErr(''); }} className="text-sm font-semibold text-brand hover:underline">{t('profile.usePin')}</button>
           </form>
-        ) : (<>
+        ) : phase === 'current' ? (<>
+          <p className="text-center text-lg font-semibold">{t('profile.typeCurrent')}</p>
+          {err && <p className="text-center text-sm text-red" role="alert">{err}</p>}
+          <PinPad value={pin} onChange={v => { setErr(''); setPin(v); }} onSubmit={v => void submit(v)} busy={busy} shake={shake} />
+          <button type="button" onClick={() => { setByPassword(true); setPin(''); setErr(''); }} className="text-sm font-semibold text-brand hover:underline">{t('profile.forgotPin')}</button>
+        </>) : (<>
           <p className="text-center text-lg font-semibold">{t(phase === 'new' ? 'profile.typeNew' : 'profile.typeAgain')}</p>
           <p className="text-center text-sm text-muted">{t('profile.pinRules')}</p>
           {err && <p className="text-center text-sm text-red" role="alert">{err}</p>}

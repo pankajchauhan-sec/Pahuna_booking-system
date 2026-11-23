@@ -29,6 +29,12 @@ async function whatsapp(cfg: Config, to: string, body: string, lang: string): Pr
   if (!r.ok) throw new Error(`WhatsApp answered ${r.status}`);
 }
 
+/** A short message to Cynatech's own WhatsApp (an owner's reset request). Quietly nothing when WhatsApp isn't set up. */
+export async function tellCynatech(cfg: Config, body: string): Promise<void> {
+  if (!channelsReady(cfg).whatsapp || !cfg.CYNATECH_WHATSAPP) return;
+  await whatsapp(cfg, cfg.CYNATECH_WHATSAPP, body, 'en');
+}
+
 const b64 = (s: string) => Buffer.from(s).toString('base64').replace(/.{76}/g, '$&\r\n');
 /** The message body: plain text, or text + HTML as multipart/alternative (S11 invoices). */
 function mimeBody(text: string, html?: string): string[] {

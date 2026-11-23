@@ -9,12 +9,12 @@ import { MAX_ROOMS_AT_ONCE, ROOM_NO_RE } from './rooms.js';
 import { isTrivialPin, MENU_PRICE_MAX_PAISE, ROOM_RATE_MAX_PAISE } from './validation.js';
 
 // ---- counter PINs (D-41) ----------------------------------------------------------------------------
-export const PIN_MIN = 4, PIN_MAX = 6;
-/** What a PIN switch or a manager's approval accepts: 4 to 6 digits (older PINs have 4). */
-export const PinInput = z.string().regex(/^\d{4,6}$/, 'PIN has 4 to 6 digits');
+export const PIN_MIN = 4, PIN_MAX = 4;
+/** What a PIN switch or a manager's approval accepts: exactly 4 digits (owner's review, 2026-11-23). */
+export const PinInput = z.string().regex(/^\d{4}$/, 'A PIN has 4 digits');
 
 // isTrivialPin lives in validation.ts with the other input rules (S14).
-export const NewPin = z.string().regex(/^\d{4,6}$/, 'Use 4 to 6 digits').refine(p => !isTrivialPin(p), 'Too easy to guess. Avoid 1111, 1234, 1212 and the like.');
+export const NewPin = z.string().regex(/^\d{4}$/, 'Use 4 digits').refine(p => !isTrivialPin(p), 'Too easy to guess. Avoid 1111, 1234, 1212 and the like.');
 
 /** Who may reset whose PIN (D-41): the owner anyone else's; a manager the front desk's and captains'. Never your own, never the owner's. */
 export function canResetPin(actor: 'owner' | 'manager' | string, target: { id: string; role: string }, actorId: string): boolean {

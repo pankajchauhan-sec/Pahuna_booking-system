@@ -218,7 +218,7 @@ export function ClientPage({ me }: { me: ConsoleMe }) {
   );
 }
 
-const FIELD_LABEL: Record<string, string> = { name: 'cn.id.name', legalName: 'cn.id.legalName', address: 'cn.id.address', city: 'cn.id.city', gstin: 'cn.id.gstin', invoicePrefix: 'cn.id.prefix', logoUrl: 'cn.id.logo', regime: 'cn.id.regime',
+const FIELD_LABEL: Record<string, string> = { ownerReset: 'cn.req.ownerReset', name: 'cn.id.name', legalName: 'cn.id.legalName', address: 'cn.id.address', city: 'cn.id.city', gstin: 'cn.id.gstin', invoicePrefix: 'cn.id.prefix', logoUrl: 'cn.id.logo', regime: 'cn.id.regime',
   legal_name: 'cn.id.legalName', invoice_prefix: 'cn.id.prefix', logo_url: 'cn.id.logo', state_code: 'cn.id.state' };
 
 function ChangeList({ changes, current }: { changes: Record<string, string>; current?: Partial<Record<string, string | null>> }) {

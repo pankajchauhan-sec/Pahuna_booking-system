@@ -17,6 +17,9 @@ type Row = Record<string, unknown>;
 /** Hindi KOTs: the screen draws the slip and sends it as a picture; if it doesn't arrive in time, the English slip prints. */
 const HINDI_WAIT_MS = 4000;
 const RasterInput = z.object({ width: z.number().int().min(8).max(576), height: z.number().int().min(8).max(4000), bits: z.string().max(400_000) });
+/** Part of the order is in the kitchen and part isn't (an order with no KOT at all is a bill-only counter's). */
+const kitchenBehind = (lines: { kot_id: string | null }[]) => lines.some(l => l.kot_id) && lines.some(l => !l.kot_id);
+
 interface LineRow { id: string; item_id: string; station_id: string; name_en: string; name_hi: string; qty: number; unit_paise: string; notes: QuickNote[]; text: string; kot_id: string | null; cancelled_at: string | null; created_at: string }
 interface OrderRow { id: string; outlet_id: string; ref: number; kind: OrderKind; table_id: string | null; table_name: string | null; stay_id: string | null; room: string | null; covers: number; guest_name: string; phone: string;
   status: string; document_id: string | null; opened_at: string; opened_by: string; captain: string; outlet: string; prefix: string; bill_printer_id: string | null; business_date: string;
@@ -373,7 +376,9 @@ export class PosController {
       const o = await orderById(tx, id, true);
       if (!o) return fail(404, 'not_found', 'No such order.');
       if (o.status !== 'open') return fail(409, 'already_billed', 'This order already has its bill.');
-      if (live(await linesOf(tx, id)).some(l => !l.kot_id)) return fail(409, 'kot_pending', 'Some items haven’t gone to the kitchen. Send the KOT first, or remove them.');
+      // Billed straight away with no KOT at all (a counter that only prints bills): fine. Once the kitchen has part of an
+      // order, the rest must reach it too before the bill, so nothing is billed that the kitchen never heard of.
+      if (kitchenBehind(live(await linesOf(tx, id)))) return fail(409, 'kot_pending', 'Some items haven’t gone to the kitchen. Send the KOT first, or remove them.');
       return this.issueBill(tx, req, o, customer);
     });
     this.printing.kick(req.tenant!.id);
@@ -595,7 +600,7 @@ export class PosController {
       if (o.kind === 'delivery') return fail(409, 'not_for_delivery', 'A delivery is billed and settled, not put on a room.');
       const lines = live(await linesOf(tx, id));
       if (!lines.length) return fail(422, 'empty', 'There is nothing on this order.');
-      if (lines.some(l => !l.kot_id)) return fail(409, 'kot_pending', 'Send the KOT first.');
+      if (kitchenBehind(lines)) return fail(409, 'kot_pending', 'Send the KOT first.');
       // A group room that sends all its charges to the group's master folio posts the food there (S16).
       const s = (await tx.execute(sql`select s.id, case when s.route = 'all' and m.id is not null then m.id else f.id end as folio_id, r.number
         from stay s join folio f on f.stay_id = s.id and f.status = 'open' join room r on r.id = s.room_id

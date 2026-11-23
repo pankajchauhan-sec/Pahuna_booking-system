@@ -23,7 +23,7 @@ export class IdentityController {
   get(@R() req: Req) {
     return withTenant(this.db, req.tenant!.id, async tx => {
       const p = (await tx.execute(sql`select name, legal_name, address, city, gstin, regime, state_code, invoice_prefix, logo_url from property`)).rows[0] as Record<string, string | null>;
-      const requests = (await tx.execute(sql`select id::int, at, requested_by_name as by, changes, note, status, handled_at, reply from identity_request order by at desc limit 20`)).rows;
+      const requests = (await tx.execute(sql`select id::int, at, requested_by_name as by, changes, note, status, handled_at, reply from identity_request where not changes ? 'ownerReset' order by at desc limit 20`)).rows;
       return {
         identity: { name: p.name, legalName: p.legal_name, address: p.address, city: p.city, gstin: p.gstin, regime: p.regime, stateCode: p.state_code, invoicePrefix: p.invoice_prefix, logoUrl: p.logo_url },
         requests,
@@ -37,7 +37,7 @@ export class IdentityController {
       return fail(409, 'ask_by_phone', 'This computer works offline. Send the change to Cynatech on WhatsApp or by email.');
     const i = parse(RequestInput, body);
     return withTenant(this.db, req.tenant!.id, async tx => {
-      if ((await tx.execute(sql`select 1 from identity_request where status = 'open'`)).rows.length >= 3)
+      if ((await tx.execute(sql`select 1 from identity_request where status = 'open' and not changes ? 'ownerReset'`)).rows.length >= 3)
         return fail(429, 'too_many_requests', 'You already have requests waiting. Cynatech will answer them first.');
       const r = (await tx.execute(sql`insert into identity_request (property_id, requested_by, requested_by_name, changes, note)
         values (current_property_id(), ${req.user!.id}, ${req.user!.name}, ${JSON.stringify(i.changes)}::jsonb, ${i.note || null}) returning id::int`)).rows[0] as { id: number };

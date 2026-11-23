@@ -6,7 +6,7 @@
 set -eu
 # Compose passes optional settings as empty strings when .env leaves them blank; the API treats a set-but-empty
 # value as given (an empty SMTP_URL is "not a URL" and stops it), so drop the empty ones.
-for v in SMTP_URL SMTP_FROM WHATSAPP_TOKEN WHATSAPP_PHONE_ID WHATSAPP_TEMPLATE AADHAAR_QR_CERT_FILE ID_KEY ID_KEY_FILE \
+for v in SMTP_URL SMTP_FROM WHATSAPP_TOKEN WHATSAPP_PHONE_ID WHATSAPP_TEMPLATE CYNATECH_WHATSAPP AADHAAR_QR_CERT_FILE ID_KEY ID_KEY_FILE \
          LICENCE_PRIVATE_KEY LICENCE_PRIVATE_KEY_FILE FIXED_SITE; do
   eval "val=\${$v-}"
   if [ -z "$val" ]; then unset "$v"; fi

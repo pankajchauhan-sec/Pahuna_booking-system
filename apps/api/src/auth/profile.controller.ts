@@ -51,7 +51,7 @@ export class ProfileController {
   }
 
   /**
-   * Set or change your own counter PIN (4 to 6 digits, not an easy one). Changing an existing PIN needs the current PIN
+   * Set or change your own counter PIN (4 digits, not an easy one). Changing an existing PIN needs the current PIN
    * or your password, so someone at an unattended counter can't change it.
    */
   @Post('pin') @HttpCode(200) @AllowWhenReadOnly()

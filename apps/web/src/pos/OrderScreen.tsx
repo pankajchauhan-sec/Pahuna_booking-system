@@ -78,12 +78,16 @@ export function OrderScreen({ id, setup, me, onClose }: { id: string; setup: Pos
     return true;
   };
   /**
-   * Bill or To room straight away, without pressing Send KOT first (a dhaba that only prints bills): whatever is not in
-   * the kitchen's record yet goes there first. The KOT slip prints only where the kitchen station has a printer, so a
-   * counter with just a bill printer prints only the bill, and the leak report still matches every bill to its items.
+   * Bill or To room straight away, without Send KOT (a dhaba that only prints bills): the items are saved with no KOT,
+   * so nothing prints in the kitchen or waits on its screen. Once the kitchen has part of this order, though, the new
+   * items go to it first: nothing is billed that the kitchen never heard of (the API checks the same).
    */
   const thenOpen = async (key: string, next: 'bill' | 'room') => {
-    if (pending.length) { if (!(await sendKot(key))) return; }
+    const kitchenHasIt = !!o?.lines.some(l => l.kotId && !l.cancelled);
+    if (!kitchenHasIt) {
+      if (pending.length && !(await act(key, `/pos/orders/${id}/lines`, { lines: pending.map(p => ({ itemId: p.itemId, qty: p.qty, notes: p.notes, text: p.text })), sendKot: false }))) return;
+      setPending([]);
+    } else if (pending.length) { if (!(await sendKot(key))) return; }
     else if (o?.lines.some(l => !l.kotId && !l.cancelled) && !(await act(key, `/pos/orders/${id}/kot`, {}))) return;
     await q.refetch(); // the bill sheet shows the order as it is now
     setSheet(next);

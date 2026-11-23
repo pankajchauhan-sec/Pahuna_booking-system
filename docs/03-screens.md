@@ -31,7 +31,7 @@
 
 | # | Screen | Purpose | Notes / from demo |
 |---|---|---|---|
-| D1 | **Sign in / PIN switch** | Password once per device per day, then 4–6 digit PIN to switch staff | Shows who is on shift |
+| D1 | **Sign in / PIN switch** | Password once per device per day, then 4-digit PIN to switch staff | Shows who is on shift |
 | D2 | **Room rack (home)** | Grid by floor, 6 states, counts strip (arriving, leaving, in-house, dirty, OOO, free tonight), search | Demo's rack is the base. Add a filter chip row and the "free tonight by type" strip. |
 | D3 | **Room drawer** | Context actions for the tapped room: check in, check out, post charge, move, extend, mark OOO, view folio | Demo pattern kept |
 | D4 | **Check-in (walk-in & arrival)** | One screen: phone lookup → **scan ID** → guests → rate/plan → advance → consent → done | Target ≤ 60 s. Replaces the demo's "ID number" free-text with a scan + masked display. |

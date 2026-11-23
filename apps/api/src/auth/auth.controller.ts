@@ -1,13 +1,14 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req as R, Res } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
 import { ARGON2, audit, DEMO_PASSWORD, withTenant, type Db } from '@pahuna/db';
-import { canOpen, LoginInput, NewPassword, PinInput, ROLES, type Area, type Notice, type Role } from '@pahuna/domain';
+import { canOpen, LoginInput, NewPassword, NewPin, PinInput, ROLES, type Area, type Notice, type Role } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { CONFIG, DB, fail, LICENCE_GATE, parse, Public, type LicenceGate, type Req } from '../common.js';
 import type { Config } from '../config.js';
 import { demoLogins } from '../demo.js';
+import { tellCynatech } from '../audit/notify.js';
 import { AllowForSupport, AllowWhenReadOnly } from './access.guard.js';
 import { Sessions, sha256 } from './sessions.js';
 
@@ -41,6 +42,30 @@ export class AuthController {
       ...(req.clock ? { clock: req.clock, licence: req.licence, access: req.access } : {}),
       // S10 (D-77): the offline PC can take the owner's one-time reset code from Cynatech, without internet.
       ...(this.gate?.resetCheck ? { pcReset: true } : {}), ...(demo ? { demo } : {}) };
+  }
+
+  /**
+   * "Owner: forgot your password?" on the hotel's web address: a request to Cynatech (console → Requests, and Cynatech's
+   * WhatsApp when set up). Cynatech calls the owner's registered mobile, then sends a one-time reset link. Nothing about
+   * the owner is shown here; one open request per 30 minutes. The offline PC uses its reset code instead.
+   */
+  @Public() @Post('owner-reset-request') @HttpCode(200)
+  async ownerResetRequest(@R() req: Req) {
+    const t = req.tenant!;
+    if (this.gate?.resetCheck) fail(409, 'use_pc_reset', 'On this computer, use the reset code from Cynatech.');
+    const o = await withTenant(this.db, t.id, async tx => {
+      const owner = (await tx.execute(sql`select name, mobile from app_user where role = 'owner' and status = 'active' order by created_at limit 1`)).rows[0] as { name: string; mobile: string | null } | undefined;
+      if (!owner) return null;
+      const recent = (await tx.execute(sql`select 1 from identity_request where property_id = ${t.id} and status = 'open' and changes ? 'ownerReset' and at > now() - interval '30 minutes'`)).rows.length > 0;
+      if (recent) return null;
+      await tx.execute(sql`insert into identity_request (property_id, requested_by_name, changes, note) values (${t.id}, 'Sign-in screen',
+        ${JSON.stringify({ ownerReset: `${owner.name} · ${owner.mobile ?? 'no mobile on file'}` })}::jsonb,
+        'The owner forgot the password. Call the owner on the registered mobile to check it is them, then send the owner reset link.')`);
+      await audit(tx, { actorId: null, actorLabel: 'Sign-in screen', action: 'owner.reset_requested', data: { owner: owner.name } });
+      return owner;
+    });
+    if (o) void tellCynatech(this.cfg, `Pahuna: ${t.name} (${t.city ?? ''}) — the owner ${o.name} forgot the password. Call ${o.mobile ?? 'the owner'} to check, then send the reset link from the console.`).catch(() => {});
+    return { ok: true };
   }
 
   @Public() @Post('login') @HttpCode(200)
@@ -229,13 +254,48 @@ export class AuthController {
     return await this.describe(req, out.user);
   }
 
-  /** Who can take over this counter with their PIN (names and roles only). */
+  /**
+   * Who can take over this counter (names and roles only). Someone without a PIN yet (new, or reset by the owner or a
+   * manager) is listed too: they set one here with their password (POST /auth/counter-pin).
+   */
   @Get('counter') @AllowWhenReadOnly()
   async counter(@R() req: Req) {
     if (!COUNTER_ROLES.includes(req.user!.role)) return [];
-    return withTenant(this.db, req.tenant!.id, async tx => ((await tx.execute(sql`select id, name, role from app_user
-      where status = 'active' and pin_hash is not null and role in (${sql.join(COUNTER_ROLES.map(r => sql`${r}`), sql`, `)}) order by (role <> 'owner'), name`)).rows as { id: string; name: string; role: Role }[])
-      .map(u => ({ ...u, current: u.id === req.user!.id, roleName: { en: ROLES[u.role].en, hi: ROLES[u.role].hi } })));
+    return withTenant(this.db, req.tenant!.id, async tx => ((await tx.execute(sql`select id, name, role, pin_hash is not null as has_pin from app_user
+      where status = 'active' and password_hash is not null and role in (${sql.join(COUNTER_ROLES.map(r => sql`${r}`), sql`, `)}) order by (role <> 'owner'), name`)).rows as { id: string; name: string; role: Role; has_pin: boolean }[])
+      .map(u => ({ id: u.id, name: u.name, role: u.role, hasPin: u.has_pin, current: u.id === req.user!.id, roleName: { en: ROLES[u.role].en, hi: ROLES[u.role].hi } })));
+  }
+
+  /**
+   * A counter person without a PIN takes over with their password once and chooses a new 4-digit PIN. Wrong passwords
+   * count towards the same sign-in lock as the login screen.
+   */
+  @Post('counter-pin') @HttpCode(200) @AllowWhenReadOnly()
+  async counterPin(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
+    const { userId, password, pin } = parse(z.object({ userId: z.string().uuid(), password: z.string().min(1).max(128), pin: NewPin }).strict(), body);
+    if (!COUNTER_ROLES.includes(req.user!.role) || req.user!.support) fail(403, 'role_not_allowed', 'PIN switching is only for shared counters.');
+    const h = await hash(pin, ARGON2);
+    const out = await withTenant(this.db, req.tenant!.id, async (tx): Promise<Outcome> => {
+      const t = (await tx.execute(sql`select id, name, role, pin_hash, password_hash, failed_logins, coalesce(locked_until > now(), false) as locked from app_user
+        where id = ${userId} and status = 'active' for update`)).rows[0] as { id: string; name: string; role: Role; pin_hash: string | null; password_hash: string | null; failed_logins: number; locked: boolean } | undefined;
+      if (!t?.password_hash || !COUNTER_ROLES.includes(t.role)) return { ok: false, status: 404, code: 'no_pin', message: 'This person can’t use PIN switching here.' };
+      if (t.pin_hash) return { ok: false, status: 409, code: 'has_pin', message: `${t.name} already has a PIN. Use it, or ask the owner to reset it.` };
+      if (t.locked) return { ok: false, status: 429, code: 'locked', message: `Too many tries. Wait ${LOCK_MINUTES} minutes.` };
+      if (!(await verify(t.password_hash, password))) {
+        const n = t.failed_logins + 1;
+        await tx.execute(sql`update app_user set failed_logins = ${n}, locked_until = ${n >= MAX_TRIES ? sql`now() + make_interval(mins => ${LOCK_MINUTES})` : null} where id = ${t.id}`);
+        await audit(tx, { actorId: t.id, actorLabel: t.name, action: 'auth.login_failed', data: { attempt: n, at: 'counter' } });
+        return { ok: false, status: 401, code: 'wrong_password', message: 'That password is not right.' };
+      }
+      await tx.execute(sql`update app_user set pin_hash = ${h}, pin_failed = 0, pin_locked_until = null, failed_logins = 0, locked_until = null, last_active_at = now() where id = ${t.id}`);
+      await this.sessions.revoke(tx, req.user!.sessionId);
+      const token = await this.sessions.create(tx, t.id, req.headers['user-agent']);
+      await audit(tx, { actorId: t.id, actorLabel: t.name, action: 'profile.pin_set', entity: 'app_user', entityId: t.id, data: { at: 'counter', from: req.user!.id } });
+      return { ok: true, token, user: { id: t.id, name: t.name, role: t.role } };
+    });
+    if (!out.ok) return fail(out.status, out.code, out.message);
+    this.sessions.setCookie(reply, out.token);
+    return await this.describe(req, out.user);
   }
 
   /** Shared counter: whoever is signed in hands over to a colleague who types their 4-digit PIN. */

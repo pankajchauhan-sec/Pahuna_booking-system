@@ -56,7 +56,7 @@ Pahuna checks every value the same way wherever someone types it: the web app (w
 | Booking arrival | `checkArrival(today)`, `latestArrival`, `BOOKING_HORIZON_DAYS` | today or later, at most 365 days ahead (D-95); walk-ins arrive today | tomorrow + 1 year |
 | Invoice prefix | `checkInvoicePrefix`, `zInvoicePrefix` | 1–5 capital letters (D-31) | |
 | Slug | `checkSlug`, `zSlug` | 3–30 characters: lower-case letters, digits and dashes; not a reserved name | |
-| Counter PIN | `checkNewPin`, `isTrivialPin` (moved here from `golive.ts`) | 4–6 digits | 1111, 1234, 1212, 123321 and the like |
+| Counter PIN | `checkNewPin`, `isTrivialPin` (moved here from `golive.ts`) | 4 digits | 1111, 1234, 1212, 123321 and the like |
 | Password | `checkPassword`, `zPassword` (same policy as `NewPassword`) | 8–128 characters, not only digits | |
 | Printer address | `checkPrinterAddress`, `zOptionalPrinterAddress` | IPv4 with each part 0–255, optional port 1–65535 | `192.168.1.300`, `:70000`; a network printer must have one |
 | Server address | `checkServerAddress` (Android shell) | IPv4 or a host name like `name.cynatech.in`, optional port; `http(s)://` and a trailing `/` are dropped | `hotel`, `999.1.1.1`, spaces, paths |
@@ -122,8 +122,8 @@ Every row uses a kit input and a shared rule on the screen, and the matching zod
 | POS settle | `payments.cash / upi / card` | MoneyInput | optional ₹ amounts, sum = total | SettleInput.payments (zPaise 1 paisa – ₹10L) |
 | POS refund | qty, `reason` | Stepper / TextInput | ≤ remaining / 3–200 | PosRefundInput |
 | New order (phones, Hub) | `phone`, `guestName` | — | — | NewOrderInput: zOptionalMobile, zText(60) |
-| Manager approval | `pin` | password, numeric | 4–6 digits | ApprovalInput |
-| PIN switch | PinPad | keypad | 4–6 digits | PinInput |
+| Manager approval | `pin` | password, numeric | 4 digits | ApprovalInput |
+| PIN switch | PinPad | keypad | 4 digits | PinInput |
 
 ### Admin, setup, profile and sign-in
 

@@ -13,7 +13,7 @@ export const APPROVERS: Role[] = ['owner', 'manager'];
 export const APPROVAL_ACTIONS = ['folio.reverse', 'folio.discount', 'folio.transfer', 'pos.discount', 'pos.cancel_sent', 'document.credit_note', 'shift.variance', 'pos.reprint', 'pos.refund', 'pos.credit', 'stay.room_move'] as const;
 export type ApprovalAction = (typeof APPROVAL_ACTIONS)[number];
 /** Sent with the request when someone else approves: their PIN, typed on this screen. */
-export const ApprovalInput = z.object({ approverId: z.string().uuid(), pin: z.string().regex(/^\d{4,6}$/, 'PIN has 4 to 6 digits') });
+export const ApprovalInput = z.object({ approverId: z.string().uuid(), pin: z.string().regex(/^\d{4}$/, 'A PIN has 4 digits') });
 export type ApprovalInput = z.infer<typeof ApprovalInput>;
 const Reason = z.string().trim().min(3, 'Say why, in a few words').max(200);
 const Money = z.number().int().min(100, 'At least ₹1').max(100_000_000);

@@ -70,7 +70,7 @@ export const RULE_MESSAGES = {
   age_range: { en: 'Age must be from {min} to {max} years', hi: 'उम्र {min} से {max} साल के बीच हो' },
   prefix: { en: 'One to five capital letters, like PR', hi: 'एक से पाँच अंग्रेज़ी बड़े अक्षर, जैसे PR' },
   slug: { en: 'Lower-case letters, digits and dashes (3–30), not a reserved name', hi: 'छोटे अंग्रेज़ी अक्षर, अंक और डैश (3–30), कोई आरक्षित नाम नहीं' },
-  pin: { en: 'A PIN has 4 to 6 digits', hi: 'PIN में 4 से 6 अंक होते हैं' },
+  pin: { en: 'A PIN has 4 digits', hi: 'PIN में 4 अंक होते हैं' },
   pin_trivial: { en: 'Too easy to guess. Avoid 1111, 1234, 1212 and the like.', hi: 'बहुत आसान है। 1111, 1234, 1212 जैसे PIN न रखें।' },
   password_short: { en: 'At least 8 characters', hi: 'कम से कम 8 अक्षर' },
   password_digits: { en: 'Use letters too, not only numbers', hi: 'सिर्फ़ अंक नहीं, अक्षर भी डालें' },
@@ -349,9 +349,9 @@ export function isTrivialPin(pin: string): boolean {
   if (pin === [...pin].reverse().join('')) return true;
   return ['2580', '0852', '1004', '2000', '6969', '1122', '112233', '0007', '7777', '4321', '159753', '147258', '852456', '1590'].includes(pin);
 }
-/** A new counter PIN: 4 to 6 digits, not a trivial one. */
+/** A new counter PIN: exactly 4 digits, not a trivial one. */
 export function checkNewPin(input: string): Check {
-  if (!/^\d{4,6}$/.test(input)) return bad(input ? 'pin' : 'required');
+  if (!/^\d{4}$/.test(input)) return bad(input ? 'pin' : 'required');
   return isTrivialPin(input) ? bad('pin_trivial') : ok(input);
 }
 /** The password policy (also the offline owner's at activation): 8 to 128 characters, not only digits. */

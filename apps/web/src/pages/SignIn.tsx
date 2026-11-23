@@ -68,7 +68,8 @@ export function SignIn() {
   const site = useSite(), signedIn = useSignedIn(), nav = useNavigate(), loc = useLocation();
   const [id, setId] = useState(''), [pw, setPw] = useState(''), [show, setShow] = useState(false);
   const [err, setErr] = useState<{ id?: string; pw?: string; form?: string }>({}), [busy, setBusy] = useState(false), [shake, setShake] = useState(0);
-  const [resetting, setResetting] = useState(false);
+  const [resetting, setResetting] = useState(false), [ask, setAsk] = useState<null | 'confirm' | 'sending' | 'sent'>(null);
+  const sendAsk = () => { setAsk('sending'); api('/auth/owner-reset-request', { method: 'POST' }).then(() => setAsk('sent')).catch(e => { setAsk(null); setErr({ form: e instanceof ApiError ? e.message : String(e) }); }); };
   const f = useForm();
 
   if (site.isPending) return <AuthFrame><p className="text-center text-[#A6ABCB]">{t('common.loading')}</p></AuthFrame>;
@@ -130,9 +131,21 @@ export function SignIn() {
           <Button kind="primary" type="submit" busy={busy} className="mt-1 min-h-12 w-full text-base">{t(busy ? 'auth.busy' : 'auth.submit')}</Button>
           {s.pcReset
             ? <button type="button" onClick={() => setResetting(true)} className="min-h-10 text-center text-sm font-semibold text-[#C9C6F5] underline-offset-4 hover:underline">{t('pcreset.link')}</button>
-            : <div className="text-center text-sm text-[#A6ABCB]"><p>{t('auth.forgot')}</p><p className="mt-1">{t('auth.forgotOwner')}</p></div>}
+            : <div className="text-center text-sm text-[#A6ABCB]"><p>{t('auth.forgot')}</p>
+              <button type="button" onClick={() => setAsk('confirm')} className="mt-1 min-h-10 font-semibold text-[#C9C6F5] underline-offset-4 hover:underline">{t('auth.ownerForgot')}</button></div>}
         </div>
       </form>
+      {ask && <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 px-4" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+        <div className="glass w-full max-w-[400px] rounded-2xl p-6 text-center shadow-2xl">
+          <Icon name={ask === 'sent' ? 'check' : 'key'} size={30} className={`mx-auto mb-3 ${ask === 'sent' ? 'text-[#6FD3A6]' : 'text-[#C9C6F5]'}`} />
+          <h2 id="ask-title" className="mb-2 text-lg font-bold text-white">{t(ask === 'sent' ? 'auth.askSentTitle' : 'auth.askTitle')}</h2>
+          <p className="mb-5 text-sm text-[#C9C6F5]">{t(ask === 'sent' ? 'auth.askSent' : 'auth.askBody')}</p>
+          {ask === 'sent'
+            ? <Button kind="primary" className="w-full" onClick={() => setAsk(null)} autoFocus>{t('auth.askOk')}</Button>
+            : <div className="flex gap-3"><Button className="flex-1" onClick={() => setAsk(null)}>{t('common.cancel')}</Button>
+                <Button kind="primary" className="flex-1" busy={ask === 'sending'} onClick={sendAsk} autoFocus>{t('auth.askSend')}</Button></div>}
+        </div>
+      </div>}
       {s.demo && <DemoLogins demo={s.demo} lang={lang} onPick={l => { setId(l.id); setPw(s.demo!.password); setErr({}); f.reset(); }} />}
       <p className="mt-6 flex items-center justify-center gap-2 text-sm text-[#8C91B5]"><img src="/mark.svg" alt="" className="size-5" />{t('common.poweredBy')}</p>
     </AuthFrame>

@@ -1,6 +1,6 @@
 /**
- * A keypad for counter PINs (4 to 6 digits, S10): dots, big keys, the keyboard works too. OK (or Enter) sends it;
- * the sixth digit sends it by itself.
+ * A keypad for counter PINs (4 digits): dots, big keys, the keyboard works too. OK (or Enter) sends it;
+ * the fourth digit sends it by itself.
  */
 import { PIN_MAX, PIN_MIN } from '@pahuna/domain';
 import { useEffect } from 'react';

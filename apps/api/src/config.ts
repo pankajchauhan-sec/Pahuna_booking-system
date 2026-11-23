@@ -28,6 +28,8 @@ const Env = z.object({
   WHATSAPP_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_ID: z.string().optional(),
   WHATSAPP_TEMPLATE: z.string().optional(),
+  /** Cynatech's own WhatsApp number: an owner's "forgot password" request is sent there (and always to the console's Requests). */
+  CYNATECH_WHATSAPP: z.string().optional(),
   /** Email: smtps://user:pass@host:465 (or smtp:// for a relay on the same network), and the From address. */
   SMTP_URL: z.string().url().optional(),
   SMTP_FROM: z.string().optional(),
