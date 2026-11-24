@@ -21,7 +21,31 @@ function Demo({ onSave }: { onSave: (v: { phone: string; paise: number }) => voi
   );
 }
 
+function Required({ onSave }: { onSave: (v: string) => void }) {
+  const f = useForm();
+  const [pw, setPw] = useState('');
+  return (
+    <div>
+      <FormField form={f} name="password" label="Password" check={pw ? null : { ok: false, code: 'required' }}>{x => <input {...x} value={pw} onChange={e => setPw(e.target.value)} />}</FormField>
+      <button type="button" onClick={() => f.submit(() => onSave(pw))}>Go</button>
+    </div>
+  );
+}
+
 describe('checked fields', () => {
+  it('a check that becomes null once the field is filled clears its earlier error (console sign-in)', async () => {
+    await i18n.changeLanguage('en');
+    const save = vi.fn();
+    render(<Required onSave={save} />);
+    fireEvent.click(screen.getByText('Go'));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText('This is needed')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Secret#2027' } });
+    expect(screen.queryByText('This is needed')).toBeNull();
+    fireEvent.click(screen.getByText('Go'));
+    expect(save).toHaveBeenCalledWith('Secret#2027');
+  });
+
   it('phone: digits only, stops at 10, a pasted +91 is cleaned, shown as 98370 10001', async () => {
     await i18n.changeLanguage('en');
     render(<Demo onSave={() => {}} />);
