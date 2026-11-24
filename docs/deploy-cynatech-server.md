@@ -240,4 +240,27 @@ It pulls `main`, builds, backs up, migrates and restarts. The restart takes a fe
 | Website | `/var/www/pahuna-website/current`, served by `/etc/caddy/sites/pahuna-website.caddy` |
 | Pahuna's web server settings | `/etc/caddy/sites/pahuna-cloud.caddy`, from git; each deploy copies it |
 
-To update the website, unpack a new package into `/var/www/pahuna-website/releases/<time>` and point `current` at it. Don't run `infra/site/install.sh` on this server: it would rewrite the enquiry form's route.
+## Updating the website (pahuna.cynatech.in and its demo)
+
+**On your PC**, on the same `main`:
+
+```
+node infra/site/pack.mjs
+scp -P 2222 dist/pahuna-website.tar.gz pankaj@103.182.161.253:/tmp/
+```
+
+**On the server**, as yourself:
+
+```bash
+/opt/pahuna/app/infra/native/site-update.sh /tmp/pahuna-website.tar.gz
+```
+
+- Each version gets its own folder in `/var/www/pahuna-website/releases`, and the five newest are kept. The script prints the command that goes back to the previous one.
+- The website's web server settings (`pahuna-website.caddy`) come from git, and every `deploy.sh` installs them.
+- Don't run the package's own `install.sh` on this server. It is for a server that has only the website, and it would rewrite those settings.
+
+**Prices and clients come from the console:**
+- Change a price in **Plans & pricing**. The website and the demo show it within 5 minutes; nothing needs uploading.
+- To list a client under "Hotels and restaurants that run on Pahuna", open the client and press **Show on website**. Only do this with the client's OK.
+  - Shown: the name, town and logo. The logo is the identity's logo link, and only an `https://` link is shown.
+  - Without a logo, its initials are shown.

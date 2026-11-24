@@ -272,6 +272,16 @@
   </div>
 </section>
 
+<!-- ============ CLIENTS (from the console: a client shows here once Cynatech turns on "Show on website") ============ -->
+<section class="clients" id="clients" aria-labelledby="clients-title" hidden>
+  <div class="wrap">
+    <h2 class="clients-title" id="clients-title" data-hi="इन होटल और रेस्टोरेंट में Pahuna चलता है">Hotels and restaurants that run on Pahuna</h2>
+  </div>
+  <div class="marquee" data-clients>
+    <ul class="marquee-track" role="list"></ul>
+  </div>
+</section>
+
 <!-- ============ STAYS & KITCHENS ============ -->
 <section class="sec dark" id="stays">
   <div class="wrap">
@@ -471,13 +481,18 @@
   <div class="wrap">
     <div class="price-head">
       <h2 class="reveal" data-hi="कीमत">Prices</h2>
-      <p class="sub reveal" data-hi="हर प्रॉपर्टी के लिए, हर महीने, + GST। कमरों की संख्या से कीमत नहीं बदलती।">Per property, per month, + GST. The price doesn’t change with the number of rooms.</p>
+      <p class="sub reveal" data-hi="हर प्रॉपर्टी के लिए, + GST। कमरों की संख्या से कीमत नहीं बदलती।">Per property, + GST. The price doesn’t change with the number of rooms.</p>
+    </div>
+    <div class="bill-toggle reveal" role="group" aria-label="Billing">
+      <button type="button" data-period="monthly" aria-pressed="true" data-hi="मासिक">Monthly</button>
+      <button type="button" data-period="yearly" aria-pressed="false"><span data-hi="सालाना">Annual</span> <em class="save-pill" data-save-pill data-hi="लगभग 2 महीने की बचत">Save about 2 months</em></button>
     </div>
     <div class="plans">
       <article class="plan reveal">
         <h3 data-hi="कमरे">Rooms</h3>
         <p class="for" data-hi="होमस्टे और होटल के लिए">For homestays and hotels</p>
-        <p class="amount"><b>₹699</b><span data-hi="/ महीना + GST">/ month + GST</span></p>
+        <p class="amount" data-price="rooms"><b>₹699</b><span>/ month + GST</span></p>
+        <p class="bill-note" data-price-note="rooms" aria-live="polite"></p>
         <ul class="incl">
           <li data-hi="फ्रंट डेस्क और बुकिंग">Front desk and bookings</li>
           <li data-hi="हाउसकीपिंग">Housekeeping</li>
@@ -491,7 +506,8 @@
         <p class="ribbon" data-hi="सुझाया गया">Recommended</p>
         <h3 id="plan-both" data-hi="कमरे + रेस्टोरेंट">Rooms + Restaurant</h3>
         <p class="for" data-hi="जहाँ ठहरना भी है और खाना भी">Where guests stay and eat</p>
-        <p class="amount"><b>₹1,099</b><span data-hi="/ महीना + GST">/ month + GST</span></p>
+        <p class="amount" data-price="both"><b>₹1,099</b><span>/ month + GST</span></p>
+        <p class="bill-note" data-price-note="both" aria-live="polite"></p>
         <ul class="incl">
           <li data-hi="कमरे वाले प्लान का सब कुछ">Everything in Rooms</li>
           <li data-hi="रेस्टोरेंट वाले प्लान का सब कुछ">Everything in Restaurant</li>
@@ -503,7 +519,8 @@
       <article class="plan reveal" data-delay="2">
         <h3 data-hi="रेस्टोरेंट">Restaurant</h3>
         <p class="for" data-hi="रेस्टोरेंट, ढाबा और कैफ़े के लिए">For restaurants, dhabas and cafés</p>
-        <p class="amount"><b>₹799</b><span data-hi="/ महीना + GST">/ month + GST</span></p>
+        <p class="amount" data-price="rest"><b>₹799</b><span>/ month + GST</span></p>
+        <p class="bill-note" data-price-note="rest" aria-live="polite"></p>
         <ul class="incl">
           <li data-hi="टेबल और टेकअवे">Tables and takeaway</li>
           <li data-hi="KOT और किचन स्क्रीन">KOTs and the kitchen screen</li>
@@ -532,7 +549,7 @@
       <p class="direct"><span data-hi="या अभी बात कीजिए:">Or talk to us now:</span>
         <a href="tel:+919411134142" class="num">+91 94111 34142</a> · <a href="https://wa.me/919411134142" target="_blank" rel="noopener" data-hi="WhatsApp पर लिखें">WhatsApp us</a> · <a href="mailto:support@cynatech.in">support@cynatech.in</a></p>
       <ul class="ticks">
-        <li data-hi="₹699 से, हर महीने + GST">From ₹699 a month + GST</li>
+        <li data-hi="<span data-pm=&quot;min&quot;>₹699</span> से, हर महीने + GST">From <span data-pm="min">₹699</span> a month + GST</li>
         <li data-hi="हिंदी या अंग्रेज़ी में बात">We talk in Hindi or English</li>
         <li data-hi="कोई ज़बरदस्ती नहीं, कोई स्पैम नहीं">No pressure, no spam</li>
       </ul>
@@ -585,7 +602,7 @@
     <details><summary data-hi="सिर्फ़ रेस्टोरेंट या ढाबा है, कमरे नहीं?">I only have a restaurant or dhaba, no rooms.</summary><p data-hi="कोई बात नहीं। सिर्फ़ रेस्टोरेंट प्लान लें: टेबल, KOT, किचन डिस्प्ले और GST बिल। बाद में कमरे जोड़ सकते हैं।">That’s fine. Take the Restaurant plan: tables, KOTs, the kitchen display and GST bills. You can add rooms later.</p></details>
     <details><summary data-hi="GST सही लगेगा?">Will the GST be right?</summary><p data-hi="हाँ। कमरे के किराए के हिसाब से दर, CGST/SGST या IGST, SAC कोड और साल के हिसाब से इनवॉइस नंबर, सब अपने आप। रजिस्टर्ड न हों तो बिल ऑफ़ सप्लाई बनता है।">Yes. The rate by room tariff, CGST/SGST or IGST, SAC codes and invoice numbers per financial year are all worked out for you. If you aren’t GST-registered, it issues a bill of supply.</p></details>
     <details><summary data-hi="स्टाफ़ अंग्रेज़ी नहीं जानता तो?">My staff don’t read English.</summary><p data-hi="हर व्यक्ति हिंदी या अंग्रेज़ी चुन सकता है। मेनू, रजिस्टर और KOT पर्ची भी हिंदी में। हर काम की छोटी गाइड हिंदी में ऐप के &quot;मदद&quot; बटन में है। डेमो में नीचे-बाएँ &quot;हिंदी&quot; दबाकर देखिए।">Each person picks Hindi or English. Menus, registers and KOT slips come in Hindi too, and the app’s “Help” button opens a short Hindi guide for every job. In the demo, press “हिंदी” at the bottom left.</p></details>
-    <details><summary data-hi="कीमत क्या है?">What does it cost?</summary><p data-hi="हर प्रॉपर्टी के लिए हर महीने: कमरे ₹699, रेस्टोरेंट ₹799, दोनों ₹1,099, + GST। 7 दिन मुफ़्त।">Per property per month: Rooms ₹699, Restaurant ₹799, both ₹1,099, + GST. The first 7 days are free.</p></details>
+    <details><summary data-hi="कीमत क्या है?">What does it cost?</summary><p data-hi="हर प्रॉपर्टी के लिए हर महीने: कमरे <span data-pm=&quot;rooms&quot;>₹699</span>, रेस्टोरेंट <span data-pm=&quot;rest&quot;>₹799</span>, दोनों <span data-pm=&quot;both&quot;>₹1,099</span>, + GST। सालाना लेने पर <span data-pm=&quot;free&quot;>2</span> महीने मुफ़्त। 7 दिन मुफ़्त ट्रायल।">Per property per month: Rooms <span data-pm="rooms">₹699</span>, Restaurant <span data-pm="rest">₹799</span>, both <span data-pm="both">₹1,099</span>, + GST. Paying for a year gets <span data-pm="free">2</span> months free. The first 7 days are free.</p></details>
     <details><summary data-hi="ट्रायल या प्लान ख़त्म होने पर क्या होता है?">What happens when the trial or plan ends?</summary><p data-hi="कुछ नहीं मिटता। आप सब देख, छाप और एक्सपोर्ट कर सकते हैं, बस नई एंट्री नहीं होती। भुगतान करते ही सब फिर से चालू।">Nothing is deleted. You can still view, print and export everything; only new entries stop. Paying turns it all back on.</p></details>
     <details><summary data-hi="मेहमानों का डेटा सुरक्षित है?">Is guest data safe?</summary><p data-hi="आधार का पूरा नंबर कभी सेव नहीं होता और आधार की फ़ोटो नहीं ली जाती। पासपोर्ट नंबर और ID फ़ोटो एन्क्रिप्ट होकर रहते हैं, और तय दिनों बाद अपने आप मिट जाते हैं। किसने किस मेहमान की ID देखी, यह सब रिकॉर्ड होता है।">A full Aadhaar number is never stored, and Aadhaar cards are never photographed. Passport numbers and ID photos are encrypted and erased on schedule. Every look at a guest’s ID is recorded with the person’s name.</p></details>
   </div>

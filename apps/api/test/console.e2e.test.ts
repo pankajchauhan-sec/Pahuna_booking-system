@@ -17,13 +17,13 @@ import { loadConfig } from '../src/config.js';
 import { totpAt } from '../src/platform/platform.controller.js';
 
 let run: RunningDb, close: () => Promise<void>, http: FastifyInstance, owner: { db: Db; pool: { end(): Promise<void> } };
-type Res = { status: number; body: any; cookie: string }; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Res = { status: number; body: any; cookie: string; headers: Record<string, unknown> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 async function call(host: string, method: 'GET' | 'POST', url: string, cookie = '', body?: unknown): Promise<Res> {
   const headers: Record<string, string> = { host, cookie };
   if (method !== 'GET') headers['x-pahuna'] = '1';
   const r = await http.inject({ method, url, headers, ...(body !== undefined ? { payload: body as object } : {}) });
   const c = ([] as string[]).concat(r.headers['set-cookie'] ?? []).map(x => x.split(';')[0]!).join('; ');
-  return { status: r.statusCode, body: r.body ? JSON.parse(r.body) : null, cookie: c };
+  return { status: r.statusCode, body: r.body ? JSON.parse(r.body) : null, cookie: c, headers: r.headers };
 }
 const ADMIN = 'admin.cynatech.in';
 const C = (cookie: string) => ({ get: (url: string) => call(ADMIN, 'GET', url, cookie), post: (url: string, body: unknown = {}) => call(ADMIN, 'POST', url, cookie, body) });
@@ -304,5 +304,25 @@ describe('announcements, enquiries, console users, prices', () => {
     expect((await sales.post('/platform/prices/rooms', { basis: 'per_room', monthlyPaise: 15000, yearlyMonths: 10 })).status).toBe(403);
     expect((await admin.post('/platform/prices/rooms', { basis: 'per_room', monthlyPaise: 15000, yearlyMonths: 10 })).status).toBe(200);
     expect((await admin.get('/platform/prices')).body.prices[0]).toMatchObject({ basis: 'per_room', monthlyPaise: 15000 });
+  });
+  it('the website reads the console prices and only the clients Cynatech chose to show', async () => {
+    const site = (url: string) => call('pahuna.cynatech.in', 'GET', url, '');
+    const p = await site('/site/prices');
+    expect(p.status).toBe(200);
+    expect(p.headers['cache-control']).toBe('public, max-age=300');
+    expect(p.body.prices[0]).toMatchObject({ plan: 'rooms', basis: 'per_room', monthlyPaise: 15000, yearlyMonths: 10 });   // edited above
+    expect(p.body.prices[2]).toMatchObject({ plan: 'both', monthlyPaise: expect.any(Number) });
+
+    const before = (await site('/site/clients')).body.clients as { name: string }[];
+    expect((await support.post(`/platform/clients/${ids.pineridge}/on-site`, { show: true })).status).toBe(403);
+    expect((await sales.post(`/platform/clients/${ids.pineridge}/on-site`, { show: true })).status).toBe(200);
+    expect((await sales.post(`/platform/clients/${ids.pineridge}/on-site`, { show: true })).body.code).toBe('no_change');
+    expect((await admin.get(`/platform/clients/${ids.pineridge}`)).body.onSite).toBe(true);
+    const after = (await site('/site/clients')).body.clients as Record<string, unknown>[];
+    expect(after.length).toBe(before.length + 1);
+    const shown = after.find(c => !before.some(b => b.name === c.name))!;
+    expect(Object.keys(shown).sort()).toEqual(['city', 'logo', 'name']);   // nothing else leaves the database
+    expect((await admin.post(`/platform/clients/${ids.pineridge}/on-site`, { show: false })).status).toBe(200);
+    expect((await site('/site/clients')).body.clients.length).toBe(before.length);
   });
 });

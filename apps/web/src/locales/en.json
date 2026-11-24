@@ -2020,7 +2020,13 @@
       "months3": "3 months",
       "year": "1 year",
       "note": "Note",
-      "effect": "Paid until {{date}}. A trial becomes active; a suspended client stays suspended until you resume it."
+      "effect": "Paid until {{date}}. A trial becomes active; a suspended client stays suspended until you resume it.",
+      "suggest": "Price list: {{amount}} + GST for this period ({{what}}).",
+      "perMonth_one": "{{count}} month",
+      "perMonth_other": "{{count}} months",
+      "perYear_one": "{{count}} year at the yearly price",
+      "perYear_other": "{{count}} years at the yearly price",
+      "useIt": "Use this"
     },
     "sub": {
       "title": "Plan and subscription",
@@ -2418,6 +2424,16 @@
       "notes": "Notes",
       "notesHint": "What changed, for support",
       "addButton": "Add build"
+    },
+    "site": {
+      "title": "On the website",
+      "on": "Shown on pahuna.cynatech.in",
+      "off": "Not on the website",
+      "show": "Show on website",
+      "hide": "Remove from website",
+      "hint": "Shows only the name, town and logo (an https link) in “Hotels using Pahuna” on pahuna.cynatech.in, within 5 minutes. Only with the client’s OK.",
+      "shown": "Now shown on the website",
+      "hidden": "Removed from the website"
     }
   },
   "support": {

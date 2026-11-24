@@ -64,14 +64,23 @@ function buildBookings(){
 }
 
 const DATA = {};
+// The real price list, read once from pahuna.cynatech.in/api/site/prices (the cloud console's Plans & pricing).
+let LIVE_PRICES = null;
+if (location.protocol.startsWith('http')) fetch('/api/site/prices', {headers:{accept:'application/json'}}).then(r => r.ok ? r.json() : null).then(d => {
+  if (!d?.prices?.length) return;
+  LIVE_PRICES = {};
+  for (const p of d.prices) LIVE_PRICES[p.plan] = {m: p.monthlyPaise / 100, y: p.monthlyPaise / 100 * p.yearlyMonths};
+  if (DATA.prices) { DATA.prices = structuredClone(LIVE_PRICES); try { render(); } catch { /* not drawn yet */ } }
+}).catch(() => {});
 const gstCheckChar = s14 => { const A = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let t2 = 0; for (let i = 0; i < 14; i++) { const p = A.indexOf(s14[i]) * (i % 2 ? 2 : 1); t2 += Math.floor(p / 36) + (p % 36); } return A[(36 - (t2 % 36)) % 36]; };
 function seedAll(){
   DATA.props = [HOTEL,
     {id:'P2', n:'Ganga View Homestay', legal:'Ritu Bhatt (Proprietor)', city:'Rishikesh', a:'Tapovan, Rishikesh, Uttarakhand 249192', g:'', regime:'unregistered', prefix:'GV', ph:'+91 94120 55550', upi:'gangaview@okhdfc', outlet:'', logo:null, checkout:'10:00', plan:'rooms', status:'trial', since:'27 Oct 2026', renews:'', billing:'monthly', trialEnd:4, rooms:6, contact:'Ritu Bhatt · 94120 55550', mode:'local', lastSync:'2 h ago', backup:'Today 07:10', version:'0.1.0'},
     {id:'P3', n:'Doon Dhaba & Café', legal:'Doon Foods Pvt Ltd', city:'Dehradun', a:'Rajpur Road, Dehradun, Uttarakhand 248001', g:'05AAECD4471K1Z' , regime:'regular', prefix:'DD', ph:'+91 135 274 1100', upi:'doondhaba@okicici', outlet:'Doon Dhaba', logo:null, checkout:'', plan:'rest', status:'active', since:'Aug 2026', renews:'31 Jul 2027', billing:'yearly', trialEnd:null, rooms:0, contact:'Aman Chauhan · 98970 41100', mode:'cloud', lastSync:'Live', backup:'Today 03:00', version:'0.1.0'},
     {id:'P4', n:'Himalayan Nest B&B', legal:'Himalayan Nest Stays', city:'Chopta', a:'Chopta–Tungnath Road, Rudraprayag, Uttarakhand 246419', g:'', regime:'unregistered', prefix:'HN', ph:'+91 70170 22220', upi:'hnest@okaxis', outlet:'Nest Kitchen', logo:null, checkout:'10:00', plan:'both', status:'expired', since:'18 Oct 2026', renews:'', billing:'monthly', trialEnd:-5, rooms:8, contact:'Deepak Rana · 70170 22220', mode:'local', lastSync:'4 days ago', backup:'26 Oct 23:00', version:'0.0.9'}];
-  // Demo subscription prices (₹, excl. GST). Real prices are decision D-10; editable in the Cynatech console.
-  DATA.prices = {rooms:{m:999, y:9990}, rest:{m:999, y:9990}, both:{m:1699, y:16990}};
+  // Subscription prices (₹, excl. GST; D-10): the live console's Plans & pricing when the website can reach it
+  // (LIVE_PRICES, above), else the same defaults as the cloud. A year is 10 months: 2 months free.
+  DATA.prices = LIVE_PRICES ? structuredClone(LIVE_PRICES) : {rooms:{m:699, y:6990}, rest:{m:799, y:7990}, both:{m:1099, y:10990}};
   DATA.requests = [
     {id:'Q1', prop:'P3', kind:'identity', text:'Please change our legal name to Doon Foods & Hospitality Pvt Ltd from 1 Nov.', when:'Today 10:12', status:'open'},
     {id:'Q2', prop:'P2', kind:'upgrade', text:'Wants to add Restaurant (they serve breakfast and dinner to guests).', when:'Yesterday 18:30', status:'open'}];

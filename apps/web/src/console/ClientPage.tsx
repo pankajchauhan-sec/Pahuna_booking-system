@@ -89,6 +89,12 @@ export function ClientPage({ me }: { me: ConsoleMe }) {
               [t('cn.id.gstin'), d.identity.gstin ? `${d.identity.gstin} · ${gstinState(d.identity.gstin)?.name ?? ''}` : t('cn.id.unregistered')],
               [t('cn.id.regime'), t(`cn.regime.${d.identity.regime}`)], [t('cn.id.prefix'), <code key="p">{d.identity.invoicePrefix}</code>], [t('cn.id.logo'), d.identity.logoUrl ?? '—'],
             ]} />
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line p-3">
+              <Icon name="cloud" size={18} />
+              <div className="min-w-0 flex-1 text-sm"><p className="font-semibold">{d.onSite ? t('cn.site.on') : t('cn.site.off')}</p><p className="text-xs text-muted">{t('cn.site.hint')}</p></div>
+              {can('set_on_site') && <Button className="!min-h-9" kind={d.onSite ? 'ghost' : 'secondary'}
+                onClick={run(() => act(`/platform/clients/${c.id}/on-site`, { show: !d.onSite }, t(d.onSite ? 'cn.site.hidden' : 'cn.site.shown')))}>{t(d.onSite ? 'cn.site.hide' : 'cn.site.show')}</Button>}
+            </div>
             {d.requests.filter(r => r.status === 'open').map(r => (
               <div key={r.id} className="mt-4 rounded-xl border border-brand/40 bg-brand-soft p-3 text-sm">
                 <p className="font-semibold">{t('cn.req.asked', { who: r.by, when: fmtWhen(r.at, lang) })}</p>
@@ -183,7 +189,7 @@ export function ClientPage({ me }: { me: ConsoleMe }) {
         </div>
       </div>
 
-      {dialog === 'payment' && <PaymentDialog id={c.id} validUntil={c.validUntil} onClose={close} />}
+      {dialog === 'payment' && <PaymentDialog id={c.id} plan={c.plan} validUntil={c.validUntil} onClose={close} />}
       {dialog === 'plan' && <PlanDialog id={c.id} plan={c.plan} offline={offline} onClose={close} />}
       {dialog === 'trial' && <TrialDialog id={c.id} trialEndsAt={c.trialEndsAt} onClose={close} />}
       {(dialog === 'suspend' || dialog === 'resume') && <ReasonDialog title={t(dialog === 'suspend' ? 'cn.sub.suspendTitle' : 'cn.sub.resumeTitle')} note={t(dialog === 'suspend' ? 'cn.sub.suspendNote' : 'cn.sub.resumeNote')}
@@ -301,16 +307,35 @@ function ReasonDialog({ title, note, cta, danger, optional, onClose, onGo }: { t
 /** The last day of a period of `months` months starting on `from` (YYYY-MM-DD). */
 const monthsOn = (from: string, months: number) => addDaysIso(new Date(Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1 + months, +from.slice(8, 10))).toISOString().slice(0, 10), -1);
 
-function PaymentDialog({ id, validUntil, onClose }: { id: string; validUntil: string | null; onClose: () => void }) {
+/** Whole months from `from` to `to` (both included), when the period is exactly that; otherwise null. */
+const wholeMonths = (from: string, to: string) => { for (let m = 1; m <= 36; m++) if (monthsOn(from, m) === to) return m; return null; };
+
+interface PlanPrice { plan: string; basis: 'flat' | 'per_room'; monthlyPaise: number; yearlyMonths: number }
+/**
+ * What the price list (Plans & pricing) says this period costs: whole years at the yearly price (yearlyMonths months),
+ * the rest by the month. Only for a flat price; per room needs the room count, which the console doesn't hold.
+ */
+export function priceFor(p: PlanPrice | undefined, months: number | null) {
+  if (!p || p.basis !== 'flat' || !months) return null;
+  const years = Math.floor(months / 12), rest = months % 12;
+  return { paise: years * p.yearlyMonths * p.monthlyPaise + rest * p.monthlyPaise, years, rest };
+}
+
+function PaymentDialog({ id, plan, validUntil, onClose }: { id: string; plan: string; validUntil: string | null; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const act = useAct();
   const start = validUntil && Date.parse(validUntil) > Date.now() ? istDay(new Date(validUntil)) : istDay();
   const [amount, setAmount] = useState(''), [mode, setMode] = useState('upi'), [ref, setRef] = useState(''), [from, setFrom] = useState(start), [to, setTo] = useState(monthsOn(start, 12)), [note, setNote] = useState('');
+  const prices = useQuery({ queryKey: ['console', 'prices'], queryFn: () => api<{ prices: PlanPrice[] }>('/platform/prices') });
+  const listed = priceFor(prices.data?.prices.find(p => p.plan === plan), wholeMonths(from, to));
+  const what = listed && [listed.years ? t('cn.pay.perYear', { count: listed.years }) : '', listed.rest ? t('cn.pay.perMonth', { count: listed.rest }) : ''].filter(Boolean).join(' + ');
   const form = useForm(), amountOk = checkRupees(amount, { min: 100, max: 100_000_000 });
   const s = useSubmit(form, () => act(`/platform/clients/${id}/payments`, { amountPaise: amountOk.ok ? amountOk.value : 0, mode, reference: ref.trim() || undefined, from, to, note: note.trim() || undefined }, t('cn.pay.recorded')), onClose);
   return (
     <Dialog title={t('cn.pay.record')} onClose={onClose} onGo={s.go} cta={t('cn.pay.save')} busy={s.busy}>
-      <FormField form={form} name="amountPaise" label={t('cn.pay.amount')} check={amountOk}>{p => <MoneyInput {...p} value={amount} onValue={setAmount} placeholder="16990" />}</FormField>
+      <FormField form={form} name="amountPaise" label={t('cn.pay.amount')} check={amountOk}>{p => <MoneyInput {...p} value={amount} onValue={setAmount} placeholder={listed ? String(listed.paise / 100) : '10990'} />}</FormField>
+      {listed && <p className="-mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">{t('cn.pay.suggest', { amount: inr(listed.paise), what })}
+        {amount !== String(listed.paise / 100) && <button type="button" className="font-semibold text-brand underline" onClick={() => setAmount(String(listed.paise / 100))}>{t('cn.pay.useIt')}</button>}</p>}
       <Field label={t('cn.pay.how')}>{() => <Seg label={t('cn.pay.how')} value={mode} onChange={setMode} options={['upi', 'bank', 'cash', 'cheque', 'card'].map(m => ({ v: m, label: t(`cn.pay.mode.${m}`) }))} />}</Field>
       <FormField form={form} name="reference" label={t('cn.pay.reference')} hint={t('cn.pay.referenceHint')} check={checkText(ref, 80)}>{p => <TextInput {...p} value={ref} onValue={setRef} max={80} autoComplete="off" />}</FormField>
       <div className="grid grid-cols-2 gap-3">

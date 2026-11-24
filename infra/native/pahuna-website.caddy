@@ -1,16 +1,18 @@
-# The Pahuna product website and its clickable demo, served by the same Caddy as the Pahuna cloud. Written to
-# /etc/caddy/sites/pahuna-website.caddy by infra/native/install.sh only when that file doesn't exist yet: the
-# website's own installer (infra/site/install.sh) owns it after that. Its enquiry form goes to the Pahuna service.
+# The Pahuna product website and its clickable demo, served by the same Caddy as the Pahuna cloud. Installed to
+# /etc/caddy/sites/pahuna-website.caddy by infra/native/install.sh and again by every deploy.sh, so edit it here, in git.
+# The enquiry form and /api/site (prices, clients shown) go to the Pahuna service. Files: infra/native/site-update.sh.
 pahuna.cynatech.in {
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		-Server
 	}
 	encode zstd gzip
-	handle /api/enquiry {
+	# The enquiry form, and what the page and the demo read from the cloud: prices and the clients shown (api/site).
+	@pahuna path /api/enquiry /api/site/*
+	handle @pahuna {
 		reverse_proxy 127.0.0.1:3000 {
 			lb_try_duration 15s
 		}

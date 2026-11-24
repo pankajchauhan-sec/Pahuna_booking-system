@@ -119,6 +119,10 @@ export class ConsoleController {
   @Post('clients/:id/payments') @HttpCode(201)
   async pay(@R() req: Req, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) { return this.call(await this.who(req), 'record_payment', { id, ...parse(PaymentInput, body) }); }
 
+  /** Show the client's name, town and logo on pahuna.cynatech.in, or stop showing them (only with the client's OK). */
+  @Post('clients/:id/on-site') @HttpCode(200)
+  async onSite(@R() req: Req, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) { return this.call(await this.who(req), 'set_on_site', { id, ...parse(z.object({ show: z.boolean() }).strict(), body) }); }
+
   @Post('clients/:id/suspend') @HttpCode(200)
   async suspend(@R() req: Req, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) { return this.call(await this.who(req), 'suspend', { id, ...parse(z.object({ reason }).strict(), body) }); }
 

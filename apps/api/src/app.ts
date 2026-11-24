@@ -16,6 +16,7 @@ import { CONFIG, DB, LICENCE_GATE, type LicenceGate } from './common.js';
 import { DeskController } from './desk/desk.controller.js';
 import type { Config } from './config.js';
 import { EnquiryController } from './enquiry.controller.js';
+import { SiteController } from './site.controller.js';
 import { HealthController } from './health.controller.js';
 import { LiveController, LiveHub } from './live.js';
 import { LicenceController } from './licence.controller.js';
@@ -49,7 +50,7 @@ class AppModule {
   static forRoot(cfg: Config, db: ReturnType<typeof createDb>['db'], gate: LicenceGate | null): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, DeskController, DocumentsController, RoomsSetupController, BookingsController, GroupController, HkController, MyWorkController, LiveController,
+      controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, SiteController, DeskController, DocumentsController, RoomsSetupController, BookingsController, GroupController, HkController, MyWorkController, LiveController,
         GuestsController, RegistersController, PrivacyController, SyncController, OwnerController, PlatformController, ConsoleController, IdentityController,
         PosController, KdsController, PosAdminController, HubController,
         ShiftsController, ApproversController, ControlsController, ControlSettingsController,
