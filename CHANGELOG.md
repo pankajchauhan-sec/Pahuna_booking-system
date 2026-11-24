@@ -4,6 +4,24 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Website: demo leads, search pages, blog, video tour, security & trust (2026-11-24)
+- **A short form before the live demo.** Every "live demo" link first asks for name, mobile, property, town and what the visitor runs. The lead goes to the console's Enquiries, tagged **Opened the demo**.
+  - It is asked once every 90 days per browser. `/demo/` opened directly goes through the form too.
+  - If the form can't be saved, the visitor still gets the demo.
+  - Enquiries gain `source` (`site` or `demo`); migration 0027.
+- **Search landing pages:** hotel software, homestay software, restaurant and dhaba billing, and Form C.
+- **An honest comparison, "Pahuna vs Petpooja".** It lists where Petpooja is stronger today (online orders and integrations, deeper inventory). Their facts are dated and sourced from their website.
+- **Blog:** GST on hotel rooms and food, a Form C guide, and 7 ways money leaks out of a small restaurant.
+- **Video tour:** the real screens, captioned in English and Hindi. It switches to a recorded video once one exists; the script to record is in `docs/marketing/video-script.md`.
+- **Security & trust page** in English and Hindi. It covers masked Aadhaar, encrypted passports, each hotel's data separated in the database, the audit log nobody can edit, Cynatech's limited support access, backups, and how to report a problem.
+- **Every content page:** a canonical address, schema.org data (software with prices, breadcrumbs, blog posts), `sitemap.xml` and `robots.txt`. Prices on these pages follow the console's live prices.
+- **Real visitor addresses behind HAProxy (PROXY protocol):**
+  - `install.sh --proxy-from <ip>` sets it up on a new server;
+  - the server guide has the steps for the live one, Caddy first, then HAProxy.
+
+  Until this is done, every visitor looks like one address, and the 5-per-10-minutes form limit applies to all of them together.
+- **Generator:** the pages are written by `apps/site/build-pages.mjs`; the site still deploys as plain files.
+
 ### Moving from other software: Petpooja, eZee and others (2026-11-24, D-100)
 - **Their Excel exports import as they are.** Pahuna now understands the column names other software uses:
   - menus: Category Name, Item Name, Item Type (Veg / Non Veg / Egg), Price, Item Short Code;
