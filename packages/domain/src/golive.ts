@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { KEY_ALPHABET } from './licence.js';
 import { MAX_ROOMS_AT_ONCE, ROOM_NO_RE } from './rooms.js';
 import { isTrivialPin, MENU_PRICE_MAX_PAISE, ROOM_RATE_MAX_PAISE } from './validation.js';
+import { normaliseMobile } from './contact.js';
+import { parseQty, type StockUnit } from './inventory.js';
 
 // ---- counter PINs (D-41) ----------------------------------------------------------------------------
 export const PIN_MIN = 4, PIN_MAX = 4;
@@ -76,27 +78,46 @@ export type SetupStep = (typeof SETUP_STEPS)[number];
 export const SETUP_STEP_MODULE: Record<SetupStep, 'rooms' | 'rest' | null> = { types: 'rooms', rooms: 'rooms', restaurant: 'rest', menu: 'rest', printers: 'rest', staff: null };
 export const SetupProgressInput = z.object({ step: z.enum(SETUP_STEPS), state: z.enum(['done', 'skipped', 'open']) }).strict();
 
-export type ImportKind = 'rooms' | 'menu';
-/** The template's columns, in order. Hindi headings are accepted too (the Hindi template uses them). */
-export const IMPORT_COLUMNS: Record<ImportKind, { key: string; en: string; hi: string; required: boolean; example: string[] }[]> = {
+export type ImportKind = 'rooms' | 'menu' | 'stock' | 'guests';
+export interface ImportColumn { key: string; en: string; hi: string; required: boolean; example: string[]; aliases?: string[] }
+/**
+ * The template's columns, in order. Hindi headings are accepted too (the Hindi template uses them), and so are the
+ * headings other software writes in its exports (`aliases`), so a hotel moving to Pahuna can bring its file as it is:
+ * Petpooja and other restaurant POS menu exports, eZee and other hotel software's room lists and guest lists (D-100).
+ */
+export const IMPORT_COLUMNS: Record<ImportKind, ImportColumn[]> = {
   rooms: [
-    { key: 'number', en: 'Room number', hi: 'कमरा नंबर', required: true, example: ['101', '102', '201'] },
-    { key: 'floor', en: 'Floor', hi: 'मंज़िल', required: false, example: ['1', '1', '2'] },
-    { key: 'type', en: 'Room type', hi: 'कमरे का प्रकार', required: true, example: ['Deluxe', 'Deluxe', 'Suite'] },
+    { key: 'number', en: 'Room number', hi: 'कमरा नंबर', required: true, example: ['101', '102', '201'], aliases: ['room no', 'room', 'room name', 'room code', 'unit', 'room #'] },
+    { key: 'floor', en: 'Floor', hi: 'मंज़िल', required: false, example: ['1', '1', '2'], aliases: ['floor no', 'floor name', 'block', 'wing'] },
+    { key: 'type', en: 'Room type', hi: 'कमरे का प्रकार', required: true, example: ['Deluxe', 'Deluxe', 'Suite'], aliases: ['roomtype', 'room type name', 'category', 'room category', 'type'] },
     { key: 'typeHi', en: 'Room type in Hindi', hi: 'प्रकार (हिंदी)', required: false, example: ['डीलक्स', 'डीलक्स', 'सुइट'] },
-    { key: 'maxGuests', en: 'Max guests', hi: 'अधिकतम मेहमान', required: false, example: ['2', '2', '4'] },
-    { key: 'ep', en: 'Room only rate (EP)', hi: 'सिर्फ़ कमरा (EP)', required: false, example: ['2500', '', '4500'] },
-    { key: 'cp', en: 'With breakfast rate (CP)', hi: 'नाश्ते के साथ (CP)', required: false, example: ['2900', '', '5200'] },
-    { key: 'map', en: 'Breakfast and dinner rate (MAP)', hi: 'नाश्ता व रात का खाना (MAP)', required: false, example: ['3600', '', ''] },
+    { key: 'maxGuests', en: 'Max guests', hi: 'अधिकतम मेहमान', required: false, example: ['2', '2', '4'], aliases: ['max adult', 'max adults', 'max occupancy', 'occupancy', 'max pax', 'capacity'] },
+    { key: 'ep', en: 'Room only rate (EP)', hi: 'सिर्फ़ कमरा (EP)', required: false, example: ['2500', '', '4500'], aliases: ['ep', 'ep rate', 'rack rate', 'base rate', 'room rate', 'rate', 'tariff', 'room only'] },
+    { key: 'cp', en: 'With breakfast rate (CP)', hi: 'नाश्ते के साथ (CP)', required: false, example: ['2900', '', '5200'], aliases: ['cp', 'cp rate', 'with breakfast', 'bed and breakfast'] },
+    { key: 'map', en: 'Breakfast and dinner rate (MAP)', hi: 'नाश्ता व रात का खाना (MAP)', required: false, example: ['3600', '', ''], aliases: ['map', 'map rate', 'half board'] },
   ],
   menu: [
-    { key: 'category', en: 'Category', hi: 'श्रेणी', required: true, example: ['Starters', 'Starters', 'Main course'] },
-    { key: 'name', en: 'Item name', hi: 'आइटम का नाम', required: true, example: ['Paneer Tikka', 'Chicken Tikka', 'Dal Makhani'] },
+    { key: 'category', en: 'Category', hi: 'श्रेणी', required: true, example: ['Starters', 'Starters', 'Main course'], aliases: ['category name', 'item category', 'menu category', 'group', 'group name', 'menu group', 'sub category', 'section'] },
+    { key: 'name', en: 'Item name', hi: 'आइटम का नाम', required: true, example: ['Paneer Tikka', 'Chicken Tikka', 'Dal Makhani'], aliases: ['item', 'name', 'dish', 'dish name', 'menu item', 'product', 'product name', 'item description'] },
     { key: 'nameHi', en: 'Item name in Hindi', hi: 'नाम (हिंदी)', required: false, example: ['पनीर टिक्का', 'चिकन टिक्का', 'दाल मखनी'] },
-    { key: 'price', en: 'Price', hi: 'दाम', required: true, example: ['280', '340', '240'] },
-    { key: 'veg', en: 'Veg (yes/no)', hi: 'शाकाहारी (हाँ/नहीं)', required: true, example: ['yes', 'no', 'yes'] },
-    { key: 'station', en: 'Kitchen station', hi: 'किचन स्टेशन', required: false, example: ['Tandoor', 'Tandoor', 'Main kitchen'] },
-    { key: 'shortCode', en: 'Short code', hi: 'छोटा कोड', required: false, example: ['PT', 'CT', 'DM'] },
+    { key: 'price', en: 'Price', hi: 'दाम', required: true, example: ['280', '340', '240'], aliases: ['item price', 'rate', 'base price', 'selling price', 'sale price', 'dine in price', 'dinein price', 'mrp', 'amount'] },
+    { key: 'veg', en: 'Veg (yes/no)', hi: 'शाकाहारी (हाँ/नहीं)', required: true, example: ['yes', 'no', 'yes'], aliases: ['veg', 'item type', 'food type', 'dietary', 'veg non veg', 'veg/non veg', 'veg/nonveg', 'is veg', 'diet', 'item attribute', 'attribute'] },
+    { key: 'station', en: 'Kitchen station', hi: 'किचन स्टेशन', required: false, example: ['Tandoor', 'Tandoor', 'Main kitchen'], aliases: ['kitchen', 'kot station', 'kitchen department', 'department', 'kot printer', 'station'] },
+    { key: 'shortCode', en: 'Short code', hi: 'छोटा कोड', required: false, example: ['PT', 'CT', 'DM'], aliases: ['item short code', 'shortcode', 'short name'] },
+  ],
+  stock: [
+    { key: 'name', en: 'Item name', hi: 'सामान का नाम', required: true, example: ['Paneer', 'Butter', 'Gas cylinder'], aliases: ['item', 'name', 'raw material', 'material', 'ingredient', 'product', 'stock item'] },
+    { key: 'nameHi', en: 'Item name in Hindi', hi: 'नाम (हिंदी)', required: false, example: ['पनीर', 'मक्खन', 'गैस सिलेंडर'] },
+    { key: 'unit', en: 'Unit', hi: 'यूनिट', required: true, example: ['kg', 'kg', 'pcs'], aliases: ['uom', 'unit of measure', 'measure', 'units'] },
+    { key: 'qty', en: 'In stock now', hi: 'अभी कितना है', required: false, example: ['4', '1.5', '2'], aliases: ['quantity', 'qty', 'stock', 'closing stock', 'current stock', 'opening stock', 'balance', 'available'] },
+    { key: 'low', en: 'Running low at', hi: 'कम कब माना जाए', required: false, example: ['2', '1', '1'], aliases: ['reorder level', 'min stock', 'minimum stock', 'reorder qty', 'par level', 'low stock'] },
+    { key: 'cost', en: 'Price per unit', hi: 'प्रति यूनिट दाम', required: false, example: ['320', '520', '900'], aliases: ['rate', 'unit price', 'cost', 'unit cost', 'purchase price', 'avg cost', 'average cost'] },
+  ],
+  guests: [
+    { key: 'name', en: 'Guest name', hi: 'मेहमान का नाम', required: true, example: ['Anil Sharma', 'Priya Negi', 'Rahul Verma'], aliases: ['name', 'guest', 'full name', 'customer', 'customer name', 'first name'] },
+    { key: 'mobile', en: 'Mobile', hi: 'मोबाइल', required: false, example: ['9837012345', '9412098765', ''], aliases: ['mobile no', 'mobile number', 'phone', 'phone no', 'phone number', 'contact', 'contact no', 'cell'] },
+    { key: 'email', en: 'Email', hi: 'ईमेल', required: false, example: ['anil@example.com', '', 'rahul@example.com'], aliases: ['email id', 'email address', 'e-mail', 'mail'] },
+    { key: 'city', en: 'City', hi: 'शहर', required: false, example: ['Delhi', 'Dehradun', 'Lucknow'], aliases: ['town', 'city name', 'place', 'location', 'address city'] },
   ],
 };
 export const IMPORT_MAX_ROWS = 1000;
@@ -104,20 +125,24 @@ export const IMPORT_MAX_ROWS = 1000;
 export interface RowError { line: number; column?: string; message: string }
 export interface RoomImportRow { line: number; number: string; floor: string; type: string; typeHi: string; maxGuests: number | null; rates: { EP: number | null; CP: number | null; MAP: number | null } }
 export interface MenuImportRow { line: number; category: string; name: string; nameHi: string; pricePaise: number; veg: boolean; station: string; shortCode: string }
-export interface ImportResult<R> { rows: R[]; errors: RowError[] }
+export interface StockImportRow { line: number; name: string; nameHi: string; unit: StockUnit; qtyMilli: number; lowAtMilli: number; costPaise: number | null }
+export interface GuestImportRow { line: number; name: string; mobile: string | null; email: string | null; city: string }
+/** `skipped`: lines that are left out on purpose (a guest already in Pahuna), not errors. */
+export interface ImportResult<R> { rows: R[]; errors: RowError[]; skipped?: RowError[] }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-/** Which column each heading is, by its English or Hindi name (ignoring case, spaces and punctuation). */
+/** Which column each heading is: its English or Hindi name, or a heading other software uses (ignoring case, spaces and punctuation). */
 function mapHeader(kind: ImportKind, header: string[]): { map: Record<string, number>; errors: RowError[] } {
   const cols = IMPORT_COLUMNS[kind], map: Record<string, number> = {};
-  header.forEach((h, i) => {
+  // Our own names first, then other software's: "Item name" wins over a second column called "Name".
+  for (const pass of ['own', 'alias'] as const) header.forEach((h, i) => {
     const n = norm(h ?? '');
-    if (!n) return;
-    const c = cols.find(c => norm(c.en) === n || norm(c.hi) === n || norm(c.key) === n);
-    if (c && map[c.key] === undefined) map[c.key] = i;
+    if (!n || Object.values(map).includes(i)) return;
+    const c = cols.find(c => map[c.key] === undefined && (pass === 'own' ? norm(c.en) === n || norm(c.hi) === n || norm(c.key) === n : (c.aliases ?? []).some(a => norm(a) === n)));
+    if (c) map[c.key] = i;
   });
   const errors = cols.filter(c => c.required && map[c.key] === undefined)
-    .map(c => ({ line: 1, column: c.en, message: `The column "${c.en}" is missing. Start from the template, and keep its first row as it is.` }));
+    .map(c => ({ line: 1, column: c.en, message: `The column "${c.en}" is missing. Start from the template, or rename that column in your file to "${c.en}".` }));
   return { map, errors };
 }
 
@@ -128,17 +153,21 @@ export function rupeesToPaise(v: string): number | null {
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN;
   return Math.round(Number(s) * 100);
 }
-const YES = ['yes', 'y', 'veg', 'true', '1', 'हाँ', 'हां', 'शाकाहारी'], NO = ['no', 'n', 'nonveg', 'non-veg', 'false', '0', 'नहीं', 'मांसाहारी'];
+const YES = ['yes', 'y', 'veg', 'true', '1', 'हाँ', 'हां', 'शाकाहारी', 'vegetarian', 'vegan', 'jain', 'pureveg', 'green'],
+  NO = ['no', 'n', 'nonveg', 'non-veg', 'false', '0', 'नहीं', 'मांसाहारी', 'nonvegetarian', 'egg', 'containsegg', 'eggetarian', 'red', 'brown'];
 
 function body(kind: ImportKind, table: string[][]): { header: { map: Record<string, number>; errors: RowError[] }; lines: { line: number; get: (k: string) => string }[] } | { errors: RowError[] } {
   const rows = table.map(r => r.map(c => String(c ?? '').trim()));
   while (rows.length && rows.at(-1)!.every(c => !c)) rows.pop();
   if (!rows.length) return { errors: [{ line: 1, message: 'The file is empty. Fill in the template and try again.' }] };
-  const header = mapHeader(kind, rows[0]!);
+  // Other software's exports often start with a title or the hotel's name: the headings are the first row (of the first
+  // ten) that has every required column.
+  let at = 0, header = mapHeader(kind, rows[0]!);
+  for (let i = 1; header.errors.length && i < Math.min(10, rows.length); i++) { const h = mapHeader(kind, rows[i]!); if (!h.errors.length) { header = h; at = i; } }
   if (header.errors.length) return { errors: header.errors };
-  const lines = rows.slice(1).map((r, i) => ({ line: i + 2, r })).filter(x => x.r.some(c => c))
+  const lines = rows.slice(at + 1).map((r, i) => ({ line: at + i + 2, r })).filter(x => x.r.some(c => c))
     .map(x => ({ line: x.line, get: (k: string) => (header.map[k] === undefined ? '' : x.r[header.map[k]!] ?? '') }));
-  if (!lines.length) return { errors: [{ line: 2, message: 'There are no rows under the headings. Add one line per ' + (kind === 'rooms' ? 'room.' : 'dish.') }] };
+  if (!lines.length) return { errors: [{ line: at + 2, message: 'There are no rows under the headings. Add one line per ' + ({ rooms: 'room.', menu: 'dish.', stock: 'item.', guests: 'guest.' } as const)[kind] }] };
   if (lines.length > IMPORT_MAX_ROWS) return { errors: [{ line: IMPORT_MAX_ROWS + 2, message: `At most ${IMPORT_MAX_ROWS} rows in one file. Split it in two.` }] };
   return { header, lines };
 }
@@ -193,7 +222,7 @@ export function checkRoomSheet(table: string[][], existing: { types: { nameEn: s
 export function checkMenuSheet(table: string[][], existing: { items: { category: string; name: string }[] }): ImportResult<MenuImportRow> {
   const b = body('menu', table);
   if ('errors' in b) return { rows: [], errors: b.errors };
-  const errors: RowError[] = [], rows: MenuImportRow[] = [], seen = new Map<string, number>();
+  const errors: RowError[] = [], rows: MenuImportRow[] = [], seen = new Map<string, number>(), skipped: RowError[] = [];
   const taken = new Set(existing.items.map(i => `${i.category}|${i.name}`.toLowerCase()));
   for (const { line, get } of b.lines) {
     const err = (column: string, message: string) => errors.push({ line, column, message });
@@ -209,14 +238,82 @@ export function checkMenuSheet(table: string[][], existing: { items: { category:
     const price = rupeesToPaise(get('price'));
     if (price === null) err('Price', 'The price is empty.');
     else if (Number.isNaN(price) || price < 100 || price > MENU_PRICE_MAX_PAISE) err('Price', `"${get('price')}" is not a price. Write rupees only, like 280.`);
-    const v = get('veg').toLowerCase().replace(/\s+/g, '');
+    const v = get('veg').toLowerCase().replace(/[\s_]+/g, '');
     const veg = YES.includes(v) ? true : NO.includes(v) ? false : null;
     if (veg === null) err('Veg (yes/no)', v ? `"${get('veg')}": write yes for veg or no for non-veg.` : 'Say yes for veg or no for non-veg.');
-    const shortCode = get('shortCode').toUpperCase();
-    if (!/^[A-Z0-9]{0,6}$/.test(shortCode)) err('Short code', `"${get('shortCode')}": up to 6 letters or digits.`);
+    let shortCode = get('shortCode').toUpperCase();
+    if (!/^[A-Z0-9]{0,6}$/.test(shortCode)) {
+      // Another program's codes (often longer, with dashes): left out, so they don't stop the import.
+      skipped.push({ line, column: 'Short code', message: `"${get('shortCode')}" left out: a short code is up to 6 letters or digits.` });
+      shortCode = '';
+    }
     const station = get('station').replace(/\s+/g, ' ');
     if (station.length > 60) err('Kitchen station', 'The station name is too long.');
     rows.push({ line, category, name, nameHi: get('nameHi').slice(0, 60), pricePaise: price && !Number.isNaN(price) ? price : 0, veg: veg ?? true, station, shortCode });
   }
+  return { rows, errors, skipped };
+}
+
+const UNIT_WORDS: Record<string, StockUnit> = {
+  kg: 'kg', kgs: 'kg', kilo: 'kg', kilos: 'kg', kilogram: 'kg', kilograms: 'kg', किलो: 'kg',
+  g: 'g', gm: 'g', gms: 'g', gram: 'g', grams: 'g', gr: 'g', ग्राम: 'g',
+  l: 'l', lt: 'l', ltr: 'l', ltrs: 'l', litre: 'l', litres: 'l', liter: 'l', liters: 'l', लीटर: 'l',
+  ml: 'ml', mls: 'ml', millilitre: 'ml', milliliter: 'ml',
+  pcs: 'pcs', pc: 'pcs', piece: 'pcs', pieces: 'pcs', nos: 'pcs', no: 'pcs', number: 'pcs', unit: 'pcs', units: 'pcs', each: 'pcs', नग: 'pcs',
+  pkt: 'pkt', pkts: 'pkt', packet: 'pkt', packets: 'pkt', pack: 'pkt', box: 'pkt', पैकेट: 'pkt',
+  dozen: 'dozen', doz: 'dozen', dz: 'dozen', दर्जन: 'dozen',
+};
+/** The stock sheet: one line per item, with what is on the shelf now (the opening stock) and its price. */
+export function checkStockSheet(table: string[][], existing: { names: string[] }): ImportResult<StockImportRow> {
+  const b = body('stock', table);
+  if ('errors' in b) return { rows: [], errors: b.errors };
+  const errors: RowError[] = [], rows: StockImportRow[] = [], seen = new Map<string, number>();
+  const taken = new Set(existing.names.map(n => n.toLowerCase()));
+  for (const { line, get } of b.lines) {
+    const err = (column: string, message: string) => errors.push({ line, column, message });
+    const name = get('name').replace(/\s+/g, ' '), k = name.toLowerCase();
+    if (name.length < 2) err('Item name', 'Write the name of the item.');
+    else if (name.length > 60) err('Item name', 'The name is too long (60 letters at most).');
+    else if (seen.has(k)) err('Item name', `${name} is also on line ${seen.get(k)}.`);
+    else if (taken.has(k)) err('Item name', `${name} is already in Pahuna's stock.`);
+    seen.set(k, seen.get(k) ?? line);
+    const unit = UNIT_WORDS[get('unit').toLowerCase().replace(/[\s.]+/g, '')];
+    if (!unit) err('Unit', get('unit') ? `"${get('unit')}": use kg, g, litre, ml, pcs, packet or dozen.` : 'Write the unit, like kg or pcs.');
+    const qtyText = get('qty').replace(/,/g, ''), lowText = get('low').replace(/,/g, '');
+    const qty = qtyText ? parseQty(qtyText) : 0, low = lowText ? parseQty(lowText) : 0;
+    if (qty === null) err('In stock now', `"${get('qty')}" is not a quantity. Write a number like 4 or 1.5.`);
+    if (low === null) err('Running low at', `"${get('low')}" is not a quantity. Write a number like 2.`);
+    const cost = rupeesToPaise(get('cost'));
+    if (cost !== null && (Number.isNaN(cost) || cost > 100_000_000)) err('Price per unit', `"${get('cost')}" is not a price. Write rupees only, like 320.`);
+    rows.push({ line, name, nameHi: get('nameHi').slice(0, 60), unit: unit ?? 'kg', qtyMilli: qty ?? 0, lowAtMilli: low ?? 0, costPaise: cost !== null && !Number.isNaN(cost) ? cost : null });
+  }
   return { rows, errors };
+}
+
+/**
+ * The guest list (hotel software's guest export): name, and mobile, email and town if known. Only these: no ID
+ * numbers, no addresses, no marketing consent (none was given to Pahuna). A guest whose mobile is already in Pahuna,
+ * or appears twice in the file, is left out rather than stopping the import.
+ */
+export function checkGuestSheet(table: string[][], existing: { mobiles: string[] }): ImportResult<GuestImportRow> {
+  const b = body('guests', table);
+  if ('errors' in b) return { rows: [], errors: b.errors };
+  const errors: RowError[] = [], rows: GuestImportRow[] = [], skipped: RowError[] = [], seen = new Map<string, number>();
+  const taken = new Set(existing.mobiles);
+  for (const { line, get } of b.lines) {
+    const err = (column: string, message: string) => errors.push({ line, column, message });
+    const name = get('name').replace(/\s+/g, ' ');
+    if (name.length < 2) { err('Guest name', 'Write the guest’s name.'); continue; }
+    if (name.length > 80) { err('Guest name', 'The name is too long (80 letters at most).'); continue; }
+    const rawMobile = get('mobile'), mobile = rawMobile ? normaliseMobile(rawMobile) : null;
+    const rawEmail = get('email').toLowerCase(), email = rawEmail && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(rawEmail) && rawEmail.length <= 120 ? rawEmail : null;
+    if (mobile && taken.has(mobile)) { skipped.push({ line, column: 'Mobile', message: `${name}: ${mobile} is already a guest in Pahuna.` }); continue; }
+    if (mobile && seen.has(mobile)) { skipped.push({ line, column: 'Mobile', message: `${name}: the same mobile as line ${seen.get(mobile)}.` }); continue; }
+    if (rawMobile && !mobile) skipped.push({ line, column: 'Mobile', message: `"${rawMobile}" left out: not an Indian mobile number. The guest is imported without it.` });
+    if (rawEmail && !email) skipped.push({ line, column: 'Email', message: `"${get('email')}" left out: not an email address.` });
+    if (mobile) seen.set(mobile, line);
+    rows.push({ line, name, mobile, email, city: get('city').replace(/\s+/g, ' ').slice(0, 60) });
+  }
+  if (rows.length > IMPORT_MAX_ROWS) errors.push({ line: rows.at(-1)!.line, message: `At most ${IMPORT_MAX_ROWS} guests in one file. Split it.` });
+  return { rows, errors, skipped };
 }

@@ -57,6 +57,24 @@ Open **Admin panel → Controls**.
 
 Open **Admin panel → Data & privacy**. ID photos are erased 30 days after checkout and register details after 3 years, unless you change it. Confirm these numbers with your local police station.
 
+## Moving from other software (Petpooja, eZee and others)
+
+You don't have to type everything again. Export from your old software to Excel, then bring the file into Pahuna:
+
+| What | Export from the old software | In Pahuna |
+|---|---|---|
+| Rooms and prices | The room list (room number, room type, rate) | Setup → Rooms → Import from Excel |
+| Menu | The menu or item list (category, item, price, veg / non-veg) | Setup → Menu → Import from Excel |
+| Stock | The stock or raw-material list (item, unit, quantity, price) | Restaurant → Stock → Import from Excel |
+| Guests | The guest list (name, mobile, email, city) | Guests → Import from Excel |
+
+- Pahuna understands the column names those programs use, like "Item Name", "Item Type", "Room No", "Rack Rate" or "Mobile No". A title row above the headings is fine.
+- You see a **preview** first. Every line with a problem is listed in plain words, and nothing is imported until the file is right.
+- Some things are left out on purpose and listed separately; the rest still imports. For example, a short code longer than 6 characters, or a guest whose mobile is already in Pahuna.
+- Guests come in with their name, mobile, email and city only: no ID numbers, and no permission for offers.
+- Old bills stay in the old software. Keep its export as your record: GST bills can't be moved from one bill series to another.
+- If a column isn't recognised, Pahuna says which one is missing. Rename it in Excel, or download Pahuna's template and copy the columns across.
+
 ## Before the first guest
 
 - Check your GST rates with your CA.

@@ -1,19 +1,21 @@
 /**
- * Import rooms or the menu from Excel (.xlsx) or .csv (S10). Download the template, fill it, choose the file: a preview
- * lists every row with a problem in plain words, and Import brings in all rows or none. Works offline (the PC reads it).
+ * Import rooms, the menu, stock or guests from Excel (.xlsx) or .csv (S10, D-100). Pahuna's template, or the file
+ * another program exported (Petpooja, eZee…: their headings are understood). A preview lists every row with a problem
+ * in plain words, and lines left out on purpose; Import brings in all rows or none. Works offline (the PC reads it).
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, download } from '../api';
 import { inr } from '../format';
+import { showQty } from '@pahuna/domain';
 import { Icon } from '../ui/Icon';
 import { Button, errText, Note, useToast } from '../ui/kit';
 
-type Kind = 'rooms' | 'menu';
+type Kind = 'rooms' | 'menu' | 'stock' | 'guests';
 interface RowError { line: number; column?: string; message: string }
 interface Preview {
-  rows: number; errors: RowError[]; summary: Record<string, unknown>;
+  rows: number; errors: RowError[]; skipped?: RowError[]; summary: Record<string, unknown>;
   preview: Record<string, unknown>[];
 }
 
@@ -44,7 +46,7 @@ export function ImportPanel({ kind, readOnly, onImported }: { kind: Kind; readOn
     try {
       const r = await api<{ imported: number }>(`/setup/import/${kind}`, { method: 'POST', body: { fileName: file.name, data: file.data, commit: true } });
       toast(t(`imp.done_${kind}`, { count: r.imported })); setP(null); setFile(null);
-      for (const k of ['setup-rooms', 'pos-admin', 'pos-setup', 'wizard', 'rack']) void qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ['setup-rooms', 'pos-admin', 'pos-setup', 'wizard', 'rack', 'stock', 'guests']) void qc.invalidateQueries({ queryKey: [k] });
       onImported?.();
     } catch (e) {
       if (e instanceof ApiError && Array.isArray(e.extra.errors) && p) setP({ ...p, errors: e.extra.errors as RowError[] });
@@ -62,6 +64,7 @@ export function ImportPanel({ kind, readOnly, onImported }: { kind: Kind; readOn
         <div className="min-w-[14rem] flex-1">
           <b className="block">{t(`imp.title_${kind}`)}</b>
           <p className="text-sm text-muted">{t(`imp.sub_${kind}`)}</p>
+          <p className="mt-1 text-xs text-muted">{t('imp.fromOther')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button icon="download" className="!min-h-9" onClick={() => void get('xlsx')}>{t('imp.template')}</Button>
@@ -82,6 +85,12 @@ export function ImportPanel({ kind, readOnly, onImported }: { kind: Kind; readOn
           {p.errors.length > 0
             ? <Note tone="danger"><b>{t('imp.fixFirst', { count: p.errors.length })}</b> {t('imp.nothingYet')}</Note>
             : <Note tone="info">{t(`imp.ready_${kind}`, { count: p.rows })} {summaryText(kind, p.summary, t)}</Note>}
+          {(p.skipped?.length ?? 0) > 0 && (
+            <details className="rounded-xl border border-due/30 bg-due-soft/40 text-sm">
+              <summary className="cursor-pointer px-3 py-2 font-semibold">{t('imp.skipped', { count: p.skipped!.length })}</summary>
+              <ul className="max-h-48 overflow-y-auto border-t border-line">{p.skipped!.map((e, i) => (
+                <li key={i} className="flex gap-3 border-b border-line px-3 py-1.5 last:border-0"><span className="num shrink-0 font-bold text-due">{t('imp.line', { line: e.line })}</span><span>{e.message}</span></li>))}</ul>
+            </details>)}
           {p.errors.length > 0 && (
             <ul className="max-h-56 overflow-y-auto rounded-xl border border-red/30 bg-surface text-sm">
               {p.errors.map((e, i) => (
@@ -93,14 +102,16 @@ export function ImportPanel({ kind, readOnly, onImported }: { kind: Kind; readOn
           <div className="max-h-72 overflow-auto rounded-xl border border-line bg-surface">
             <table className="w-full min-w-[520px] text-left text-sm">
               <thead className="sticky top-0 bg-surface-2 text-xs uppercase tracking-wide text-muted">
-                <tr>{(kind === 'rooms' ? ['line', 'room', 'floor', 'type', 'ep', 'cp', 'map'] : ['line', 'category', 'item', 'price', 'veg', 'station']).map(h => <th key={h} className="px-3 py-2 font-semibold">{t(`imp.col.${h}`)}</th>)}</tr>
+                <tr>{COLS[kind].map(h => <th key={h} className="px-3 py-2 font-semibold">{t(`imp.col.${h}`)}</th>)}</tr>
               </thead>
               <tbody>
                 {p.preview.map(r => {
                   const line = r.line as number, rates = r.rates as Record<string, number | null> | undefined;
                   const cells = kind === 'rooms'
                     ? [r.number, r.floor, r.type, rates?.EP ? inr(rates.EP) : '', rates?.CP ? inr(rates.CP) : '', rates?.MAP ? inr(rates.MAP) : '']
-                    : [r.category, r.name, r.pricePaise ? inr(r.pricePaise as number) : '', t(r.veg ? 'pos.veg' : 'pos.nonVeg'), r.station || '—'];
+                    : kind === 'menu' ? [r.category, r.name, r.pricePaise ? inr(r.pricePaise as number) : '', t(r.veg ? 'pos.veg' : 'pos.nonVeg'), r.station || '—']
+                    : kind === 'stock' ? [r.name, r.unit, showQty(r.qtyMilli as number), r.lowAtMilli ? showQty(r.lowAtMilli as number) : '—', r.costPaise != null ? inr(r.costPaise as number) : '—']
+                    : [r.name, r.mobile ?? '—', r.email ?? '—', r.city || '—'];
                   return <tr key={line} className={`border-t border-line ${bad.has(line) ? 'bg-red-soft' : ''}`}>
                     <td className="num px-3 py-1.5 text-muted">{bad.has(line) && <Icon name="alert" size={13} className="mr-1 inline text-red" />}{line}</td>
                     {cells.map((c, i) => <td key={i} className="px-3 py-1.5">{String(c ?? '')}</td>)}
@@ -120,7 +131,14 @@ export function ImportPanel({ kind, readOnly, onImported }: { kind: Kind; readOn
   );
 }
 
+const COLS: Record<Kind, string[]> = {
+  rooms: ['line', 'room', 'floor', 'type', 'ep', 'cp', 'map'], menu: ['line', 'category', 'item', 'price', 'veg', 'station'],
+  stock: ['line', 'stockItem', 'unit', 'qty', 'low', 'cost'], guests: ['line', 'guest', 'mobile', 'email', 'city'],
+};
+
 function summaryText(kind: Kind, s: Record<string, unknown>, t: (k: string, o?: Record<string, unknown>) => string) {
+  if (kind === 'stock') return '';
+  if (kind === 'guests') return t('imp.withMobile', { count: Number(s.withMobile ?? 0) });
   if (kind === 'rooms') {
     const n = (s.newTypes as string[] | undefined) ?? [];
     return n.length ? t('imp.newTypes', { list: n.join(', ') }) : '';
