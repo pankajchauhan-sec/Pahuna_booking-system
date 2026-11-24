@@ -8,7 +8,8 @@ import { CONFIG, DB, fail, NoTenant, parse, RequiresArea, type Req } from '../co
 import type { Config } from '../config.js';
 import { pgConstraint } from '../desk/data.js';
 import { siteFromHost } from '../tenancy.js';
-import { Printing } from './printing.js';
+import { Printing, windowsPrinters } from './printing.js';
+import { WindowsPrinters } from '@pahuna/hub/windows-print';
 import { SetupGuard } from '../setup/setup.controller.js';
 
 const Remove = z.object({ active: z.literal(false) });
@@ -43,11 +44,11 @@ export class PosAdminController {
     return this.tx(req, async tx => ({
       outlets: (await tx.execute(sql`select id, name_en as "nameEn", name_hi as "nameHi", prefix, bill_printer_id as "billPrinterId", service_charge_bp as "serviceChargeBp", active from outlet order by created_at`)).rows,
       stations: (await tx.execute(sql`select id, name_en as "nameEn", name_hi as "nameHi", printer_id as "printerId", kot_language as "kotLanguage", active from station order by name_en`)).rows,
-      printers: (await tx.execute(sql`select p.id, p.name, p.kind, p.address, p.width, p.active,
+      printers: (await tx.execute(sql`select p.id, p.name, p.kind, p.address, p.device, p.width, p.active,
           (select count(*)::int from print_job j where j.printer_id = p.id and j.status in ('queued', 'failed')) as waiting,
           (select max(printed_at) from print_job j where j.printer_id = p.id) as last_printed
         from printer p order by p.name`)).rows,
-      hubs: (await tx.execute(sql`select id, name, created_at, last_seen_at from hub_device where revoked_at is null order by created_at`)).rows,
+      hubs: (await tx.execute(sql`select id, name, created_at, last_seen_at, printers from hub_device where revoked_at is null order by created_at`)).rows,
       upiVpa: ((await tx.execute(sql`select upi_vpa from property_setting`)).rows[0] as { upi_vpa: string | null } | undefined)?.upi_vpa ?? null,
     }));
   }
@@ -135,10 +136,17 @@ export class PosAdminController {
   @Post('printers/:id') @HttpCode(200) printerUpdate(@R() req: Req, @Param('id', new ParseUUIDPipe()) id: string, @Body() b: unknown) { return this.printerSave(req, id, b); }
   private printerSave(req: Req, id: string | undefined, body: unknown) {
     const i = parse(PrinterInput, body);
-    if (i.kind !== 'browser' && !i.address) return fail(422, 'invalid_input', 'Enter the printer’s address on the hotel network (like 192.168.1.50).');
+    if (i.kind === 'windows' && !WindowsPrinters.supported) return fail(422, 'windows_only', 'A printer on this computer works with the offline edition on a Windows PC. For a cloud hotel, choose “Through the Pahuna Hub” and pick the printer on the Hub’s computer.');
     return this.upsert(req, 'printer', id,
-      async tx => (await PosAdminController.rows(tx, sql`insert into printer (property_id, name, kind, address, width) values (current_property_id(), ${i.name}, ${i.kind}, ${i.address}, ${i.width}) returning id`))[0]!.id,
-      (tx, x) => PosAdminController.rows(tx, sql`update printer set name = ${i.name}, kind = ${i.kind}, address = ${i.address}, width = ${i.width} where id = ${x} returning id`), i);
+      async tx => (await PosAdminController.rows(tx, sql`insert into printer (property_id, name, kind, address, device, width) values (current_property_id(), ${i.name}, ${i.kind}, ${i.address}, ${i.device}, ${i.width}) returning id`))[0]!.id,
+      (tx, x) => PosAdminController.rows(tx, sql`update printer set name = ${i.name}, kind = ${i.kind}, address = ${i.address}, device = ${i.device}, width = ${i.width} where id = ${x} returning id`), i);
+  }
+
+  /** The printers installed in Windows on this computer (the offline edition's PC); empty on the cloud server. */
+  @Get('windows-printers')
+  async windowsList() {
+    if (!WindowsPrinters.supported) return { supported: false, printers: [] as string[] };
+    try { return { supported: true, printers: await windowsPrinters.list() }; } catch (e) { return fail(503, 'windows_printers', `Windows didn’t list its printers: ${(e as Error).message}`); }
   }
 
   /** A test slip: proves the address, the paper width and the cutter. */
@@ -200,9 +208,18 @@ export class HubController {
       const jobs = (await tx.execute(sql`update print_job j set status = 'printing', attempts = attempts + 1 from printer p
         where p.id = j.printer_id and j.id in (select j2.id from print_job j2 join printer p2 on p2.id = j2.printer_id where p2.kind = 'hub' and (j2.status = 'queued'
           or (j2.status = 'printing' and j2.created_at < now() - interval '30 seconds')) and j2.attempts < 5 order by j2.created_at limit 10 for update of j2 skip locked)
-        returning j.id, j.kind, j.bytes, p.address`)).rows as { id: string; kind: string; bytes: Buffer; address: string }[];
-      return { jobs: jobs.map(j => ({ id: j.id, kind: j.kind, address: j.address, bytes: j.bytes.toString('base64') })) };
+        returning j.id, j.kind, j.bytes, p.address, p.device`)).rows as { id: string; kind: string; bytes: Buffer; address: string; device: string }[];
+      return { jobs: jobs.map(j => ({ id: j.id, kind: j.kind, address: j.address, device: j.device, bytes: j.bytes.toString('base64') })) };
     });
+  }
+
+  /** The Hub says which printers are installed in Windows on its PC, so Admin can offer them by name. */
+  @Post('printers') @HttpCode(200)
+  async printers(@R() req: Req, @Body() body: unknown) {
+    const h = await this.hub(req);
+    const { printers } = parse(z.object({ printers: z.array(z.string().trim().min(1).max(120)).max(50) }), body);
+    await withTenant(this.db, h.propertyId, tx => tx.execute(sql`update hub_device set printers = ${JSON.stringify(printers)}::jsonb, printers_at = now() where id = ${h.hubId}`));
+    return { ok: true };
   }
 
   @Post('jobs/:id/done') @HttpCode(200)

@@ -1296,11 +1296,12 @@
     "screenOnly": "Kitchen screen only",
     "kotLanguage": "KOT language",
     "printers": "Printers",
-    "printersSub": "Thermal printers on the hotel’s network (port 9100), or the counter PC’s own printer.",
+    "printersSub": "Thermal printers on the hotel’s network (port 9100), printers plugged into the Hub’s PC, or the counter PC’s own printer.",
     "kind": {
-      "network": "On the network (offline PC prints)",
-      "hub": "On the network, through the Hub (cloud)",
-      "browser": "This PC’s printer (print window)"
+      "network": "On the network (IP address)",
+      "hub": "Through the Pahuna Hub (cloud)",
+      "browser": "Print window (any printer, A4 too)",
+      "windows": "Plugged into this PC (USB / Bluetooth)"
     },
     "waiting_one": "{{count}} waiting",
     "waiting_other": "{{count}} waiting",
@@ -1313,7 +1314,7 @@
     "width": "Paper",
     "addPrinter": "Add printer",
     "hub": "Pahuna Hub (cloud hotels)",
-    "hubSub": "Your printers are on the hotel’s network, which the cloud can’t reach. Run the Hub on any PC there; it prints KOTs and bills within a second.",
+    "hubSub": "The cloud can’t reach printers inside the hotel. Run the Hub on any PC there: it prints KOTs and bills within a second, to network printers and to printers plugged into that PC (USB or Bluetooth).",
     "lastSeen": "last seen {{time}}",
     "neverSeen": "not connected yet",
     "hubToken": "Shown once. On the hotel PC, run:",
@@ -1337,7 +1338,19 @@
     "upi": {
       "title": "UPI for the QR",
       "sub": "Customers scan a QR with the bill amount filled in. Same ID as the front desk."
-    }
+    },
+    "printersSubWin": "Thermal printers plugged into this PC (USB or Bluetooth), on the hotel’s network (port 9100), or any printer through the print window.",
+    "hubTarget": "The Hub prints to",
+    "hubAddress": "A network address",
+    "hubDevice": "A printer on the Hub’s PC",
+    "device": "Printer in Windows",
+    "devicePick": "Choose a printer…",
+    "deviceHint": "As Windows names it. Install the printer’s driver first; Pahuna sends the slip straight to it, with no print window.",
+    "deviceLoading": "Asking Windows for its printers…",
+    "deviceNone": "Windows has no printers yet. Plug the printer in, install its driver, then open this page again.",
+    "deviceHubHint": "The printers the Hub’s PC reported. A new one shows within 5 minutes of installing it there.",
+    "deviceHubNone": "No Hub has reported its printers yet. Start the Hub (version with Windows printing) on the PC the printer is plugged into.",
+    "windowsNote": "For a USB or Bluetooth thermal printer: install the driver from its maker (TVS, Epson, Posiflex, Rugtek and others), check it prints a Windows test page, then choose it here and press Test. KOTs and bills then print without any window."
   },
   "approval": {
     "title": "Manager’s approval",

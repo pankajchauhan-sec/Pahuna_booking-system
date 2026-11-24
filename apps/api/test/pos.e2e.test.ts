@@ -9,9 +9,11 @@ import { financialYear, posDay } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { createServer, type Server } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { WindowsPrinters } from '@pahuna/hub/windows-print';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
+import { windowsPrinters } from '../src/pos/printing.js';
 
 let run: RunningDb, close: () => Promise<void>, http: FastifyInstance, owner: { db: Db; pool: { end(): Promise<void> } };
 type Res = { status: number; body: any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -65,6 +67,48 @@ describe('menu and set-up', () => {
     expect((await call('pineridge', 'POST', `/pos/admin/printers/${p.body.id}/test`, boss)).body).toEqual({ queued: true });
     await until(() => received.length > before);
     expect(received.at(-1)!.text).toContain('Pahuna test print');
+  });
+});
+
+describe('a printer plugged into the offline PC (USB or Bluetooth: installed in Windows)', () => {
+  // Windows itself is stood in for here (the real spooler path is tested in apps/hub/test on a Windows PC).
+  const sent: { name: string; text: string }[] = [];
+  beforeAll(() => {
+    vi.spyOn(WindowsPrinters, 'supported', 'get').mockReturnValue(true);
+    vi.spyOn(windowsPrinters, 'list').mockResolvedValue(['TVS RP 3160 Gold', 'Microsoft Print to PDF']);
+    vi.spyOn(windowsPrinters, 'print').mockImplementation(async (name, bytes) => {
+      if (name === 'Unplugged') throw new Error('The printer is offline');
+      sent.push({ name, text: Buffer.from(bytes).toString('latin1') });
+    });
+  });
+  afterAll(() => vi.restoreAllMocks());
+  it('Admin lists the printers Windows has; the owner picks one; a test slip goes to it with no print window', async () => {
+    expect((await call('pineridge', 'GET', '/pos/admin/windows-printers', boss)).body).toEqual({ supported: true, printers: ['TVS RP 3160 Gold', 'Microsoft Print to PDF'] });
+    expect((await call('pineridge', 'POST', '/pos/admin/printers', boss, { name: 'Counter USB', kind: 'windows', width: 80 })).status).toBe(422); // no printer chosen
+    const p = await call('pineridge', 'POST', '/pos/admin/printers', boss, { name: 'Counter USB', kind: 'windows', device: 'TVS RP 3160 Gold', address: '10.0.0.9', width: 80 });
+    expect(p.status).toBe(200);
+    expect((await owner.db.execute(sql`select kind, address, device from printer where id = ${p.body.id}`)).rows[0]).toEqual({ kind: 'windows', address: '', device: 'TVS RP 3160 Gold' });
+    expect((await call('pineridge', 'POST', `/pos/admin/printers/${p.body.id}/test`, boss)).body).toEqual({ queued: true });
+    await until(() => sent.length > 0);
+    expect(sent[0]).toMatchObject({ name: 'TVS RP 3160 Gold' });
+    expect(sent[0]!.text).toContain('Pahuna test print');
+    await until(() => false, 200);
+    expect((await owner.db.execute(sql`select status from print_job where printer_id = ${p.body.id}`)).rows).toEqual([{ status: 'printed' }]);
+  });
+  it('a printer that is off keeps the slip waiting, with the reason', async () => {
+    const p = (await call('pineridge', 'POST', '/pos/admin/printers', boss, { name: 'Bar USB', kind: 'windows', device: 'Unplugged', width: 58 })).body.id;
+    await call('pineridge', 'POST', `/pos/admin/printers/${p}/test`, boss);
+    await until(() => false, 300);
+    const job = (await owner.db.execute(sql`select status, error from print_job where printer_id = ${p}`)).rows[0];
+    expect(job).toEqual({ status: 'queued', error: 'The printer is offline' });
+    await call('pineridge', 'POST', `/pos/admin/printers/${p}`, boss, { name: 'Bar USB', kind: 'browser', width: 58 }); // tidy: off the queue
+  });
+  it('on the cloud server (Linux) a Windows printer is refused, with what to do instead', async () => {
+    vi.spyOn(WindowsPrinters, 'supported', 'get').mockReturnValue(false);
+    const r = await call('pineridge', 'POST', '/pos/admin/printers', boss, { name: 'Counter USB', kind: 'windows', device: 'TVS RP 3160 Gold', width: 80 });
+    expect(r.body.code).toBe('windows_only');
+    expect((await call('pineridge', 'GET', '/pos/admin/windows-printers', boss)).body).toEqual({ supported: false, printers: [] });
+    vi.spyOn(WindowsPrinters, 'supported', 'get').mockReturnValue(true);
   });
 });
 
@@ -225,6 +269,13 @@ describe('the Hub (cloud hotels print through a small program on their network)'
     expect(Buffer.from(jobs[0].bytes, 'base64').toString('latin1')).toContain('DDR/');
     expect((await call('doondhaba', 'POST', `/hub/jobs/${jobs[0].id}/done`, '', { ok: true }, { authorization: `Bearer ${hub.token}` })).status).toBe(200);
     expect((await call('doondhaba', 'GET', '/hub/jobs', '', undefined, { authorization: `Bearer ${hub.token}` })).body.jobs).toHaveLength(0);
+    // The Hub reports the printers installed on its PC; Admin offers them; a slip for one comes with its name.
+    expect((await call('doondhaba', 'POST', '/hub/printers', '', { printers: ['EPSON TM-T82 Receipt'] }, { authorization: `Bearer ${hub.token}` })).status).toBe(200);
+    expect((await call('doondhaba', 'GET', '/pos/admin', aman)).body.hubs[0].printers).toEqual(['EPSON TM-T82 Receipt']);
+    const usb = (await call('doondhaba', 'POST', '/pos/admin/printers', aman, { name: 'Counter USB', kind: 'hub', device: 'EPSON TM-T82 Receipt', width: 80 })).body.id;
+    expect((await call('doondhaba', 'POST', '/pos/admin/printers', aman, { name: 'Both', kind: 'hub', address: '192.168.1.61', device: 'EPSON TM-T82 Receipt', width: 80 })).status).toBe(422); // one or the other
+    await call('doondhaba', 'POST', `/pos/admin/printers/${usb}/test`, aman);
+    expect((await call('doondhaba', 'GET', '/hub/jobs', '', undefined, { authorization: `Bearer ${hub.token}` })).body.jobs[0]).toMatchObject({ kind: 'test', address: '', device: 'EPSON TM-T82 Receipt' });
     // Another hotel's Hub token is useless here, and Pine Ridge's orders are invisible to Doon Dhaba.
     expect((await call('pineridge', 'GET', '/hub/jobs', '', undefined, { authorization: `Bearer ${hub.token}` })).status).toBe(401);
     const pineOrder = (await owner.db.execute(sql`select o.id from pos_order o join property p on p.id = o.property_id where p.slug = 'pineridge' limit 1`)).rows[0] as { id: string };

@@ -4,6 +4,21 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Printers: USB and Bluetooth thermal printers, with no print window (2026-11-24)
+- **New printer kind "Plugged into this PC (USB / Bluetooth)"** for the offline edition. Any printer installed in Windows gets KOTs and bills straight away, with no print window.
+  - The slip goes through the Windows print spooler as a RAW job (winspool), so the bytes reach the printer exactly as a network printer gets them on port 9100. That includes the Hindi KOT picture, the cutter and 58 or 80 mm paper.
+  - One PowerShell process stays open. The first slip after start waits about 3 seconds; each one after that about 0.2 s. It starts when the offline PC starts.
+  - Admin → Restaurant → Kitchen & printers lists the printers Windows has; the owner picks one and presses **Test**.
+  - A printer that is off or out of paper keeps the slip waiting, with the reason, and it prints when the printer is back (5 tries), as for network printers.
+- **The Pahuna Hub (cloud hotels)** prints to a network address *or* to a printer installed on its own PC. It reports its Windows printers every 5 minutes, so Admin offers them by name.
+- The cloud server refuses a "this PC" printer with what to do instead (use the Hub).
+- **Checked:**
+  - the real Windows path on a PC: listing the printers, sending a slip through the spooler, and a wrong name refused with a plain reason (`test/windows-print.test.ts`);
+  - the server's queue, retries and the Hub's printer list (`test/pos.e2e.test.ts`);
+  - a real bill rendered for the print window on A4 and 80 mm.
+- **New guide** "Printers" in English and Hindi (`docs/manual/*/printers.md`), with driver setup, the network printer's self-test page, A4 bills, Hindi KOTs, and what to do when a slip doesn't print.
+- `apps/hub/src/windows-print.mjs` is shared by the Hub and the offline PC's server. Migration 0025.
+
 ### Website: live prices, Monthly or Annual, and clients (2026-11-24)
 - **One price list:** the website, its demo and the console now read the same prices.
   - The console's **Plans & pricing** feeds `GET /api/site/prices`. The website and the demo show a change within 5 minutes; if the cloud can't be reached, they keep the prices written in the page.
