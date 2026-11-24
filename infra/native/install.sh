@@ -29,10 +29,14 @@ OWNER_USER="${SUDO_USER:-}"
 [ -n "$OWNER_USER" ] && [ "$OWNER_USER" != root ] || die "Run it with sudo from your own account (not as root), so /opt/pahuna belongs to you."
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-EMAIL=""
+EMAIL="" PROXY_FROM=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --email) EMAIL="$2"; shift 2 ;;
+    # The address of a load balancer in front (HAProxy with send-proxy-v2): Caddy then takes each visitor's real
+    # address from it (PROXY protocol), for the per-visitor limits and the audit log. Without it, every visitor would
+    # look like the load balancer.
+    --proxy-from) PROXY_FROM="$2"; shift 2 ;;
     *) die "Unknown option $1 (see the top of install.sh)" ;;
   esac
 done
@@ -164,11 +168,24 @@ systemctl daemon-reload
 systemctl enable pahuna >/dev/null 2>&1
 
 install -d -m 755 /etc/caddy/sites
+[ -z "$PROXY_FROM" ] || [[ "$PROXY_FROM" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || die "--proxy-from takes one IPv4 address, like 192.168.29.205"
+PROXY_BLOCK=""
+[ -n "$PROXY_FROM" ] && PROXY_BLOCK="	# Visitors come through the load balancer at $PROXY_FROM, which says who they are (PROXY protocol).
+	servers {
+		listener_wrappers {
+			proxy_protocol {
+				timeout 5s
+				allow $PROXY_FROM/32
+			}
+			tls
+		}
+	}"
 if ! grep -qs 'on_demand_tls' /etc/caddy/Caddyfile; then
   [ -f /etc/caddy/Caddyfile ] && cp /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.before-pahuna-$(date +%Y%m%d-%H%M%S)"
   cat > /etc/caddy/Caddyfile <<EOF
 {
 	email $EMAIL
+$PROXY_BLOCK
 	# A hotel's HTTPS certificate is requested on its first visit, only after Pahuna confirms the hotel exists.
 	on_demand_tls {
 		ask http://127.0.0.1:3000/api/health/tls

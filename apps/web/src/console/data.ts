@@ -36,8 +36,7 @@ export interface IdRequest {
 }
 export interface Enquiry {
   id: number; at: string; name: string; phone: string; email: string | null; hotel: string; city: string; rooms: number | null; wants: Plan; edition: 'offline' | 'online' | 'unsure';
-  message: string | null; lang: 'en' | 'hi'; status: 'new' | 'called' | 'demo' | 'won' | 'lost'; note: string | null; handledBy: string | null; handledAt: string | null; propertyId: string | null;
-}
+  message: string | null; lang: 'en' | 'hi'; status: 'new' | 'called' | 'demo' | 'won' | 'lost'; note: string | null; handledBy: string | null; handledAt: string | null; propertyId: string | null; source?: 'site' | 'demo' }
 export interface AuditEntry { id: number; at: string; who: string; action: string; propertyId: string | null; property: string | null; data: Record<string, unknown> }
 
 export const useConsoleMe = () => useQuery({

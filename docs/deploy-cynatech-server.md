@@ -240,6 +240,59 @@ It pulls `main`, builds, backs up, migrates and restarts. The restart takes a fe
 | Website | `/var/www/pahuna-website/current`, served by `/etc/caddy/sites/pahuna-website.caddy` |
 | Pahuna's web server settings | `/etc/caddy/sites/pahuna-cloud.caddy`, from git; each deploy copies it |
 
+## Real visitor addresses (do this before the demo form goes live)
+
+Every visitor reaches this server through HAProxy on the Proxmox host (192.168.29.205), so without this every visitor looks like 192.168.29.205. That matters for two reasons:
+- The website's forms allow 5 sends per 10 minutes from one address. With everyone on one address, the demo form would turn people away after the fifth visitor.
+- The audit log would record the wrong address.
+
+The fix is the PROXY protocol: HAProxy tells Caddy who each visitor is. **Do Caddy first, then HAProxy.** Caddy accepts connections with or without the PROXY header, so nothing breaks in between.
+
+**1. On this server:** in `/etc/caddy/Caddyfile`, add the `servers` block inside the first `{ … }` (the global options), under `email`:
+
+```
+	servers {
+		listener_wrappers {
+			proxy_protocol {
+				timeout 5s
+				allow 192.168.29.205/32
+			}
+			tls
+		}
+	}
+```
+
+```bash
+sudo nano /etc/caddy/Caddyfile
+(cd / && sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile) && sudo systemctl reload caddy
+```
+
+**2. On the Proxmox host (pve):** in `/etc/haproxy/haproxy.cfg`, add `send-proxy-v2` at the end of the `server` line in **both** Pahuna backends (`pahuna_http` and `pahuna_https`). For example:
+
+```
+    server pahuna 192.168.29.211:443 check send-proxy-v2
+```
+
+```bash
+cp /etc/haproxy/haproxy.cfg /etc/haproxy/haproxy.cfg.before-proxy-$(date +%Y%m%d-%H%M%S)
+nano /etc/haproxy/haproxy.cfg
+haproxy -c -f /etc/haproxy/haproxy.cfg && systemctl reload haproxy
+```
+
+Leave CallMatrix's backends as they are.
+
+**3. Check:** open `https://pahuna.cynatech.in` from your phone on 4G, then on this server run:
+
+```bash
+sudo tail -n 3 /var/log/caddy/pahuna-website.log | grep -o '"remote_ip":"[^"]*"'
+```
+
+It should show your phone's public address, not 192.168.29.205.
+
+**To undo:** remove `send-proxy-v2` in HAProxy and reload it, then remove the `servers` block in Caddy and reload Caddy.
+
+A new server set up with `sudo infra/native/install.sh --email … --proxy-from 192.168.29.205` gets the Caddy part by itself.
+
 ## Updating the website (pahuna.cynatech.in and its demo)
 
 **On your PC**, on the same `main`:

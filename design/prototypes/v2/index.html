@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pahuna</title>
+<meta name="robots" content="noindex">
+<script>
+  // On the website (pahuna.cynatech.in/demo/): the visitor fills four details first, once (apps/site/site.js). Opened
+  // without them, go to the form, which comes back here. Not on a local file, and not with ?lead (screenshots).
+  (function () {
+    if (!/^https?:$/.test(location.protocol) || !location.pathname.startsWith('/demo/') || /[?&]lead\b/.test(location.search)) return;
+    var ok = false;
+    try { var v = JSON.parse(localStorage.getItem('pahuna-demo-lead') || 'null'); ok = !!v && Date.now() - v.at < 90 * 864e5; } catch (e) { ok = true; }
+    if (!ok) location.replace('/?demo=' + encodeURIComponent(location.pathname + location.search + location.hash));
+  })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=Mukta:wght@400;500;600;700;800&family=Manrope:wght@700;800&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">

@@ -11,8 +11,10 @@ const EnquiryInput = z.object({
   name: zPersonName(), phone: zMobile,
   email: zOptionalEmail.optional(), hotel: text(2, 120), city: text(2, 80),
   rooms: z.number().int().min(1).max(500).nullable().optional(), wants: z.enum(['rooms', 'rest', 'both']),
-  edition: z.enum(['offline', 'online', 'unsure']), message: z.string().trim().max(1000).optional(), lang: z.enum(['en', 'hi']),
+  edition: z.enum(['offline', 'online', 'unsure']).default('unsure'), message: z.string().trim().max(1000).optional(), lang: z.enum(['en', 'hi']),
   consent: z.literal(true),
+  /** 'demo': the short form before the live demo (S-website); 'site': the "Ask for a call" form. */
+  source: z.enum(['site', 'demo']).default('site'),
   /** Hidden from people; bots fill it in. */
   website: z.string().max(200).optional(),
 }).strict();
@@ -38,8 +40,8 @@ export class EnquiryController {
     else if (++e.n > PER_WINDOW) return fail(429, 'too_many', 'We already have your enquiry. Cynatech will call you soon, or call us directly.');
     const i = parse(EnquiryInput, body);
     if (i.website) return { ok: true }; // a bot: pretend it worked
-    await this.db.execute(sql`insert into enquiry (name, phone, email, hotel, city, rooms, wants, edition, message, lang, ip, consent_at)
-      values (${i.name}, ${i.phone}, ${i.email || null}, ${i.hotel}, ${i.city}, ${i.rooms ?? null}, ${i.wants}, ${i.edition}, ${i.message || null}, ${i.lang}, ${req.ip}, now())`);
+    await this.db.execute(sql`insert into enquiry (name, phone, email, hotel, city, rooms, wants, edition, message, lang, ip, consent_at, source)
+      values (${i.name}, ${i.phone}, ${i.email || null}, ${i.hotel}, ${i.city}, ${i.rooms ?? null}, ${i.wants}, ${i.edition}, ${i.message || null}, ${i.lang}, ${req.ip}, now(), ${i.source})`);
     return { ok: true };
   }
 }

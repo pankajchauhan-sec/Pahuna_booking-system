@@ -41,7 +41,7 @@ function Row({ e, canCreate }: { e: Enquiry; canCreate: boolean }) {
         <div className="min-w-0 flex-1">
           <p><b className="text-[16px]">{e.hotel}</b> <span className="text-muted">· {e.city}{e.rooms ? ` · ${t('cn.enq.rooms', { count: e.rooms })}` : ''}</span></p>
           <p className="text-sm">{e.name} · <a className="num text-brand" href={`tel:+91${e.phone}`}>{e.phone}</a>{e.email ? ` · ${e.email}` : ''}</p>
-          <p className="mt-1 flex flex-wrap gap-1.5 text-xs"><Tag tone="info">{t(`cn.plan.${e.wants}`)}</Tag><Tag>{t(`cn.enq.ed.${e.edition}`)}</Tag><Tag>{e.lang === 'hi' ? 'हिंदी' : 'English'}</Tag>
+          <p className="mt-1 flex flex-wrap gap-1.5 text-xs">{e.source === 'demo' && <Tag tone="warn">{t('cn.enq.fromDemo')}</Tag>}<Tag tone="info">{t(`cn.plan.${e.wants}`)}</Tag><Tag>{t(`cn.enq.ed.${e.edition}`)}</Tag><Tag>{e.lang === 'hi' ? 'हिंदी' : 'English'}</Tag>
             <span className="text-muted">{fmtWhen(e.at, i18n.language)}</span></p>
           {e.message && <p className="mt-2 text-sm text-muted">“{e.message}”</p>}
         </div>

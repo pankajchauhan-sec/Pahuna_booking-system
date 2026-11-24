@@ -2307,7 +2307,8 @@
       "client": "Open the client",
       "convert": "Convert to client",
       "note": "Note from the call",
-      "last": "Last: {{who}}, {{when}}"
+      "last": "Last: {{who}}, {{when}}",
+      "fromDemo": "Opened the demo"
     },
     "ann": {
       "sub": "A banner in the hotels’ app that staff can close. Cloud hotels see it at once; offline PCs with their next sync.",

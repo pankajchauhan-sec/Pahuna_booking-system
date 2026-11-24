@@ -10,11 +10,12 @@ import { loadConfig } from '../src/config.js';
 let run: RunningDb, close: () => Promise<void>, http: FastifyInstance, owner: { db: Db; pool: { end(): Promise<void> } };
 const PW = 'Pahuna@2026';
 
-type Opts = { body?: unknown; cookie?: string; csrf?: boolean; host?: string };
+type Opts = { body?: unknown; cookie?: string; csrf?: boolean; host?: string; from?: string };
 async function call(site: string, method: 'GET' | 'POST', url: string, o: Opts = {}) {
   const headers: Record<string, string> = { host: o.host ?? `${site}.cynatech.in` };
   if (method !== 'GET' && o.csrf !== false) headers['x-pahuna'] = '1';
   if (o.cookie) headers.cookie = o.cookie;
+  if (o.from) headers['x-forwarded-for'] = o.from; // the visitor's address, as Caddy passes it on
   const r = await http.inject({ method, url, headers, ...(o.body !== undefined ? { payload: o.body as object } : {}) });
   const setCookie = ([] as string[]).concat(r.headers['set-cookie'] ?? []);
   return { status: r.statusCode, body: r.body ? JSON.parse(r.body) : null, cookie: setCookie.map(c => c.split(';')[0] ?? '').find(c => c.startsWith('pahuna_sid=') && c !== 'pahuna_sid='), raw: r };
@@ -217,6 +218,13 @@ describe('purchase enquiries from pahuna.cynatech.in', () => {
     expect((await post(form)).status).toBe(201);
     const row = (await owner.db.execute(sql`select phone, hotel, wants, edition, lang, status, consent_at from enquiry order by id desc limit 1`)).rows[0];
     expect(row).toMatchObject({ phone: '9837012345', hotel: 'Rawat Homestay', wants: 'both', edition: 'offline', lang: 'hi', status: 'new' });
+  });
+  it('the short form before the live demo: four details, kept as a demo lead', async () => {
+    const lead = { name: 'Ravi Rawat', phone: '9837099881', hotel: 'Hotel Snow Peak', city: 'Auli', wants: 'rooms', lang: 'en', consent: true, source: 'demo', message: 'Opened the live demo' };
+    expect((await post(lead, { from: '203.0.113.7' })).status).toBe(201);
+    const row = (await owner.db.execute(sql`select hotel, wants, edition, source, rooms, email from enquiry order by id desc limit 1`)).rows[0];
+    expect(row).toEqual({ hotel: 'Hotel Snow Peak', wants: 'rooms', edition: 'unsure', source: 'demo', rooms: null, email: null });
+    expect((await post({ ...lead, source: 'other' }, { from: '203.0.113.7' })).status).toBe(422);
   });
   it('needs consent, a valid mobile number and the site’s own header', async () => {
     expect((await post({ ...form, consent: false })).status).toBe(422);

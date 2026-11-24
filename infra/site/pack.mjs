@@ -20,7 +20,7 @@ if (existsSync(out)) rmSync(out, { recursive: true });
 mkdirSync(out, { recursive: true });
 
 // The site: pages, styles, script, images. Not the local preview server or the folder's notes.
-const SITE_SKIP = new Set(['README.md', 'serve.mjs', 'package.json', 'node_modules']);
+const SITE_SKIP = new Set(['README.md', 'serve.mjs', 'build-pages.mjs', 'package.json', 'node_modules']);
 cpSync(join(root, 'apps', 'site'), join(out, 'site'), { recursive: true, filter: src => !SITE_SKIP.has(basename(src)) });
 cpSync(join(root, 'design', 'prototypes', 'v2'), join(out, 'demo'), { recursive: true });
 cpSync(join(root, 'design', 'brand'), join(out, 'brand'), { recursive: true });
