@@ -1,5 +1,5 @@
 /**
- * Taking and finishing an order (design R2/R3, Petpooja's billing screen). Desktop: categories | items | the order.
+ * Taking and finishing an order (design R2/R3). Desktop: categories | items | the order.
  * Phone (captains): Menu and Order tabs. Tap an item to add it; quick notes ("no onion") under each new line; Send KOT
  * puts them in the kitchen (one slip per station). Then Bill (GST invoice from the outlet's series), Settle (split
  * across cash / UPI / card), or put it on a guest's room. Out-of-stock items are greyed out live.

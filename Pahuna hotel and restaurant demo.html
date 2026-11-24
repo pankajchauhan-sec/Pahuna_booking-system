@@ -307,7 +307,7 @@ const GL = ['Malhotra','Kapoor','Agarwal','Sethi','Chaudhary','Bansal','Mehta','
 const FOREIGN = ['Emma Clarke','Kenji Sato','Lukas Becker','Sophie Martin','Daniel Brooks','Aiko Tanaka'];
 const GUESTS_OLD = ['Rohit Malhotra','Sneha Kapoor','Amit Agarwal','Priyanka Sethi','Vikram Chaudhary','Neha Bansal','Arjun Mehta','Kavya Iyer','Rahul Khanna','Ishita Verma','Saurabh Jain','Meera Nair','Karan Gill','Ananya Das','Manish Goyal','Pooja Arora','Nikhil Saxena','Ritika Bhalla','Varun Sood','Tanvi Kulkarni','Emma Clarke','Kenji Sato','Lukas Becker','Aditya Rao','Shalini Mishra','Gaurav Tandon','Divya Menon','Harpreet Kaur','Sameer Qureshi','Nandini Pillai','Abhishek Dutta','Swati Mathur','Yash Bajaj','Rhea Fernandes','Kunal Bhatia','Aarti Joshi'];
 const CITIES = ['Delhi','Noida','Gurugram','Lucknow','Chandigarh','Mumbai','Jaipur','Kolkata','Bengaluru','Ahmedabad','London','Osaka','Munich','Pune','Indore'];
-const SOURCES = ['Walk-in','Phone','Website','Booking.com','MakeMyTrip','Agoda','Corporate'];
+const SOURCES = ['Walk-in','Phone','Website','OTA','Travel agent','Corporate'];
 const STAFF = ['Kamla Devi','Rajesh Thapa','Sunita Negi','Bhupender Rawat'];
 
 /* ===== menu ===== */
@@ -342,7 +342,7 @@ function seed(){
         let status = co < 0 ? 'out' : (ci < 0 && co > 0) ? 'inhouse' : co === 0 ? (rng() < .3 ? 'out' : 'inhouse') : ci === 0 ? (rng() < .35 ? 'inhouse' : 'confirmed') : (rng() < .1 ? 'tentative' : 'confirmed');
         if (ci < 0 && co === 0 && status !== 'out') status = 'inhouse';
         const plan = pick(['EP','CP','CP','MAP']); const base = RT[r.type].rates[plan];
-        const source = pick(SOURCES); const ota = ['Booking.com','MakeMyTrip','Agoda'].includes(source);
+        const source = pick(SOURCES); const ota = ['OTA','Travel agent'].includes(source);
         const rate = ota ? Math.round(base * .92 / 10) * 10 : base;
         const name = gname();
         const b = {id:'B' + ref, ref:'PR-' + ref++, room:r.no, ci, co, plan, rate, source, status,

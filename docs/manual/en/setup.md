@@ -57,7 +57,7 @@ Open **Admin panel → Controls**.
 
 Open **Admin panel → Data & privacy**. ID photos are erased 30 days after checkout and register details after 3 years, unless you change it. Confirm these numbers with your local police station.
 
-## Moving from other software (Petpooja, eZee and others)
+## Moving from other software
 
 You don't have to type everything again. Export from your old software to Excel, then bring the file into Pahuna:
 
@@ -67,13 +67,20 @@ You don't have to type everything again. Export from your old software to Excel,
 | Menu | The menu or item list (category, item, price, veg / non-veg) | Setup → Menu → Import from Excel |
 | Stock | The stock or raw-material list (item, unit, quantity, price) | Restaurant → Stock → Import from Excel |
 | Guests | The guest list (name, mobile, email, city) | Guests → Import from Excel |
+| Bookings still to come | The reservation list (guest, dates, room type, rate, advance) | Bookings → Import from Excel |
+| Old bills | The bill register, bill-wise (number, date, customer, tax, total) | Billing → Old bills → Import from Excel |
 
-- Pahuna understands the column names those programs use, like "Item Name", "Item Type", "Room No", "Rack Rate" or "Mobile No". A title row above the headings is fine.
+- Pahuna understands the column names most programs use, like "Item Name", "Item Type", "Room No", "Rack Rate", "Check In" or "Mobile No". A title row above the headings is fine. Dates can be 15/12/2026 (day first), 2026-12-15 or 15-Dec-2026.
 - You see a **preview** first. Every line with a problem is listed in plain words, and nothing is imported until the file is right.
-- Some things are left out on purpose and listed separately; the rest still imports. For example, a short code longer than 6 characters, or a guest whose mobile is already in Pahuna.
+- Some things are left out on purpose and listed separately; the rest still imports. For example, a short code longer than 6 characters, a guest whose mobile is already in Pahuna, or a booking or bill brought in before. So the same file can be imported again safely.
 - Guests come in with their name, mobile, email and city only: no ID numbers, and no permission for offers.
-- Old bills stay in the old software. Keep its export as your record: GST bills can't be moved from one bill series to another.
+- **Bookings:** one line per room. Each must have a room free on every night, as when you book by hand. An advance the guest already paid shows on their bill as **"Paid before Pahuna"**: it is taken off what they owe at checkout, but it is not counted in today's collection or the cash drawer. Stays already over are left out (bring them in as old bills), and guests already in the hotel are left out: check them in at the desk, with their ID.
+- **Old bills** are a record: look one up by number, name or mobile in **Billing → Old bills**. They keep their old numbers and are not part of Pahuna's GST reports, because they were filed from the old software. They can't be changed.
 - If a column isn't recognised, Pahuna says which one is missing. Rename it in Excel, or download Pahuna's template and copy the columns across.
+
+### Taking your data out
+
+Every import panel has **Export (.xlsx)**: the same list, in the same columns, to keep or to take to other software. Rooms, the menu and stock: owner or manager. Guests, bookings and bills (Pahuna's invoices and the old ones in one register): owner only. **Admin → Business → Download all my data** gives everything, as one ZIP of CSV files.
 
 ## Before the first guest
 

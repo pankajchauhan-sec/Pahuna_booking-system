@@ -1,5 +1,5 @@
 /**
- * Restaurant floor (design R1, Petpooja's table view). Today at a glance on top (sales, running orders, the kitchen,
+ * Restaurant floor (design R1). Today at a glance on top (sales, running orders, the kitchen,
  * items out of stock), then Dine-in / Takeaway / Room service. Every table is coloured by state (free, running, bill
  * printed) with the guests, minutes, captain and amount. Tap a free table and the order opens at once, with 2 guests
  * (corrected on the order if needed); a running table continues. Live: changes on any phone appear here.

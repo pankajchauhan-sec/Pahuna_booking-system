@@ -44,6 +44,7 @@ import { rewriteForWeb, serveWeb } from './web.js';
 import { PinsController, ProfileController } from './auth/profile.controller.js';
 import { SetupGuard, SetupWizardController } from './setup/setup.controller.js';
 import { ExportController } from './setup/export.controller.js';
+import { OldBillsController } from './billing/old-bills.controller.js';
 import { DEMO_REFUSED, demoRefuses } from './demo.js';
 
 @Module({})
@@ -56,7 +57,7 @@ class AppModule {
         PosController, KdsController, PosAdminController, HubController, StockController,
         ShiftsController, ApproversController, ControlsController, ControlSettingsController,
         AuditController, SummarySettingsController, TallyController, ReportsController,
-        ProfileController, PinsController, SetupWizardController, ExportController,
+        ProfileController, PinsController, SetupWizardController, ExportController, OldBillsController,
         OwnerControlsController],
       providers: [
         { provide: CONFIG, useValue: cfg }, { provide: DB, useValue: db }, { provide: LICENCE_GATE, useValue: gate }, Sessions, LiveHub, Vault, RetentionJob, Printing, AuditJob, SetupGuard,

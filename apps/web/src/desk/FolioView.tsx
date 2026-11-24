@@ -106,7 +106,7 @@ export function FolioView({ stayId, addCharge, move, readOnly, onClose, onChecko
 
 const Row = ({ l, v }: { l: React.ReactNode; v: React.ReactNode }) => <div className="flex justify-between gap-3 py-0.5"><span>{l}</span><span className="num">{v}</span></div>;
 function lineText(l: Line, t: (k: string, o?: Record<string, unknown>) => string) {
-  if (l.kind === 'payment') return `${l.source === 'check_in' ? t('folio.advance') : t('folio.payment')} · ${t(`pay.${l.payMode}`)}`;
+  if (l.kind === 'payment') return `${l.source === 'check_in' || l.source === 'import' ? t('folio.advance') : t('folio.payment')} · ${t(`pay.${l.payMode}`)}`;
   if (l.kind === 'refund') return `${t('folio.refund')} · ${t(`pay.${l.payMode}`)}`;
   return l.quantity > 1 && l.kind === 'charge' ? `${l.description} (${l.quantity} × ${inr(l.unitPaise)})` : l.description;
 }

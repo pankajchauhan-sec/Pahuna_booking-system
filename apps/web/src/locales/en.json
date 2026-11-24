@@ -203,7 +203,8 @@
     "scan": "The guest scans with any UPI app. Check the money arrived before you confirm.",
     "qrLabel": "UPI QR code for {{amount}}",
     "noUpi": "No UPI ID is set. The owner can add it in Admin → Rooms & rates.",
-    "bank": "Bank transfer"
+    "bank": "Bank transfer",
+    "earlier": "Paid before Pahuna"
   },
   "desk": {
     "allRooms": "All rooms",
@@ -476,7 +477,8 @@
       "shift": "Cash shift",
       "companies": "Companies",
       "leaks": "Leak report",
-      "tally": "Tally"
+      "tally": "Tally",
+      "old": "Old bills"
     }
   },
   "rooms": {
@@ -2622,7 +2624,18 @@
       "guest": "Guest",
       "mobile": "Mobile",
       "email": "Email",
-      "city": "City"
+      "city": "City",
+      "arrival": "Arrival",
+      "nights": "Nights",
+      "plan": "Plan",
+      "rate": "Rate",
+      "advance": "Advance",
+      "billNo": "Bill no.",
+      "date": "Date",
+      "area": "Area",
+      "customer": "Customer",
+      "tax": "Tax",
+      "total": "Total"
     },
     "more_one": "…and {{count}} more line.",
     "more_other": "…and {{count}} more lines.",
@@ -2652,8 +2665,29 @@
     "skipped_other": "{{count}} things left out (the rest still imports)",
     "withMobile_one": "{{count}} with a mobile number.",
     "withMobile_other": "{{count}} with a mobile number.",
-    "fromOther": "Moving from Petpooja, eZee or other software? Choose the Excel file it exported: its column names are understood.",
-    "open": "Import from Excel"
+    "fromOther": "Moving from other software? Choose the Excel file it exported: its usual column names are understood.",
+    "open": "Import from Excel",
+    "export": "Export (.xlsx)",
+    "exportHint": "This list as the same Excel sheet: to keep, to check, or to take to other software.",
+    "typeRate": "Room type’s price",
+    "advances": "Advances paid before Pahuna: {{amount}} (on the guests’ bills, not today’s money).",
+    "billsTotal": "Together {{amount}}.",
+    "title_bookings": "Import bookings from Excel",
+    "sub_bookings": "Bookings still to come, from your old software: one line per room. Rooms must be free on every night. You’ll see a preview first.",
+    "title_bills": "Import old bills from Excel",
+    "sub_bills": "Your old software’s bill register, one line per bill. Kept as a record to look up and export; not part of Pahuna’s GST reports.",
+    "ready_bookings_one": "{{count}} booking ready to import.",
+    "ready_bookings_other": "{{count}} bookings ready to import.",
+    "ready_bills_one": "{{count}} bill ready to import.",
+    "ready_bills_other": "{{count}} bills ready to import.",
+    "import_bookings_one": "Import {{count}} booking",
+    "import_bookings_other": "Import {{count}} bookings",
+    "import_bills_one": "Import {{count}} bill",
+    "import_bills_other": "Import {{count}} bills",
+    "done_bookings_one": "{{count}} booking imported",
+    "done_bookings_other": "{{count}} bookings imported",
+    "done_bills_one": "{{count}} old bill imported",
+    "done_bills_other": "{{count}} old bills imported"
   },
   "pcreset": {
     "link": "Owner: forgot your password?",
@@ -3018,5 +3052,19 @@
       "count": "counted",
       "use": "used"
     }
+  },
+  "oldBills": {
+    "title": "Old bills",
+    "sub": "Bills from the software you used before Pahuna, to look up a guest’s old bill or a total.",
+    "search": "Bill number, name, mobile or GSTIN",
+    "noneStaff": "No old bills yet. The owner or a manager can bring them in from the old software.",
+    "noMatch": "No old bill matches.",
+    "summary_one": "{{count}} bill, {{total}}, {{first}} to {{last}}.",
+    "summary_other": "{{count}} bills, {{total}}, {{first}} to {{last}}.",
+    "showing_one": "Showing the newest {{count}}.",
+    "showing_other": "Showing the newest {{count}}.",
+    "customer": "Customer",
+    "area": "Area",
+    "notGst": "Old bills keep their old numbers and are not part of Pahuna’s GST reports: they were filed from the old software. They can’t be changed."
   }
 }

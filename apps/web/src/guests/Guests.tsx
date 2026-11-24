@@ -33,7 +33,7 @@ export function Guests({ me }: { me: Me }) {
   return (
     <div className="mx-auto max-w-4xl">
       {boss && <div className="mb-3 flex justify-end"><Button kind={importing ? 'primary' : 'secondary'} icon="download" className="!min-h-9" onClick={() => setImporting(!importing)}>{t('imp.open')}</Button></div>}
-      {importing && <div className="mb-4"><ImportPanel kind="guests" onImported={() => setImporting(false)} /></div>}
+      {importing && <div className="mb-4"><ImportPanel kind="guests" exportable={me.user.role === 'owner'} onImported={() => setImporting(false)} /></div>}
       <label className="mb-4 flex min-h-12 items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 shadow-card focus-within:border-brand">
         <Icon name="search" size={19} className="text-muted" />
         <input value={q} onChange={e => setQ(e.target.value)} autoFocus placeholder={t('guests.search')} maxLength={80} type="search" autoComplete="off" aria-label={t('guests.search')} className="flex-1 bg-transparent text-[15px] outline-none" />

@@ -60,7 +60,7 @@ const showPhone = (m: string) => (m.length === 10 ? `${m.slice(0, 5)} ${m.slice(
 const MONEY = sql`('cash', 'upi', 'card')`;
 
 /**
- * Restaurant POS (design R1–R6, Petpooja as the benchmark): the floor of tables, orders taken by captains on their
+ * Restaurant POS (design R1–R6): the floor of tables, orders taken by captains on their
  * phones, KOTs to each kitchen station, bills from the outlet's own GST series, settle or post to a guest's room.
  */
 @Controller('pos') @RequiresArea('pos')
