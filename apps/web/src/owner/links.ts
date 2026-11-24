@@ -4,7 +4,7 @@
  */
 import type { Me } from '../api';
 
-export type ScreenLink = { kind: 'order' | 'stay' | 'leaks' | 'shift' | 'hk' | 'registers' | 'owner' | 'audit'; id?: string } | null;
+export type ScreenLink = { kind: 'order' | 'stay' | 'leaks' | 'shift' | 'hk' | 'registers' | 'owner' | 'audit' | 'stock'; id?: string } | null;
 
 export function linkTo(l: ScreenLink, me: Pick<Me, 'areas'>): string | null {
   if (!l) return null;
@@ -17,6 +17,7 @@ export function linkTo(l: ScreenLink, me: Pick<Me, 'areas'>): string | null {
     case 'hk': return has('hk') ? '/hk' : null;
     case 'registers': return has('registers') ? '/registers' : null;
     case 'owner': return has('owner') ? '/owner' : null;
+    case 'stock': return has('stock') ? '/stock' : null;
     default: return null;
   }
 }

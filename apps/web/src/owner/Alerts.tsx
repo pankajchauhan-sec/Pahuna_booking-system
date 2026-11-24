@@ -17,10 +17,10 @@ interface AlertItem { id: string; at: string | null; what: string; by: string | 
 interface Alert { key: AlertKey; tone: 'danger' | 'warn'; count: number; amountPaise: number | null; items: AlertItem[] }
 export interface Alerts { today: string; limitPaise: number; alerts: Alert[] }
 
-const ICON: Record<AlertKey, IconName> = { nightAudit: 'moon', unbilledKots: 'chef', cashShort: 'cash', bigMoney: 'rupee', leaks: 'shield', formC: 'idcard', dirtyRooms: 'sparkle' };
+const ICON: Record<AlertKey, IconName> = { nightAudit: 'moon', unbilledKots: 'chef', cashShort: 'cash', bigMoney: 'rupee', leaks: 'shield', formC: 'idcard', dirtyRooms: 'sparkle', lowStock: 'box' };
 const LEAK_DAY_END = ['unbilledKots', 'zeroClosed', 'earlyCheckouts'];
 /** Alerts with one screen to open for all their lines (the others link line by line). */
-const OPENS: AlertKey[] = ['cashShort', 'leaks', 'formC', 'dirtyRooms'];
+const OPENS: AlertKey[] = ['cashShort', 'leaks', 'formC', 'dirtyRooms', 'lowStock'];
 const istDay = (iso: string) => new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 10);
 
 export function AlertsPanel({ me }: { me: Me }) {

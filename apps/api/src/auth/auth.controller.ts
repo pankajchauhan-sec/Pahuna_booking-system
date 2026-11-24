@@ -16,7 +16,7 @@ const MAX_TRIES = 5, LOCK_MINUTES = 15;
 /** Wrong reset codes per property (offline PC: one property, one process). */
 const resetTries = new Map<string, { n: number; until: number }>();
 const COUNTER_ROLES: Role[] = ['owner', 'manager', 'frontdesk', 'captain'];
-const AREAS: Area[] = ['desk', 'bookings', 'hk', 'guests', 'registers', 'pos', 'kds', 'billing', 'owner', 'reports', 'admin', 'staffapp', 'setup'];
+const AREAS: Area[] = ['desk', 'bookings', 'hk', 'guests', 'registers', 'pos', 'kds', 'stock', 'billing', 'owner', 'reports', 'admin', 'staffapp', 'setup'];
 // Verifying against a dummy hash when the account doesn't exist keeps response times the same (no account probing).
 const DUMMY = hash('not-a-real-password', ARGON2);
 

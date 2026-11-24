@@ -5,7 +5,7 @@
  */
 import { Controller, Get, Inject, Query, Req as R } from '@nestjs/common';
 import { withTenant, type Db, type Tx } from '@pahuna/db';
-import { ALERT_RULES, auditChanges, auditOverdue, auditSummary, FORM_C_DUE_HOURS, istDate, pastCheckIn, safeAuditData, zDay, type AlertKey } from '@pahuna/domain';
+import { ALERT_RULES, auditChanges, auditOverdue, auditSummary, FORM_C_DUE_HOURS, istDate, pastCheckIn, safeAuditData, zDay, type AlertKey, showQty } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { DB, fail, parse, RequiresArea, type Req } from '../common.js';
@@ -16,7 +16,7 @@ type Row = Record<string, unknown>;
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const BOSSES = ['owner', 'manager'];
 
-export type AlertLink = { kind: 'order' | 'stay' | 'leaks' | 'shift' | 'hk' | 'registers' | 'owner' | 'audit'; id?: string };
+export type AlertLink = { kind: 'order' | 'stay' | 'leaks' | 'shift' | 'hk' | 'registers' | 'owner' | 'audit' | 'stock'; id?: string };
 export interface AlertItem { id: string; at: string | null; what: string; by: string | null; amountPaise: number | null; count?: number; link: AlertLink | null }
 export interface Alert { key: AlertKey; tone: 'danger' | 'warn'; count: number; amountPaise: number | null; items: AlertItem[] }
 
@@ -80,6 +80,13 @@ export async function ownerAlerts(tx: Tx, now = new Date()): Promise<{ today: st
         where s.room_id = r.id and s.status = 'confirmed' and s.arrival = ${today}::date limit 1), '')) as what
     from room r where r.active and r.hk_status = 'dirty' and r.ooo_reason is null and not exists (select 1 from stay s where s.room_id = r.id and s.status = 'in_house')
     order by length(r.number), r.number`)).map(r => item(r, { kind: 'hk' })), false);
+
+  // Stock at or below its limit (Restaurant → Stock). The "amount" is what is left, in the item's unit, as text.
+  add('lowStock', 'warn', (await q(sql`select s.id, null::timestamptz as at, s.name_en as what, null as by,
+      coalesce((select sum(m.qty_milli) from stock_move m where m.stock_item_id = s.id), 0) as left_milli, s.low_at_milli, s.unit
+    from stock_item s where s.active and s.low_at_milli > 0
+      and coalesce((select sum(m.qty_milli) from stock_move m where m.stock_item_id = s.id), 0) <= s.low_at_milli order by lower(s.name_en)`))
+    .map(r => ({ ...item({ ...r, amount: null }, { kind: 'stock' }), what: `${String(r.what)} · ${showQty(Number(r.left_milli))} ${String(r.unit)}` })), false);
 
   return { today, limitPaise: limit, alerts };
 }

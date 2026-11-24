@@ -81,7 +81,8 @@
     "guests": "Guests",
     "registers": "Registers",
     "owner": "Owner summary",
-    "reports": "Reports"
+    "reports": "Reports",
+    "stock": "Stock"
   },
   "shell": {
     "menu": "Menu",
@@ -2796,7 +2797,9 @@
       "formC_one": "{{count}} Form C to submit",
       "formC_other": "{{count}} Form C to submit",
       "dirtyRooms_one": "{{count}} empty room still dirty",
-      "dirtyRooms_other": "{{count}} empty rooms still dirty"
+      "dirtyRooms_other": "{{count}} empty rooms still dirty",
+      "lowStock_one": "{{count}} stock item running low",
+      "lowStock_other": "{{count}} stock items running low"
     },
     "why": {
       "nightAudit": "The day isn’t closed: room charges and the day lock wait for it. Close the day, or check the PC.",
@@ -2805,13 +2808,15 @@
       "bigMoney": "{{amount}} or more. Change the amount in Admin → Controls.",
       "leaks": "Who, when and how much is in the leak report.",
       "formC": "Due 24 hours after check-in.",
-      "dirtyRooms": "Past check-in time (12 noon). Guests arriving need clean rooms."
+      "dirtyRooms": "Past check-in time (12 noon). Guests arriving need clean rooms.",
+      "lowStock": "At or below the limit set in Restaurant → Stock. Buy more, or count the shelf."
     },
     "open": {
       "cashShort": "Open cash shifts",
       "leaks": "Open the leak report",
       "formC": "Open Form C",
-      "dirtyRooms": "Open housekeeping"
+      "dirtyRooms": "Open housekeeping",
+      "lowStock": "Open stock"
     },
     "dueAt": "due {{time}}",
     "overdueSince": "late, was due {{time}}",
@@ -2882,5 +2887,104 @@
   },
   "dayLock": {
     "closed": "That day is closed by the night audit. Post the correction today."
+  },
+  "stock": {
+    "tab": {
+      "stock": "Stock",
+      "recipes": "Recipes",
+      "history": "History"
+    },
+    "title": "Stock",
+    "sub": "What the kitchen has. Dishes take their recipe off when their KOT goes to the kitchen.",
+    "lowCount_one": "{{count}} running low",
+    "lowCount_other": "{{count}} running low",
+    "add": "Add stock item",
+    "empty": "No stock items yet",
+    "emptyHint": "Add what you buy and want to keep an eye on: paneer, chicken, milk, oil, atta, gas cylinders. Then give the dishes their recipe.",
+    "emptyAsk": "The owner or a manager adds the items.",
+    "col": {
+      "item": "Item",
+      "left": "Left",
+      "lowAt": "Low at",
+      "price": "Last price",
+      "bought": "Bought",
+      "spent": "Spent",
+      "used": "Used by dishes",
+      "wasted": "Wasted",
+      "countDiff": "Count difference"
+    },
+    "inDishes_one": "In {{count}} dish",
+    "inDishes_other": "In {{count}} dishes",
+    "low": "Low",
+    "perUnit": "{{price}} / {{unit}}",
+    "bought": "Bought",
+    "wasted": "Wasted",
+    "count": "Count",
+    "editItem": "Change {{name}}",
+    "howUse": "Bought: stock that came in. Wasted: spoilt, spilt or burnt, with why. Count: what is really on the shelf; the difference is kept in the history.",
+    "move": {
+      "purchase": "Bought: {{name}}",
+      "waste": "Wasted: {{name}}",
+      "count": "Count: {{name}}"
+    },
+    "nowLeft": "Pahuna says {{qty}} is left.",
+    "qty": "How much ({{unit}})",
+    "countedQty": "On the shelf now ({{unit}})",
+    "cost": "What it cost, before GST (optional)",
+    "costHint": "The whole purchase. Pahuna works out the price per unit.",
+    "note": "Note (optional)",
+    "why": "Why",
+    "whyHint": "Spoilt, burnt, spilt…",
+    "noteHint": "Supplier or bill number",
+    "countHint": "Counted by…",
+    "after": "After this: {{qty}}",
+    "counted": "Counted. Difference {{diff}}",
+    "saved": {
+      "purchase": "Purchase saved",
+      "waste": "Wastage saved"
+    },
+    "editTitle": "Change stock item",
+    "nameEn": "Name (English)",
+    "nameHi": "Name (Hindi, optional)",
+    "unit": "Unit",
+    "lowAt": "Running low at ({{unit}})",
+    "lowAtHint": "You get an alert at or below this. Blank: no alert.",
+    "unitChange": "Changing the unit doesn’t convert what is on the shelf or in recipes. Count the shelf and check the recipes after.",
+    "remove": "Stop tracking",
+    "removeAsk": "Stop tracking {{name}}? It leaves the recipes; its history stays.",
+    "removed": "No longer tracked",
+    "recipesTitle": "Recipes",
+    "recipesSub": "{{done}} of {{count}} dishes have a recipe. One portion: what goes into it.",
+    "searchDish": "Search dish",
+    "show": "Show",
+    "allDishes": "All dishes",
+    "noRecipe": "No recipe yet",
+    "recipesNeedItems": "Add stock items first (Stock tab), then give each dish what one portion uses.",
+    "noRecipeYet": "No recipe: uses no tracked stock",
+    "editRecipe": "Change",
+    "addRecipe": "Add recipe",
+    "recipeFor": "Recipe: {{name}}",
+    "recipeHint": "What one portion uses. A half plate or extra is a separate dish on the menu.",
+    "pickItem": "Choose an item…",
+    "qtyPortion": "Quantity for one portion",
+    "removeLine": "Remove this line",
+    "addLine": "Add an item",
+    "dupLine": "An item is in the recipe twice.",
+    "clearRecipe": "Saving with no lines removes the recipe: the dish takes nothing off the shelf.",
+    "recipeSaved": "Recipe saved",
+    "historyTitle": "History",
+    "period": "Period",
+    "days7": "Last 7 days",
+    "days30": "Last 30 days",
+    "totalSpent": "Spent on stock, {{from}} – {{to}}",
+    "movesTitle": "Every change",
+    "allItems": "All items",
+    "noMoves": "Nothing in these days.",
+    "kind": {
+      "purchase": "bought",
+      "waste": "wasted",
+      "count": "counted",
+      "use": "used"
+    }
   }
 }
