@@ -110,8 +110,10 @@ if ! healthy; then
   die "the new version did not answer /api/health. See: journalctl -u pahuna -n 80 --no-pager"
 fi
 
-# The web server settings come from git too.
+# The web server settings come from git too: the cloud's, and the website's (its /api/site and enquiry routes go to
+# this service, so they change with it).
 sudo install -m 644 infra/native/pahuna-cloud.caddy /etc/caddy/sites/pahuna-cloud.caddy
+sudo install -m 644 infra/native/pahuna-website.caddy /etc/caddy/sites/pahuna-website.caddy
 (cd / && sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null) || die "the Caddy settings don't validate (the app itself is updated)"
 if systemctl is-active -q caddy; then sudo systemctl reload caddy; fi
 

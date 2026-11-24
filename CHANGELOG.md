@@ -4,6 +4,25 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Website: live prices, Monthly or Annual, and clients (2026-11-24)
+- **One price list:** the website, its demo and the console now read the same prices.
+  - The console's **Plans & pricing** feeds `GET /api/site/prices`. The website and the demo show a change within 5 minutes; if the cloud can't be reached, they keep the prices written in the page.
+  - The built-in defaults are now D-10's: ₹699 Rooms, ₹799 Restaurant, ₹1,099 Rooms + Restaurant a month, and a year at 10 months. The live server no longer shows the old demo prices before someone edits them.
+- **Prices section: Monthly / Annual switch** with "Save about 2 months".
+  - Annual shows the yearly price, what it comes to a month, and the rupees saved.
+  - Monthly shows "or ₹6,990 a year: 2 months free".
+  - The FAQ and the enquiry box follow the same prices. Hindi throughout.
+- **"Hotels and restaurants that run on Pahuna"** on the website (`GET /api/site/clients`).
+  - A client appears once Cynatech turns on **Show on website** on its console page (admin or sales, only with the client's OK, D-116; logged in both audit logs).
+  - Only the name, town and logo (an https link) are shown, and only while the trial or paid period is running.
+  - With 5 or more it is a slow moving strip that pauses on hover, and stands still for reduced motion. With fewer it is a still row, a swipeable row on phones. A logo that doesn't load becomes the initials. The section stays hidden until there is one.
+- **Record payment** suggests the price-list amount for the period chosen: whole years at the yearly price, the rest by the month. "Use this" fills it in.
+- **Demo:** the old ₹999 / ₹999 / ₹1,699 replaced by the live prices; "Yearly · N months free" follows them.
+- **Server:**
+  - `deploy.sh` now also installs the website's Caddy settings (the /api/site route, and https logos allowed).
+  - New `infra/native/site-update.sh` puts a new website package live, keeping the five newest versions.
+  - Migration 0024.
+
 ### Fixed (2026-11-24)
 - **Console sign-in said "This is needed" under a filled password**, so nobody could sign in. A field whose check became "no rule" (null) once filled kept its earlier "required" error. `useForm` now drops it. The same applied to the business-details request form and the new client's web address. A test covers it.
 

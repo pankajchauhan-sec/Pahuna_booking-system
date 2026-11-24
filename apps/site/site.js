@@ -363,4 +363,75 @@
       showErr(T('No internet connection. Please try again.', 'इंटरनेट नहीं है। फिर से कोशिश करें।'));
     } finally { sending = false; busy(false); }
   });
+
+  /* ---------- prices: from the console (GET /api/site/prices), Monthly or Annual ---------- */
+  // The page's own numbers (D-10) stay if the API can't be reached (a local preview, or the cloud is down).
+  const PRICES = { rooms: { m: 699, months: 10, basis: 'flat' }, rest: { m: 799, months: 10, basis: 'flat' }, both: { m: 1099, months: 10, basis: 'flat' } };
+  const rs = n => '₹' + Math.round(n).toLocaleString('en-IN');
+  let period = 'monthly';
+  try { if (sessionStorage.getItem('pahuna-period') === 'yearly') period = 'yearly'; } catch { /* private window */ }
+  function renderPrices() {
+    const toggle = $('.bill-toggle');
+    if (!toggle) return;   // terms.html, privacy.html
+    toggle.setAttribute('aria-label', T('Billing', 'बिलिंग'));
+    const free = Math.max(...Object.values(PRICES).map(p => 12 - p.months));
+    for (const b of $$('[data-period]', toggle)) b.setAttribute('aria-pressed', String(b.dataset.period === period));
+    const pill = $('[data-save-pill]');
+    pill.hidden = free < 1;
+    pill.textContent = free === 2 ? T('Save about 2 months', 'लगभग 2 महीने की बचत') : T(`Save ${free} months`, `${free} महीने की बचत`);
+    for (const [k, p] of Object.entries(PRICES)) {
+      const room = p.basis === 'per_room' ? T(' per room', ' प्रति कमरा') : '';
+      const amt = $(`[data-price="${k}"]`), note = $(`[data-price-note="${k}"]`);
+      if (!amt) continue;
+      const year = p.m * p.months, saved = p.m * 12 - year;
+      if (period === 'yearly') {
+        amt.innerHTML = `<b>${rs(year)}</b><span>${T(`/ year${room} + GST`, `/ साल${room} + GST`)}</span>`;
+        note.innerHTML = saved > 0 ? T(`That’s ${rs(year / 12)} a month. <b>You save ${rs(saved)}</b>`, `यानी ${rs(year / 12)} महीना। <b>${rs(saved)} की बचत</b>`) : '';
+      } else {
+        amt.innerHTML = `<b>${rs(p.m)}</b><span>${T(`/ month${room} + GST`, `/ महीना${room} + GST`)}</span>`;
+        note.innerHTML = saved > 0 ? T(`or ${rs(year)} a year: ${12 - p.months} months free`, `या ${rs(year)} साल का: ${12 - p.months} महीने मुफ़्त`) : '';
+      }
+    }
+    for (const el of $$('[data-pm]')) {
+      const k = el.dataset.pm;
+      el.textContent = k === 'free' ? String(free) : k === 'min' ? rs(Math.min(...Object.values(PRICES).map(p => p.m))) : PRICES[k] ? rs(PRICES[k].m) : el.textContent;
+    }
+  }
+  listeners.push(renderPrices);
+  for (const b of $$('.bill-toggle [data-period]')) b.addEventListener('click', () => {
+    period = b.dataset.period;
+    try { sessionStorage.setItem('pahuna-period', period); } catch { /* private window */ }
+    renderPrices();
+  });
+  const getJson = url => fetch(url, { headers: { accept: 'application/json' } }).then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+  if ($('.bill-toggle')) getJson('/api/site/prices').then(d => {
+    for (const p of d.prices ?? []) if (PRICES[p.plan] && p.monthlyPaise > 0) PRICES[p.plan] = { m: p.monthlyPaise / 100, months: p.yearlyMonths, basis: p.basis };
+    renderPrices();
+  }).catch(() => { /* keep the page's prices */ });
+  renderPrices();
+
+  /* ---------- clients (GET /api/site/clients): shown only when Cynatech has turned some on ---------- */
+  const clientsSec = $('#clients');
+  if (clientsSec) getJson('/api/site/clients').then(d => {
+    const list = (d.clients ?? []).filter(c => c && c.name);
+    if (!list.length) return;
+    const box = $('[data-clients]'), track = $('.marquee-track', box);
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
+    const initials = n => n.split(/\s+/).filter(w => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map(w => [...w][0]).join('').toUpperCase();
+    const item = (c, copy) => `<li class="client"${copy ? ' aria-hidden="true"' : ''}>${c.logo && /^https:\/\//.test(c.logo)
+      ? `<span class="logo"><img src="${esc(c.logo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
+      : `<span class="logo mono" aria-hidden="true">${esc(initials(c.name))}</span>`}<div><b>${esc(c.name)}</b>${c.city ? `<small>${esc(c.city)}</small>` : ''}</div></li>`;
+    // Enough clients to fill a wide screen: a slow loop (the list twice, the copy hidden from screen readers).
+    // Fewer: a still, centred row.
+    const moving = list.length >= 5 && !calm;
+    track.innerHTML = list.map(c => item(c)).join('') + (moving ? list.map(c => item(c, true)).join('') : '');
+    box.classList.add(moving ? 'moving' : 'static');
+    if (moving) box.style.setProperty('--marquee-s', `${Math.max(30, list.length * 6)}s`);
+    // A logo that doesn't load becomes the initials.
+    for (const img of $$('img', track)) img.addEventListener('error', () => {
+      const span = img.parentElement, name = span.nextElementSibling?.querySelector('b')?.textContent ?? '';
+      span.classList.add('mono'); span.setAttribute('aria-hidden', 'true'); span.textContent = initials(name);
+    });
+    clientsSec.hidden = false;
+  }).catch(() => { /* no list: the section stays hidden */ });
 })();

@@ -90,13 +90,15 @@ $DOMAIN {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		-Server
 	}
 	encode zstd gzip
 	# The enquiry form. Until the Pahuna software is live this answers 503 and the form offers WhatsApp instead;
-	# with --api it is forwarded over HTTPS to the Pahuna server.
-	handle /api/enquiry {
+	# with --api it is forwarded over HTTPS to the Pahuna server, with what the page and the demo read from it
+	# (/api/site: prices and the clients shown; without it they keep the prices written in the page).
+	@pahuna path /api/enquiry /api/site/*
+	handle @pahuna {
 		$ENQUIRY
 	}
 	handle /api/* {
