@@ -5,6 +5,13 @@
 #   infra/native/deploy.sh               git pull (fast-forward only), build, back up, migrate, switch, restart
 #   infra/native/deploy.sh --no-pull     build what is checked out (the first time, or after `git checkout <tag>`)
 #   infra/native/deploy.sh --no-backup   skip the backup before migrating (not recommended)
+#   infra/native/deploy.sh --web /tmp/pahuna-web.tar.gz
+#                                        use the screens built on a PC (infra/native/pack-web.mjs) instead of
+#                                        building them here. Needed on a CPU without AVX2 (the website's server,
+#                                        a 2012 Xeon): the build tools crash there with "Illegal instruction";
+#                                        the running app itself doesn't need AVX2. The package must be built from
+#                                        the same screens' sources as the server's checkout (checked; a change
+#                                        only to the API or the scripts needs no new package).
 #
 # Each version is built into its own folder, /opt/pahuna/releases/<time>-<commit>; /opt/pahuna/current points to
 # the one being served. The restart takes a few seconds; Caddy holds requests meanwhile, and offline PCs retry
@@ -22,14 +29,19 @@ PNPM=(npx -y pnpm@10.34.9)
 [ -r /etc/pahuna/owner-url ] && [ -d "$RELEASES" ] || die "Run the setup first:  sudo infra/native/install.sh"
 OWNER_URL="$(cat /etc/pahuna/owner-url)"
 
-pull=1 backup=1
-for a in "$@"; do
-  case "$a" in
-    --no-pull) pull=0 ;;
-    --no-backup) backup=0 ;;
-    *) die "unknown option $a" ;;
+pull=1 backup=1 web=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --no-pull) pull=0; shift ;;
+    --no-backup) backup=0; shift ;;
+    --web) web="${2:-}"; [ -n "$web" ] || die "--web needs the package file"; shift 2 ;;
+    *) die "unknown option $1" ;;
   esac
 done
+if [ -n "$web" ]; then
+  web="$(readlink -f "$web")"
+  [ -r "$web" ] || die "cannot read $web"
+fi
 
 cd "$APP"
 if [ "$pull" = 1 ]; then
@@ -38,12 +50,29 @@ if [ "$pull" = 1 ]; then
 fi
 COMMIT="$(git rev-parse --short HEAD)"
 REL="$RELEASES/$(date +%Y%m%d-%H%M%S)-$COMMIT"
-log "building $COMMIT (a few minutes; longer the first time)"
 
-"${PNPM[@]}" install --frozen-lockfile --filter "@pahuna/api..." --filter "@pahuna/web..."
-"${PNPM[@]}" --filter "@pahuna/api..." --filter "@pahuna/web" run build
+# The screens: from the PC's package (checked against this checkout's commit), or built here.
+WEBTMP=""
+trap 'if [ -n "$WEBTMP" ]; then rm -rf -- "$WEBTMP"; fi' EXIT
+if [ -n "$web" ]; then
+  WEBTMP="$(mktemp -d)"
+  tar -xzf "$web" -C "$WEBTMP"
+  [ -f "$WEBTMP/SOURCE" ] && [ -f "$WEBTMP/web/index.html" ] || die "$web is not a package from infra/native/pack-web.mjs"
+  # Same line as pack-web.mjs: git's hashes of the screens' sources. Equal hashes, identical sources.
+  here="$(git rev-parse HEAD:apps/web HEAD:packages/domain HEAD:pnpm-lock.yaml | paste -sd ' ')"
+  if [ "$(head -n 1 "$WEBTMP/SOURCE" | tr -d '\r')" != "$here" ]; then
+    die "the screens package was built from other sources (commit $(head -c 7 "$WEBTMP/COMMIT" 2>/dev/null)) than the server's $COMMIT. On the PC: git checkout main && git pull, then node infra/native/pack-web.mjs again."
+  fi
+  log "building $COMMIT (the API; the screens come from the PC)"
+  "${PNPM[@]}" install --frozen-lockfile --filter "@pahuna/api..."
+  "${PNPM[@]}" --filter "@pahuna/api..." run build
+else
+  log "building $COMMIT (a few minutes; longer the first time)"
+  "${PNPM[@]}" install --frozen-lockfile --filter "@pahuna/api..." --filter "@pahuna/web..."
+  "${PNPM[@]}" --filter "@pahuna/api..." --filter "@pahuna/web" run build     || die "the build failed. If it said \"Illegal instruction\", this CPU has no AVX2: build the screens on a PC (node infra/native/pack-web.mjs) and run this again with --web <package>."
+fi
 "${PNPM[@]}" --filter @pahuna/api deploy --prod "$REL" --legacy
-cp -r apps/web/dist "$REL/web"
+if [ -n "$web" ]; then cp -r "$WEBTMP/web" "$REL/web"; else cp -r apps/web/dist "$REL/web"; fi
 install -m 755 infra/docker-entrypoint.sh "$REL/start.sh"
 git rev-parse HEAD > "$REL/COMMIT"
 chmod -R a+rX "$REL"        # the service (user pahuna) and the migration (user postgres) read it

@@ -97,14 +97,25 @@ sudo cat /etc/pahuna/secrets/id.key        # copy the line into D:\secure\pahuna
 
 ## 5. Build and start Pahuna
 
-As yourself, not sudo:
+**The screens are built on your PC.** This server's processor (a 2012 Xeon E5-1650) has no AVX2. The tools that build the screens crash there with "Illegal instruction", but the app itself runs fine.
+
+**On your PC**, in the project folder, on the same `main` as the server:
+
+```
+git checkout main && git pull
+node infra/native/pack-web.mjs
+scp -P 2222 dist/pahuna-web.tar.gz pankaj@103.182.161.253:/tmp/
+```
+
+**On the server**, as yourself (not sudo):
 
 ```bash
 cd /opt/pahuna/app
-infra/native/deploy.sh --no-pull
+infra/native/deploy.sh --web /tmp/pahuna-web.tar.gz
 ```
 
-- It builds, sets up the database tables and starts the `pahuna` service. On 1 CPU the first build takes 15–30 minutes.
+- It builds the API, sets up the database tables and starts the `pahuna` service. On 1 CPU this takes 10–20 minutes the first time.
+- It refuses a screens package built from different screen sources than the server's checkout. A change only to the API or the scripts doesn't need a new package.
 - It ends with `running <commit>: {"ok":true,...}`.
 
 Check:
@@ -210,8 +221,10 @@ Set up an off-site copy (`BACKUP_OFFSITE`, see [deploy.md](deploy.md) step 8) be
 
 ## Updates after this
 
+When the screens changed, first run `node infra/native/pack-web.mjs` on your PC and copy the package to `/tmp/` as in step 5. Then on the server:
+
 ```bash
-cd /opt/pahuna/app && infra/native/deploy.sh
+cd /opt/pahuna/app && infra/native/deploy.sh --web /tmp/pahuna-web.tar.gz
 ```
 
 It pulls `main`, builds, backs up, migrates and restarts. The restart takes a few seconds, and Caddy holds requests meanwhile. If the new version doesn't start, the previous one is put back by itself. The five newest builds are kept in `/opt/pahuna/releases`.

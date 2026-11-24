@@ -10,6 +10,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   - `deploy.sh`: build into its own release folder, back up, migrate, switch, restart; the previous build comes back if the new one doesn't answer its health check;
   - `backup.sh`: the encrypted nightly backup;
   - `pahuna.service` (systemd, locked down), and the Caddy settings for the console, `api`, every hotel (on-demand certificates) and the website.
+- **Screens built on a PC** for a server whose CPU has no AVX2 (the website's server, a 2012 Xeon E5-1650: the build tools crash with "Illegal instruction", the app itself runs). `node infra/native/pack-web.mjs` builds and packs them, and `deploy.sh --web <package>` builds only the API and uses the package. A package is accepted only when the server's checkout has the same screen sources (git hashes of `apps/web`, `packages/domain` and the lockfile).
 - **The API can listen on one address only** (`HOST`, default `0.0.0.0`); the native setup uses `127.0.0.1`, so only Caddy reaches it.
 - `docs/deploy-cynatech-server.md` now follows this setup (D-115).
 
