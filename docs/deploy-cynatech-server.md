@@ -1,39 +1,35 @@
-# First cloud server: the website's server (103.182.161.253)
+# First cloud server: the website's server (103.182.161.253), without Docker
 
-The Pahuna cloud (console, licences, every cloud hotel) on the same Ubuntu server that already serves the product website `pahuna.cynatech.in`. DNS stays at Hostinger. The general guide, with the background for each choice, is [deploy.md](deploy.md).
+This guide puts the Pahuna cloud (the console, licences, and every cloud hotel) on the Ubuntu server that already serves the product website, `pahuna.cynatech.in`.
 
-**What changes on the server:**
-- **Today:** nginx serves the website on ports 80/443.
-- **After:** Caddy (in Docker) holds 80/443 and serves:
-  - `pahuna.cynatech.in`: the website, from the same kind of files;
-  - `admin.cynatech.in`: the Cynatech console;
-  - `api.cynatech.in`: activation, licences and sync for offline PCs;
-  - `demo.cynatech.in`;
-  - every hotel's address.
+Pahuna is installed directly on the server, the same way as the website: Node.js, PostgreSQL 16 and Caddy run as ordinary Ubuntu services. The scripts that do this are in [infra/native](../infra/native). DNS stays at Hostinger. (The Docker setup in [deploy.md](deploy.md) is the alternative for a larger server later.)
 
-  nginx is switched off, not removed, so going back is one command (step 8).
+**Before and after:**
 
-**Certificates:** these come from Let's Encrypt.
-- The four fixed names get theirs at the first start.
+| | Today | After |
+|---|---|---|
+| Ports 80/443 | nginx | Caddy |
+| `pahuna.cynatech.in` | the website | the website (same files) |
+| `admin.cynatech.in` | — | Cynatech console |
+| `api.cynatech.in` | — | activation, licences and sync for offline PCs |
+| `<hotel>.cynatech.in` | — | each cloud hotel |
+
+- The Pahuna service listens on `127.0.0.1:3000` only. Caddy is the only way in from outside.
+- nginx is switched off, not removed. Going back is one command (step 7).
+
+**Certificates:** these come from Let's Encrypt, with no DNS token.
+- Admin, api and the website get theirs when Caddy starts.
 - Each hotel gets its own the first time someone opens its address. That takes a few seconds, once, and only for hotels that exist in Pahuna.
-- No DNS token is needed.
 
-Commands run on the server as a user with `sudo`, unless they say "on your PC".
+**Server checked on 2026-11-24:**
+- Ubuntu 26.04;
+- 7.3 GB RAM and 63 GB free, which is fine;
+- **1 CPU.** It works, but the first build takes 15–30 minutes. Add a second CPU when the server allows it.
+- nginx serves only `pahuna.cynatech.in`.
+
+Commands run on the server, as your own user (`pankaj`), unless they say **on your PC**.
 
 ---
-
-## 0. Look at the server first (send the output to the developer)
-
-```bash
-lsb_release -ds; nproc; free -h | head -2; df -h / | tail -1
-sudo nginx -T 2>/dev/null | grep -E '^\s*(server_name|root|listen)\b' | sort -u
-docker --version 2>/dev/null || echo "no docker"
-ls -la /var/www
-```
-
-**Minimum:** Ubuntu 22.04 or 24.04, 2 CPUs, 4 GB RAM and 30 GB free. The recommended size is 4 CPUs and 8 GB.
-
-If nginx serves **other sites** besides `pahuna.cynatech.in`, stop here. Caddy then has to pass those sites on to nginx; that's a small change, made before step 8.
 
 ## 1. DNS (Hostinger)
 
@@ -43,25 +39,14 @@ hPanel → **Domains → cynatech.in → DNS / Nameservers → DNS records**. Ad
 |---|---|---|---|
 | A | `*` | `103.182.161.253` | 300 |
 
-- That one record covers `admin`, `api`, `demo` and every hotel.
+- That one record covers `admin`, `api` and every hotel.
 - Leave `pahuna`, `@`, `www` and the mail records as they are; exact names win over `*`.
-- Check it from your PC after 5–10 minutes: `nslookup admin.cynatech.in 8.8.8.8` should show `103.182.161.253`.
+- To check it, on your PC after 5–10 minutes: `nslookup admin.cynatech.in 8.8.8.8` should show `103.182.161.253`.
 
-## 2. Docker and tools
-
-```bash
-sudo timedatectl set-timezone Asia/Kolkata
-sudo apt update && sudo apt -y upgrade && sudo apt -y install git age unattended-upgrades
-curl -fsSL https://get.docker.com -o get-docker.sh && sudo sh get-docker.sh
-sudo usermod -aG docker $USER      # then log out and back in once
-docker --version && docker compose version
-```
-
-If `ufw` is on: `sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow 443/udp`. Keep 22 (SSH) open. Don't open anything else.
-
-## 3. The code (read-only deploy key)
+## 2. The code (read-only deploy key)
 
 ```bash
+sudo apt update && sudo apt -y install git
 sudo mkdir -p /opt/pahuna && sudo chown $USER: /opt/pahuna
 ssh-keygen -t ed25519 -f ~/.ssh/pahuna_deploy -N "" -C "pahuna-server"
 cat ~/.ssh/pahuna_deploy.pub
@@ -76,100 +61,105 @@ git clone git@github.com:pankajchauhan-sec/Pahuna_booking-system.git /opt/pahuna
 cd /opt/pahuna/app && git checkout main && git log --oneline -1
 ```
 
-## 4. The website's files
+## 3. The licence key
 
-On your PC, in the project folder:
+**On your PC:**
 
 ```
-node infra/site/pack.mjs
-scp dist/pahuna-website.tar.gz <user>@103.182.161.253:/tmp/
+scp D:\secure\pahuna-licence-private.pem pankaj@103.182.161.253:/tmp/licence.pem
 ```
 
-On the server:
+This is the private half of the public key built into `Pahuna-Setup-1.0.0.exe`. Never make a new one on the server, or no offline PC can activate. The next step moves it to a protected folder and deletes the copy in `/tmp`.
+
+## 4. Install (once)
 
 ```bash
-R=/var/www/pahuna-website/releases/$(date +%Y%m%d-%H%M)
-sudo mkdir -p "$R" && sudo tar -xzf /tmp/pahuna-website.tar.gz -C "$R" --strip-components=1
-sudo ln -sfn "$R" /var/www/pahuna-website/current
-ls /var/www/pahuna-website/current          # site  demo  brand  ...
+cd /opt/pahuna/app
+sudo infra/native/install.sh --email support@cynatech.in
 ```
 
-## 5. Secret files (never in git)
+Use an email address someone reads; Let's Encrypt writes there about certificates. The script:
+1. installs Node.js 22, PostgreSQL 16 and Caddy from their own Ubuntu repositories;
+2. creates the database and the `pahuna` service user;
+3. puts the licence key and a new guest ID key in `/etc/pahuna/secrets`;
+4. writes the settings to `/etc/pahuna/pahuna.env`;
+5. writes the Caddy settings.
 
-On your PC, copy the licence key. It's the private half of the public key built into `Pahuna-Setup-1.0.0.exe`. Never make a new one on the server, or no offline PC can activate.
+It doesn't touch nginx, so the website keeps running. Running it again is safe.
 
-```
-scp D:\secure\pahuna-licence-private.pem <user>@103.182.161.253:/tmp/licence.pem
-```
+At the end it prints the licence **public key**. It must match `D:\secure\pahuna-licence-private.pem.pub` on your PC.
 
-On the server:
+Then copy the guest ID key to your PC. Without it, the passports in a restored backup can't be read.
 
 ```bash
-sudo mkdir -p /opt/pahuna/secrets/uidai && cd /opt/pahuna/secrets
-sudo mv /tmp/licence.pem licence.pem
-openssl rand -base64 32 | sudo tee id.key >/dev/null        # guest ID master key
-sudo chown -R 1000:1000 /opt/pahuna/secrets
-sudo chmod 700 /opt/pahuna/secrets /opt/pahuna/secrets/uidai && sudo chmod 400 /opt/pahuna/secrets/id.key /opt/pahuna/secrets/licence.pem
+sudo cat /etc/pahuna/secrets/id.key        # copy the line into D:\secure\pahuna-id.key on your PC
 ```
 
-Copy `id.key` to `D:\secure` as well: `scp <user>@103.182.161.253:/opt/pahuna/secrets/id.key D:\secure\` (use `sudo cat` if needed). Without it, the passports in a restored backup can't be read.
+## 5. Build and start Pahuna
 
-## 6. Settings (.env)
+As yourself, not sudo:
 
 ```bash
-cd /opt/pahuna/app && cp .env.example .env && chmod 600 .env
-for v in POSTGRES_PASSWORD PAHUNA_APP_PASSWORD; do sed -i "s|^$v=.*|$v=$(openssl rand -base64 30 | tr -d '/+=' | cut -c1-32)|" .env; done
-nano .env
+cd /opt/pahuna/app
+infra/native/deploy.sh --no-pull
+```
+
+- It builds, sets up the database tables and starts the `pahuna` service. On 1 CPU the first build takes 15–30 minutes.
+- It ends with `running <commit>: {"ok":true,...}`.
+
+Check:
+
+```bash
+systemctl status pahuna --no-pager | head -5
+curl -s http://127.0.0.1:3000/api/health
+```
+
+## 6. Settings (WhatsApp)
+
+```bash
+sudo nano /etc/pahuna/pahuna.env
 ```
 
 | Setting | Value |
 |---|---|
-| `ACME_EMAIL` | an address that's read, e.g. `support@cynatech.in` |
-| `WEBSITE_DIR` | `/var/www/pahuna-website` (already set) |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` | from Meta: WhatsApp → API setup (a permanent system-user token) |
 | `WHATSAPP_TEMPLATE` | the approved template's name (one `{{1}}` in its body) |
 | `WHATSAPP_TEMPLATE_LANG` | `en` or `en_US`, exactly as the template was created |
 | `CYNATECH_WHATSAPP` | the team's own number, e.g. `9411134142`. It must not be the number that sends. |
 
-Leave `CLOUDFLARE_API_TOKEN`, `SITE_SERVER_IP` and `TUNNEL_TOKEN` empty, and `PAHUNA_TUNNEL=0`.
-
-## 7. Check before switching
+Write one `KEY=value` per line, with no quotes. Then restart:
 
 ```bash
-cd /opt/pahuna/app
-docker compose --env-file .env -f infra/docker-compose.yml --profile cloud config -q && echo "compose OK"
-docker compose --env-file .env -f infra/docker-compose.yml --profile cloud build      # 5–10 minutes the first time
-docker compose --env-file .env -f infra/docker-compose.yml --profile cloud run --rm --no-deps --entrypoint caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo systemctl restart pahuna
 ```
 
-All three must succeed. Send the output to the developer if one doesn't.
+## 7. Switch: nginx off, Caddy on
 
-## 8. Switch: nginx off, Pahuna on
-
-The website is down for about a minute during the switch.
+The website is down for a few seconds.
 
 ```bash
-sudo systemctl stop nginx && sudo systemctl disable nginx
-docker compose --env-file .env -f infra/docker-compose.yml --profile cloud up -d
-docker compose --env-file .env -f infra/docker-compose.yml --profile cloud ps          # db, api1, api2, caddy: running / healthy
-docker compose --env-file .env -f infra/docker-compose.yml --profile cloud logs caddy --tail 40
+sudo systemctl disable --now nginx && sudo systemctl enable --now caddy
+sudo systemctl disable --now certbot.timer 2>/dev/null; true     # nginx's certificates no longer need renewing
+systemctl status caddy --no-pager | head -5
+sudo tail -n 30 /var/log/caddy/pahuna-console.log
 ```
 
-Check from your PC, or better from a phone on 4G:
+Check from your phone on 4G:
 - `https://pahuna.cynatech.in`: the website, with a padlock.
-- `https://admin.cynatech.in/api/health` and `https://api.cynatech.in/api/health`: `{"ok":true,...}`.
+- `https://api.cynatech.in/api/health`: `{"ok":true,...}`.
 - `https://admin.cynatech.in`: the console's sign-in page.
 
 **To go back** (the website on nginx again):
 
 ```bash
-docker compose --env-file .env -f infra/docker-compose.yml --profile cloud stop caddy && sudo systemctl enable --now nginx
+sudo systemctl disable --now caddy && sudo systemctl enable --now nginx
 ```
 
-## 9. The first console account
+## 8. The first console account
 
 ```bash
-docker compose --env-file .env -f infra/docker-compose.yml run --rm migrate \
+cd /opt/pahuna/current
+sudo -u postgres env DATABASE_OWNER_URL="$(cat /etc/pahuna/owner-url)" \
   node node_modules/@pahuna/db/dist/cli/platform.js add you@cynatech.in "Your Name" admin
 ```
 
@@ -177,37 +167,64 @@ docker compose --env-file .env -f infra/docker-compose.yml run --rm migrate \
 - Sign in at `https://admin.cynatech.in`.
 - Add a second admin from **Console users**, so the business never depends on one phone.
 
-## 10. WhatsApp test
+## 9. WhatsApp test
 
 ```bash
-docker compose --env-file .env -f infra/docker-compose.yml exec api1 node scripts/whatsapp-test.mjs
+cd /opt/pahuna/current
+sudo -u pahuna bash -c 'set -a; . /etc/pahuna/pahuna.env; set +a; node scripts/whatsapp-test.mjs'
 ```
 
 The team's phone gets "Pahuna test message…". If it doesn't arrive, the command says why.
 
-## 11. Register the offline build
+## 10. Register the offline build
 
 In the console, go to **Releases → Add**:
 - version `1.0.0`;
 - fingerprint `3667b5db9ca4c973a1af9f7af25cd3d5d28b0ede2a7cfce32ed533907338071d`.
 
-## 12. Backups (before the first real hotel)
+Then go to **Clients → New client** to create the offline hotel for the test PC. You'll get its activation key there.
 
-On your PC, once, make the backup key: `age-keygen -o D:\secure\pahuna-backup.key`. It prints `Public key: age1…`. Then on the server:
+## 11. Backups (before the first real hotel)
 
-```bash
-cd /opt/pahuna/app && nano .env          # BACKUP_AGE_RECIPIENT=age1...
-sudo mkdir -p /var/backups/pahuna /var/log/pahuna && sudo chown $USER: /var/backups/pahuna /var/log/pahuna
-infra/scripts/backup.sh                  # once by hand
-crontab -e                               # add:  30 2 * * * /opt/pahuna/app/infra/scripts/backup.sh >> /var/log/pahuna/backup.log 2>&1
+**On your PC**, once, make the backup key:
+
+```
+age-keygen -o D:\secure\pahuna-backup.key
 ```
 
-Set up the off-site copy (`BACKUP_OFFSITE`) as in [deploy.md](deploy.md), step 8, before real hotels move in.
+It prints `Public key: age1…`. Then on the server:
+
+```bash
+sudo nano /etc/pahuna/pahuna.env                 # BACKUP_AGE_RECIPIENT=age1...
+sudo /opt/pahuna/app/infra/native/backup.sh      # once by hand: "backup ok ..."
+sudo crontab -e                                  # add the line below
+```
+
+```
+30 2 * * * /opt/pahuna/app/infra/native/backup.sh >> /var/log/pahuna-backup.log 2>&1
+```
+
+Set up an off-site copy (`BACKUP_OFFSITE`, see [deploy.md](deploy.md) step 8) before real hotels move in. One server isn't a backup.
+
+---
 
 ## Updates after this
 
 ```bash
-cd /opt/pahuna/app && infra/scripts/deploy.sh
+cd /opt/pahuna/app && infra/native/deploy.sh
 ```
 
-It pulls `main`, backs up, migrates, and restarts the two API copies one at a time, so hotels see no downtime.
+It pulls `main`, builds, backs up, migrates and restarts. The restart takes a few seconds, and Caddy holds requests meanwhile. If the new version doesn't start, the previous one is put back by itself. The five newest builds are kept in `/opt/pahuna/releases`.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Logs | `journalctl -u pahuna -f` (Pahuna), `/var/log/caddy/` (web server) |
+| Settings | `/etc/pahuna/pahuna.env` (then `sudo systemctl restart pahuna`) |
+| Keys | `/etc/pahuna/secrets/` |
+| Database | PostgreSQL 16, database `pahuna`, local only |
+| Website | `/var/www/pahuna-website/current`, served by `/etc/caddy/sites/pahuna-website.caddy` |
+| Pahuna's web server settings | `/etc/caddy/sites/pahuna-cloud.caddy`, from git; each deploy copies it |
+
+To update the website, unpack a new package into `/var/www/pahuna-website/releases/<time>` and point `current` at it. Don't run `infra/site/install.sh` on this server: it would rewrite the enquiry form's route.

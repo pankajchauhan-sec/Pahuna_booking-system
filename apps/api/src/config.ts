@@ -4,6 +4,8 @@ import { demoConfigProblems } from './demo.js';
 const Env = z.object({
   DATABASE_URL: z.string().url(),                               // the restricted app role (pahuna_app), never the owner
   PORT: z.coerce.number().int().default(3000),
+  /** Address to listen on. 127.0.0.1 when a web server on the same machine (Caddy) is the only way in (infra/native). */
+  HOST: z.string().default('0.0.0.0'),
   /** Client sites are <slug>.<base domain>. "localhost" lets developers use pineridge.localhost:3000. */
   BASE_DOMAINS: z.string().default('cynatech.in,localhost').transform(s => s.split(',').map(d => d.trim().toLowerCase()).filter(Boolean)),
   APP_ORIGIN_TEMPLATE: z.string().default('https://{slug}.cynatech.in'),

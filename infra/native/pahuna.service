@@ -1,0 +1,37 @@
+# Pahuna cloud: the API and the web app (screens) as one Ubuntu service, without Docker (infra/native/README.md).
+# Installed as /etc/systemd/system/pahuna.service by infra/native/install.sh. Logs: journalctl -u pahuna
+[Unit]
+Description=Pahuna cloud (API and web app)
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=pahuna
+Group=pahuna
+# A link to the release being served; deploy.sh moves it and restarts this service.
+WorkingDirectory=/opt/pahuna/current
+EnvironmentFile=/etc/pahuna/pahuna.env
+Environment=NODE_ENV=production PORT=3000 HOST=127.0.0.1 WEB_ROOT=/opt/pahuna/current/web
+Environment=ID_KEY_FILE=/etc/pahuna/secrets/id.key LICENCE_PRIVATE_KEY_FILE=/etc/pahuna/secrets/licence.pem
+# start.sh (infra/docker-entrypoint.sh) drops settings left empty and reads the licence key from its file.
+ExecStart=/opt/pahuna/current/start.sh /usr/bin/node --enable-source-maps dist/main.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+
+# The service can read its own files and write nothing on disk (its data lives in PostgreSQL).
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

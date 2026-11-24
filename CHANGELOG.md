@@ -4,6 +4,15 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Cloud without Docker (2026-11-24)
+- **`infra/native`:** install the Pahuna cloud directly on Ubuntu, like the product website:
+  - `install.sh` (once): Node.js 22, PostgreSQL 16, Caddy, the `pahuna` service user, keys in `/etc/pahuna/secrets`, settings in `/etc/pahuna/pahuna.env`;
+  - `deploy.sh`: build into its own release folder, back up, migrate, switch, restart; the previous build comes back if the new one doesn't answer its health check;
+  - `backup.sh`: the encrypted nightly backup;
+  - `pahuna.service` (systemd, locked down), and the Caddy settings for the console, `api`, every hotel (on-demand certificates) and the website.
+- **The API can listen on one address only** (`HOST`, default `0.0.0.0`); the native setup uses `127.0.0.1`, so only Caddy reaches it.
+- `docs/deploy-cynatech-server.md` now follows this setup (D-115).
+
 ### Security (2026-11-23)
 - **Dependencies with published security fixes updated:**
   - Capacitor 7.4.3 → 7.6.10 (critical: remote content at the app origin; the Android app is rebuilt);

@@ -1,0 +1,55 @@
+# The Pahuna cloud on this server, without Docker (infra/native/README.md). Copied to /etc/caddy/sites/ by
+# install.sh and deploy.sh: change it here, in git, not on the server.
+# The global settings (email, and the on-demand check below) are in /etc/caddy/Caddyfile, written by install.sh:
+#   on_demand_tls { ask http://127.0.0.1:3000/api/health/tls }
+# so a hotel's certificate is only requested after Pahuna confirms that hotel exists.
+
+(pahuna_secure_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+# The API and web app (the pahuna service, listening on 127.0.0.1 only). While it restarts during an update
+# (a few seconds), a request waits up to 15 s for it instead of failing. Live updates (SSE) need flush_interval -1.
+(pahuna_app) {
+	reverse_proxy 127.0.0.1:3000 {
+		lb_try_duration 15s
+		lb_try_interval 500ms
+		flush_interval -1
+	}
+}
+
+# Cynatech's console (Pahuna Admin), and the address offline PCs use for activation, licence renewal and sync.
+admin.cynatech.in, api.cynatech.in {
+	import pahuna_secure_headers
+	header X-Robots-Tag "noindex, nofollow"
+	encode zstd gzip
+	import pahuna_app
+	log {
+		output file /var/log/caddy/pahuna-console.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}
+
+# Every hotel: pineridge.cynatech.in, doondhaba.cynatech.in, ... Each gets its own certificate on its first visit
+# (a few seconds, once). A new client works as soon as Cynatech creates it in the console.
+https:// {
+	tls {
+		on_demand
+	}
+	import pahuna_secure_headers
+	encode zstd gzip
+	import pahuna_app
+	log {
+		output file /var/log/caddy/pahuna-hotels.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}
