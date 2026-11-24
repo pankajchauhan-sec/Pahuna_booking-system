@@ -9,6 +9,7 @@ import { checkQty, checkRupees, checkText, isLow, parseQty, showQty, STOCK_EDITO
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ImportPanel } from '../admin/ImportPanel';
 import { api, type Me } from '../api';
 import { fmtDay, fmtTime, inr } from '../format';
 import { FormField, MoneyInput, TextInput, useForm } from '../ui/form';
@@ -48,7 +49,7 @@ function StockList({ data, editor }: { data: StockData; editor: boolean }) {
   const lang = i18n.language;
   const [move, setMove] = useState<{ item: StockItem; kind: 'purchase' | 'waste' | 'count' } | null>(null);
   const [edit, setEdit] = useState<StockItem | 'new' | null>(null);
-  const [onlyLow, setOnlyLow] = useState(false);
+  const [onlyLow, setOnlyLow] = useState(false), [importing, setImporting] = useState(false);
   const low = data.items.filter(i => isLow(i.onHandMilli, i.lowAtMilli));
   const shown = onlyLow ? low : data.items;
   return (
@@ -59,8 +60,10 @@ function StockList({ data, editor }: { data: StockData; editor: boolean }) {
           <p className="text-sm text-muted">{t('stock.sub')}</p>
         </div>
         {low.length > 0 && <Button kind={onlyLow ? 'primary' : 'secondary'} icon="alert" onClick={() => setOnlyLow(!onlyLow)}>{t('stock.lowCount', { count: low.length })}</Button>}
+        {editor && <Button icon="download" onClick={() => setImporting(!importing)}>{t('imp.open')}</Button>}
         {editor && <Button kind="primary" icon="plus" onClick={() => setEdit('new')}>{t('stock.add')}</Button>}
       </div>
+      {importing && <div className="mb-4"><ImportPanel kind="stock" onImported={() => setImporting(false)} /></div>}
       {data.items.length === 0 ? (
         <div className="rounded-2xl border border-line bg-surface p-8 text-center shadow-card">
           <Icon name="box" size={28} className="mx-auto text-muted" />

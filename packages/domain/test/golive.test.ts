@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canResetPin, checkMenuSheet, checkRoomSheet, formatResetCode, isResetCodeShape, isTrivialPin, looksReused, networkOf, NewPin, PinInput, resetCodeBody, rupeesToPaise,
+  canResetPin, checkGuestSheet, checkMenuSheet, checkStockSheet, checkRoomSheet, formatResetCode, isResetCodeShape, isTrivialPin, looksReused, networkOf, NewPin, PinInput, resetCodeBody, rupeesToPaise,
 } from '../src/index.js';
 
 describe('counter PINs (D-41)', () => {
@@ -80,7 +80,9 @@ describe('import sheets', () => {
     expect(by(7)).toMatch(/not a room number/);
   });
   it('a missing column or an empty file says what to do', () => {
-    expect(checkRoomSheet([['Room', 'Type']], { types: [], rooms: [] }).errors[0]!.message).toMatch(/column "Room number" is missing/);
+    expect(checkRoomSheet([['Something', 'Else']], { types: [], rooms: [] }).errors[0]!.message).toMatch(/column "Room number" is missing/);
+    // eZee's own headings (Room, Type) are understood: then it is the missing rows that are reported.
+    expect(checkRoomSheet([['Room', 'Type']], { types: [], rooms: [] }).errors[0]!.message).toMatch(/no rows under the headings/);
     expect(checkRoomSheet([], { types: [], rooms: [] }).errors[0]!.message).toMatch(/empty/);
   });
   it('Hindi headings work too', () => {
@@ -92,11 +94,52 @@ describe('import sheets', () => {
       ['Starters', 'Paneer Tikka', 'पनीर टिक्का', '280', 'yes', 'Tandoor', 'PT'], ['Starters', 'Paneer Tikka', '', '280', 'yes', '', ''],
       ['Mains', 'Dal', '', 'Rs. 240', 'maybe', '', 'TOOLONGCODE'], ['Mains', 'Rajma', '', '', 'हाँ', '', '']], { items: [] });
     expect(r.rows[0]).toMatchObject({ pricePaise: 28_000, veg: true, station: 'Tandoor', shortCode: 'PT' });
-    expect(r.errors.map(e => [e.line, e.column])).toEqual([[3, 'Item name'], [4, 'Veg (yes/no)'], [4, 'Short code'], [5, 'Price']]);
+    expect(r.errors.map(e => [e.line, e.column])).toEqual([[3, 'Item name'], [4, 'Veg (yes/no)'], [5, 'Price']]);
+    expect(r.skipped).toEqual([{ line: 4, column: 'Short code', message: '"TOOLONGCODE" left out: a short code is up to 6 letters or digits.' }]); // left out, not a stop
   });
   it('rupees to paise', () => {
     expect(rupeesToPaise('₹ 1,250.50')).toBe(125_050);
     expect(rupeesToPaise('')).toBeNull();
     expect(rupeesToPaise('12.345')).toBeNaN();
+  });
+});
+
+describe('files from other software (D-100)', () => {
+  it('a Petpooja-style menu export: a title row first, its own headings, Egg counts as non-veg, long item codes left out', () => {
+    const r = checkMenuSheet([
+      ['Doon Dhaba - Menu export', '', '', '', '', ''],
+      ['Category Name', 'Item Name', 'Item Type', 'Price', 'Item Short Code', 'Online Display Name'],
+      ['Starters', 'Paneer Tikka', 'Veg', '280.00', 'PT', 'Paneer Tikka'],
+      ['Main Course', 'Egg Curry', 'Egg', '₹ 220', 'EGG-CURRY-01', ''],
+      ['Main Course', 'Butter Chicken', 'Non Veg', '360', '', ''],
+    ], { items: [] });
+    expect(r.errors).toEqual([]);
+    expect(r.rows.map(x => [x.line, x.category, x.name, x.veg, x.pricePaise, x.shortCode])).toEqual([
+      [3, 'Starters', 'Paneer Tikka', true, 28000, 'PT'], [4, 'Main Course', 'Egg Curry', false, 22000, ''], [5, 'Main Course', 'Butter Chicken', false, 36000, '']]);
+    expect(r.skipped?.[0]).toMatchObject({ line: 4, column: 'Short code' });
+  });
+  it('an eZee-style room list: Room No, Room Type, Rack Rate, Max Adult', () => {
+    const r = checkRoomSheet([['Room No', 'Room Type', 'Floor', 'Rack Rate', 'Max Adult'], ['101', 'Deluxe', '1', '2500', '2'], ['102', 'Deluxe', '1', '2500', '2']], { types: [], rooms: [] });
+    expect(r.errors).toEqual([]);
+    expect(r.rows.map(x => [x.number, x.type, x.rates.EP, x.maxGuests])).toEqual([['101', 'Deluxe', 250000, 2], ['102', 'Deluxe', 250000, 2]]);
+  });
+  it('a missing column names what to rename it to', () => {
+    expect(checkMenuSheet([['Dish', 'Cost'], ['Dal', '200']], { items: [] }).errors[0]!.message).toContain('rename that column in your file to "Category"');
+  });
+  it('opening stock: units in any common spelling, quantities with decimals, names not already in Pahuna', () => {
+    const r = checkStockSheet([['Raw Material', 'UOM', 'Closing Stock', 'Reorder Level', 'Unit Price'],
+      ['Paneer', 'Kgs', '4.5', '2', '320'], ['Gas cylinder', 'Nos', '2', '1', '₹900'], ['Milk', 'Ltr.', '12', '', ''], ['Butter', 'tub', '1', '', ''], ['Ghee', 'kg', '1', '', '']], { names: ['ghee'] });
+    expect(r.rows.slice(0, 3).map(x => [x.name, x.unit, x.qtyMilli, x.lowAtMilli, x.costPaise])).toEqual([
+      ['Paneer', 'kg', 4500, 2000, 32000], ['Gas cylinder', 'pcs', 2000, 1000, 90000], ['Milk', 'l', 12000, 0, null]]);
+    expect(r.errors.map(e => [e.line, e.column])).toEqual([[5, 'Unit'], [6, 'Item name']]);
+  });
+  it('a guest list: mobiles cleaned, guests already in Pahuna or twice in the file left out, a bad email dropped', () => {
+    const r = checkGuestSheet([['Guest Name', 'Mobile No', 'Email ID', 'City'],
+      ['Anil Sharma', '+91 98370 12345', 'anil@example.com', 'Delhi'], ['Priya Negi', '09412098765', 'not an email', 'Dehradun'],
+      ['Anil S.', '9837012345', '', ''], ['Old Guest', '9000000001', '', ''], ['Walk-in', '12345', '', '']], { mobiles: ['9000000001'] });
+    expect(r.errors).toEqual([]);
+    expect(r.rows.map(x => [x.name, x.mobile, x.email, x.city])).toEqual([
+      ['Anil Sharma', '9837012345', 'anil@example.com', 'Delhi'], ['Priya Negi', '9412098765', null, 'Dehradun'], ['Walk-in', null, null, '']]);
+    expect(r.skipped!.map(s => s.line)).toEqual([3, 4, 5, 6]);
   });
 });

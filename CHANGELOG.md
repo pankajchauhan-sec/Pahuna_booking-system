@@ -4,6 +4,21 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Moving from other software: Petpooja, eZee and others (2026-11-24, D-100)
+- **Their Excel exports import as they are.** Pahuna now understands the column names other software uses:
+  - menus: Category Name, Item Name, Item Type (Veg / Non Veg / Egg), Price, Item Short Code;
+  - room lists: Room No, Room Type, Rack Rate, Max Adult;
+  - stock: Raw Material, UOM, Closing Stock, Reorder Level;
+  - guests: Guest Name, Mobile No, Email ID, City.
+
+  A title row above the headings is fine: the headings are found in the first 10 rows.
+- **Two new imports:**
+  - **Opening stock** (Restaurant → Stock): the items, and what is on the shelf now as a purchase at its price. Units may be written as Kgs, Ltr, Nos and so on.
+  - **Guests** (Guests page): name, mobile, email and city only. Mobiles are cleaned. A guest already in Pahuna, or twice in the file, is left out. No ID numbers, and no consent is invented.
+- **Left out, not stopped:** a short code that doesn't fit, a mobile or email that isn't one, or a guest already in Pahuna. These are listed in the preview while the rest still imports. Real problems still stop the whole file, as before.
+- A missing column now says what to rename it to.
+- The setup guide has a section on moving from other software (English and Hindi).
+
 ### Stock: items, recipes, and what is running low (2026-11-24)
 - **Restaurant → Stock**, a new screen that comes with the restaurant plan:
   - **Stock:** every item with what is left, its "running low" limit and the last price per unit, with **Bought**, **Wasted** (a reason is needed) and **Count** buttons. Phones get one card per item.
