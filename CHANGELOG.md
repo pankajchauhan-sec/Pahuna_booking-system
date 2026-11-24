@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-24
+Offline edition 1.1.0: printers (USB and Bluetooth), stock and recipes, imports from other software, and everything below since 1.0.0. The phone app is unchanged: it loads these screens from the hotel's own Pahuna.
+
 ### Website: demo leads, search pages, blog, video tour, security & trust (2026-11-24)
 - **A short form before the live demo.** Every "live demo" link first asks for name, mobile, property, town and what the visitor runs. The lead goes to the console's Enquiries, tagged **Opened the demo**.
   - It is asked once every 90 days per browser. `/demo/` opened directly goes through the form too.
