@@ -29,6 +29,8 @@ Pahuna is installed directly on the server, the same way as the website: Node.js
 
 Commands run on the server, as your own user (`pankaj`), unless they say **on your PC**.
 
+To install Pahuna on a different server, move it to another one, or find a key or a database command, see [install-and-migrate.md](install-and-migrate.md).
+
 ---
 
 ## 1. DNS (Hostinger)
