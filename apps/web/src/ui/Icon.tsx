@@ -1,5 +1,6 @@
 /** Line icons (24px grid, 2px stroke), drawn in-house so the app has no icon font to download. */
 const PATHS = {
+  box: 'M4 7.5 12 3.5l8 4v9l-8 4-8-4zM4 7.5l8 4 8-4M12 11.5v9M8 5.5l8 4',
   bed: 'M3 18v-8m0 4h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5M7 11.5a1.5 1.5 0 1 0 0-.01',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   sparkle: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',

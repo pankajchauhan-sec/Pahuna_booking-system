@@ -84,6 +84,8 @@ export const RULE_MESSAGES = {
   list_max: { en: 'At most {max}', hi: 'ज़्यादा से ज़्यादा {max}' },
   date_range: { en: 'The end date must be on or after the start date', hi: 'आख़िरी तारीख़ शुरू की तारीख़ के बाद की हो' },
   amount_needed: { en: 'Enter an amount', hi: 'रक़म लिखें' },
+  qty: { en: 'Write a quantity, like 1.5 or 12 (at most 3 digits after the point)', hi: 'मात्रा लिखें, जैसे 1.5 या 12 (दशमलव के बाद ज़्यादा से ज़्यादा 3 अंक)' },
+  qty_zero: { en: 'More than 0', hi: '0 से ज़्यादा' },
 } as const satisfies Record<string, { en: string; hi: string }>;
 export type RuleCode = keyof typeof RULE_MESSAGES;
 export type RuleParams = Record<string, string | number>;

@@ -67,7 +67,46 @@ export async function seedRestaurant(c: pg.Client): Promise<void> {
         SELECT $1, $2, id, station_id, name_en, name_hi, $3, $4, $5, $6, $7 FROM menu_item WHERE id = $8`, [p.id, order, qty, rupees * 100, JSON.stringify(notes), k, p.opener, item[it]]);
       await line('Dal makhani', 'Kitchen', 1, 240, k1, [{ en: 'No onion', hi: 'प्याज़ नहीं', pricePaise: 0 }]);
       await line('Butter naan', 'Tandoor', 2, 55, k2);
+
+      // Doon Dhaba keeps stock (point 7): a week of purchases, dishes with recipes, one item running low.
+      if (slug === 'doondhaba') {
+        const st: Record<string, string> = {};
+        for (const [en, hi, unit, low] of STOCK) st[en] = (await c.query<{ id: string }>(`INSERT INTO stock_item (property_id, name_en, name_hi, unit, low_at_milli) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+          [p.id, en, hi, unit, low])).rows[0]!.id;
+        for (const [dish, lines] of Object.entries(RECIPES)) for (const [it, qty] of lines)
+          await c.query(`INSERT INTO recipe_line (property_id, menu_item_id, stock_item_id, qty_milli) VALUES ($1, $2, $3, $4)`, [p.id, item[dish], st[it], qty]);
+        const ago = (n: number) => new Date(Date.parse(day) - n * 86_400_000).toISOString().slice(0, 10);
+        for (const [it, qty, rupees, daysAgo, note] of PURCHASES)
+          await c.query(`INSERT INTO stock_move (property_id, stock_item_id, kind, qty_milli, cost_paise, note, business_date, created_by, created_at) VALUES ($1, $2, 'purchase', $3, $4, $5, $6, $7, now() - make_interval(days => $8))`,
+            [p.id, st[it], qty, rupees * 100, note, ago(daysAgo), p.opener, daysAgo]);
+        for (const [it, qty, daysAgo, note] of USED)
+          await c.query(`INSERT INTO stock_move (property_id, stock_item_id, kind, qty_milli, note, business_date, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, now() - make_interval(days => $8))`,
+            [p.id, st[it], note ? 'waste' : 'count', -qty, note || 'Counted at day end', ago(daysAgo), p.opener, daysAgo]);
+      }
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK'); throw e; }
   }
 }
+
+/** Doon Dhaba's stock: name, Hindi, unit, "running low" at (thousandths of the unit). */
+const STOCK: [string, string, string, number][] = [
+  ['Paneer', 'पनीर', 'kg', 2000], ['Chicken', 'चिकन', 'kg', 3000], ['Urad dal', 'उड़द दाल', 'kg', 2000], ['Butter', 'मक्खन', 'kg', 1000],
+  ['Maida', 'मैदा', 'kg', 5000], ['Milk', 'दूध', 'l', 5000], ['Cooking oil', 'खाने का तेल', 'l', 5000], ['Gas cylinder', 'गैस सिलेंडर', 'pcs', 1000],
+];
+/** One portion of a dish uses (thousandths of the unit). */
+const RECIPES: Record<string, [string, number][]> = {
+  'Paneer tikka': [['Paneer', 200], ['Cooking oil', 20]], 'Kadhai paneer': [['Paneer', 200], ['Cooking oil', 30]],
+  'Butter chicken': [['Chicken', 250], ['Butter', 30]], 'Chicken tikka': [['Chicken', 250], ['Cooking oil', 20]],
+  'Dal makhani': [['Urad dal', 120], ['Butter', 20]], 'Butter naan': [['Maida', 100], ['Butter', 10]], 'Garlic naan': [['Maida', 100], ['Butter', 10]],
+  'Masala chai': [['Milk', 100]],
+};
+/** Purchases: item, quantity, rupees (before GST), days ago, supplier. Butter is bought short, so it shows as running low. */
+const PURCHASES: [string, number, number, number, string][] = [
+  ['Paneer', 4000, 1280, 5, 'Doon Dairy'], ['Chicken', 5000, 1100, 5, 'Rana Poultry'], ['Urad dal', 5000, 625, 6, 'Paltan Bazaar'],
+  ['Butter', 900, 470, 3, 'Doon Dairy'], ['Maida', 15000, 570, 6, 'Paltan Bazaar'], ['Milk', 12000, 660, 2, 'Doon Dairy'],
+  ['Cooking oil', 10000, 1400, 6, 'Paltan Bazaar'], ['Gas cylinder', 2000, 1800, 4, 'Indane'], ['Paneer', 2000, 640, 1, 'Doon Dairy'],
+];
+/** Taken off since: item, quantity, days ago, why ("" = what the day-end count found missing). */
+const USED: [string, number, number, string][] = [
+  ['Paneer', 200, 1, ''], ['Cooking oil', 300, 2, ''], ['Milk', 1500, 0, 'Turned sour'],
+];

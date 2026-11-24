@@ -6,7 +6,7 @@
 import { auditDatesDue } from './audit.js';
 import type { LocalDate } from './gst.js';
 
-export const ALERT_KEYS = ['nightAudit', 'unbilledKots', 'cashShort', 'bigMoney', 'leaks', 'formC', 'dirtyRooms'] as const;
+export const ALERT_KEYS = ['nightAudit', 'unbilledKots', 'cashShort', 'bigMoney', 'leaks', 'formC', 'dirtyRooms', 'lowStock'] as const;
 export type AlertKey = (typeof ALERT_KEYS)[number];
 
 export const ALERT_RULES = {

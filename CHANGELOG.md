@@ -4,6 +4,24 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Stock: items, recipes, and what is running low (2026-11-24)
+- **Restaurant → Stock**, a new screen that comes with the restaurant plan:
+  - **Stock:** every item with what is left, its "running low" limit and the last price per unit, with **Bought**, **Wasted** (a reason is needed) and **Count** buttons. Phones get one card per item.
+  - **Recipes:** what one portion of each dish uses. It can be searched, and filtered to dishes with no recipe yet.
+  - **History:** per item for 7 or 30 days: bought, spent, used by dishes, wasted, count differences. Below that, every change with who made it and which dish.
+- **Dishes take their recipe off the shelf when their KOT is sent.** A database trigger does it once per dish line, so no screen or offline PC can skip or double it. Food cancelled after the KOT stays "used".
+- **Who:**
+  - the owner and managers set up items and recipes;
+  - the **kitchen** role now opens Stock, to record purchases, wastage and counts;
+  - captains and the front desk can't open it.
+- **"Running low"** is a new owner alert, with what is left ("Butter · 0.43 kg").
+- **Rules:**
+  - Quantities are whole thousandths of the unit (1.5 kg = 1500), like paise, with no rounding drift.
+  - Moves can't be changed or deleted; a mistake is put right with a count.
+  - Units: kg, g, litre, ml, pcs, packet, dozen.
+- The demo restaurant (Doon Dhaba) has 8 items, recipes for 8 dishes and a week of purchases, with butter running low.
+- New guide "Stock" in English and Hindi. Migration 0026.
+
 ### Printers: USB and Bluetooth thermal printers, with no print window (2026-11-24)
 - **New printer kind "Plugged into this PC (USB / Bluetooth)"** for the offline edition. Any printer installed in Windows gets KOTs and bills straight away, with no print window.
   - The slip goes through the Windows print spooler as a RAW job (winspool), so the bytes reach the printer exactly as a network printer gets them on port 9100. That includes the Hindi KOT picture, the cutter and 58 or 80 mm paper.

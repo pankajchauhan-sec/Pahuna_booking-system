@@ -31,6 +31,7 @@ import { PlatformController } from './platform/platform.controller.js';
 import { ConsoleController } from './platform/console.controller.js';
 import { IdentityController } from './admin/identity.controller.js';
 import { HubController, PosAdminController } from './pos/pos-admin.controller.js';
+import { StockController } from './pos/stock.controller.js';
 import { KdsController, PosController } from './pos/pos.controller.js';
 import { Printing } from './pos/printing.js';
 import { AuditController, SummarySettingsController, TallyController } from './audit/audit.controller.js';
@@ -52,7 +53,7 @@ class AppModule {
       module: AppModule,
       controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, SiteController, DeskController, DocumentsController, RoomsSetupController, BookingsController, GroupController, HkController, MyWorkController, LiveController,
         GuestsController, RegistersController, PrivacyController, SyncController, OwnerController, PlatformController, ConsoleController, IdentityController,
-        PosController, KdsController, PosAdminController, HubController,
+        PosController, KdsController, PosAdminController, HubController, StockController,
         ShiftsController, ApproversController, ControlsController, ControlSettingsController,
         AuditController, SummarySettingsController, TallyController, ReportsController,
         ProfileController, PinsController, SetupWizardController, ExportController,

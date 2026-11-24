@@ -97,13 +97,13 @@ describe('sign-in', () => {
 describe('roles and plans', () => {
   it('the owner sees everything; the housekeeping supervisor only Housekeeping', async () => {
     const me = async (id: string) => (await call('pineridge', 'GET', '/auth/me', { cookie: await login('pineridge', id) })).body;
-    expect((await me('negi@pineridge.in')).areas).toEqual(['desk', 'bookings', 'hk', 'guests', 'registers', 'pos', 'kds', 'billing', 'owner', 'reports', 'admin', 'setup']);
+    expect((await me('negi@pineridge.in')).areas).toEqual(['desk', 'bookings', 'hk', 'guests', 'registers', 'pos', 'kds', 'stock', 'billing', 'owner', 'reports', 'admin', 'setup']);
     expect((await me('9837010004')).areas).toEqual(['hk']);
     expect((await me('9837010015')).areas).toEqual(['staffapp']);
   });
   it('a restaurant-only client never gets room areas', async () => {
     const c = await login('doondhaba', 'aman@doondhaba.com');
-    expect((await call('doondhaba', 'GET', '/auth/me', { cookie: c })).body.areas).toEqual(['pos', 'kds', 'billing', 'owner', 'reports', 'admin', 'setup']);
+    expect((await call('doondhaba', 'GET', '/auth/me', { cookie: c })).body.areas).toEqual(['pos', 'kds', 'stock', 'billing', 'owner', 'reports', 'admin', 'setup']);
   });
   it('only the owner can open staff management', async () => {
     expect((await call('pineridge', 'GET', '/staff', { cookie: await login('pineridge', '9837010004') })).body.code).toBe('role_not_allowed');
