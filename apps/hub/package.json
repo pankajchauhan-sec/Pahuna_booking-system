@@ -2,8 +2,18 @@
   "name": "@pahuna/hub",
   "version": "0.1.0",
   "private": true,
-  "description": "Pahuna Hub: prints a cloud hotel's KOTs and bills on its own network printers. No dependencies; Node 22.",
+  "description": "Pahuna Hub: prints a cloud hotel's KOTs and bills on its network printers and on printers installed in Windows on its PC. No dependencies; Node 22.",
   "type": "module",
-  "bin": { "pahuna-hub": "./src/hub.mjs" },
-  "scripts": { "start": "node src/hub.mjs" }
+  "bin": {
+    "pahuna-hub": "./src/hub.mjs"
+  },
+  "scripts": {
+    "start": "node src/hub.mjs"
+  },
+  "exports": {
+    "./windows-print": {
+      "types": "./src/windows-print.d.mts",
+      "default": "./src/windows-print.mjs"
+    }
+  }
 }

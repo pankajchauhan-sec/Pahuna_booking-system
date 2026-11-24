@@ -47,12 +47,26 @@ export const MenuItemInput = z.object({
 });
 export type MenuItemInput = z.infer<typeof MenuItemInput>;
 export const TableInput = z.object({ name: zLabel(12), area: zText(30).default(''), seats: z.number().int().min(1).max(30).default(4) });
+/**
+ * A printer, by how Pahuna reaches it:
+ *   network  the IP address on the hotel's network (port 9100), from the offline PC;
+ *   windows  a printer installed in Windows on the offline PC (USB, Bluetooth, any), by its name: no print window;
+ *   hub      through the Pahuna Hub (cloud hotels): an IP address, or a printer installed on the Hub's PC, by name;
+ *   browser  the browser's print window on whichever computer prints.
+ */
 export const PrinterInput = z.object({
-  name: Name, kind: z.enum(['network', 'hub', 'browser']),
+  name: Name, kind: z.enum(['network', 'hub', 'browser', 'windows']),
   /** Network printers: the IP address on the hotel's network (port 9100). */
   address: zOptionalPrinterAddress.default(''),
+  /** A printer installed in Windows: its name exactly as Windows shows it. */
+  device: z.string().trim().max(120).regex(/^[^\u0000-\u001f\u007f]*$/, 'The printer’s name has a character that can’t be used').default(''),
   width: z.union([z.literal(58), z.literal(80)]).default(80),
-}).refine(p => p.kind !== 'network' || p.address !== '', { path: ['address'], message: 'Type the printer’s address, like 192.168.1.50' });
+}).refine(p => p.kind !== 'network' || p.address !== '', { path: ['address'], message: 'Type the printer’s address, like 192.168.1.50' })
+  .refine(p => p.kind !== 'windows' || p.device !== '', { path: ['device'], message: 'Choose the printer from the list' })
+  .refine(p => p.kind !== 'hub' || (p.address !== '') !== (p.device !== ''), { path: ['address'], message: 'Type the printer’s address, or choose a printer on the Hub’s computer' })
+  .transform(p => ({ ...p,
+    address: p.kind === 'network' || (p.kind === 'hub' && !p.device) ? p.address : '',
+    device: p.kind === 'windows' || (p.kind === 'hub' && !p.address) ? p.device : '' }));
 export const OutletSettingsInput = z.object({
   nameEn: Name, nameHi: HiName,
   /** Restaurant bills have their own series (D-31: prefix + FY + number ≤ 16 characters). */

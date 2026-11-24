@@ -41,7 +41,7 @@ Open **Admin panel → Restaurant**.
 
 1. **Menu:** each dish in English and Hindi, price before GST, veg or non-veg, the station that makes it (kitchen, tandoor, drinks), quick notes like "No onion", and a short code like `DM` for fast typing.
 2. **Tables:** name, area (Garden, Hall) and seats.
-3. **Kitchen & printers:** add each thermal printer by its network address and press **Test print**. Then give every station its printer (or "Kitchen screen only") and its KOT language. Cloud hotels pair the **Pahuna Hub** on a PC in the hotel; offline hotels print straight from the Pahuna PC.
+3. **Kitchen & printers:** add each printer (on the network, plugged into this PC by USB or Bluetooth, or the print window) and press **Test**; see [Printers](printers.md). Then give every station its printer (or "Kitchen screen only") and its KOT language. Cloud hotels pair the **Pahuna Hub** on a PC in the hotel; offline hotels print straight from the Pahuna PC.
 4. **Outlet & bills:** the bill prefix (1 to 5 letters; 4 or fewer for a busy restaurant) and the bill printer.
 
 ## 6. Controls

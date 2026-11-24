@@ -37,8 +37,8 @@ import { AdminTabs } from './AdminTabs';
 export interface AdminData {
   outlets: { id: string; nameEn: string; nameHi: string; prefix: string; billPrinterId: string | null; serviceChargeBp: number }[];
   stations: { id: string; nameEn: string; nameHi: string; printerId: string | null; kotLanguage: 'en' | 'hi' }[];
-  printers: { id: string; name: string; kind: 'network' | 'hub' | 'browser'; address: string; width: 58 | 80; waiting: number; last_printed: string | null }[];
-  hubs: { id: string; name: string; created_at: string; last_seen_at: string | null }[];
+  printers: { id: string; name: string; kind: 'network' | 'hub' | 'browser' | 'windows'; address: string; device: string; width: 58 | 80; waiting: number; last_printed: string | null }[];
+  hubs: { id: string; name: string; created_at: string; last_seen_at: string | null; printers?: string[] }[];
   /** S15: the hotel's UPI ID (the QR at settle). */
   upiVpa: string | null;
 }
@@ -171,33 +171,51 @@ export function TablesEditor({ s, outletId, save }: { s: PosSetup; outletId: str
   );
 }
 
+type PrinterKind = 'network' | 'windows' | 'hub' | 'browser';
 export function PrintingEditor({ a, save }: { a: AdminData; save: Save }) {
   const { t } = useTranslation();
-  const [p, setP] = useState({ name: '', kind: 'network' as 'network' | 'hub' | 'browser', address: '', width: 80 as 58 | 80 });
+  const [p, setP] = useState({ name: '', kind: 'network' as PrinterKind, address: '', device: '', viaHub: 'address' as 'address' | 'device', width: 80 as 58 | 80 });
   const [hubName, setHubName] = useState('Counter PC'), [token, setToken] = useState<string | null>(null);
   const f = useForm(), hub = useForm();
-  const c = { name: nameCheck(p.name), address: p.kind === 'network' ? checkPrinterAddress(p.address) : p.kind === 'hub' && p.address.trim() ? checkPrinterAddress(p.address) : null };
+  // Printers installed in Windows on this computer: only the offline edition on a Windows PC has any (USB, Bluetooth).
+  const win = useQuery({ queryKey: ['pos-admin', 'windows-printers'], queryFn: () => api<{ supported: boolean; printers: string[] }>('/pos/admin/windows-printers'), staleTime: 60_000, retry: false });
+  const hubPrinters = [...new Set(a.hubs.flatMap(h => h.printers ?? []))].sort();
+  const usesDevice = p.kind === 'windows' || (p.kind === 'hub' && p.viaHub === 'device');
+  const usesAddress = p.kind === 'network' || (p.kind === 'hub' && p.viaHub === 'address');
+  const c = { name: nameCheck(p.name), address: usesAddress ? checkPrinterAddress(p.address) : null, device: usesDevice ? picked(p.device) : null };
   const hubOk = nameCheck(hubName);
-  const addPrinter = async () => { if (await save('/pos/admin/printers', { ...p, name: p.name.trim(), address: p.kind === 'browser' ? '' : p.address.trim() })) { setP({ ...p, name: '', address: '' }); f.reset(); } };
+  const kinds: PrinterKind[] = win.data?.supported ? ['windows', 'network', 'browser'] : ['network', 'hub', 'browser'];
+  const addPrinter = async () => {
+    const body = { name: p.name.trim(), kind: p.kind, width: p.width, address: usesAddress ? p.address.trim() : '', device: usesDevice ? p.device : '' };
+    if (await save('/pos/admin/printers', body)) { setP({ ...p, name: '', address: '', device: '' }); f.reset(); }
+  };
   const pairHub = async () => { const r = await save('/pos/admin/hubs', { name: hubName.trim() }); if (r) setToken(r.token as string); };
+  const deviceList = p.kind === 'windows' ? win.data?.printers ?? [] : hubPrinters;
   return (<>
     <StationsCard a={a} save={save} />
-    <Card title={t('rest.printers')} sub={t('rest.printersSub')}>
+    <Card title={t('rest.printers')} sub={t(win.data?.supported ? 'rest.printersSubWin' : 'rest.printersSub')}>
       <ul className="mb-4 divide-y divide-line">{a.printers.map(x => (
         <li key={x.id} className="flex flex-wrap items-center gap-3 py-2.5">
           <Icon name="print" size={18} className="text-muted" />
-          <span className="flex-1"><b>{x.name}</b><small className="block text-muted">{t(`rest.kind.${x.kind}`)}{x.address && ` · ${x.address}`} · {x.width} mm{x.waiting ? ` · ${t('rest.waiting', { count: x.waiting })}` : ''}</small></span>
+          <span className="flex-1"><b>{x.name}</b><small className="block text-muted">{t(`rest.kind.${x.kind}`)}{(x.device || x.address) && ` · ${x.device || x.address}`} · {x.width} mm{x.waiting ? ` · ${t('rest.waiting', { count: x.waiting })}` : ''}</small></span>
           {x.kind !== 'browser' && <Button className="!min-h-9" onClick={() => void save(`/pos/admin/printers/${x.id}/test`, undefined, t('rest.testSent'))}>{t('rest.test')}</Button>}
         </li>))}</ul>
       <form className="flex flex-wrap items-start gap-2" noValidate onSubmit={e => { e.preventDefault(); f.submit(addPrinter); }}>
         <FormField form={f} name="name" label={t('rest.printerName')} check={c.name}>{fp => <TextInput {...fp} value={p.name} onValue={x => setP({ ...p, name: x })} max={60} autoComplete="off" placeholder={t('rest.printerNameHint')} />}</FormField>
-        <Field label={t('rest.connected')}>{id => <select id={id} className="min-h-11 rounded-lg border border-line bg-surface px-3" value={p.kind} onChange={e => setP({ ...p, kind: e.target.value as typeof p.kind })}>
-          {(['network', 'hub', 'browser'] as const).map(k => <option key={k} value={k}>{t(`rest.kind.${k}`)}</option>)}</select>}</Field>
-        {p.kind !== 'browser' && <div className="w-52"><FormField form={f} name="address" label={t('rest.address')} check={c.address}>{fp => <Input {...fp} value={p.address}
+        <Field label={t('rest.connected')}>{id => <select id={id} className="min-h-11 rounded-lg border border-line bg-surface px-3" value={p.kind} onChange={e => setP({ ...p, kind: e.target.value as PrinterKind, device: '' })}>
+          {kinds.map(k => <option key={k} value={k}>{t(`rest.kind.${k}`)}</option>)}</select>}</Field>
+        {p.kind === 'hub' && <div className="mt-7"><Seg label={t('rest.hubTarget')} value={p.viaHub} onChange={v => setP({ ...p, viaHub: v, device: '' })}
+          options={[{ v: 'address', label: t('rest.hubAddress') }, { v: 'device', label: t('rest.hubDevice') }]} /></div>}
+        {usesAddress && <div className="w-52"><FormField form={f} name="address" label={t('rest.address')} check={c.address}>{fp => <Input {...fp} value={p.address}
           onChange={e => setP({ ...p, address: e.target.value.replace(/[^\d.:]/g, '').slice(0, 21) })} inputMode="decimal" autoComplete="off" maxLength={21} placeholder="192.168.1.50:9100" className="num" />}</FormField></div>}
+        {usesDevice && <div className="w-72"><FormField form={f} name="device" label={t('rest.device')} check={c.device}
+          hint={deviceList.length ? t(p.kind === 'windows' ? 'rest.deviceHint' : 'rest.deviceHubHint') : t(p.kind === 'windows' ? (win.isLoading ? 'rest.deviceLoading' : 'rest.deviceNone') : 'rest.deviceHubNone')}>
+          {fp => <select {...fp} className="min-h-11 w-full rounded-lg border border-line bg-surface px-3" value={p.device} onChange={e => setP({ ...p, device: e.target.value })}>
+            <option value="">{t('rest.devicePick')}</option>{deviceList.map(n => <option key={n} value={n}>{n}</option>)}</select>}</FormField></div>}
         <div className="mt-7"><Seg label={t('rest.width')} value={String(p.width) as '58' | '80'} onChange={w => setP({ ...p, width: Number(w) as 58 | 80 })} options={[{ v: '58', label: '58 mm' }, { v: '80', label: '80 mm' }]} /></div>
         <Button type="submit" icon="plus" className="mt-7">{t('rest.addPrinter')}</Button>
       </form>
+      {p.kind === 'windows' && <div className="mt-3"><Note>{t('rest.windowsNote')}</Note></div>}
     </Card>
     <Card title={t('rest.hub')} sub={t('rest.hubSub')}>
       {a.hubs.map(h => <p key={h.id} className="flex items-center gap-2 py-1 text-sm"><Icon name="monitor" size={16} /><b>{h.name}</b><span className="text-muted">{h.last_seen_at ? t('rest.lastSeen', { time: new Date(h.last_seen_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) }) : t('rest.neverSeen')}</span>
