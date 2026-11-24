@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed (2026-11-24)
+- **Console sign-in said "This is needed" under a filled password**, so nobody could sign in. A field whose check became "no rule" (null) once filled kept its earlier "required" error. `useForm` now drops it. The same applied to the business-details request form and the new client's web address. A test covers it.
+
 ### Cloud without Docker (2026-11-24)
 - **`infra/native`:** install the Pahuna cloud directly on Ubuntu, like the product website:
   - `install.sh` (once): Node.js 22, PostgreSQL 16, Caddy, the `pahuna` service user, keys in `/etc/pahuna/secrets`, settings in `/etc/pahuna/pahuna.env`;

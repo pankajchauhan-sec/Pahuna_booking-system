@@ -77,7 +77,10 @@ export function useForm(): Form {
 
   const shown = (name: string) => tried || touched.has(name);
   const error = (name: string, check?: Check<unknown> | null): string | null => {
+    // A check object is this render's result; null means "no rule applies now" (an earlier failure must not stick:
+    // the console's password field passed null once filled and kept "This is needed" forever). undefined = not given.
     if (check) results.current.set(name, check);
+    else if (check === null) results.current.delete(name);
     const r = results.current.get(name);
     if (r && !r.ok) return shown(name) ? checkMessage(r, lang) : null;
     return server[name] ? translateServerMessage(server[name]!, lang) : null;
