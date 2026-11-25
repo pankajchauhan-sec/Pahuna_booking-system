@@ -1,5 +1,5 @@
 /**
- * Taking and finishing an order (design R2/R3, Petpooja's billing screen). Desktop: categories | items | the order.
+ * Taking and finishing an order (design R2/R3). Desktop: categories | items | the order.
  * Phone (captains): Menu and Order tabs. Tap an item to add it; quick notes ("no onion") under each new line; Send KOT
  * puts them in the kitchen (one slip per station). Then Bill (GST invoice from the outlet's series), Settle (split
  * across cash / UPI / card), or put it on a guest's room. Out-of-stock items are greyed out live.
@@ -11,6 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, type Me } from '../api';
+import { MemberPoints, useMember } from '../loyalty/Points';
 import { UpiBox } from '../desk/CheckIn';
 import { InvoiceView } from '../docs/InvoiceView';
 import { fmtDay, inr } from '../format';
@@ -414,8 +415,15 @@ type SettleBody = { payments: { mode: string; amountPaise: number; tenderedPaise
  */
 function SettleSheet({ order, setup, rooms, onClose, onSettle, busy }: { order: Order; setup: PosSetup; rooms: boolean; onClose: () => void; onSettle: (b: SettleBody) => void; busy: boolean }) {
   const { t } = useTranslation();
-  const total = order.totals.grandTotalPaise;
+  const bill = order.totals.grandTotalPaise;
   const [mode, setMode] = useState<SettleMode>(order.delivery?.pay === 'upi' ? 'upi' : 'cash');
+  // D-121: loyalty points pay part of the bill; `total` below is what is left to collect.
+  const member = useMember(order.phone), m = member.data;
+  const [pts, setPts] = useState('');
+  const ptsMax = m?.canRedeem ? Math.min(m.balance, Math.floor(bill / m.settings.pointPaise)) : 0;
+  const ptsN = Math.min(ptsMax, Math.max(0, Math.floor(Number(pts) || 0))), ptsPaise = m ? ptsN * m.settings.pointPaise : 0;
+  const total = bill - ptsPaise;
+  const withPts = (b: SettleBody): SettleBody => (ptsPaise > 0 ? { ...b, payments: [{ mode: 'points', amountPaise: ptsPaise }, ...b.payments.filter(p => p.amountPaise > 0)] } : b);
   const [tendered, setTendered] = useState(''), [amt, setAmt] = useState<Record<string, string>>({ cash: '', upi: '', card: '' });
   const [creditTo, setCreditTo] = useState<'company' | 'due'>('due'), [companyId, setCompanyId] = useState('');
   const [due, setDue] = useState({ name: order.guestName, phone: order.phone });
@@ -427,27 +435,35 @@ function SettleSheet({ order, setup, rooms, onClose, onSettle, busy }: { order: 
   const upiPart = mode === 'upi' ? total : mode === 'split' ? paise(amt.upi ?? '') : 0;
   const dueOk = { name: checkPersonName(due.name, 60), phone: checkMobile(due.phone) };
   const qr = (amount: number) => <UpiBox rack={{ upiVpa: setup.upi.vpa, payee: setup.upi.payee }} amount={amount} note={`${order.where} #${order.ref}`} missing={t(rooms ? 'pos.upi.missingRooms' : 'pos.upi.missing')} />;
-  const ready = mode === 'split' ? sum === total : mode === 'credit' ? (creditTo === 'company' ? !!companyId : true) : true;
+  const ready = total === 0 ? ptsPaise > 0 : mode === 'split' ? sum === total : mode === 'credit' ? (creditTo === 'company' ? !!companyId : true) : true;
   const go = () => {
-    if (mode === 'cash') onSettle({ payments: [{ mode: 'cash', amountPaise: total, ...(tend.ok && tend.value ? { tenderedPaise: tend.value } : {}) }] });
-    else if (mode === 'upi' || mode === 'card') onSettle({ payments: [{ mode, amountPaise: total }] });
-    else if (mode === 'credit') onSettle(creditTo === 'company' ? { payments: [{ mode: 'company', amountPaise: total }], companyId }
-      : { payments: [{ mode: 'due', amountPaise: total }], due: { name: due.name.trim(), phone: due.phone } });
-    else onSettle({ payments: Object.entries(amt).filter(([, v]) => paise(v) > 0).map(([m, v]) => ({ mode: m, amountPaise: paise(v) })) });
+    if (total === 0) onSettle(withPts({ payments: [] }));
+    else if (mode === 'cash') onSettle(withPts({ payments: [{ mode: 'cash', amountPaise: total, ...(tend.ok && tend.value ? { tenderedPaise: tend.value } : {}) }] }));
+    else if (mode === 'upi' || mode === 'card') onSettle(withPts({ payments: [{ mode, amountPaise: total }] }));
+    else if (mode === 'credit') onSettle(withPts(creditTo === 'company' ? { payments: [{ mode: 'company', amountPaise: total }], companyId }
+      : { payments: [{ mode: 'due', amountPaise: total }], due: { name: due.name.trim(), phone: due.phone } }));
+    else onSettle(withPts({ payments: Object.entries(amt).filter(([, v]) => paise(v) > 0).map(([k, v]) => ({ mode: k, amountPaise: paise(v) })) }));
   };
   const MODES: { v: SettleMode; sub: string }[] = [{ v: 'cash', sub: t('pos.settleModes.cashSub') }, { v: 'upi', sub: t('pos.settleModes.upiSub') }, { v: 'card', sub: t('pos.settleModes.cardSub') },
     { v: 'credit', sub: t('pos.settleModes.creditSub') }, { v: 'split', sub: t('pos.settleModes.splitSub') }];
   return (
-    <Modal title={`${t('pos.settle')} · ${order.where}`} sub={<span className="num text-lg font-bold text-ink">{inr(total)}</span>} onClose={onClose} wide
+    <Modal title={`${t('pos.settle')} · ${order.where}`} sub={<span className="num text-lg font-bold text-ink">{inr(bill)}{ptsPaise > 0 && <span className="ml-2 text-sm font-semibold text-muted">{t('loyalty.leftToPay', { amount: inr(total) })}</span>}</span>} onClose={onClose} wide
       footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" icon="check" busy={busy} disabled={!ready} onClick={() => f.submit(go)}>{t('pos.settleNow')}</Button></>}>
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5" role="radiogroup" aria-label={t('pay.mode')}>
+      {ptsMax > 0 && m && <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-brand/30 bg-brand-soft/50 p-3">
+        <label className="flex flex-col gap-1 text-sm font-semibold">{t('loyalty.usePoints', { count: m.balance, amount: inr(m.valuePaise) })}
+          <input type="number" inputMode="numeric" min={0} max={ptsMax} step={1} value={pts} onChange={e => setPts(e.target.value)} placeholder="0" aria-label={t('loyalty.pointsToUse')}
+            className="num min-h-11 w-36 rounded-lg border border-line bg-surface px-3 text-lg" /></label>
+        <button type="button" className="min-h-11 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-brand hover:border-brand" onClick={() => setPts(String(ptsMax))}>{t('loyalty.useMax', { count: ptsMax })}</button>
+        {ptsPaise > 0 && <p className="pb-2 text-sm"><b>{inr(ptsPaise)}</b> {t('loyalty.byPoints')}</p>}
+      </div>}
+      {total > 0 && <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5" role="radiogroup" aria-label={t('pay.mode')}>
         {MODES.map(m => (
           <button key={m.v} type="button" role="radio" aria-checked={mode === m.v} onClick={() => setMode(m.v)}
             className={`flex flex-col rounded-xl border-2 p-2.5 text-left ${mode === m.v ? 'border-brand bg-brand-soft' : 'border-line hover:border-brand/50'}`}>
             <b>{t(`pos.settleModes.${m.v}`)}</b><small className="text-xs text-muted">{m.sub}</small></button>))}
-      </div>
+      </div>}
 
-      {mode === 'cash' && <div className="flex flex-col gap-3">
+      {total > 0 && mode === 'cash' && <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-48"><FormField form={f} name="payments" label={t('pos.cash.received')} check={tend}>{p => <MoneyInput {...p} value={tendered} onValue={setTendered} placeholder={String(total / 100)} className="text-lg" autoFocus />}</FormField></div>
           <div className="flex flex-wrap gap-1.5 pb-1">{quickTenders(total).map((v, i) => <Chip key={v} on={tend.ok && tend.value === v} onClick={() => setTendered(String(v / 100))}>{i === 0 ? t('pos.cash.exact') : inr(v)}</Chip>)}</div>
@@ -455,9 +471,9 @@ function SettleSheet({ order, setup, rooms, onClose, onSettle, busy }: { order: 
         {tend.ok && tend.value ? <Note tone={changeDue(total, tend.value) > 0 ? 'warn' : undefined}><b>{t('pos.cash.change', { amount: inr(changeDue(total, tend.value)) })}</b></Note>
           : <p className="text-sm text-muted">{t('pos.cash.hint')}</p>}
       </div>}
-      {mode === 'upi' && qr(total)}
-      {mode === 'card' && <p className="text-sm text-muted">{t('pos.settleModes.cardHint')}</p>}
-      {mode === 'credit' && <div className="flex flex-col gap-3">
+      {total > 0 && mode === 'upi' && qr(total)}
+      {total > 0 && mode === 'card' && <p className="text-sm text-muted">{t('pos.settleModes.cardHint')}</p>}
+      {total > 0 && mode === 'credit' && <div className="flex flex-col gap-3">
         <Seg label={t('pos.credit.to')} value={creditTo} onChange={setCreditTo} options={[{ v: 'due', label: t('pos.credit.customer') }, { v: 'company', label: t('pos.credit.company') }]} />
         {creditTo === 'company' ? (companies.data && !companies.data.companies.length ? <Note>{t('pos.credit.noCompanies')}</Note> : (
           <div className="grid gap-2 sm:grid-cols-2">{companies.data?.companies.map(c => (
@@ -469,7 +485,7 @@ function SettleSheet({ order, setup, rooms, onClose, onSettle, busy }: { order: 
           </div>}
         <Note>{t('pos.credit.pin')}</Note>
       </div>}
-      {mode === 'split' && <div className="flex flex-col gap-3">
+      {total > 0 && mode === 'split' && <div className="flex flex-col gap-3">
         {(['cash', 'upi', 'card'] as const).map(m => (
           <div key={m} className="flex items-end gap-2">
             <div className="flex-1"><FormField form={f} name={`payments.${m}`} label={t(`pay.${m}`)} check={rule(amt[m] ?? '')}>{p => <MoneyInput {...p} value={amt[m] ?? ''} onValue={v => setAmt(a => ({ ...a, [m]: v }))} className="text-lg" />}</FormField></div>
@@ -508,7 +524,8 @@ function CustomerLine({ order, canEdit, onEdit }: { order: Order; canEdit: boole
   return (
     <div className="mb-2 flex items-start gap-2 rounded-xl border border-line p-2.5">
       <Icon name="user" size={16} className="mt-0.5 text-muted" />
-      <div className="min-w-0 flex-1">{h.data ? <HistoryCard h={{ ...h.data, name: order.guestName || h.data.name }} /> : <p className="num text-sm">{order.phone}</p>}</div>
+      <div className="min-w-0 flex-1">{h.data ? <HistoryCard h={{ ...h.data, name: order.guestName || h.data.name }} /> : <p className="num text-sm">{order.phone}</p>}
+        <MemberPoints phone={order.phone} name={order.guestName || h.data?.name} source="pos" canAsk={canEdit} /></div>
       {canEdit && <button type="button" onClick={onEdit} className="text-xs font-semibold text-brand hover:underline">{t('pos.customer.change')}</button>}
     </div>
   );

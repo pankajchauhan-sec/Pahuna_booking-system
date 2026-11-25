@@ -36,6 +36,7 @@ const ControlsPage = lazy(() => import('./admin/Controls').then(m => ({ default:
 const RestaurantSetup = lazy(() => import('./admin/Restaurant').then(m => ({ default: m.RestaurantSetup })));
 const Reports = lazy(() => import('./reports/Reports').then(m => ({ default: m.Reports })));
 const BusinessDetails = lazy(() => import('./admin/BusinessDetails').then(m => ({ default: m.BusinessDetails })));
+const LoyaltyPage = lazy(() => import('./loyalty/LoyaltyPage').then(m => ({ default: m.LoyaltyPage })));
 const SetupWizard = lazy(() => import('./pages/SetupWizard').then(m => ({ default: m.SetupWizard })));
 const Console = lazy(() => import('./console/Console').then(m => ({ default: m.Console })));
 
@@ -90,6 +91,7 @@ function AreaRoutes({ me }: { me: Me }) {
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rooms') && <Route path="/admin/privacy" element={<PrivacyPage me={me} />} />}
       {me.areas.includes('admin') && <Route path="/admin/controls" element={<ControlsPage me={me} />} />}
       {me.areas.includes('admin') && <Route path="/admin/business" element={<BusinessDetails me={me} />} />}
+      {me.areas.includes('admin') && <Route path="/admin/loyalty" element={<LoyaltyPage me={me} />} />}
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rest') && <Route path="/admin/restaurant" element={<RestaurantSetup me={me} />} />}
       {AREAS.filter(a => a.area !== 'admin').map(a => {
         const item = items.find(i => i.area === a.area);

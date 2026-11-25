@@ -8,7 +8,7 @@ In Pahuna, the **Help** button at the top right opens the guide for the screen y
 
 | You are | Read these |
 |---|---|
-| **Owner** | [First-day setup](setup.md), [Night audit and the owner summary](night-audit.md), [Reports](figures.md), [Bills and GST](bills-gst.md), [Printers](printers.md), [Stock](stock.md), [Backups](backups.md) |
+| **Owner** | [First-day setup](setup.md), [Night audit and the owner summary](night-audit.md), [Reports](figures.md), [Bills and GST](bills-gst.md), [Printers](printers.md), [Stock](stock.md), [Loyalty and offers](loyalty.md), [Backups](backups.md) |
 | **Manager** | [Front desk](front-desk.md), [Bookings](bookings.md), [Bills and GST](bills-gst.md), [Cash shift](cash-shift.md), [Night audit](night-audit.md), [Reports](figures.md) |
 | **Front desk** | [Front desk](front-desk.md), [Bookings](bookings.md), [Registers and Form C](registers.md), [Cash shift](cash-shift.md) |
 | **Captain / waiter** | [Restaurant orders and KOT](restaurant.md), [Cash shift](cash-shift.md) |

@@ -4,6 +4,50 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Loyalty points and offers on WhatsApp (2026-11-25, D-121)
+- **Loyalty points by mobile number**, shared by a hotel guest and a restaurant customer with the same mobile. The owner turns them on in **Admin → Loyalty & offers** and sets:
+  - points per ₹100;
+  - what a point is worth;
+  - from how many points they can be used.
+- **Earned** on a restaurant bill when it is paid, and on a room bill at checkout. Only what was paid in money or on credit earns.
+- **Used to pay part of a bill:**
+  - at **Settle** in the restaurant (pay mode `points`), the rest paid as usual;
+  - at the desk (**Take payment → Use points**), never more than is still due for the stay.
+- **Points are not money.** They never come back as cash, and stay out of the collection report, the night audit's collections and the cash drawer. The restaurant settlement report has a "Paid with loyalty points" row. GST is charged on the full bill.
+- A refund or credit note takes back what its bill earned, in proportion. The owner can adjust a member's points by hand, with a reason (audited).
+- **Offers on WhatsApp**, only to people whose latest answer was yes. The answer is asked at the restaurant counter (new) and at check-in (as before); a "stop" is recorded at once.
+  - Campaigns filter by who (everyone, room guests, restaurant customers), when they came (within N days or not for N days) and minimum points.
+  - `{name}`, `{points}` and `{hotel}` are filled in, and "Reply STOP to stop these messages." is always added.
+  - Each message is sent from the hotel's own WhatsApp, one tap at a time. Progress is kept, and anyone who said stop is held back.
+  - At most 1,000 people per campaign.
+- Guides: `loyalty.md` in English and Hindi. "Download all my data" now includes points, offer answers and campaigns.
+- Website: points and offers on the homepage, the restaurant page and the Integrations page.
+- Migration 0029.
+
+### Moving in and out: bookings and old bills, no other companies named (2026-11-24, D-100, D-120)
+- **No other company is named** on the website, in the screens, the import templates or the guides (compliance, D-120).
+  - The comparison page is replaced by a neutral **"Moving to Pahuna"** page (`/switch-to-pahuna.html`). The old address forwards there and is not indexed.
+  - The import hints now say "your old software".
+  - Booking sources in the clickable prototype are generic.
+- **Bookings still to come import from Excel** (Bookings → Import from Excel), one line per room.
+  - Dates are read as other software writes them: Excel dates, 15/12/2026, 2026-12-15, 15-Dec-2026.
+  - Each line is checked as a new booking is: the room type, the room, the meal plan, and a room free on every night, counting the file's own lines too.
+  - Stays already over, and guests already in the hotel, are left out and listed. Those guests are checked in at the desk, with their ID.
+  - The old booking number is kept (`booking.import_ref`), so importing the same file again leaves those bookings out.
+  - **An advance paid in the old software** goes on the guest's bill as **"Paid before Pahuna"** (pay mode `earlier`, source `import`). The balance is right at checkout, but it stays out of the daily collection, the night audit's collections and the cash drawer. It still shows in "Advances held".
+- **Old bills import from Excel** (Billing → Old bills). The new tab lets anyone in Billing search by bill number, name, mobile or GSTIN.
+  - Up to 5,000 bills in one file. A bill brought in before (same number and date) is left out.
+  - Old bills are a record only (`old_bill`, append-only). They keep their own numbers and are not part of Pahuna's GST reports.
+- **Every list exports back** in the same columns the import reads: **Export (.xlsx)** in each import panel.
+  - Rooms, menu and stock: owner or manager.
+  - Guests, bookings and bills: owner only. The bills export is Pahuna's invoices and the old bills in one register.
+  - Each export is audited (`data.export_list`).
+- **"Download all my data"** now also has rooms, the menu, stock (items, moves, recipes) and old bills.
+- **Website:**
+  - New **Integrations** page: what Pahuna connects to today, and what it doesn't yet.
+  - The homepage, the hotel page and the restaurant page now mention moving in and taking data out.
+- Migration 0028.
+
 ## [1.1.0] - 2026-11-24
 Offline edition 1.1.0: printers (USB and Bluetooth), stock and recipes, imports from other software, and everything below since 1.0.0. The phone app is unchanged: it loads these screens from the hotel's own Pahuna.
 
@@ -13,7 +57,7 @@ Offline edition 1.1.0: printers (USB and Bluetooth), stock and recipes, imports 
   - If the form can't be saved, the visitor still gets the demo.
   - Enquiries gain `source` (`site` or `demo`); migration 0027.
 - **Search landing pages:** hotel software, homestay software, restaurant and dhaba billing, and Form C.
-- **An honest comparison, "Pahuna vs Petpooja".** It lists where Petpooja is stronger today (online orders and integrations, deeper inventory). Their facts are dated and sourced from their website.
+- **A comparison page** (replaced in the next release by "Moving to Pahuna": no other company is named, D-120).
 - **Blog:** GST on hotel rooms and food, a Form C guide, and 7 ways money leaks out of a small restaurant.
 - **Video tour:** the real screens, captioned in English and Hindi. It switches to a recorded video once one exists; the script to record is in `docs/marketing/video-script.md`.
 - **Security & trust page** in English and Hindi. It covers masked Aadhaar, encrypted passports, each hotel's data separated in the database, the audit log nobody can edit, Cynatech's limited support access, backups, and how to report a problem.
@@ -25,7 +69,7 @@ Offline edition 1.1.0: printers (USB and Bluetooth), stock and recipes, imports 
   Until this is done, every visitor looks like one address, and the 5-per-10-minutes form limit applies to all of them together.
 - **Generator:** the pages are written by `apps/site/build-pages.mjs`; the site still deploys as plain files.
 
-### Moving from other software: Petpooja, eZee and others (2026-11-24, D-100)
+### Moving from other software (2026-11-24, D-100)
 - **Their Excel exports import as they are.** Pahuna now understands the column names other software uses:
   - menus: Category Name, Item Name, Item Type (Veg / Non Veg / Egg), Price, Item Short Code;
   - room lists: Room No, Room Type, Rack Rate, Max Adult;
@@ -388,7 +432,7 @@ Offline edition 1.1.0: printers (USB and Bluetooth), stock and recipes, imports 
 - 2026-11-08: Migration 0014. Undoing a folio line no longer needs the manager to sign in: their PIN on the desk's screen is enough (D-44).
 
 ### Added (S5: restaurant, KOT, kitchen display, printing)
-- 2026-11-08: **Restaurant floor** (Petpooja-style): tables by area, coloured free / running / bill printed, with the amount, minutes since opening, guests, and a "ready" badge when the kitchen has food waiting. Takeaway and room service sit beside it. Two captains can't open the same table (the database refuses the second).
+- 2026-11-08: **Restaurant floor**: tables by area, coloured free / running / bill printed, with the amount, minutes since opening, guests, and a "ready" badge when the kitchen has food waiting. Takeaway and room service sit beside it. Two captains can't open the same table (the database refuses the second).
 - 2026-11-08: **Order screen**, on the counter PC and on a captain's phone (Menu / Order tabs):
   - categories, a search (press `/`, Enter adds the first match, short codes like "DM"), veg / non-veg marks, out-of-stock greyed out live;
   - quick notes per dish ("No onion", "Extra butter +₹30") and a free note for the kitchen;
@@ -892,7 +936,7 @@ Offline edition 1.1.0: printers (USB and Bluetooth), stock and recipes, imports 
   - **Housekeeping:** staff board, priority order, assign/auto-assign, start → done → inspect. **Assignments show on front-desk tiles and the room drawer**, and checkout notifies the assigned person.
   - **Billing:** period presets plus a calendar range picker; KPI tiles with trends; sales-by-day, payment-mode, busiest-hours and top-dish charts (validated palette, tooltips, table view); GST summary; bills list.
   - **Printing fixed everywhere:** documents open centred with Print/PDF/WhatsApp/Email and an A4 or 80 mm choice. Print and Ctrl+P output only the document, verified via the browser print pipeline.
-  - **Restaurant (Petpooja-style):** order types; table states; item codes; modifiers; KOT split by station; customer mobile with visits and points; settle by cash (change), UPI, card, split, due or post to room; "settle & print" prints only the bill; menu availability.
+  - **Restaurant:** order types; table states; item codes; modifiers; KOT split by station; customer mobile with visits and points; settle by cash (change), UPI, card, split, due or post to room; "settle & print" prints only the bill; menu availability.
   - **Kitchen display:** station filter, timers (amber 10 min, red 20 min), tap to mark ready, bump, recall.
 
 ### Added (S0: design)

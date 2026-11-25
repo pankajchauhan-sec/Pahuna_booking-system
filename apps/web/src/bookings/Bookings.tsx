@@ -13,6 +13,7 @@ import { typeName } from '../desk/types';
 import { fmtDay } from '../format';
 import { Icon } from '../ui/Icon';
 import { Button, errText, Note, useToast } from '../ui/kit';
+import { ImportPanel } from '../admin/ImportPanel';
 import { BookingDrawer } from './BookingDrawer';
 import { NewBooking, type NewBookingSeed } from './NewBooking';
 import type { Tape, TapeStay } from './types';
@@ -32,6 +33,7 @@ export function Bookings({ me }: { me: Me }) {
   const [drag, setDrag] = useState<TapeStay | null>(null);
   const qc = useQueryClient(), toast = useToast();
   const readOnly = me.access.mode === 'read_only';
+  const boss = me.user.role === 'owner' || me.user.role === 'manager', [importing, setImporting] = useState(false);
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['tape'] }); void qc.invalidateQueries({ queryKey: ['rack'] }); };
 
   const d = tape.data, start = d?.from ?? '';
@@ -76,8 +78,10 @@ export function Bookings({ me }: { me: Me }) {
           <input type="date" value={start} onChange={e => isRealDate(e.target.value) && setFrom(e.target.value)} aria-label={t('tape.jump')} className="bg-transparent outline-none" /></label>
         <span className="flex-1" />
         <Legend />
+        {boss && <Button kind={importing ? 'primary' : 'secondary'} icon="download" onClick={() => setImporting(!importing)}>{t('imp.open')}</Button>}
         <Button kind="primary" icon="plus" disabled={readOnly} onClick={() => setSeed({})}>{t('tape.new')} <kbd className="rounded border border-white/40 px-1.5 text-xs">N</kbd></Button>
       </div>
+      {importing && <div className="mb-4"><ImportPanel kind="bookings" readOnly={readOnly} exportable={me.user.role === 'owner'} onImported={() => setImporting(false)} /></div>}
 
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface shadow-card">
         <div style={{ width: LABEL + W * tp.days }} className="relative">

@@ -5,6 +5,7 @@
 import { nextDocSeq, type Tx } from '@pahuna/db';
 import { financialYear, formatInvoiceNo, istDate, rupeesInWords, type InvoiceLine, type InvoiceSnapshot, type TaxResult } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
+import { reversePoints } from '../loyalty/loyalty.js';
 
 export interface DocRow {
   id: string; doc_type: string; series: string; number: string; snapshot: InvoiceSnapshot; pos_order_id: string | null; recipient_name: string; recipient_gstin: string | null;
@@ -38,5 +39,7 @@ export async function issueCreditNote(tx: Tx, d: DocRow, reason: string, issuedB
       taxable_paise, cgst_paise, sgst_paise, igst_paise, non_gst_paise, round_off_paise, total_paise, snapshot, created_by)
     values (current_property_id(), ${series}, 'credit_note', ${fy}, ${seq}, ${number}, ${today}, ${d.id}, ${!!part}, ${d.recipient_name}, ${d.recipient_gstin}, ${d.place_of_supply},
       ${neg(t.t)}, ${neg(t.c)}, ${neg(t.s)}, ${neg(t.i)}, ${neg(t.n)}, ${neg(t.r)}, ${neg(t.tot)}, ${JSON.stringify(snapshot)}::jsonb, ${userId}) returning id`)).rows[0] as { id: string };
+  // D-121: the points that bill earned go back with it, in proportion.
+  await reversePoints(tx, { originalId: d.id, creditNoteId: cn.id, creditPaise: t.tot, billPaise: Number(d.tot), userId, number });
   return { id: cn.id, number, totalPaise: t.tot };
 }

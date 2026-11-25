@@ -28,7 +28,7 @@ const L: Record<string, [string, string]> = {
   received: ['Received', 'प्राप्त'], refund: ['Refund', 'वापसी'],
 };
 const lab = (k: keyof typeof L, lang: Lang) => (lang === 'hi' ? `${L[k]![1]} / ${L[k]![0]}` : L[k]![0]);
-const MODE: Record<string, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', company: 'On account' };
+const MODE: Record<string, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', company: 'On account', earlier: 'Paid before Pahuna', points: 'Loyalty points' };
 
 export function invoiceSubject(s: InvoiceSnapshot, lang: Lang = 'en'): string {
   const kind = lang === 'hi' ? `${L[s.docType]![1]} / ${L[s.docType]![0]}` : L[s.docType]![0];

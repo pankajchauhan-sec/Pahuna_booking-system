@@ -62,6 +62,7 @@ export async function items(c: Ctx): Promise<ReportTable[]> {
       ...refunds.map(r => ({ mode: `refund_${r.mode as string}`, bills: num(r.bills), amount: -num(r.amount) })),
       ...duesIn.map(r => ({ mode: `due_${r.mode as string}`, bills: num(r.bills), amount: num(r.amount) })),
       { mode: 'room', bills: num(room[0]?.bills), amount: num(room[0]?.amount) }, { mode: 'on_credit', bills: num(credit[0]?.bills), amount: num(credit[0]?.amount) },
+      ...settled.filter(x => x.mode === 'points').map(x => ({ mode: 'points', bills: num(x.bills), amount: num(x.amount) })),
       { mode: 'unpaid', bills: num(unpaid[0]?.bills), amount: num(unpaid[0]?.amount) }], { note: 'settlement_with_gst' }),
     table('by_kind', cols('kind:enum orders:int gross:money discount:money delivery:money net:money'), ['dine_in', 'takeaway', 'room_service', 'delivery'].map(k => {
       const r = byKind.find(x => x.kind === k);

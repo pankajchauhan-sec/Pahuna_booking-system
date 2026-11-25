@@ -67,7 +67,8 @@ export const isRoomCharge = (c: ChargeCode) => c === 'ROOM' || c === 'ROOM_CP' |
 
 // ---- folio -----------------------------------------------------------------------------------------
 /** 'company': the balance moved to a company's account (city ledger, S6); it is not money received. */
-export type PayMode = 'cash' | 'upi' | 'card' | 'company';
+/** 'earlier': an advance paid in the program the hotel used before Pahuna (imported); on the bill, not in today's money. */
+export type PayMode = 'cash' | 'upi' | 'card' | 'company' | 'earlier' | 'points';
 export const PAY_MODES: PayMode[] = ['cash', 'upi', 'card'];
 
 /**

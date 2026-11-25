@@ -83,7 +83,7 @@ ${body}
 `;
 }
 const FOOT_LINKS = [['/hotel-software.html', 'Hotel software'], ['/homestay-software.html', 'Homestay software'], ['/restaurant-billing-software.html', 'Restaurant billing'],
-  ['/form-c-software.html', 'Form C'], ['/pahuna-vs-petpooja.html', 'Pahuna vs Petpooja'], ['/video.html', 'Video tour'], ['/blog/', 'Blog'], ['/trust.html', 'Security & trust'],
+  ['/form-c-software.html', 'Form C'], ['/switch-to-pahuna.html', 'Moving to Pahuna'], ['/integrations.html', 'Integrations'], ['/video.html', 'Video tour'], ['/blog/', 'Blog'], ['/trust.html', 'Security & trust'],
   ['/terms.html', 'Terms'], ['/privacy.html', 'Privacy']].map(([h, t]) => `<a href="${h}">${t}</a>`).join(' · ');
 
 const app = (offers = true) => ({ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Pahuna', applicationCategory: 'BusinessApplication',
@@ -125,6 +125,7 @@ PAGES.push({ path: '/hotel-software.html', title: 'Hotel software for small hote
     'A leak report, a manager PIN for discounts, and an audit log nobody can edit.',
     'Reports for your CA, Tally Prime export and a GSTR-1 helper.',
   ]))
+  + sec('Moving from other software', '<p>Bring your rooms and rates, guest list, bookings still to come and old bills from Excel, with a preview first. An advance already paid stays on the guest\'s bill. <a href="/switch-to-pahuna.html">How moving works</a></p>')
   + sec('Prices', priceLine + '<p>The price doesn\'t change with the number of rooms. The first 7 days are free, with everything open.</p>') + cta });
 
 PAGES.push({ path: '/homestay-software.html', title: 'Homestay software: bookings, guest register and GST bills on your phone · Pahuna',
@@ -153,6 +154,7 @@ PAGES.push({ path: '/restaurant-billing-software.html', title: 'Restaurant and d
     '<b>KOTs in Hindi</b> for the kitchen, printed on any thermal printer.',
     'A kitchen screen that turns amber at 15 minutes and red at 25.',
     'Takeaway, delivery and room service; split, merge and move tables.',
+    '<b>Loyalty points</b> on the customer\'s mobile, and <b>offers on WhatsApp</b> to customers who said yes.',
     'Settle by cash, card or UPI, with the UPI QR showing the exact amount.',
     'GST bills on 80 mm thermal or A4; customer dues and company credit.',
   ]))
@@ -163,7 +165,7 @@ PAGES.push({ path: '/restaurant-billing-software.html', title: 'Restaurant and d
     'A manager PIN for discounts and for cancelling food the kitchen already has.',
     'An audit log of every change, which nobody can edit.',
   ]))
-  + sec('Moving from another POS?', '<p>Export your menu to Excel from your current software, Petpooja included, and import it. Pahuna understands their column names and shows a preview before anything is saved.</p>')
+  + sec('Moving from another POS?', '<p>Export your menu, stock and old bills to Excel from your current software and import them. Pahuna understands the usual column names and shows a preview before anything is saved. <a href="/switch-to-pahuna.html">How moving works</a></p>')
   + sec('Price', `<p class="price-line">Restaurant plan: ${PRICE.rest} a month + GST. Captain app, kitchen screen, Tally export and GST reports are included. <a href="/#prices">All prices</a></p>`) + cta });
 
 PAGES.push({ path: '/form-c-software.html', title: 'Form C and police register software for hotels and homestays · Pahuna',
@@ -184,32 +186,73 @@ PAGES.push({ path: '/form-c-software.html', title: 'Form C and police register s
     + '<p class="note-box">The Bureau of Immigration\'s portal has no way for software to file Form C directly: the hotel files it with its own login. Pahuna gets everything ready so that takes a minute.</p>')
   + sec('Read more', '<p><a href="/blog/form-c-guide.html">Form C for foreign guests: who, when and how</a></p>') + cta });
 
-PAGES.push({ path: '/pahuna-vs-petpooja.html', title: 'Pahuna vs Petpooja for hotels and restaurants: an honest comparison',
-  description: 'How Pahuna and Petpooja compare for small hotels, homestays and restaurants in India: rooms and Form C, offline use, Hindi, printers, integrations and prices.',
-  schema: [app()], crumbs: [{ name: 'Pahuna vs Petpooja', path: '/pahuna-vs-petpooja.html' }],
-  body: hero('Comparison', 'Pahuna vs Petpooja', 'Petpooja is a well-known POS for restaurants. Pahuna is built for properties that have <b>rooms</b>, often with a restaurant too, in places where the internet comes and goes. Here is an honest comparison, so you can choose.')
-  + sec('In short', list([
-    '<b>A hotel or homestay, with or without a restaurant:</b> Pahuna. Rooms, check-in, Form C, the registers and the restaurant share one system and one bill.',
-    '<b>A restaurant that lives on Zomato and Swiggy orders,</b> or a chain with a central kitchen: Petpooja\'s integrations are wider today.',
-    '<b>A restaurant or dhaba in the hills, or one that wants Hindi KOTs and long offline use:</b> Pahuna.',
-  ]))
-  + sec('Side by side', `<div class="cmp-wrap"><table class="cmp">
-<thead><tr><th></th><th>Pahuna</th><th>Petpooja</th></tr></thead>
+PAGES.push({ path: '/switch-to-pahuna.html', title: 'Moving to Pahuna from your current hotel or restaurant software',
+  description: 'Bring your rooms, menu, stock, guests, upcoming bookings and old bills into Pahuna from Excel, and take your data out again whenever you want. In Hindi and English.',
+  schema: [app()], crumbs: [{ name: 'Moving to Pahuna', path: '/switch-to-pahuna.html' }],
+  body: hero('Moving to Pahuna', 'Moving from your current software, without typing it all again', 'Export from the software you use today to Excel, and Pahuna reads the file as it is. You see a preview of every line first, and nothing is saved until it is right.')
+  + sec('What comes across', `<div class="cmp-wrap"><table class="cmp">
+<thead><tr><th>What</th><th>From your old software</th><th>In Pahuna</th></tr></thead>
 <tbody>
-<tr><td>Hotel rooms, check-in, room board</td><td>Yes</td><td>No (restaurant POS)</td></tr>
-<tr><td>Aadhaar QR at check-in, police and guest registers, Form C</td><td>Yes</td><td>No</td></tr>
-<tr><td>Restaurant food on the room's bill, one bill at checkout</td><td>Yes</td><td>No</td></tr>
-<tr><td>Tables, KOT, kitchen display, captain app</td><td>Yes, all included</td><td>Yes (captain app, KDS in the Operations add-on)</td></tr>
-<tr><td>Working without internet</td><td>Offline edition: 60 days between renewals</td><td>Offline billing "up to 5 days"</td></tr>
-<tr><td>Hindi screens and Hindi KOT slips</td><td>Yes, each person picks</td><td>Not stated on their website</td></tr>
-<tr><td>Stock and recipes</td><td>Yes: recipes, purchases, wastage, counts, low-stock alerts</td><td>Yes, deeper (purchase orders, vendors, central kitchen)</td></tr>
-<tr><td>Zomato, Swiggy and other online orders</td><td>Not yet: entered by hand</td><td>Yes, 200+ integrations</td></tr>
-<tr><td>Tally export</td><td>Included</td><td>In the Operations add-on</td></tr>
-<tr><td>Owner controls: leak report, day lock, manager PINs, audit log</td><td>Yes</td><td>See their website</td></tr>
-<tr><td>Price</td><td>Rooms + Restaurant ${PRICE.both} a month + GST, everything included</td><td>Base plan ₹12,000 + taxes; Operations add-on from ₹20,000</td></tr>
-</tbody></table></div>
-<p class="small-print">Petpooja's features and prices as listed on petpooja.com (POS, pricing, offline POS and integrations pages) on 24 November 2026. They may have changed: please check their website. Petpooja is a trademark of its owner; Cynatech is not connected with it.</p>`)
-  + sec('Moving from Petpooja', '<p>Export your menu to Excel from Petpooja and import it into Pahuna: categories, items, prices and veg / non-veg come across, and you see a preview first. Old bills stay in Petpooja\'s export: GST bills can\'t move from one bill series to another.</p>') + cta });
+<tr><td><b>Rooms and prices</b></td><td>Room list: room number, type, rate</td><td>Room types and rooms, with EP / CP / MAP prices</td></tr>
+<tr><td><b>Menu</b></td><td>Item list: category, item, price, veg / non-veg</td><td>Categories, dishes and kitchen stations</td></tr>
+<tr><td><b>Stock</b></td><td>Stock list: item, unit, quantity, price</td><td>Stock items with today's opening stock</td></tr>
+<tr><td><b>Guests</b></td><td>Guest list: name, mobile, email, city</td><td>Guest profiles (no ID numbers)</td></tr>
+<tr><td><b>Bookings still to come</b></td><td>Reservation list: guest, dates, room type, rate, advance</td><td>Confirmed bookings on the room calendar, with the advance on the guest's bill</td></tr>
+<tr><td><b>Old bills</b></td><td>Bill register: number, date, customer, tax, total</td><td>Billing → Old bills, to look up and export</td></tr>
+</tbody></table></div>`)
+  + sec('How it works', list([
+    'Use your old software\'s own Excel export, or fill Pahuna\'s template. Common column names like "Item Name", "Room No", "Rack Rate", "Check In" or "Mobile No" are understood, and a title row on top is fine.',
+    '<b>A preview first.</b> Every line with a problem is named in plain words. Nothing is imported until the whole file is right.',
+    '<b>Safe to repeat.</b> A booking or bill brought in once is left out the next time, so you can import the latest file again on the day you switch.',
+    '<b>Bookings are checked like new ones:</b> a room must be free on every night. An advance already paid shows on the bill as "Paid before Pahuna", so the balance is right at checkout, without counting as today\'s cash.',
+    '<b>Old bills are a record.</b> They keep their old numbers and stay out of Pahuna\'s GST reports, because they were filed from the old software. Your new bills start Pahuna\'s own series.',
+  ]))
+  + sec('We do it with you', '<p>Send us the files and Cynatech brings them in for you during setup, in Hindi or English. Most hotels are billing in Pahuna on the same day.</p>')
+  + sec('Your data stays yours', '<p>Every list exports back to Excel in the same columns: rooms, menu, stock, guests, bookings, and every bill, old and new, in one register. The owner can also download everything at any time as one file. If you ever leave, your data leaves with you.</p>')
+  + sec('Is Pahuna right for you?', list([
+    '<b>A hotel, homestay or guest house, with or without a restaurant:</b> rooms, check-in, Form C, the registers and the restaurant share one system and one bill.',
+    '<b>A restaurant or dhaba,</b> especially where the internet comes and goes, or where the kitchen reads Hindi.',
+    '<b>Not yet a fit</b> if most of your orders come from food-delivery apps and you need them to arrive by themselves, or you need a channel manager for travel sites. See <a href="/integrations.html">what Pahuna connects to today</a>.',
+  ])) + cta });
+
+PAGES.push({ path: '/integrations.html', title: 'What Pahuna connects to: accounting, UPI, WhatsApp, printers, Excel · Pahuna',
+  description: 'Pahuna\'s integrations today: accounting export and GSTR-1 helper, UPI QR on every bill, WhatsApp and email, thermal printers, Aadhaar QR, Form C, Excel import and export.',
+  schema: [app(false)], crumbs: [{ name: 'Integrations', path: '/integrations.html' }],
+  body: hero('Integrations', 'What Pahuna connects to', 'Everything on this page works today, in every plan. What isn\'t ready yet is listed at the end, so you know before you choose.')
+  + sec('Accounts and GST', list([
+    '<b>Tally Prime export:</b> every invoice and credit note for any dates, as vouchers your accountant imports in one step.',
+    '<b>GSTR-1 helper</b> and CSV reports for your CA: B2B and B2C sales, credit notes, the HSN / SAC summary and documents issued.',
+  ]))
+  + sec('Loyalty and offers', list([
+    '<b>Loyalty points</b> by mobile number, on room and restaurant bills: earned when a bill is paid, used to pay part of the next one.',
+    '<b>Offers on WhatsApp</b> only to people who said yes, by where and when they came, with their name and points filled in, and a way to stop.',
+  ]))
+  + sec('Payments', list([
+    '<b>UPI QR on every bill</b>, with the exact amount filled in: the guest pays from any UPI app.',
+    'Cash, card and UPI recorded on every bill and in the cash shift; company accounts with credit and TDS.',
+  ]))
+  + sec('Messages', list([
+    '<b>WhatsApp:</b> the owner\'s day-end summary, invoices shared to the guest\'s WhatsApp, and offers to guests and customers who said yes, sent from your own number.',
+    '<b>Email:</b> invoices sent from Pahuna, queued while the internet is down and sent when it is back.',
+  ]))
+  + sec('Printers', list([
+    'Thermal printers on the network, or plugged into the PC by USB or Bluetooth: KOTs and bills print with no print window.',
+    '80 mm and 58 mm paper; Hindi KOTs on any thermal printer; A4 bills on any printer.',
+  ]))
+  + sec('Guest ID and the police', list([
+    '<b>Aadhaar QR:</b> read with the camera, the signature checked, only the masked number kept.',
+    '<b>Passports:</b> the machine-readable lines fill the details. <b>Form C</b> is ready field by field for the Bureau of Immigration portal.',
+    'Guest and police registers ready to print.',
+  ]))
+  + sec('Your data', list([
+    '<b>Excel import</b> from your old software: rooms, menu, stock, guests, upcoming bookings and old bills. <a href="/switch-to-pahuna.html">How moving works</a>.',
+    '<b>Excel export</b> of every list, and the whole hotel\'s data in one download.',
+  ]))
+  + sec('Not yet', list([
+    'Orders from food-delivery apps arriving by themselves: today they are entered in Pahuna by hand.',
+    'A channel manager for travel sites: bookings from them are entered by hand, with their booking number.',
+    'An online payment gateway.',
+  ]) + '<p>Need one of these? <a href="/#enquire">Tell us</a>: what clients ask for most is built first.</p>') + cta });
 
 /* ------------------------------------------------------------------ blog */
 const POSTS = [

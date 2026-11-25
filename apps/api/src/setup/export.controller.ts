@@ -1,7 +1,8 @@
 /**
  * S10: "Download all my data" (DPDP Act). The owner gets one ZIP of CSV files with the hotel's records: guests with
  * masked ID numbers only (never ID photos, never decrypted passport numbers or Form C details), bookings, stays, folios,
- * invoices, payments, restaurant orders, staff (no passwords or PINs) and the audit log. Once an hour at most, audited,
+ * invoices, payments, restaurant orders, rooms, the menu, stock, old bills brought in from another program, staff (no
+ * passwords or PINs) and the audit log. Once an hour at most, audited,
  * and it works on the offline PC the same way (it only reads this hotel's database).
  */
 import { Controller, Get, Inject, Req as R, Res } from '@nestjs/common';
@@ -32,6 +33,18 @@ const FILES: { file: string; table: string; drop?: string[]; where?: ReturnType<
   { file: 'companies', table: 'company' },
   { file: 'company_ledger', table: 'ledger_entry' },
   { file: 'staff', table: 'app_user', drop: ['password_hash', 'pin_hash', 'invite_token_hash', 'reset_token_hash', 'failed_logins', 'locked_until', 'pin_failed', 'pin_locked_until'] },
+  { file: 'room_types', table: 'room_type' },
+  { file: 'rooms', table: 'room' },
+  { file: 'menu_categories', table: 'menu_category' },
+  { file: 'menu_items', table: 'menu_item' },
+  { file: 'stock_items', table: 'stock_item' },
+  { file: 'stock_moves', table: 'stock_move' },
+  { file: 'recipes', table: 'recipe_line' },
+  { file: 'old_bills', table: 'old_bill' },
+  { file: 'loyalty_points', table: 'loyalty_move' },
+  { file: 'offer_answers', table: 'offer_consent' },
+  { file: 'offer_campaigns', table: 'campaign' },
+  { file: 'offer_sends', table: 'campaign_send' },
   { file: 'audit_log', table: 'audit_event' },
 ];
 const HOURS_BETWEEN = 1;

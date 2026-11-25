@@ -9,6 +9,8 @@ import { MAX_ROOMS_AT_ONCE, ROOM_NO_RE } from './rooms.js';
 import { isTrivialPin, MENU_PRICE_MAX_PAISE, ROOM_RATE_MAX_PAISE } from './validation.js';
 import { normaliseMobile } from './contact.js';
 import { parseQty, type StockUnit } from './inventory.js';
+import { addDays, daysBetween, type MealPlan } from './stay.js';
+import type { BookingSource } from './bookings.js';
 
 // ---- counter PINs (D-41) ----------------------------------------------------------------------------
 export const PIN_MIN = 4, PIN_MAX = 4;
@@ -78,13 +80,14 @@ export type SetupStep = (typeof SETUP_STEPS)[number];
 export const SETUP_STEP_MODULE: Record<SetupStep, 'rooms' | 'rest' | null> = { types: 'rooms', rooms: 'rooms', restaurant: 'rest', menu: 'rest', printers: 'rest', staff: null };
 export const SetupProgressInput = z.object({ step: z.enum(SETUP_STEPS), state: z.enum(['done', 'skipped', 'open']) }).strict();
 
-export type ImportKind = 'rooms' | 'menu' | 'stock' | 'guests';
+export type ImportKind = 'rooms' | 'menu' | 'stock' | 'guests' | 'bookings' | 'bills';
 export interface ImportColumn { key: string; en: string; hi: string; required: boolean; example: string[]; aliases?: string[] }
 /**
  * The template's columns, in order. Hindi headings are accepted too (the Hindi template uses them), and so are the
  * headings other software writes in its exports (`aliases`), so a hotel moving to Pahuna can bring its file as it is:
- * Petpooja and other restaurant POS menu exports, eZee and other hotel software's room lists and guest lists (D-100).
+ * a restaurant POS's menu export, a hotel program's room list, guest list, reservations and bill register (D-100).
  */
+const MOBILE_ALIASES = ['mobile no', 'mobile number', 'phone', 'phone no', 'phone number', 'contact', 'contact no', 'cell'];
 export const IMPORT_COLUMNS: Record<ImportKind, ImportColumn[]> = {
   rooms: [
     { key: 'number', en: 'Room number', hi: 'कमरा नंबर', required: true, example: ['101', '102', '201'], aliases: ['room no', 'room', 'room name', 'room code', 'unit', 'room #'] },
@@ -115,18 +118,57 @@ export const IMPORT_COLUMNS: Record<ImportKind, ImportColumn[]> = {
   ],
   guests: [
     { key: 'name', en: 'Guest name', hi: 'मेहमान का नाम', required: true, example: ['Anil Sharma', 'Priya Negi', 'Rahul Verma'], aliases: ['name', 'guest', 'full name', 'customer', 'customer name', 'first name'] },
-    { key: 'mobile', en: 'Mobile', hi: 'मोबाइल', required: false, example: ['9837012345', '9412098765', ''], aliases: ['mobile no', 'mobile number', 'phone', 'phone no', 'phone number', 'contact', 'contact no', 'cell'] },
+    { key: 'mobile', en: 'Mobile', hi: 'मोबाइल', required: false, example: ['9837012345', '9412098765', ''], aliases: MOBILE_ALIASES },
     { key: 'email', en: 'Email', hi: 'ईमेल', required: false, example: ['anil@example.com', '', 'rahul@example.com'], aliases: ['email id', 'email address', 'e-mail', 'mail'] },
     { key: 'city', en: 'City', hi: 'शहर', required: false, example: ['Delhi', 'Dehradun', 'Lucknow'], aliases: ['town', 'city name', 'place', 'location', 'address city'] },
   ],
+  bookings: [
+    { key: 'guest', en: 'Guest name', hi: 'मेहमान का नाम', required: true, example: ['Anil Sharma', 'Priya Negi', 'Rahul Verma'], aliases: ['name', 'guest', 'customer', 'customer name', 'booker name', 'booked by', 'full name'] },
+    { key: 'mobile', en: 'Mobile', hi: 'मोबाइल', required: false, example: ['9837012345', '9412098765', ''], aliases: MOBILE_ALIASES },
+    { key: 'arrival', en: 'Arrival date', hi: 'आने की तारीख़', required: true, example: ['15/12/2026', '24/12/2026', '31/12/2026'], aliases: ['arrival', 'check in', 'checkin', 'check in date', 'checkin date', 'from', 'from date', 'date of arrival'] },
+    { key: 'departure', en: 'Departure date', hi: 'जाने की तारीख़', required: false, example: ['17/12/2026', '', '02/01/2027'], aliases: ['departure', 'check out', 'checkout', 'check out date', 'checkout date', 'to', 'to date', 'date of departure'] },
+    { key: 'nights', en: 'Nights', hi: 'रातें', required: false, example: ['', '3', ''], aliases: ['no of nights', 'night', 'room nights', 'los', 'length of stay'] },
+    { key: 'type', en: 'Room type', hi: 'कमरे का प्रकार', required: true, example: ['Deluxe', 'Deluxe', 'Suite'], aliases: ['roomtype', 'room type name', 'category', 'room category', 'type'] },
+    { key: 'room', en: 'Room number', hi: 'कमरा नंबर', required: false, example: ['101', '', ''], aliases: ['room no', 'room', 'room #', 'unit'] },
+    { key: 'plan', en: 'Meal plan (EP/CP/MAP)', hi: 'भोजन प्लान (EP/CP/MAP)', required: false, example: ['EP', 'CP', 'MAP'], aliases: ['plan', 'meal plan', 'rate plan', 'board', 'meal'] },
+    { key: 'adults', en: 'Adults', hi: 'बड़े', required: false, example: ['2', '2', '3'], aliases: ['adult', 'pax', 'no of adults', 'no of guests', 'guests'] },
+    { key: 'rate', en: 'Rate per night', hi: 'प्रति रात किराया', required: false, example: ['2500', '', '5000'], aliases: ['room rate', 'rate', 'tariff', 'per night', 'avg rate', 'average rate', 'night rate'] },
+    { key: 'advance', en: 'Advance paid', hi: 'एडवांस मिला', required: false, example: ['1000', '0', '5000'], aliases: ['advance', 'deposit', 'paid', 'amount paid', 'advance amount', 'advance received'] },
+    { key: 'source', en: 'Source', hi: 'कहाँ से', required: false, example: ['Phone', 'Website', 'OTA'], aliases: ['booking source', 'business source', 'channel', 'booked through', 'segment'] },
+    { key: 'ref', en: 'Old booking number', hi: 'पुराना बुकिंग नंबर', required: false, example: ['R-1043', 'R-1044', 'R-1045'], aliases: ['booking no', 'booking id', 'booking number', 'reservation no', 'reservation number', 'reservation id', 'res no', 'confirmation no', 'voucher no', 'folio no'] },
+    { key: 'note', en: 'Note', hi: 'नोट', required: false, example: ['Late arrival', '', 'Anniversary'], aliases: ['remarks', 'remark', 'special request', 'comments', 'comment', 'notes'] },
+  ],
+  bills: [
+    { key: 'number', en: 'Bill number', hi: 'बिल नंबर', required: true, example: ['INV-2041', 'INV-2042', 'R-881'], aliases: ['bill no', 'bill #', 'invoice no', 'invoice number', 'invoice #', 'invoice id', 'bill id', 'receipt no', 'voucher no', 'order no', 'order id'] },
+    { key: 'date', en: 'Bill date', hi: 'बिल की तारीख़', required: true, example: ['02/11/2026', '02/11/2026', '03/11/2026'], aliases: ['date', 'invoice date', 'created on', 'order date', 'created date'] },
+    { key: 'area', en: 'Area', hi: 'विभाग', required: false, example: ['Rooms', 'Restaurant', 'Restaurant'], aliases: ['outlet', 'outlet name', 'department', 'revenue centre', 'revenue center', 'section'] },
+    { key: 'customer', en: 'Customer', hi: 'ग्राहक', required: false, example: ['Anil Sharma', '', 'Priya Negi'], aliases: ['customer name', 'guest name', 'guest', 'name', 'party', 'party name', 'bill to'] },
+    { key: 'mobile', en: 'Mobile', hi: 'मोबाइल', required: false, example: ['9837012345', '', ''], aliases: MOBILE_ALIASES },
+    { key: 'gstin', en: 'GSTIN', hi: 'GSTIN', required: false, example: ['', '', '05ABCDE1234F1Z5'], aliases: ['gst no', 'gst number', 'customer gstin', 'gstin no', 'party gstin'] },
+    { key: 'taxable', en: 'Amount before tax', hi: 'टैक्स से पहले', required: false, example: ['5000', '840', '2380'], aliases: ['sub total', 'subtotal', 'taxable', 'taxable amount', 'taxable value', 'net amount'] },
+    { key: 'tax', en: 'Tax', hi: 'टैक्स', required: false, example: ['250', '42', '119'], aliases: ['total tax', 'gst', 'gst amount', 'tax amount', 'taxes'] },
+    { key: 'total', en: 'Bill total', hi: 'बिल की कुल रकम', required: true, example: ['5250', '882', '2499'], aliases: ['total', 'grand total', 'bill amount', 'invoice amount', 'invoice value', 'net payable', 'final total', 'total amount', 'amount', 'bill value'] },
+    { key: 'paidBy', en: 'Paid by', hi: 'भुगतान', required: false, example: ['UPI', 'Cash', 'Card'], aliases: ['payment type', 'payment mode', 'mode', 'payment', 'settlement', 'pay mode', 'mode of payment'] },
+    { key: 'note', en: 'Note', hi: 'नोट', required: false, example: ['2 nights, room 101', 'Table 4', ''], aliases: ['remarks', 'remark', 'items', 'narration', 'comment', 'comments'] },
+  ],
 };
 export const IMPORT_MAX_ROWS = 1000;
+/** Old bills come by the year: up to 5,000 lines in one file (the most a sheet is read to). */
+export const IMPORT_MAX_BILLS = 5000;
 
 export interface RowError { line: number; column?: string; message: string }
 export interface RoomImportRow { line: number; number: string; floor: string; type: string; typeHi: string; maxGuests: number | null; rates: { EP: number | null; CP: number | null; MAP: number | null } }
 export interface MenuImportRow { line: number; category: string; name: string; nameHi: string; pricePaise: number; veg: boolean; station: string; shortCode: string }
 export interface StockImportRow { line: number; name: string; nameHi: string; unit: StockUnit; qtyMilli: number; lowAtMilli: number; costPaise: number | null }
 export interface GuestImportRow { line: number; name: string; mobile: string | null; email: string | null; city: string }
+export interface BookingImportRow {
+  line: number; guest: string; mobile: string | null; arrival: string; departure: string; nights: number; type: string; room: string; plan: MealPlan; adults: number;
+  ratePaise: number | null; advancePaise: number; source: Exclude<BookingSource, 'walk_in'>; sourceText: string; ref: string; note: string;
+}
+export interface BillImportRow {
+  line: number; number: string; date: string; area: string; customer: string; mobile: string | null; gstin: string;
+  taxablePaise: number | null; taxPaise: number | null; totalPaise: number; paidBy: string; note: string;
+}
 /** `skipped`: lines that are left out on purpose (a guest already in Pahuna), not errors. */
 export interface ImportResult<R> { rows: R[]; errors: RowError[]; skipped?: RowError[] }
 
@@ -167,8 +209,9 @@ function body(kind: ImportKind, table: string[][]): { header: { map: Record<stri
   if (header.errors.length) return { errors: header.errors };
   const lines = rows.slice(at + 1).map((r, i) => ({ line: at + i + 2, r })).filter(x => x.r.some(c => c))
     .map(x => ({ line: x.line, get: (k: string) => (header.map[k] === undefined ? '' : x.r[header.map[k]!] ?? '') }));
-  if (!lines.length) return { errors: [{ line: at + 2, message: 'There are no rows under the headings. Add one line per ' + ({ rooms: 'room.', menu: 'dish.', stock: 'item.', guests: 'guest.' } as const)[kind] }] };
-  if (lines.length > IMPORT_MAX_ROWS) return { errors: [{ line: IMPORT_MAX_ROWS + 2, message: `At most ${IMPORT_MAX_ROWS} rows in one file. Split it in two.` }] };
+  if (!lines.length) return { errors: [{ line: at + 2, message: 'There are no rows under the headings. Add one line per ' + ({ rooms: 'room.', menu: 'dish.', stock: 'item.', guests: 'guest.', bookings: 'booking.', bills: 'bill.' } as const)[kind] }] };
+  const max = kind === 'bills' ? IMPORT_MAX_BILLS : IMPORT_MAX_ROWS;
+  if (lines.length > max) return { errors: [{ line: max + 2, message: `At most ${max} rows in one file. Split it in two.` }] };
   return { header, lines };
 }
 
@@ -315,5 +358,168 @@ export function checkGuestSheet(table: string[][], existing: { mobiles: string[]
     rows.push({ line, name, mobile, email, city: get('city').replace(/\s+/g, ' ').slice(0, 60) });
   }
   if (rows.length > IMPORT_MAX_ROWS) errors.push({ line: rows.at(-1)!.line, message: `At most ${IMPORT_MAX_ROWS} guests in one file. Split it.` });
+  return { rows, errors, skipped };
+}
+
+// ---- moving from another program: reservations and old bills (D-100) ---------------------------------------
+const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+const ymd = (y: number, m: number, d: number): string | null => {
+  if (y < 100) y += 2000;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (y < 2000 || y > 2100 || dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return dt.toISOString().slice(0, 10);
+};
+/**
+ * A date as other programs write it: Excel's own date (a day number), 2026-12-15, 15/12/2026, 15-12-26, 15.12.2026,
+ * 15-Dec-2026, 15 Dec 2026, Dec 15, 2026, with or without a time after it. Day before month, as Indian software
+ * writes it. '' when blank, null when it isn't a date.
+ */
+export function sheetDate(v: string): string | null | '' {
+  const s = v.trim();
+  if (!s) return '';
+  if (/^\d{5}(\.\d+)?$/.test(s)) { // Excel counts days from 30 Dec 1899
+    const n = Math.floor(Number(s));
+    return n > 36500 && n < 73000 ? new Date(Date.UTC(1899, 11, 30) + n * 86_400_000).toISOString().slice(0, 10) : null;
+  }
+  const d = s.replace(/[T\s]+\d{1,2}:\d{2}(:\d{2})?(\.\d+)?\s*(am|pm)?(Z|[+-]\d{2}:?\d{2})?$/i, '').trim();
+  let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(d);
+  if (m) return ymd(+m[1]!, +m[2]!, +m[3]!);
+  m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/.exec(d);
+  if (m) return ymd(+m[3]!, +m[2]!, +m[1]!);
+  m = /^(\d{1,2})[-\s/]*([a-z]{3,9})[-\s/,]*(\d{2}|\d{4})$/i.exec(d);
+  if (m) { const mo = MONTHS[m[2]!.toLowerCase().slice(0, m[2]!.toLowerCase().startsWith('sept') ? 4 : 3)]; return mo ? ymd(+m[3]!, mo, +m[1]!) : null; }
+  m = /^([a-z]{3,9})[-\s/]*(\d{1,2})(st|nd|rd|th)?[,\s]+(\d{4})$/i.exec(d);
+  if (m) { const mo = MONTHS[m[1]!.toLowerCase().slice(0, 3)]; return mo ? ymd(+m[4]!, mo, +m[2]!) : null; }
+  return null;
+}
+const showDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+
+/** Rupees that may be negative (a refund or credit note in a bill register): "-250", "(250)", "₹-1,250.50". */
+export function signedRupeesToPaise(v: string): number | null {
+  const t = v.trim(), neg = /^\(.*\)$/.test(t) || /^-|^₹\s*-|-$/.test(t.replace(/\s/g, ''));
+  const p = rupeesToPaise(t.replace(/[()-]/g, ''));
+  return p === null || Number.isNaN(p) ? p : neg ? -p : p;
+}
+
+const PLAN_WORDS: Record<string, MealPlan> = {
+  ep: 'EP', roomonly: 'EP', ro: 'EP', europeanplan: 'EP', 'सिर्फ़कमरा': 'EP',
+  cp: 'CP', bb: 'CP', bedandbreakfast: 'CP', withbreakfast: 'CP', breakfast: 'CP', continentalplan: 'CP', 'नाश्ता': 'CP',
+  map: 'MAP', hb: 'MAP', halfboard: 'MAP', modifiedamericanplan: 'MAP', breakfastanddinner: 'MAP',
+};
+const SOURCE_WORDS: Record<string, Exclude<BookingSource, 'walk_in' | 'ota'>> = {
+  phone: 'phone', call: 'phone', telephone: 'phone', direct: 'phone', walkin: 'phone', walk: 'phone', frontdesk: 'phone', desk: 'phone', reference: 'phone', fit: 'phone', email: 'phone', whatsapp: 'phone',
+  website: 'website', web: 'website', online: 'website', bookingengine: 'website', ownwebsite: 'website', internet: 'website',
+  corporate: 'corporate', company: 'corporate', corp: 'corporate', business: 'corporate',
+};
+/** What the old program called the source: ours when it says so; anything else (a travel site, an agent) is an OTA booking. */
+const sourceOf = (v: string): Exclude<BookingSource, 'walk_in'> => { const k = v.toLowerCase().replace(/[^a-z]/g, ''); return k ? SOURCE_WORDS[k] ?? 'ota' : 'phone'; };
+export const IMPORT_MAX_NIGHTS = 90;
+
+/**
+ * Reservations from the old program (D-100): bookings still to come. One line per room booked. A stay that is over
+ * is left out (it belongs in the old bills); a guest already in the hotel is left out too, to be checked in at the
+ * desk, where their ID is taken. A booking brought in before (same old number) is left out, so a file can be imported
+ * again safely. Rooms free on every night is checked by the API against the hotel's bookings.
+ */
+export function checkBookingSheet(table: string[][], existing: {
+  today: string; types: { name: string; plans: MealPlan[] }[]; rooms: { number: string; type: string }[]; refs: string[];
+}): ImportResult<BookingImportRow> {
+  const b = body('bookings', table);
+  if ('errors' in b) return { rows: [], errors: b.errors };
+  const errors: RowError[] = [], rows: BookingImportRow[] = [], skipped: RowError[] = [], seen = new Map<string, number>();
+  const types = new Map(existing.types.map(t => [t.name.toLowerCase(), t])), rooms = new Map(existing.rooms.map(r => [r.number.toUpperCase(), r.type.toLowerCase()]));
+  const refs = new Set(existing.refs.map(r => r.toLowerCase())), horizon = addDays(existing.today, 365);
+  for (const { line, get } of b.lines) {
+    const before = errors.length, err = (column: string, message: string) => errors.push({ line, column, message });
+    const guest = get('guest').replace(/\s+/g, ' '), ref = get('ref').replace(/\s+/g, ' ').slice(0, 40);
+    if (ref && refs.has(ref.toLowerCase())) { skipped.push({ line, column: 'Old booking number', message: `${ref}: already brought into Pahuna.` }); continue; }
+    if (guest.length < 2) err('Guest name', 'Write the guest’s name.');
+    else if (guest.length > 80) err('Guest name', 'The name is too long (80 letters at most).');
+    const arrival = sheetDate(get('arrival')), depText = get('departure'), departureIn = sheetDate(depText), nightsText = get('nights');
+    if (!arrival) err('Arrival date', arrival === '' ? 'The arrival date is empty.' : `"${get('arrival')}" is not a date. Write it like 15/12/2026.`);
+    if (departureIn === null) err('Departure date', `"${depText}" is not a date. Write it like 17/12/2026.`);
+    const nightsN = nightsText ? Number(nightsText) : null;
+    if (nightsText && (!Number.isInteger(nightsN) || nightsN! < 1)) err('Nights', `"${nightsText}" nights: write a whole number like 2.`);
+    let departure = '', nights = 0;
+    if (arrival) {
+      if (departureIn) departure = departureIn; else if (nightsN && Number.isInteger(nightsN) && nightsN > 0) departure = addDays(arrival, nightsN);
+      if (!departure && departureIn !== null && !nightsText) err('Departure date', 'Give the departure date, or the number of nights.');
+      if (departure) {
+        nights = daysBetween(arrival, departure);
+        if (nights < 1) err('Departure date', `Departure ${showDate(departure)} is not after arrival ${showDate(arrival)}.`);
+        else if (nights > IMPORT_MAX_NIGHTS) err('Departure date', `${nights} nights: at most ${IMPORT_MAX_NIGHTS} nights in one booking.`);
+        else if (departureIn && nightsN && Number.isInteger(nightsN) && nightsN !== nights) err('Nights', `${nightsN} nights doesn’t match ${showDate(arrival)} to ${showDate(departure)} (${nights} nights).`);
+      }
+    }
+    if (arrival && departure && nights >= 1 && errors.length === before) {
+      if (departure <= existing.today) { skipped.push({ line, column: 'Departure date', message: `${guest}: this stay is over. Old stays belong in Billing → Old bills.` }); continue; }
+      if (arrival < existing.today) { skipped.push({ line, column: 'Arrival date', message: `${guest} arrived on ${showDate(arrival)}: check them in at the desk, with their ID.` }); continue; }
+      if (arrival > horizon) err('Arrival date', `${showDate(arrival)} is more than a year away.`);
+    }
+    const typeName = get('type').replace(/\s+/g, ' '), type = types.get(typeName.toLowerCase());
+    if (!typeName) err('Room type', 'Write the room type, like Deluxe.');
+    else if (!type) err('Room type', `"${typeName}" is not a room type in Pahuna. Use one of: ${existing.types.map(t => t.name).join(', ') || 'set up your rooms first'}.`);
+    const room = get('room').toUpperCase().replace(/\s+/g, '');
+    if (room && !rooms.has(room)) err('Room number', `Room ${room} is not set up in Pahuna. Leave it empty to choose the room later.`);
+    else if (room && type && rooms.get(room) !== typeName.toLowerCase()) err('Room number', `Room ${room} is not a ${typeName} room.`);
+    const planText = get('plan'), plan = planText ? PLAN_WORDS[planText.toLowerCase().replace(/[^\p{L}]/gu, '')] : 'EP';
+    if (!plan) err('Meal plan (EP/CP/MAP)', `"${planText}": write EP (room only), CP (with breakfast) or MAP (breakfast and dinner).`);
+    const adultsText = get('adults'), adults = adultsText ? Number(adultsText) : 2;
+    if (!Number.isInteger(adults) || adults < 1 || adults > 12) err('Adults', `"${adultsText}" adults: write a whole number from 1 to 12.`);
+    const rate = rupeesToPaise(get('rate'));
+    if (rate !== null && (Number.isNaN(rate) || rate < 100 || rate > ROOM_RATE_MAX_PAISE)) err('Rate per night', `"${get('rate')}" is not a price. Write rupees only, like 2500.`);
+    if (rate === null && type && plan && !type.plans.includes(plan)) err('Meal plan (EP/CP/MAP)', `${type.name} has no ${plan} price in Pahuna. Give the rate per night on this line.`);
+    const advance = rupeesToPaise(get('advance'));
+    if (advance !== null && (Number.isNaN(advance) || advance > 100_000_000)) err('Advance paid', `"${get('advance')}" is not an amount. Write rupees only, like 1000.`);
+    const rawMobile = get('mobile'), mobile = rawMobile ? normaliseMobile(rawMobile) : null;
+    if (rawMobile && !mobile) skipped.push({ line, column: 'Mobile', message: `"${rawMobile}" left out: not an Indian mobile number. The booking is imported without it.` });
+    if (ref) {
+      if (seen.has(ref.toLowerCase())) err('Old booking number', `${ref} is also on line ${seen.get(ref.toLowerCase())}. One line per room: give each room its own number, like ${ref}-1 and ${ref}-2.`);
+      seen.set(ref.toLowerCase(), seen.get(ref.toLowerCase()) ?? line);
+    }
+    const sourceText = get('source').replace(/\s+/g, ' ').slice(0, 40);
+    rows.push({ line, guest, mobile, arrival: arrival || '', departure, nights, type: type?.name ?? typeName, room, plan: plan ?? 'EP', adults: Number.isInteger(adults) ? adults : 2,
+      ratePaise: rate !== null && !Number.isNaN(rate) ? rate : null, advancePaise: advance !== null && !Number.isNaN(advance) ? advance : 0,
+      source: sourceOf(sourceText), sourceText, ref, note: get('note').replace(/\s+/g, ' ').slice(0, 200) });
+  }
+  return { rows, errors, skipped };
+}
+
+/**
+ * Old bills (D-100): the bill register of the program the hotel used before, kept in Pahuna to look up and to export.
+ * They are a record, not Pahuna's invoices: they keep their own numbers, stay out of Pahuna's GST reports (they were
+ * filed from the old program) and can't be changed. A bill already brought in (same number and date) is left out.
+ */
+export function checkBillSheet(table: string[][], existing: { today: string; keys: string[] }): ImportResult<BillImportRow> {
+  const b = body('bills', table);
+  if ('errors' in b) return { rows: [], errors: b.errors };
+  const errors: RowError[] = [], rows: BillImportRow[] = [], skipped: RowError[] = [], seen = new Map<string, number>();
+  const taken = new Set(existing.keys.map(k => k.toLowerCase()));
+  for (const { line, get } of b.lines) {
+    const err = (column: string, message: string) => errors.push({ line, column, message });
+    const number = get('number').replace(/\s+/g, ' ');
+    if (!number) err('Bill number', 'The bill number is empty.');
+    else if (number.length > 40) err('Bill number', 'The bill number is too long (40 characters at most).');
+    const date = sheetDate(get('date'));
+    if (!date) err('Bill date', date === '' ? 'The bill date is empty.' : `"${get('date')}" is not a date. Write it like 02/11/2026.`);
+    else if (date > existing.today) err('Bill date', `${showDate(date)} is in the future.`);
+    const key = `${number}|${date || ''}`.toLowerCase();
+    if (number && date && taken.has(key)) { skipped.push({ line, column: 'Bill number', message: `${number} of ${showDate(date)}: already brought into Pahuna.` }); continue; }
+    if (number && date && seen.has(key)) err('Bill number', `${number} of ${showDate(date)} is also on line ${seen.get(key)}. Export the bill-wise report (one line per bill), not the item-wise one.`);
+    seen.set(key, seen.get(key) ?? line);
+    const money = (k: string, column: string, required: boolean) => {
+      const p = signedRupeesToPaise(get(k));
+      if (p === null) { if (required) err(column, 'The amount is empty.'); return null; }
+      if (Number.isNaN(p) || Math.abs(p) > 1_000_000_000) { err(column, `"${get(k)}" is not an amount. Write rupees only, like 2499.`); return null; }
+      return p;
+    };
+    const total = money('total', 'Bill total', true), taxable = money('taxable', 'Amount before tax', false), tax = money('tax', 'Tax', false);
+    const rawMobile = get('mobile'), mobile = rawMobile ? normaliseMobile(rawMobile) : null;
+    const gstin = get('gstin').toUpperCase().replace(/\s+/g, '');
+    if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) skipped.push({ line, column: 'GSTIN', message: `"${get('gstin')}" left out: a GSTIN has 15 letters and digits.` });
+    rows.push({ line, number, date: date || '', area: get('area').replace(/\s+/g, ' ').slice(0, 40), customer: get('customer').replace(/\s+/g, ' ').slice(0, 100), mobile,
+      gstin: /^[0-9A-Z]{15}$/.test(gstin) ? gstin : '', taxablePaise: taxable, taxPaise: tax, totalPaise: total ?? 0,
+      paidBy: get('paidBy').replace(/\s+/g, ' ').slice(0, 30), note: get('note').replace(/\s+/g, ' ').slice(0, 200) });
+  }
   return { rows, errors, skipped };
 }

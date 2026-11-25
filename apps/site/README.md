@@ -11,7 +11,7 @@ The product site: what Pahuna does, the two editions, the clickable demo and the
 | `img/photos/` | Public-domain (CC0) photographs (stays, food, the welcome view), WebP + JPEG; no credit line needed. Sources and the file names to use for the owner's own photos: `img/PHOTOS.md`. |
 | `img/app/` | Screenshots of the real web app (demo hotel) for "What Pahuna does today", `-en`/`-hi`, WebP + JPEG. |
 | `serve.mjs` | Local preview with the same paths as production: `node apps/site/serve.mjs` |
-| `build-pages.mjs` | Writes the content pages from their text, with one shared layout: `hotel-software.html`, `homestay-software.html`, `restaurant-billing-software.html`, `form-c-software.html`, `pahuna-vs-petpooja.html`, `video.html`, `trust.html`, `blog/`, plus `sitemap.xml` and `robots.txt`. Change a page there, then run `node apps/site/build-pages.mjs` and commit both. |
+| `build-pages.mjs` | Writes the content pages from their text, with one shared layout: `hotel-software.html`, `homestay-software.html`, `restaurant-billing-software.html`, `form-c-software.html`, `switch-to-pahuna.html`, `integrations.html`, `video.html`, `trust.html`, `blog/`, plus `sitemap.xml` and `robots.txt`. Change a page there, then run `node apps/site/build-pages.mjs` and commit both. |
 
 **In production:** deployed on its own, apart from the software, on Ubuntu with Caddy and no Docker. Caddy serves this folder, `/demo/` (the v2 prototype) and `/brand/`. Once the software is live, it forwards only `/api/enquiry` to it over HTTPS. Publish: `node infra/site/pack.mjs`, upload, `sudo ./install.sh` (`infra/site/README.md`).
 

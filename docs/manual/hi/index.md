@@ -8,7 +8,7 @@
 
 | आप कौन हैं | ये पढ़ें |
 |---|---|
-| **मालिक** | [पहले दिन की सेटिंग](setup.md), [नाइट ऑडिट और मालिक सारांश](night-audit.md), [रिपोर्ट](figures.md), [बिल और GST](bills-gst.md), [प्रिंटर](printers.md), [स्टॉक](stock.md), [बैकअप](backups.md) |
+| **मालिक** | [पहले दिन की सेटिंग](setup.md), [नाइट ऑडिट और मालिक सारांश](night-audit.md), [रिपोर्ट](figures.md), [बिल और GST](bills-gst.md), [प्रिंटर](printers.md), [स्टॉक](stock.md), [लॉयल्टी और ऑफ़र](loyalty.md), [बैकअप](backups.md) |
 | **मैनेजर** | [फ्रंट डेस्क](front-desk.md), [बुकिंग](bookings.md), [बिल और GST](bills-gst.md), [कैश शिफ़्ट](cash-shift.md), [नाइट ऑडिट](night-audit.md), [रिपोर्ट](figures.md) |
 | **फ्रंट डेस्क** | [फ्रंट डेस्क](front-desk.md), [बुकिंग](bookings.md), [रजिस्टर और Form C](registers.md), [कैश शिफ़्ट](cash-shift.md) |
 | **कैप्टन / वेटर** | [रेस्टोरेंट ऑर्डर और KOT](restaurant.md), [कैश शिफ़्ट](cash-shift.md) |
