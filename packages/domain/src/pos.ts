@@ -118,8 +118,9 @@ export const CoversInput = z.object({ covers: z.number().int().min(1).max(60) })
 export const MoveTableInput = z.object({ tableId: z.string().uuid() });
 export const MergeInput = z.object({ fromOrderId: z.string().uuid() });
 export const SplitInput = z.object({ lineIds: z.array(z.string().uuid()).min(1, 'Pick the items to split off') });
-/** S15: cash / UPI / card are money; 'company' and 'due' put the bill on credit (not money until collected). */
-export const POS_PAY_MODES = ['cash', 'upi', 'card', 'company', 'due'] as const;
+/** S15: cash / UPI / card are money; 'company' and 'due' put the bill on credit (not money until collected); 'points'
+ * pays with loyalty points (D-121): on the bill, never money. */
+export const POS_PAY_MODES = ['cash', 'upi', 'card', 'company', 'due', 'points'] as const;
 export type PosPayMode = (typeof POS_PAY_MODES)[number];
 export const POS_CREDIT_MODES: readonly PosPayMode[] = ['company', 'due'];
 /** Who the bill is made out to (optional; a GSTIN for a company bill). */

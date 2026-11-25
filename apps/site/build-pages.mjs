@@ -154,6 +154,7 @@ PAGES.push({ path: '/restaurant-billing-software.html', title: 'Restaurant and d
     '<b>KOTs in Hindi</b> for the kitchen, printed on any thermal printer.',
     'A kitchen screen that turns amber at 15 minutes and red at 25.',
     'Takeaway, delivery and room service; split, merge and move tables.',
+    '<b>Loyalty points</b> on the customer\'s mobile, and <b>offers on WhatsApp</b> to customers who said yes.',
     'Settle by cash, card or UPI, with the UPI QR showing the exact amount.',
     'GST bills on 80 mm thermal or A4; customer dues and company credit.',
   ]))
@@ -222,12 +223,16 @@ PAGES.push({ path: '/integrations.html', title: 'What Pahuna connects to: accoun
     '<b>Tally Prime export:</b> every invoice and credit note for any dates, as vouchers your accountant imports in one step.',
     '<b>GSTR-1 helper</b> and CSV reports for your CA: B2B and B2C sales, credit notes, the HSN / SAC summary and documents issued.',
   ]))
+  + sec('Loyalty and offers', list([
+    '<b>Loyalty points</b> by mobile number, on room and restaurant bills: earned when a bill is paid, used to pay part of the next one.',
+    '<b>Offers on WhatsApp</b> only to people who said yes, by where and when they came, with their name and points filled in, and a way to stop.',
+  ]))
   + sec('Payments', list([
     '<b>UPI QR on every bill</b>, with the exact amount filled in: the guest pays from any UPI app.',
     'Cash, card and UPI recorded on every bill and in the cash shift; company accounts with credit and TDS.',
   ]))
   + sec('Messages', list([
-    '<b>WhatsApp:</b> the owner\'s day-end summary, and invoices shared to the guest\'s WhatsApp.',
+    '<b>WhatsApp:</b> the owner\'s day-end summary, invoices shared to the guest\'s WhatsApp, and offers to guests and customers who said yes, sent from your own number.',
     '<b>Email:</b> invoices sent from Pahuna, queued while the internet is down and sent when it is back.',
   ]))
   + sec('Printers', list([
@@ -246,7 +251,7 @@ PAGES.push({ path: '/integrations.html', title: 'What Pahuna connects to: accoun
   + sec('Not yet', list([
     'Orders from food-delivery apps arriving by themselves: today they are entered in Pahuna by hand.',
     'A channel manager for travel sites: bookings from them are entered by hand, with their booking number.',
-    'An online payment gateway, and loyalty points or marketing messages.',
+    'An online payment gateway.',
   ]) + '<p>Need one of these? <a href="/#enquire">Tell us</a>: what clients ask for most is built first.</p>') + cta });
 
 /* ------------------------------------------------------------------ blog */

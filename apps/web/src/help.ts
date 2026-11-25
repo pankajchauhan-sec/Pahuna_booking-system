@@ -12,7 +12,7 @@ export const HELP_PAGE: Record<Area, string> = {
 };
 
 /** Admin pages explained in another guide than setup. */
-const BY_PATH: [prefix: string, page: string][] = [['/admin/privacy', 'registers'], ['/admin/controls', 'night-audit']];
+const BY_PATH: [prefix: string, page: string][] = [['/admin/privacy', 'registers'], ['/admin/controls', 'night-audit'], ['/admin/loyalty', 'loyalty']];
 
 export function helpUrl(lang: string, area?: Area, path = ''): string {
   const page = BY_PATH.find(([p]) => path.startsWith(p))?.[1] ?? (area ? HELP_PAGE[area] : 'index');

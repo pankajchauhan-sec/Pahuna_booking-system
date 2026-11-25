@@ -26,12 +26,12 @@ export async function collection(c: Ctx): Promise<ReportTable[]> {
       select l.created_at as at, u.name as staff, 'rooms' as area, l.pay_mode as mode, l.kind, ${SIGNED} as amount, concat_ws(' · ', 'Room ' || r.number, g.name) as ref
       from folio_line l left join folio_line o on o.id = l.reverses_id join app_user u on u.id = l.created_by join folio f on f.id = l.folio_id
         join stay s on s.id = f.stay_id left join room r on r.id = s.room_id join booking b on b.id = s.booking_id join guest g on g.id = b.guest_id
-      where ${dateIn(c, 'l.business_date')} and ${MONEY_LINE} and l.pay_mode is distinct from 'earlier'
+      where ${dateIn(c, 'l.business_date')} and ${MONEY_LINE} and l.pay_mode not in ('earlier', 'points')
       union all
       select p.created_at, u.name, 'restaurant', p.mode, 'payment', p.amount_paise, concat_ws(' · ', concat(ou.name_en, ' #', o.ref), co.name, du.name)
       from pos_payment p join pos_order o on o.id = p.order_id join outlet ou on ou.id = o.outlet_id join app_user u on u.id = p.created_by
         left join company co on co.id = p.company_id left join pos_due du on du.order_id = o.id and p.mode = 'due'
-      where ${inRange(c, bizDay(c, 'p.created_at'))}
+      where ${inRange(c, bizDay(c, 'p.created_at'))} and p.mode <> 'points'
       union all
       select x.created_at, u.name, 'restaurant', x.mode, 'payment', x.amount_paise, concat(ou.name_en, ' #', o.ref, ' · ', d.name, ' (due)')
       from pos_due_payment x join pos_due d on d.id = x.due_id join pos_order o on o.id = d.order_id join outlet ou on ou.id = o.outlet_id join app_user u on u.id = x.created_by

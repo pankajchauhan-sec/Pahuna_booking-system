@@ -41,6 +41,10 @@ const FILES: { file: string; table: string; drop?: string[]; where?: ReturnType<
   { file: 'stock_moves', table: 'stock_move' },
   { file: 'recipes', table: 'recipe_line' },
   { file: 'old_bills', table: 'old_bill' },
+  { file: 'loyalty_points', table: 'loyalty_move' },
+  { file: 'offer_answers', table: 'offer_consent' },
+  { file: 'offer_campaigns', table: 'campaign' },
+  { file: 'offer_sends', table: 'campaign_send' },
   { file: 'audit_log', table: 'audit_event' },
 ];
 const HOURS_BETWEEN = 1;

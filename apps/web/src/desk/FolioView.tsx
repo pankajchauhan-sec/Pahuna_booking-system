@@ -11,6 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api';
+import { MemberPoints, useMember } from '../loyalty/Points';
 import { fmtDay, inr, inr2 } from '../format';
 import { Icon } from '../ui/Icon';
 import { shown, useApproved } from '../ui/Approval';
@@ -153,7 +154,31 @@ function PaymentForm({ f, onCancel, onDone }: { f: Folio; onCancel: () => void; 
         <div className="w-40"><FormField form={form} name="amountPaise" label={t('folio.amount')} check={amountOk}>{q => <MoneyInput {...q} value={amount} onValue={setAmount} autoFocus />}</FormField></div>
       </div>
       {mode === 'upi' && p ? <UpiBox rack={f} amount={p} note={`Room ${f.stay.roomNumber}`} /> : null}
+      <PointsPay f={f} onDone={onDone} />
     </Panel>
+  );
+}
+
+/** D-121: the guest's loyalty points pay part of the room bill (never more than is still to pay; never cash back). */
+function PointsPay({ f, onDone }: { f: Folio; onDone: (msg: string) => void }) {
+  const { t } = useTranslation();
+  const m = useMember(f.stay.guest.phone).data, [pts, setPts] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  if (!m?.canRedeem) return f.stay.guest.phone ? <MemberPoints phone={f.stay.guest.phone} name={f.stay.guest.name} source="desk" canAsk /> : null;
+  const n = Math.max(0, Math.floor(Number(pts) || 0)), max = Math.min(m.balance, Math.floor(Math.max(0, f.stay.balancePaise) / m.settings.pointPaise));
+  const use = async () => {
+    setBusy(true); setErr('');
+    try { const r = await api<{ amountPaise: number }>(`/loyalty/stays/${f.stay.id}/redeem`, { method: 'POST', body: { points: n } }); onDone(t('loyalty.paidWithPoints', { count: n, amount: inr(r.amountPaise) })); }
+    catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-brand/30 bg-brand-soft/50 p-3">
+      <label className="flex flex-col gap-1 text-sm font-semibold">{t('loyalty.usePoints', { count: m.balance, amount: inr(m.valuePaise) })}
+        <input type="number" inputMode="numeric" min={0} max={max} value={pts} onChange={e => setPts(e.target.value)} placeholder="0" aria-label={t('loyalty.pointsToUse')}
+          className="num min-h-11 w-32 rounded-lg border border-line bg-surface px-3" /></label>
+      <Button busy={busy} disabled={n < 1 || n > max} onClick={() => void use()}>{n ? t('loyalty.payPoints', { amount: inr(n * m.settings.pointPaise) }) : t('loyalty.pointsToUse')}</Button>
+      {max > 0 && <button type="button" className="pb-2 text-sm font-semibold text-brand hover:underline" onClick={() => setPts(String(max))}>{t('loyalty.useMax', { count: max })}</button>}
+      {err && <p className="w-full text-sm text-red">{err}</p>}
+    </div>
   );
 }
 

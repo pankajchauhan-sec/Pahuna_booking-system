@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { CONFIG, DB, fail, parse, RequiresArea, type Req } from '../common.js';
 import { AllowWhenReadOnly } from '../auth/access.guard.js';
+import { earnPoints, redeemPoints } from '../loyalty/loyalty.js';
 import { approve } from '../controls/approvals.js';
 import { DOC_ROW, issueCreditNote, type DocRow } from '../controls/credit.js';
 import type { Config } from '../config.js';
@@ -438,7 +439,10 @@ export class PosController {
       const total = Number(d.t);
       const paid = payments.reduce((a, p) => a + p.amountPaise, 0);
       if (paid !== total) return fail(422, 'amount_mismatch', `The bill is ₹${(total / 100).toFixed(2)}; the payments add up to ₹${(paid / 100).toFixed(2)}.`);
-      const credit = payments.find(p => POS_CREDIT_MODES.includes(p.mode));
+      const credit = payments.find(p => POS_CREDIT_MODES.includes(p.mode)), pts = payments.find(p => p.mode === 'points');
+      const member = o.phone ?? (credit?.mode === 'due' ? normaliseMobile(input.due!.phone) : null);
+      // D-121: points pay part of the bill, checked against the customer's balance; never money.
+      if (pts) await redeemPoints(tx, { phone: member, amountPaise: pts.amountPaise, billPaise: total, userId: req.user!.id, note: `${o.outlet} #${o.ref} · ${d.number}` });
       let company: { id: string; name: string } | null = null, approvedBy: { id: string; name: string } | null = null;
       if (credit) {
         if (credit.mode === 'company') {
@@ -465,6 +469,7 @@ export class PosController {
         if (!o.phone) await tx.execute(sql`update pos_order set phone = ${phone}, guest_name = case when guest_name = '' then ${input.due!.name} else guest_name end where id = ${id}`);
       }
       await tx.execute(sql`update pos_order set status = 'settled', closed_at = now() where id = ${id}`);
+      const earned = await earnPoints(tx, { phone: member, documentId: o.document_id!, paise: total - (pts?.amountPaise ?? 0), userId: req.user!.id, note: `${o.outlet} #${o.ref} · ${d.number}` });
       await tx.execute(sql`update kot set status = 'served', served_at = coalesce(served_at, now()) where order_id = ${id} and status <> 'served'`);
       const cash = payments.find(p => p.mode === 'cash' && p.tenderedPaise !== undefined);
       const changePaise = cash ? changeDue(cash.amountPaise, cash.tenderedPaise!) : 0;
@@ -472,7 +477,7 @@ export class PosController {
         payments: payments.map(p => ({ mode: p.mode, amountPaise: p.amountPaise, ...(p.tenderedPaise !== undefined ? { tenderedPaise: p.tenderedPaise } : {}) })),
         ...(credit ? { onCredit: credit.mode === 'company' ? company!.name : input.due!.name, approvedBy: approvedBy!.name } : {}) } });
       await emit(tx, 'pos.changed', { orderId: id });
-      return { ok: true, changePaise };
+      return { ok: true, changePaise, pointsEarned: earned };
     });
   }
 
@@ -691,7 +696,7 @@ export class PosController {
       if (!o) return fail(404, 'not_found', 'No such order.');
       if (o.status !== 'settled' || !o.document_id) return fail(409, 'not_settled', o.status === 'billed' ? 'This bill is not paid yet. Make a credit note instead.' : 'Only a paid bill can be refunded.');
       if ((await tx.execute(sql`select 1 from pos_payment where order_id = ${id} and mode not in ${MONEY}`)).rows.length)
-        return fail(409, 'on_credit', 'This bill was put on credit (a company or a customer due). Settle the account first; refunds of credit bills are not in Pahuna yet.');
+        return fail(409, 'on_credit', 'This bill was put on credit (a company or a customer due) or paid with points. Refunds of those bills are not in Pahuna yet: make a credit note, and the owner can give the points back.');
       const d = (await tx.execute(sql`${DOC_ROW} where id = ${o.document_id}`)).rows[0] as unknown as DocRow;
       const before = (await tx.execute(sql`select items, amount_paise::text as amount from pos_refund where order_id = ${id}`)).rows as { items: { lineId: string; qty: number }[]; amount: string }[];
       if ((await tx.execute(sql`select 1 from document where original_id = ${d.id} and not partial`)).rows.length) return fail(409, 'already_credited', 'This bill was already refunded in full.');

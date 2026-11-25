@@ -10,6 +10,7 @@ import {
   billFor, financialYear, formatInvoiceNo, gstinStateCode, isRoomCharge, liveLines, rupeesInWords, STATE_NAMES,
   type Bill, type BillTo, type FolioLine, type InvoiceSnapshot, type LocalDate, type MealPlan, type PayMode, type Recipient,
 } from '@pahuna/domain';
+import { earnPoints } from '../loyalty/loyalty.js';
 import { sql } from 'drizzle-orm';
 import { fail } from '../common.js';
 import { addLine, supplierOf, type LineRow, type Property } from './data.js';
@@ -102,6 +103,11 @@ export async function issueBill(tx: Tx, b: BillToIssue): Promise<{ documentId: s
       values (current_property_id(), ${doc.id}, ${i + 1}, ${l.description}, ${l.sac}, ${l.quantity}, ${l.unitPaise}, ${l.taxablePaise}, ${l.rateBp}, ${l.cgstPaise}, ${l.sgstPaise}, ${l.igstPaise}, ${l.outsideGst})`);
   if (b.company && credit > 0)
     await tx.execute(sql`insert into ledger_entry (property_id, company_id, kind, document_id, amount_paise, created_by) values (current_property_id(), ${b.company.id}, 'invoice', ${doc.id}, ${credit}, ${b.userId})`);
+  // D-121: a room's invoice earns points for the guest's mobile, on what wasn't paid with points.
+  if (b.stayId && b.stay.phone) {
+    const withPoints = lines.filter(l => l.payMode === 'points' && (l.kind === 'payment' || l.kind === 'reversal')).reduce((a, l) => a + l.amountPaise, 0);
+    await earnPoints(tx, { phone: b.stay.phone, documentId: doc.id, paise: t.grandTotalPaise - withPoints, userId: b.userId, note: `Room ${b.stay.room} · ${number}` });
+  }
   return { documentId: doc.id, number, totalPaise: t.grandTotalPaise, creditPaise: credit, lineIds: lines.map(l => l.id) };
 }
 

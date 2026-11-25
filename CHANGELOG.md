@@ -4,6 +4,26 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Loyalty points and offers on WhatsApp (2026-11-25, D-121)
+- **Loyalty points by mobile number**, shared by a hotel guest and a restaurant customer with the same mobile. The owner turns them on in **Admin → Loyalty & offers** and sets:
+  - points per ₹100;
+  - what a point is worth;
+  - from how many points they can be used.
+- **Earned** on a restaurant bill when it is paid, and on a room bill at checkout. Only what was paid in money or on credit earns.
+- **Used to pay part of a bill:**
+  - at **Settle** in the restaurant (pay mode `points`), the rest paid as usual;
+  - at the desk (**Take payment → Use points**), never more than is still due for the stay.
+- **Points are not money.** They never come back as cash, and stay out of the collection report, the night audit's collections and the cash drawer. The restaurant settlement report has a "Paid with loyalty points" row. GST is charged on the full bill.
+- A refund or credit note takes back what its bill earned, in proportion. The owner can adjust a member's points by hand, with a reason (audited).
+- **Offers on WhatsApp**, only to people whose latest answer was yes. The answer is asked at the restaurant counter (new) and at check-in (as before); a "stop" is recorded at once.
+  - Campaigns filter by who (everyone, room guests, restaurant customers), when they came (within N days or not for N days) and minimum points.
+  - `{name}`, `{points}` and `{hotel}` are filled in, and "Reply STOP to stop these messages." is always added.
+  - Each message is sent from the hotel's own WhatsApp, one tap at a time. Progress is kept, and anyone who said stop is held back.
+  - At most 1,000 people per campaign.
+- Guides: `loyalty.md` in English and Hindi. "Download all my data" now includes points, offer answers and campaigns.
+- Website: points and offers on the homepage, the restaurant page and the Integrations page.
+- Migration 0029.
+
 ### Moving in and out: bookings and old bills, no other companies named (2026-11-24, D-100, D-120)
 - **No other company is named** on the website, in the screens, the import templates or the guides (compliance, D-120).
   - The comparison page is replaced by a neutral **"Moving to Pahuna"** page (`/switch-to-pahuna.html`). The old address forwards there and is not indexed.
