@@ -1,0 +1,42 @@
+# Builds the screens package (infra/native/pack-web.mjs) for every push to main or staging and stores it on the
+# GitHub release "screens". The server's CPU has no AVX2 and can't run the build tools, so deploy.sh downloads
+# the package that matches its checkout from there instead of building it. No PC and no scp are needed.
+name: Screens package
+on:
+  push: { branches: [main, staging] }
+  workflow_dispatch:
+
+permissions: { contents: write }   # to add the package to the release
+concurrency: { group: screens-${{ github.ref }}, cancel-in-progress: false }
+
+jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22.14 }
+      - name: Package name for these screens
+        id: key
+        run: echo "name=$(infra/native/screens-key.sh)" >> "$GITHUB_OUTPUT"
+      - name: Is it already built?
+        id: have
+        run: |
+          gh release view screens >/dev/null 2>&1 || gh release create screens --prerelease --title "Screens packages (for deploy.sh)" \
+            --notes "Built automatically by .github/workflows/screens.yml. The server's deploy.sh downloads the one that matches its checkout. Don't download these by hand."
+          if gh release view screens --json assets -q '.assets[].name' | grep -qx "${{ steps.key.outputs.name }}"; then echo "yes=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Build the screens
+        if: steps.have.outputs.yes != '1'
+        run: node infra/native/pack-web.mjs
+      - name: Upload
+        if: steps.have.outputs.yes != '1'
+        run: |
+          cp dist/pahuna-web.tar.gz "${{ steps.key.outputs.name }}"
+          gh release upload screens "${{ steps.key.outputs.name }}" --clobber
+      - name: Keep the newest 20 packages
+        run: |
+          gh api "repos/${{ github.repository }}/releases/tags/screens" -q '.assets | sort_by(.created_at) | reverse | .[20:] | .[].id' |
+            while read -r id; do gh api -X DELETE "repos/${{ github.repository }}/releases/assets/$id"; done

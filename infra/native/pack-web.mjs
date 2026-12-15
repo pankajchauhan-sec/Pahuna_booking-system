@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Builds the web app's screens on this PC and packs them for a server whose CPU can't run the build tools
- * (no AVX2: the website's server, a 2012 Xeon). Run from the project folder, on the same commit as the server:
+ * Builds the web app's screens and packs them for a server whose CPU can't run the build tools (no AVX2: the
+ * website's server, a 2012 Xeon). GitHub runs it for every push to main or staging (.github/workflows/screens.yml),
+ * and deploy.sh downloads the result, so normally nobody runs it by hand. By hand (GitHub unreachable), on the
+ * same commit as the server:
  *
- *   git checkout main && git pull
  *   node infra/native/pack-web.mjs                 → dist/pahuna-web.tar.gz
  *   scp -P 2222 dist/pahuna-web.tar.gz pankaj@103.182.161.253:/tmp/
  *   (on the server)  infra/native/deploy.sh --web /tmp/pahuna-web.tar.gz
