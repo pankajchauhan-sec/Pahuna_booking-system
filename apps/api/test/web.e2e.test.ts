@@ -53,6 +53,14 @@ describe('web app and API on one address', () => {
   it('the old root API paths are app pages now (no API answers outside /api)', async () => {
     expect((await get('/auth/site')).body).toContain('<title>Pahuna</title>');
   });
+  it('the offline PCs reach activation, renewal and sync without /api (they were refused with "Cannot POST")', async () => {
+    for (const url of ['/licence/activate', '/licence/renew', '/sync/push', '/api/licence/activate']) {
+      const r = await http.inject({ method: 'POST', url, headers: { host, 'content-type': 'application/json' }, payload: {} });
+      expect(r.statusCode, url).not.toBe(404);
+      expect(r.body, url).not.toContain('Cannot POST');
+      expect(r.body, url).not.toContain('<title>Pahuna</title>');
+    }
+  });
 });
 
 describe('PIN switch list for a shared counter', () => {

@@ -1,6 +1,7 @@
 /**
  * The same server hands out the web app (apps/web build) and the API, on one address:
  *   /api/...   → the API routes (the prefix is removed before routing)
+ *   /licence/..., /sync/... → the API too: the offline PCs call these without /api
  *   anything else → a file from the web build, or index.html so the app's own pages (/desk, /admin/staff) load on refresh
  * Used by the offline edition (localhost:8080 and phones on the Wi-Fi) and by the cloud container (WEB_ROOT).
  */
@@ -16,7 +17,14 @@ const TYPES: Record<string, string> = {
 /** Only our own files, fonts included (the offline edition has no internet). */
 const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 
-export const rewriteForWeb = (url: string) => (url === '/api' || url.startsWith('/api/') || url.startsWith('/api?') ? url.slice(4) || '/' : WEB + url);
+/**
+ * The offline PCs (apps/offline: activate.ts, renew.ts, sync.ts) call the cloud at the root, without /api, so these go to
+ * the API as they are. Without this, a PC's activation got "Cannot POST /licence/activate" from the cloud. No app page uses them.
+ */
+const DEVICE = ['/licence/', '/sync/'];
+export const rewriteForWeb = (url: string) =>
+  url === '/api' || url.startsWith('/api/') || url.startsWith('/api?') ? url.slice(4) || '/'
+    : DEVICE.some(p => url.startsWith(p)) ? url : WEB + url;
 
 export function serveWeb(fastify: FastifyInstance, webRoot: string): void {
   const root = normalize(webRoot + sep), index = join(root, 'index.html');
