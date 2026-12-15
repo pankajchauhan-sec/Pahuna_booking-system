@@ -799,7 +799,7 @@ The offline edition is one installer, `Pahuna-Setup-<version>.exe`. It installs:
 
 Data lives in `C:\ProgramData\Pahuna`. Details: [apps/offline/README.md](../apps/offline/README.md).
 
-The current version is **1.1.0** (`apps/offline/package.json`).
+The current version is **1.2.0** (`apps/offline/package.json`).
 
 ### 5.1 Build the installer (on your PC)
 
@@ -822,11 +822,11 @@ The `$env:` lines tell the packager where the keys are. It **reads** them; it ne
 Expected at the end:
 - `Packaged Pahuna 1.1.0: <n> files in ...\apps\offline\release\Pahuna`;
 - **`Build fingerprint for Pahuna Admin → Releases (version 1.1.0): <64 hex characters>`**: write this down;
-- `USB update: copy Pahuna-Setup-1.1.0.exe and pahuna-update.json to the root of a USB drive.`;
+- `USB update: copy Pahuna-Setup-1.2.0.exe and pahuna-update.json to the root of a USB drive.`;
 - `Not code-signed (D-32): Windows will say "unknown publisher".`
 
 What you get, in `apps\offline\release\`:
-- `Pahuna-Setup-1.1.0.exe`: the installer, about 185 MB unpacked;
+- `Pahuna-Setup-1.2.0.exe`: the installer, about 185 MB unpacked;
 - `pahuna-update.json`: the signed description that USB updates check;
 - `Pahuna\`: the unpacked program folder.
 
@@ -852,6 +852,7 @@ Until you add it, every PC on that build raises an "Unknown build" alert.
 |---|---|
 | 1.0.0 | `3667b5db9ca4c973a1af9f7af25cd3d5d28b0ede2a7cfce32ed533907338071d` (from [deploy-cynatech-server.md](deploy-cynatech-server.md)) |
 | 1.1.0 | `9dc20972808dca5195f5f253c354fb91d2bab3860a63d85077eed8dba4783ca2`. This comes from the 1.1.0 build notes (files in `D:\Pahuna-release-1.1.0`), not from the repo; compare it with what the build printed. |
+| 1.2.0 | `442ed3028246c2a4bdb505ea66655c018f554d2b32b38b8f12cf81a2a30bb6df` (built 2026-12-15; installer SHA-256 `f167ee842bc4e625d83428c75e8dddad7b625a6dab79e3d8eac93de90a8cc798`, files in `D:Pahuna-release-1.2.0`). |
 
 A rebuilt `.exe` has a **different** fingerprint, even with the same version number. Register each build you hand out.
 
@@ -862,9 +863,11 @@ A rebuilt `.exe` has a **different** fingerprint, even with the same version num
 2. Check that `https://api.cynatech.in/api/health` answers. **Activation needs the cloud live.**
 
 **At the hotel:**
-1. The PC needs Windows 10 or 11, 64-bit, an Intel i3 or better, 8 GB RAM and an SSD. It needs internet **once**.
-2. Run `Pahuna-Setup-1.1.0.exe`. Windows says "unknown publisher" because the build isn't code-signed yet (D-32): click **More info → Run anyway**.
-3. Type the activation key when the installer asks. The installer activates, starts Pahuna and opens `http://localhost:8080`.
+1. Choose **one main computer**. It keeps the hotel's data and needs Windows 10 or 11, 64-bit, an Intel i3 or better, 8 GB RAM and an SSD. It needs internet **once**.
+2. Run `Pahuna-Setup-1.2.0.exe`. Windows says "unknown publisher" because the build isn't code-signed yet (D-32): click **More info → Run anyway**.
+3. The installer asks **"What is this computer for?"**. Choose **Main computer**.
+   - If the PC doesn't have Microsoft's Visual C++ runtime, the installer adds it by itself. It is inside the installer, so no internet is needed for this.
+4. Type the activation key when the installer asks. The installer activates, starts Pahuna and opens `http://localhost:8080`.
 4. The owner signs in with their registered email and password. If they never opened the cloud invite, activation asks them to choose a password for this PC.
 5. Set a second backup copy to a USB drive or second disk. In **Command Prompt**:
 
@@ -878,6 +881,17 @@ The first command makes every nightly backup, and the ID key, also go to that dr
 > **About the command name:** the guides write `pahuna-local <command>`. On a hotel PC, that command is `"C:\Program Files\Pahuna\pahuna.exe" <command>`. The installer doesn't add a `pahuna-local` shortcut.
 
 Phones on the hotel Wi-Fi open `http://<PC's IP>:8080`, or use the Android app (section 6).
+
+**Other computers at the hotel (reception, restaurant counter, office): counter computers.**
+1. On the main computer, find its address. It is in **Admin → Staff & access → Pair phone**, or run `ipconfig` and take the IPv4 address. Add `:8080`, for example `192.168.1.20:8080`.
+2. On the other computer, run the same `Pahuna-Setup-1.2.0.exe`, choose **Counter computer**, and type that address.
+3. It gets a **Pahuna** shortcut on the desktop and in Start. Nothing runs on it and it holds no data: it opens Pahuna from the main computer. No activation key is needed.
+
+**32-bit Windows.** A 32-bit PC can only be a counter computer. The installer offers just that, with a note, instead of an error. The hotel's database (PostgreSQL) has no 32-bit Windows version. To make an old PC the main computer, check **Settings → System → About → System type**:
+- **"32-bit operating system, x64-based processor"**: the PC can run 64-bit Windows. Reinstall Windows 10 or 11 64-bit (the same licence works), then install Pahuna as the main computer.
+- **"x86-based processor"**: the PC is too old to be the main computer. Use it as a counter computer.
+
+Main computers need Windows 10 or 11. Older Windows gets a plain message from the installer.
 
 ### 5.4 Update a hotel PC by USB
 
@@ -932,7 +946,7 @@ All of these are run as `"C:\Program Files\Pahuna\pahuna.exe" <command>`:
 
 So a new Pahuna version **does not** need a new app. You only rebuild the app when the shell itself changes: icons, permissions, or the first screen in `apps/mobile/www`.
 
-Current app: **1.0.0**, `in.cynatech.pahuna`. It was built on 2026-11-23 as a signed APK for direct install and an AAB for the Play Store, and is unchanged in 1.1.0.
+Current app: **1.0.1** (versionCode 2), `in.cynatech.pahuna`. 1.0.0 was built on 2026-11-23; 1.0.1 (2026-12-15) adds the Pahuna icon and splash screen. Icons and splash come from `python design/brand/make-app-icons.py`.
 
 ### Build the Android app (on your PC)
 

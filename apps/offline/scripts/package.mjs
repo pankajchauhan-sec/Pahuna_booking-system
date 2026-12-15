@@ -8,8 +8,10 @@
  *     native/argon2.node  password hashing
  *     migrations/       database schema
  *     web/              the app's screens (apps/web build), served at http://localhost:8080
+ *     pahuna.ico        Pahuna's icon (shortcuts, Apps & features); pahuna.exe carries it too
  *     manifest.json     SHA-256 of every file above, signed with Cynatech's release key; pahuna.exe checks it at start
- *   apps/offline/release/Pahuna-Setup-<version>.exe   when Inno Setup (ISCC.exe) is installed
+ *   apps/offline/release/Pahuna-Setup-<version>.exe   when Inno Setup (ISCC.exe) is installed. It carries Microsoft's
+ *     Visual C++ runtime (PostgreSQL needs it) and installs it only on a PC that doesn't have it yet.
  *
  * Run on the Windows build PC after `pnpm build`:
  *   PAHUNA_LICENCE_PUBLIC_KEY_FILE=licence.pem.pub   public half of the cloud's licence key (the private half stays on the cloud)
@@ -90,6 +92,13 @@ const exe = join(dir, 'pahuna.exe');
 copyFileSync(process.execPath, exe);
 const signtool = findSigntool();
 if (signtool) execFileSync(signtool, ['remove', '/s', exe], { stdio: 'ignore' }); // node.exe's own signature would be invalid after injection
+// Pahuna's icon and name on the program (Explorer, Task Manager, shortcuts), set before the app is injected.
+const icon = join(app, 'installer', 'pahuna.ico');
+const rcedit = join(dirname(createRequire(import.meta.url).resolve('rcedit/package.json')), 'bin', 'rcedit-x64.exe');
+execFileSync(rcedit, [exe, '--set-icon', icon, '--set-file-version', version, '--set-product-version', version,
+  '--set-version-string', 'ProductName', 'Pahuna', '--set-version-string', 'FileDescription', 'Pahuna',
+  '--set-version-string', 'CompanyName', 'Cynatech', '--set-version-string', 'LegalCopyright', `© ${new Date().getFullYear()} Cynatech`,
+  '--set-version-string', 'OriginalFilename', 'pahuna.exe', '--set-version-string', 'InternalName', 'pahuna'], { stdio: 'inherit' });
 const postject = join(dirname(createRequire(import.meta.url).resolve('postject/package.json')), 'dist', 'cli.js');
 execFileSync(process.execPath, [postject, exe, 'NODE_SEA_BLOB', join(work, 'sea.blob'), '--sentinel-fuse', 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2', '--overwrite'], { stdio: 'inherit' });
 codeSign(exe);
@@ -102,6 +111,7 @@ mkdirSync(join(dir, 'native'));
 copyFileSync(join(pkgDir('@node-rs+argon2-win32-x64-msvc@'), '@node-rs', 'argon2-win32-x64-msvc', 'argon2.win32-x64-msvc.node'), join(dir, 'native', 'argon2.node'));
 cpSync(join(app, '..', '..', 'packages', 'db', 'migrations'), join(dir, 'migrations'), { recursive: true, filter: f => !f.endsWith('.md') });
 cpSync(webDist, join(dir, 'web'), { recursive: true });
+copyFileSync(icon, join(dir, 'pahuna.ico'));
 
 // 4. The signed list of every file, made last so it covers the code-signed exe.
 const manifest = await signManifest(dir, version, releaseKey);
@@ -114,7 +124,7 @@ console.log(`Build fingerprint for Pahuna Admin → Releases (version ${version}
 const iscc = [process.env.ISCC, 'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe', 'C:\\Program Files\\Inno Setup 6\\ISCC.exe',
   join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Inno Setup 6', 'ISCC.exe')].find(p => p && existsSync(p));
 if (iscc) {
-  execFileSync(iscc, [`/DVersion=${version}`, `/DSource=${dir}`, `/O${out}`, join(app, 'installer', 'pahuna.iss')], { stdio: 'inherit' });
+  execFileSync(iscc, [`/DVersion=${version}`, `/DSource=${dir}`, `/DRedist=${vcRedist()}`, `/O${out}`, join(app, 'installer', 'pahuna.iss')], { stdio: 'inherit' });
   codeSign(join(out, `Pahuna-Setup-${version}.exe`));
   // 6. The USB update: the same installer plus a signed description (pahuna-local update E:\ checks it before running).
   const update = await signUpdate(join(out, `Pahuna-Setup-${version}.exe`), version, releaseKey);
@@ -122,6 +132,22 @@ if (iscc) {
   console.log(`USB update: copy Pahuna-Setup-${version}.exe and pahuna-update.json to the root of a USB drive.`);
 } else console.log('Inno Setup not found, so no Setup.exe this time (https://jrsoftware.org/isinfo.php, or set ISCC).');
 if (!process.env.PAHUNA_SIGN_PFX) console.log('Not code-signed (D-32): Windows will say "unknown publisher".');
+
+/**
+ * Microsoft's Visual C++ 2015-2022 runtime (x64): PostgreSQL's programs need it, and a fresh Windows often lacks it.
+ * Downloaded once into build/cache from Microsoft's permanent link, and used only if Windows confirms Microsoft signed it.
+ */
+function vcRedist() {
+  const cache = join(app, 'build', 'cache'), file = join(cache, 'vc_redist.x64.exe');
+  mkdirSync(cache, { recursive: true });
+  if (!existsSync(file)) {
+    console.log('Downloading the Microsoft Visual C++ runtime (once)…');
+    execFileSync('powershell.exe', ['-NoProfile', '-Command', `$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -OutFile '${file}'`], { stdio: 'inherit' });
+  }
+  const sig = execFileSync('powershell.exe', ['-NoProfile', '-Command', `$s = Get-AuthenticodeSignature '${file}'; "$($s.Status)|$($s.SignerCertificate.Subject)"`]).toString().trim();
+  if (!/^Valid\|.*O=Microsoft Corporation/.test(sig)) { rmSync(file, { force: true }); fail(`The Visual C++ runtime download is not signed by Microsoft (${sig}). Try again.`); }
+  return file;
+}
 
 function findSigntool() {
   if (process.env.SIGNTOOL && existsSync(process.env.SIGNTOOL)) return process.env.SIGNTOOL;
