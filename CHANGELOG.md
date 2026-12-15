@@ -8,6 +8,21 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The cloud serves the screens and the API from one address, with the API under `/api`. The hotel PCs call activation, licence renewal and sync without `/api`, so the cloud treated those calls as page requests and refused them. Setup then stopped with "Activation did not work: Cannot POST /licence/activate".
 - The cloud now sends `/licence/...` and `/sync/...` to the API. This is fixed on the server alone: setup files already handed out (1.1.0 and 1.2.0) work again with no new download. A test covers it.
 
+## [1.2.0] - 2026-12-15
+Offline edition 1.2.0 and Android app 1.0.1. The release includes everything below since 1.1.0: moving in and out, and loyalty points with offers on WhatsApp.
+
+### Installs on every hotel PC, with Pahuna's own icons (2026-12-15)
+- **Android app 1.0.1** now shows Pahuna's icon instead of the framework's placeholder: an adaptive icon, a round icon and the legacy icons in every density. The splash screen is night indigo with the Pahuna logo, on Android 12+ too. Phones on 1.0.0 update over it, since the signing key is the same.
+- **One installer for every PC.** It asks what the computer is for:
+  - **Main computer**, which keeps the hotel's data. It needs 64-bit Windows 10 or 11.
+  - **Counter computer**, which opens Pahuna from the main computer: only shortcuts to `http://<main computer>:8080`.
+  - **32-bit Windows** now installs as a counter computer instead of stopping with an error. The hotel's database (PostgreSQL) has no 32-bit Windows version, so a 32-bit PC can't be the main computer.
+  - Updates keep the choice made the first time, USB updates included.
+- **Dependencies are included.** The installer carries Microsoft's Visual C++ 2015-2022 runtime, which PostgreSQL needs, and installs it quietly only on a PC that doesn't have it. `package.mjs` downloads it once from Microsoft and refuses it unless Windows confirms Microsoft's signature.
+- **Pahuna's icon and name** are now on `pahuna.exe` (Explorer, Task Manager), the installer, the desktop and Start shortcuts, and Apps & features. Before, they showed the Node.js icon.
+- `design/brand/make-app-icons.py` makes every icon and splash from the brand SVGs.
+- Windows older than 10 gets a plain message with what to do, instead of the installer's default text.
+
 ### Loyalty points and offers on WhatsApp (2026-11-25, D-121)
 - **Loyalty points by mobile number**, shared by a hotel guest and a restaurant customer with the same mobile. The owner turns them on in **Admin → Loyalty & offers** and sets:
   - points per ₹100;

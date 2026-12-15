@@ -1,13 +1,22 @@
 ; Pahuna offline edition: Windows installer (Inno Setup 6). Built by scripts/package.mjs when ISCC.exe is installed:
-;   ISCC /DVersion=0.1.0 /DSource=..\release\Pahuna /O..\release pahuna.iss   ->  Pahuna-Setup-0.1.0.exe
+;   ISCC /DVersion=0.1.0 /DSource=..\release\Pahuna /DRedist=vc_redist.x64.exe /O..\release pahuna.iss  ->  Pahuna-Setup-0.1.0.exe
 ;
-; What it does on the hotel's PC:
-;   1. copies the signed release folder (pahuna.exe, PostgreSQL, manifest.json) to C:\Program Files\Pahuna
-;   2. first install only: asks for the activation key and activates (needs internet once)
-;   3. starts Pahuna with Windows (a scheduled task running as SYSTEM, so no one has to sign in to Windows)
-;   4. lets phones on the hotel Wi-Fi reach port 8080 (private networks only)
-;   5. puts "Pahuna" on the desktop, which opens http://localhost:8080
+; One installer for every hotel PC. It asks what this computer is for:
+;
+;   Main computer (64-bit Windows 10 or 11; one per hotel). It keeps the hotel's data:
+;     1. installs Microsoft's Visual C++ runtime if this PC doesn't have it (PostgreSQL needs it)
+;     2. copies the signed release folder (pahuna.exe, PostgreSQL, manifest.json) to C:\Program Files\Pahuna
+;     3. first install only: asks for the activation key and activates (needs internet once)
+;     4. starts Pahuna with Windows (a scheduled task running as SYSTEM, so no one has to sign in to Windows)
+;     5. lets phones and counter computers on the hotel network reach port 8080 (private networks only)
+;     6. puts "Pahuna" on the desktop and in Start, opening http://localhost:8080
+;
+;   Counter computer (any Windows 10 or 11, 32-bit too). It opens Pahuna from the main computer: nothing runs on it,
+;   it only gets the "Pahuna" shortcuts to http://<main computer>:8080. A 32-bit Windows can only be a counter computer:
+;   the hotel's database (PostgreSQL) has no 32-bit Windows version.
+;
 ; Data stays in C:\ProgramData\Pahuna, also after uninstalling, so a reinstall picks up where it left off.
+; USB updates (pahuna.exe update) run this silently; the choice made the first time is kept.
 
 #ifndef Version
   #define Version "0.0.0"
@@ -28,31 +37,44 @@ DefaultDirName={autopf}\Pahuna
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
-ArchitecturesAllowed=x64compatible
+; No ArchitecturesAllowed: the setup runs on 32-bit Windows too, where it offers the counter computer only.
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputBaseFilename=Pahuna-Setup-{#Version}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayIcon={app}\pahuna.exe
+SetupIconFile=pahuna.ico
+WizardSmallImageFile=wizard-small.bmp
+UninstallDisplayIcon={app}\pahuna.ico
 CloseApplications=no
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
+[Messages]
+WindowsVersionNotSupported=Pahuna needs Windows 10 or Windows 11. This computer has an older Windows.%n%nPlease update Windows, or open Pahuna on this computer's browser from the hotel's main Pahuna computer. Cynatech can help: +91 94111 34142.
+
 [Files]
-Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsMain
+Source: "{#Source}\pahuna.ico"; DestDir: "{app}"; Flags: ignoreversion; Check: not IsMain
+#ifdef Redist
+Source: "{#Redist}"; DestDir: "{tmp}"; DestName: "vc_redist.x64.exe"; Flags: deleteafterinstall; Check: IsMain and NeedsVCRedist
+#endif
 
 [Icons]
-Name: "{autodesktop}\Pahuna"; Filename: "http://localhost:8080"; IconFilename: "{app}\pahuna.exe"
+Name: "{autodesktop}\Pahuna"; Filename: "{code:PahunaUrl}"; IconFilename: "{app}\pahuna.ico"
+Name: "{autoprograms}\Pahuna"; Filename: "{code:PahunaUrl}"; IconFilename: "{app}\pahuna.ico"
 
 [Run]
-Filename: "{sys}\schtasks.exe"; Parameters: "/Create /F /TN ""Pahuna"" /SC ONSTART /RU SYSTEM /RL HIGHEST /TR ""\""{app}\pahuna.exe\"" start"""; Flags: runhidden
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Pahuna"""; Flags: runhidden
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Pahuna"" dir=in action=allow protocol=TCP localport=8080 profile=private program=""{app}\pahuna.exe"""; Flags: runhidden
-Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""Pahuna"""; Flags: runhidden
-Filename: "http://localhost:8080"; Description: "Open Pahuna"; Flags: postinstall shellexec nowait skipifsilent
+#ifdef Redist
+Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing the Microsoft Visual C++ runtime that Pahuna's database needs..."; Flags: runhidden waituntilterminated; Check: IsMain and NeedsVCRedist
+#endif
+Filename: "{sys}\schtasks.exe"; Parameters: "/Create /F /TN ""Pahuna"" /SC ONSTART /RU SYSTEM /RL HIGHEST /TR ""\""{app}\pahuna.exe\"" start"""; Flags: runhidden; Check: IsMain
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Pahuna"""; Flags: runhidden; Check: IsMain
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Pahuna"" dir=in action=allow protocol=TCP localport=8080 profile=private program=""{app}\pahuna.exe"""; Flags: runhidden; Check: IsMain
+Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""Pahuna"""; Flags: runhidden; Check: IsMain
+Filename: "{code:PahunaUrl}"; Description: "Open Pahuna"; Flags: postinstall shellexec nowait skipifsilent
 
 [UninstallRun]
 Filename: "{sys}\schtasks.exe"; Parameters: "/End /TN ""Pahuna"""; Flags: runhidden; RunOnceId: "EndTask"
@@ -62,24 +84,90 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 
 [Code]
 var
+  RolePage: TInputOptionWizardPage;
+  AddressPage: TInputQueryWizardPage;
   KeyPage: TInputQueryWizardPage;
+
+{ The main computer keeps the data; it needs 64-bit Windows (x64, or ARM64 running x64 programs). }
+function IsMain(): Boolean;
+begin
+  Result := Is64BitInstallMode and (RolePage.SelectedValueIndex = 0);
+end;
 
 function Activated(): Boolean;
 begin
   Result := FileExists(ExpandConstant('{commonappdata}\Pahuna\licence.json'));
 end;
 
+{ Microsoft's Visual C++ 2015-2022 runtime, x64, recent enough for PostgreSQL 16 (14.30 or later). }
+function NeedsVCRedist(): Boolean;
+var
+  Installed, Minor: Cardinal;
+begin
+  Result := True;
+  if RegQueryDWordValue(HKLM64, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64', 'Installed', Installed) and (Installed = 1) and
+     RegQueryDWordValue(HKLM64, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64', 'Minor', Minor) and (Minor >= 30) then
+    Result := False;
+end;
+
+{ "192.168.1.20", "http://pc-name:8080/" or "PC-NAME" -> "192.168.1.20:8080" (the port is added when missing). }
+function CleanAddress(A: String): String;
+var
+  P: Integer;
+begin
+  A := Trim(A);
+  if Pos('://', A) > 0 then A := Copy(A, Pos('://', A) + 3, Length(A));
+  P := Pos('/', A);
+  if P > 0 then A := Copy(A, 1, P - 1);
+  if (A <> '') and (Pos(':', A) = 0) then A := A + ':8080';
+  Result := A;
+end;
+
+function PahunaUrl(Param: String): String;
+begin
+  if IsMain() then Result := 'http://localhost:8080'
+  else Result := 'http://' + CleanAddress(AddressPage.Values[0]);
+end;
+
 procedure InitializeWizard();
 begin
+  RolePage := CreateInputOptionPage(wpWelcome, 'What is this computer for?',
+    'Pahuna keeps the hotel''s data on one main computer. Other computers open it over the hotel''s network.',
+    'Choose one:', True, False);
+  RolePage.Add('Main computer: keeps the hotel''s data. Install this on one computer only.');
+  RolePage.Add('Counter computer: opens Pahuna from the main computer (reception, restaurant counter, office).');
+  if Is64BitInstallMode then
+    RolePage.SelectedValueIndex := StrToIntDef(GetPreviousData('Role', '0'), 0)
+  else
+  begin
+    { 32-bit Windows: the database can't run here, so this can only be a counter computer. }
+    RolePage.CheckListBox.ItemEnabled[0] := False;
+    RolePage.SelectedValueIndex := 1;
+    RolePage.SubCaptionLabel.Caption := 'This computer has 32-bit Windows, so it can be a counter computer. The main computer needs 64-bit Windows 10 or 11.';
+  end;
+
+  AddressPage := CreateInputQueryPage(RolePage.ID, 'The main computer',
+    'Where is Pahuna running? This computer will open it from there.',
+    'On the main computer, Pahuna shows its address under Admin → Staff & access → Pair phone (for example 192.168.1.20:8080). ' +
+    'Both computers must be on the same network.');
+  AddressPage.Add('Main computer''s address:', False);
+  AddressPage.Values[0] := GetPreviousData('MainAddress', '');
+
   KeyPage := CreateInputQueryPage(wpReady, 'Activation key',
     'Enter the key Cynatech sent you. This computer needs the internet once, for activation.',
     'The key looks like PHN-XXXX-XXXX-XXXX-XXXX. It works on one computer only.');
   KeyPage.Add('Activation key:', False);
 end;
 
+procedure RegisterPreviousData(PreviousDataKey: Integer);
+begin
+  SetPreviousData(PreviousDataKey, 'Role', IntToStr(RolePage.SelectedValueIndex));
+  SetPreviousData(PreviousDataKey, 'MainAddress', AddressPage.Values[0]);
+end;
+
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  Result := (PageID = KeyPage.ID) and Activated();
+  Result := ((PageID = KeyPage.ID) and (not IsMain() or Activated())) or ((PageID = AddressPage.ID) and IsMain());
 end;
 
 { An update: stop the running copy first so its files can be replaced. The database is crash-safe. }
@@ -87,8 +175,11 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
 begin
-  Exec(ExpandConstant('{sys}\schtasks.exe'), '/End /TN "Pahuna"', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM pahuna.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if IsMain() then
+  begin
+    Exec(ExpandConstant('{sys}\schtasks.exe'), '/End /TN "Pahuna"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM pahuna.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  end;
   Result := '';
 end;
 
@@ -99,7 +190,7 @@ var
   Log: String;
   Output: AnsiString;
 begin
-  if (CurStep <> ssPostInstall) or Activated() then Exit;
+  if (CurStep <> ssPostInstall) or not IsMain() or Activated() then Exit;
   Log := ExpandConstant('{tmp}\activate.txt');
   Exec(ExpandConstant('{cmd}'), '/C ""' + ExpandConstant('{app}\pahuna.exe') + '" activate ' + Trim(KeyPage.Values[0]) + ' > "' + Log + '" 2>&1"',
     '', SW_HIDE, ewWaitUntilTerminated, Code);
@@ -116,6 +207,15 @@ var
   K: String;
 begin
   Result := True;
+  if CurPageID = AddressPage.ID then
+  begin
+    if CleanAddress(AddressPage.Values[0]) = '' then
+    begin
+      MsgBox('Type the main computer''s address, for example 192.168.1.20:8080.', mbError, MB_OK);
+      Result := False;
+    end
+    else AddressPage.Values[0] := CleanAddress(AddressPage.Values[0]);
+  end;
   if CurPageID = KeyPage.ID then
   begin
     K := Uppercase(Trim(KeyPage.Values[0]));
