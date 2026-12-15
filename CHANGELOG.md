@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed: setting up a hotel PC stopped at "Cannot POST /licence/activate" (2026-12-15)
+- The cloud serves the screens and the API from one address, with the API under `/api`. The hotel PCs call activation, licence renewal and sync without `/api`, so the cloud treated those calls as page requests and refused them. Setup then stopped with "Activation did not work: Cannot POST /licence/activate".
+- The cloud now sends `/licence/...` and `/sync/...` to the API. This is fixed on the server alone: setup files already handed out (1.1.0 and 1.2.0) work again with no new download. A test covers it.
+
 ### Loyalty points and offers on WhatsApp (2026-11-25, D-121)
 - **Loyalty points by mobile number**, shared by a hotel guest and a restaurant customer with the same mobile. The owner turns them on in **Admin → Loyalty & offers** and sets:
   - points per ₹100;
