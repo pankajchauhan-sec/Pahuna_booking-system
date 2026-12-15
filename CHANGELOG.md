@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Server updates with one `git pull` (2026-12-15)
+- **GitHub builds the screens.** Every push to `main` or `staging` runs **Actions → Screens package** (`.github/workflows/screens.yml`). It builds them and stores the package on the GitHub release `screens`, named after the screens' sources (`infra/native/screens-key.sh`). The newest 20 are kept.
+- **`deploy.sh` downloads them.** It downloads the package that matches its checkout, and waits up to 20 minutes when GitHub is still building it. There's no `pack-web.mjs` on the PC and no `scp`. `--web <package>` still works, and `--build-screens` builds on a server with AVX2.
+- **The website updates with it.** `deploy.sh` packs the website on the server (`infra/site/pack.mjs`, a copy of files only) and runs `site-update.sh`, when its files changed.
+- **`git pull` deploys.** `deploy.sh` installs a `post-merge` hook in the server's checkout, so a `git pull` on `main` that brings new commits deploys by itself. It does nothing while `deploy.sh` itself is pulling.
+- Docs updated: install-and-migrate.md 2.6–2.8 and 2.13, and deploy-cynatech-server.md.
+
 ### Fixed: setting up a hotel PC stopped at "Cannot POST /licence/activate" (2026-12-15)
 - The cloud serves the screens and the API from one address, with the API under `/api`. The hotel PCs call activation, licence renewal and sync without `/api`, so the cloud treated those calls as page requests and refused them. Setup then stopped with "Activation did not work: Cannot POST /licence/activate".
 - The cloud now sends `/licence/...` and `/sync/...` to the API. This is fixed on the server alone: setup files already handed out (1.1.0 and 1.2.0) work again with no new download. A test covers it.

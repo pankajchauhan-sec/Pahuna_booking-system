@@ -240,35 +240,15 @@ systemctl status caddy --no-pager | head -5
 
 Expected: `Active: active (running)`. If the server has nginx or Apache, follow [deploy-cynatech-server.md](deploy-cynatech-server.md) step 7 instead.
 
-### 2.6 Build the packages on your PC
+### 2.6 The screens are built by GitHub
 
-Two packages are built on the Windows PC and copied to the server. Build them from the **same `main`** that the server has checked out.
+Nothing is built on your PC. Every push to `main` or `staging` starts **Actions → Screens package** on GitHub (`.github/workflows/screens.yml`). It builds the app's screens and stores the package on the GitHub release **screens**, named after the screens' sources, for example `pahuna-web-388a6b17a3883684.tar.gz`. `deploy.sh` downloads the one that matches the server's checkout.
 
-**On your PC** (PowerShell, in the project folder):
-
-```
-git checkout main
-git pull
-npx pnpm@10.34.9 install
-node infra/native/pack-web.mjs
-node infra/site/pack.mjs
-```
-
-| Command | Makes | Expected at the end |
-|---|---|---|
-| `node infra/native/pack-web.mjs` | `dist\pahuna-web.tar.gz`: the app's screens | `Ready: ...\dist\pahuna-web.tar.gz` and `Commit: <7 letters>` |
-| `node infra/site/pack.mjs` | `dist\pahuna-website.tar.gz`: the website, the clickable demo and the logos (about 5 MB) | the package path and its size |
-
-- `pack-web.mjs` refuses to run if the screens have changes that aren't committed. Commit and push them first.
-- `npx pnpm@10.34.9 install` is the normal developer setup ([runbook.md](runbook.md) §1). `pack-web.mjs` also installs what it needs by itself.
-
-Copy both to the server (**on your PC**):
-
-```
-scp -P <ssh-port> dist/pahuna-web.tar.gz dist/pahuna-website.tar.gz <user>@<server-ip>:/tmp/
-```
-
-> **Why build the screens on the PC?** The current server's CPU has no AVX2, and the build tools crash there with "Illegal instruction". The app itself runs fine. On a newer server you may skip `pack-web.mjs` and use `infra/native/deploy.sh --no-pull` in 2.7, which builds everything on the server. The `--web` way always works.
+- One build takes about 3–5 minutes. If the server asks before it's ready, `deploy.sh` waits (up to 20 minutes) and says so.
+- A change that doesn't touch the screens (only the API, the scripts or the website) reuses the package already there.
+- The newest 20 packages are kept.
+- **Why GitHub builds them:** the current server's CPU has no AVX2, and the build tools crash there with "Illegal instruction". The app itself runs fine. On a newer server, `deploy.sh --build-screens` builds them on the server instead.
+- The repository is public, so the server needs no GitHub login. If it's ever made private, put a read-only GitHub token on the server: `sudo install -m 600 /dev/stdin /etc/pahuna/github-token`, paste the token, then Ctrl+D.
 
 ### 2.7 First deploy of the app
 
@@ -276,17 +256,20 @@ scp -P <ssh-port> dist/pahuna-web.tar.gz dist/pahuna-website.tar.gz <user>@<serv
 
 ```bash
 cd /opt/pahuna/app
-infra/native/deploy.sh --web /tmp/pahuna-web.tar.gz
+infra/native/deploy.sh
 ```
 
 What it does:
 1. `git pull` on `main`;
-2. builds the API and checks that the screens package was made from the same screen sources (it refuses otherwise);
-3. takes a backup (only once `BACKUP_AGE_RECIPIENT` is set);
-4. creates or updates the database tables (migrations);
-5. starts the `pahuna` service;
-6. checks `/api/health`;
-7. installs the Caddy files and reloads Caddy.
+2. downloads the screens package for this checkout from GitHub (2.6), and checks it was made from the same screen sources (it refuses otherwise);
+3. builds the API;
+4. takes a backup (only once `BACKUP_AGE_RECIPIENT` is set);
+5. creates or updates the database tables (migrations);
+6. starts the `pahuna` service;
+7. checks `/api/health`;
+8. installs the Caddy files and reloads Caddy;
+9. updates the website (pahuna.cynatech.in) when its files changed;
+10. installs the **pull hook**: from now on, a plain `git pull` in `/opt/pahuna/app` that brings new commits runs all of this by itself.
 
 The first run takes 10–20 minutes on one CPU.
 
@@ -296,29 +279,17 @@ Expected last line: `... pahuna running <commit>: {"ok":true,...}`.
 
 | Option | Use |
 |---|---|
-| *(none)* | `git pull`, build here, back up, migrate, switch, restart |
-| `--no-pull` | build what is checked out (the first time, or after `git checkout <tag>`) |
+| *(none)* | `git pull`, get the screens from GitHub, build the API, back up, migrate, switch, restart, update the website |
+| `--no-pull` | deploy what is checked out (the first time, or after `git checkout <tag>`) |
 | `--no-backup` | skip the backup before migrating (not recommended) |
-| `--web <package>` | use the screens built on the PC (`pack-web.mjs`) |
+| `--web <package>` | use a screens package built on a PC (`node infra/native/pack-web.mjs`), for when GitHub is unreachable |
+| `--build-screens` | build the screens on this server (needs a CPU with AVX2) |
 
 If the new version doesn't answer its health check, `deploy.sh` puts the previous version back by itself, then stops with `See: journalctl -u pahuna -n 80 --no-pager`.
 
 ### 2.8 First deploy of the website
 
-```bash
-/opt/pahuna/app/infra/native/site-update.sh /tmp/pahuna-website.tar.gz
-```
-
-This puts the website into `/var/www/pahuna-website/releases/<time>` and points `current` at it. The five newest versions are kept.
-
-Expected:
-- `website installing <date> UTC, commit <commit>`;
-- `website serving <time>`;
-- if there was an earlier version, `website to go back: sudo ln -sfn <old folder> /var/www/pahuna-website/current`.
-
-If it prints `WARNING: https://pahuna.cynatech.in/ answered <code>`, Caddy isn't serving it yet (DNS not pointed, or Caddy not started; see section 8).
-
-> Don't run the `install.sh` inside the website package on this server. It is for a server that has only the website, and it would rewrite Caddy's settings.
+Nothing to do: `deploy.sh` (2.7) puts the website in place the first time, and again whenever its files change. It packs it on the server (`node infra/site/pack.mjs`, a copy of files with no build tools) and runs `site-update.sh`. To put a package from a PC in place by hand: `/opt/pahuna/app/infra/native/site-update.sh /tmp/pahuna-website.tar.gz`.
 
 ### 2.9 Settings (WhatsApp, email)
 
@@ -446,11 +417,13 @@ Expected: your phone's public address, not the HAProxy address. HAProxy itself n
 
 ### 2.13 Updates later
 
-| What changed | On your PC | On the server |
-|---|---|---|
-| The app (screens or API) | `node infra/native/pack-web.mjs`, then `scp -P <ssh-port> dist/pahuna-web.tar.gz <user>@<server-ip>:/tmp/` | `cd /opt/pahuna/app && infra/native/deploy.sh --web /tmp/pahuna-web.tar.gz` |
-| Only the API or the scripts | push to `main` | `cd /opt/pahuna/app && infra/native/deploy.sh --web /tmp/pahuna-web.tar.gz` (the old package is still accepted when the screens didn't change) |
-| The website | `node infra/site/pack.mjs`, then `scp -P <ssh-port> dist/pahuna-website.tar.gz <user>@<server-ip>:/tmp/` | `/opt/pahuna/app/infra/native/site-update.sh /tmp/pahuna-website.tar.gz` |
+Changes go to `staging` first, then to `main` (the server follows `main`). Whatever changed (the screens, the API, the scripts or the website), the update is the same:
+
+```bash
+cd /opt/pahuna/app && git pull
+```
+
+The pull hook (2.7) then deploys: it gets the screens from GitHub, builds, backs up, migrates, restarts, and updates the website if it changed. It ends with `running <commit>: {"ok":true,...}`. If `git pull` says `Already up to date.`, nothing is deployed. To deploy again anyway, run `infra/native/deploy.sh`.
 
 ---
 
@@ -633,8 +606,7 @@ Expected:
 
 ```bash
 cd /opt/pahuna/app
-infra/native/deploy.sh --web /tmp/pahuna-web.tar.gz
-/opt/pahuna/app/infra/native/site-update.sh /tmp/pahuna-website.tar.gz
+infra/native/deploy.sh
 ```
 
 This builds, applies any newer migrations, starts the service, and installs the website. Expected:
@@ -1204,7 +1176,7 @@ cd / && sudo -u postgres dropdb -p "$PGPORT" pahuna_restore_test
 3. In `psql` (not read-only), connected to the database `postgres` (`... psql -p "$PGPORT" -d postgres`):
    - `ALTER DATABASE pahuna RENAME TO pahuna_before_<date>;`
    - `ALTER DATABASE pahuna_restore_test RENAME TO pahuna;`
-4. `cd /opt/pahuna/app && infra/native/deploy.sh --no-pull --web /tmp/pahuna-web.tar.gz`. This runs the migrations and starts the service.
+4. `cd /opt/pahuna/app && infra/native/deploy.sh --no-pull`. This runs the migrations and starts the service.
 5. Keep `pahuna_before_<date>` until you are sure; then `dropdb` it (⚠️ destructive).
 
 If step 3 says the database is in use, `pahuna` is still running; check step 2.
@@ -1333,10 +1305,10 @@ This moves the old files into `releases/first` and makes `current` a link to the
 
 ```bash
 cd /opt/pahuna/app && git log --oneline -5
-git checkout <previous-commit> && infra/native/deploy.sh --no-pull --web /tmp/pahuna-web.tar.gz
+git checkout <previous-commit> && infra/native/deploy.sh --no-pull
 ```
 
-The first command lists recent versions. The second rebuilds and starts the chosen one. Its screens package must match that commit: build it on the PC at the same commit. Afterwards, `git checkout main` before the next normal deploy.
+The first command lists recent versions. The second rebuilds and starts the chosen one, with its screens package from GitHub (the newest 20 are kept; for an older one, build it on a PC at that commit with `node infra/native/pack-web.mjs` and add `--web <package>`). Afterwards, `git checkout main` before the next normal deploy.
 
 A migration can't be undone this way: migrations only add, so an older app still runs on the newer tables. If a migration itself was wrong, restore a backup (7.5).
 

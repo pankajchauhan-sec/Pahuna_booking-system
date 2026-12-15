@@ -99,25 +99,18 @@ sudo cat /etc/pahuna/secrets/id.key        # copy the line into D:\secure\pahuna
 
 ## 5. Build and start Pahuna
 
-**The screens are built on your PC.** This server's processor (a 2012 Xeon E5-1650) has no AVX2. The tools that build the screens crash there with "Illegal instruction", but the app itself runs fine.
-
-**On your PC**, in the project folder, on the same `main` as the server:
-
-```
-git checkout main && git pull
-node infra/native/pack-web.mjs
-scp -P 2222 dist/pahuna-web.tar.gz pankaj@103.182.161.253:/tmp/
-```
+**The screens are built by GitHub.** This server's processor (a 2012 Xeon E5-1650) has no AVX2. The tools that build the screens crash there with "Illegal instruction", but the app itself runs fine. So every push to `main` or `staging` builds them on GitHub (Actions → Screens package), and `deploy.sh` downloads the package that matches the checkout. Nothing is built on your PC and nothing is copied with scp.
 
 **On the server**, as yourself (not sudo):
 
 ```bash
 cd /opt/pahuna/app
-infra/native/deploy.sh --web /tmp/pahuna-web.tar.gz
+infra/native/deploy.sh
 ```
 
-- It builds the API, sets up the database tables and starts the `pahuna` service. On 1 CPU this takes 10–20 minutes the first time.
-- It refuses a screens package built from different screen sources than the server's checkout. A change only to the API or the scripts doesn't need a new package.
+- It downloads the screens, builds the API, sets up the database tables, starts the `pahuna` service and puts the website in place. On 1 CPU this takes 10–20 minutes the first time.
+- If GitHub is still building the screens for the newest commit, it waits (up to 20 minutes) and says so.
+- It installs a pull hook: from then on, `git pull` in `/opt/pahuna/app` deploys by itself.
 - It ends with `running <commit>: {"ok":true,...}`.
 
 Check:
@@ -223,13 +216,13 @@ Set up an off-site copy (`BACKUP_OFFSITE`, see [deploy.md](deploy.md) step 8) be
 
 ## Updates after this
 
-When the screens changed, first run `node infra/native/pack-web.mjs` on your PC and copy the package to `/tmp/` as in step 5. Then on the server:
+Changes go to `staging` first, then to `main`. Once they're on `main`, on the server:
 
 ```bash
-cd /opt/pahuna/app && infra/native/deploy.sh --web /tmp/pahuna-web.tar.gz
+cd /opt/pahuna/app && git pull
 ```
 
-It pulls `main`, builds, backs up, migrates and restarts. The restart takes a few seconds, and Caddy holds requests meanwhile. If the new version doesn't start, the previous one is put back by itself. The five newest builds are kept in `/opt/pahuna/releases`.
+The pull hook runs `deploy.sh`: it gets the screens from GitHub, builds, backs up, migrates, restarts, and updates the website if it changed. `Already up to date.` means nothing new, so nothing is deployed; `infra/native/deploy.sh` deploys again anyway. The restart takes a few seconds, and Caddy holds requests meanwhile. If the new version doesn't start, the previous one is put back by itself. The five newest builds are kept in `/opt/pahuna/releases`.
 
 ## Where things are
 
@@ -297,14 +290,9 @@ A new server set up with `sudo infra/native/install.sh --email … --proxy-from 
 
 ## Updating the website (pahuna.cynatech.in and its demo)
 
-**On your PC**, on the same `main`:
+Nothing extra: the website comes from the same checkout. `git pull` (or `deploy.sh`) packs it on the server with `node infra/site/pack.mjs`, which only copies files and needs no build tools. It then runs `site-update.sh`, but only when the website's files changed since the last time.
 
-```
-node infra/site/pack.mjs
-scp -P 2222 dist/pahuna-website.tar.gz pankaj@103.182.161.253:/tmp/
-```
-
-**On the server**, as yourself:
+To put a package from a PC in place by hand:
 
 ```bash
 /opt/pahuna/app/infra/native/site-update.sh /tmp/pahuna-website.tar.gz
