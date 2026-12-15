@@ -7,7 +7,9 @@ on:
   workflow_dispatch:
 
 permissions: { contents: write }   # to add the package to the release
-concurrency: { group: screens-${{ github.ref }}, cancel-in-progress: false }
+concurrency:
+  group: screens-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   pack:
