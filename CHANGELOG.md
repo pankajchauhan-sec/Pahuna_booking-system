@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed: Pahuna on a PC no longer closes when its database stops mid-task (2026-12-16)
+- If the database stopped while a backup, sync or setup step had it open (for example the PC shutting down), Node treated the dropped connection as a crash and closed Pahuna. Now that step fails and says so ("Backup failed: …"), and Pahuna keeps running. The offline app opens these connections through `apps/offline/src/db-client.ts`.
+- This made the CI tests fail after 1.2.1. All the tests passed, but this crash came up as an error during the run.
+
 ### Server updates with one `git pull` (2026-12-15)
 - **GitHub builds the screens.** Every push to `main` or `staging` runs **Actions → Screens package** (`.github/workflows/screens.yml`). It builds them and stores the package on the GitHub release `screens`, named after the screens' sources (`infra/native/screens-key.sh`). The newest 20 are kept.
 - **`deploy.sh` downloads them.** It downloads the package that matches its checkout, and waits up to 20 minutes when GitHub is still building it. There's no `pack-web.mjs` on the PC and no `scp`. `--web <package>` still works, and `--build-screens` builds on a server with AVX2.

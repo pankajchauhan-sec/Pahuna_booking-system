@@ -10,6 +10,7 @@ import { createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:cry
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import pg from 'pg';
+import { dbClient } from './db-client.js';
 import { OfflineError } from './errors.js';
 import { loadSettings, paths, saveSettings, withUsableDbPort } from './home.js';
 import { deviceFingerprint, verifyLicence, type LicenceFile } from './licence.js';
@@ -63,7 +64,7 @@ export async function activate(o: ActivateOptions): Promise<{ property: Pick<Pro
 
 /** The local database gets the same property id and owner login as the cloud, so later sync lines up row for row. */
 async function bootstrap(ownerUrl: string, p: Prop, o: Owner, pcPassword: string | null) {
-  const c = new pg.Client({ connectionString: ownerUrl });
+  const c = dbClient(ownerUrl);
   await c.connect();
   try {
     await c.query('BEGIN');
@@ -88,7 +89,7 @@ async function bootstrap(ownerUrl: string, p: Prop, o: Owner, pcPassword: string
 async function hasLocalOwnerPassword(home: string, s: Awaited<ReturnType<typeof withUsableDbPort>>, ownerId: string): Promise<boolean> {
   if (!existsSync(paths(home).db)) return false;
   const db = await startEmbedded({ dir: paths(home).db, port: s.dbPort, ownerPassword: s.ownerPassword, appPassword: s.appPassword, database: s.database, persistent: true, quiet: true });
-  const c = new pg.Client({ connectionString: db.ownerUrl });
+  const c = dbClient(db.ownerUrl);
   try {
     await c.connect();
     return !!(await c.query('SELECT 1 FROM app_user WHERE id = $1 AND password_hash IS NOT NULL', [ownerId]).catch(() => ({ rowCount: 0 }))).rowCount;
