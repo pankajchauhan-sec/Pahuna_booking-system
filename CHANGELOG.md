@@ -15,6 +15,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The cloud serves the screens and the API from one address, with the API under `/api`. The hotel PCs call activation, licence renewal and sync without `/api`, so the cloud treated those calls as page requests and refused them. Setup then stopped with "Activation did not work: Cannot POST /licence/activate".
 - The cloud now sends `/licence/...` and `/sync/...` to the API. This is fixed on the server alone: setup files already handed out (1.1.0 and 1.2.0) work again with no new download. A test covers it.
 
+## [1.2.3] - 2026-12-16
+
+### Fixed: Pahuna did not start on a laptop running on battery
+- With 1.2.2 the hotel laptop stayed on "Pahuna is starting…" and `logs` stayed empty, so `pahuna.exe start` was never run. The startup task was made with `schtasks.exe`, which only starts a task on mains power and stops it after 3 days.
+- The installer now makes the task with PowerShell (`StartPahuna` in `installer/pahuna.iss`). It starts at boot on battery too, keeps running on battery, has no time limit, and restarts Pahuna up to 3 times. Without PowerShell, the old `schtasks` task is the fallback.
+- The task is created and started after activation, and also on an update.
+
 ## [1.2.2] - 2026-12-16
 
 The hotel PC showed "localhost refused to connect" after installing 1.2.1, because the window opened before Pahuna had started (or Pahuna did not start), and nothing said why.

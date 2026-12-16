@@ -771,7 +771,7 @@ The offline edition is one installer, `Pahuna-Setup-<version>.exe`. It installs:
 
 Data lives in `C:\ProgramData\Pahuna`. Details: [apps/offline/README.md](../apps/offline/README.md).
 
-The current version is **1.2.2** (`apps/offline/package.json`).
+The current version is **1.2.3** (`apps/offline/package.json`).
 
 ### 5.1 Build the installer (on your PC)
 
@@ -794,11 +794,11 @@ The `$env:` lines tell the packager where the keys are. It **reads** them; it ne
 Expected at the end:
 - `Packaged Pahuna 1.1.0: <n> files in ...\apps\offline\release\Pahuna`;
 - **`Build fingerprint for Pahuna Admin → Releases (version 1.1.0): <64 hex characters>`**: write this down;
-- `USB update: copy Pahuna-Setup-1.2.2.exe and pahuna-update.json to the root of a USB drive.`;
+- `USB update: copy Pahuna-Setup-1.2.3.exe and pahuna-update.json to the root of a USB drive.`;
 - `Not code-signed (D-32): Windows will say "unknown publisher".`
 
 What you get, in `apps\offline\release\`:
-- `Pahuna-Setup-1.2.2.exe`: the installer, about 185 MB unpacked;
+- `Pahuna-Setup-1.2.3.exe`: the installer, about 185 MB unpacked;
 - `pahuna-update.json`: the signed description that USB updates check;
 - `Pahuna\`: the unpacked program folder.
 
@@ -826,6 +826,7 @@ Until you add it, every PC on that build raises an "Unknown build" alert.
 | 1.1.0 | `9dc20972808dca5195f5f253c354fb91d2bab3860a63d85077eed8dba4783ca2`. This comes from the 1.1.0 build notes (files in `D:\Pahuna-release-1.1.0`), not from the repo; compare it with what the build printed. |
 | 1.2.1 | `c0116b0b54bfda7c44dda8f5dd0f9e100c22eeb33a1b3af4191b04c06d84b0b8` (built 2026-12-16; installer SHA-256 `afe34d70671068b14157b2b7dd7463cee43fd7dbf81317c2084f5b4e493bb020`, files in `D:\Pahuna-release-1.2.1`). |
 | 1.2.2 | `b48b003e9ae4bee76f60e325a7a88d937c12ae180d60ccb9009dddfc06402d08` (built 2026-12-16; installer SHA-256 `e870d19e686750f7e1f5567c60d4767c85dec465ac1711d1ccb0b71f049d0e45`, files in `D:\Pahuna-release-1.2.2`). |
+| 1.2.3 | `25ce0a5124e8371923c1d8aec84123c9ff39f2835e6f166df7ae8203c0d4b950` (built 2026-12-16; installer SHA-256 `212a10f3b966f709dbb7046371600d4864a3bb52966b50eceb9c6750d58e84e5`, files in `D:\Pahuna-release-1.2.3`). |
 | 1.2.0 | `442ed3028246c2a4bdb505ea66655c018f554d2b32b38b8f12cf81a2a30bb6df` (built 2026-12-15; installer SHA-256 `f167ee842bc4e625d83428c75e8dddad7b625a6dab79e3d8eac93de90a8cc798`, files in `D:\Pahuna-release-1.2.0`). |
 
 A rebuilt `.exe` has a **different** fingerprint, even with the same version number. Register each build you hand out.
@@ -838,7 +839,7 @@ A rebuilt `.exe` has a **different** fingerprint, even with the same version num
 
 **At the hotel:**
 1. Choose **one main computer**. It keeps the hotel's data and needs Windows 10 or 11, 64-bit, an Intel i3 or better, 8 GB RAM and an SSD. It needs internet **once**.
-2. Run `Pahuna-Setup-1.2.2.exe`. Windows says "unknown publisher" because the build isn't code-signed yet (D-32): click **More info → Run anyway**.
+2. Run `Pahuna-Setup-1.2.3.exe`. Windows says "unknown publisher" because the build isn't code-signed yet (D-32): click **More info → Run anyway**.
 3. The installer asks **"What is this computer for?"**. Choose **Main computer**.
    - If the PC doesn't have Microsoft's Visual C++ runtime, the installer adds it by itself. It is inside the installer, so no internet is needed for this.
 4. Type the activation key when the installer asks. The installer activates, starts Pahuna and opens `http://localhost:8080`.
@@ -858,7 +859,7 @@ Phones on the hotel Wi-Fi open `http://<PC's IP>:8080`, or use the Android app (
 
 **Other computers at the hotel (reception, restaurant counter, office): counter computers.**
 1. On the main computer, find its address. It is in **Admin → Staff & access → Pair phone**, or run `ipconfig` and take the IPv4 address. Add `:8080`, for example `192.168.1.20:8080`.
-2. On the other computer, run the same `Pahuna-Setup-1.2.2.exe`, choose **Counter computer**, and type that address.
+2. On the other computer, run the same `Pahuna-Setup-1.2.3.exe`, choose **Counter computer**, and type that address.
 3. It gets a **Pahuna** shortcut on the desktop and in Start. Nothing runs on it and it holds no data: it opens Pahuna from the main computer. No activation key is needed.
 
 **32-bit Windows.** A 32-bit PC can only be a counter computer. The installer offers just that, with a note, instead of an error. The hotel's database (PostgreSQL) has no 32-bit Windows version. To make an old PC the main computer, check **Settings → System → About → System type**:

@@ -73,10 +73,9 @@ Name: "{autoprograms}\Pahuna"; Filename: "{code:OpenerExe}"; Parameters: "{code:
 #ifdef Redist
 Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing the Microsoft Visual C++ runtime that Pahuna's database needs..."; Flags: runhidden waituntilterminated; Check: IsMain and NeedsVCRedist
 #endif
-Filename: "{sys}\schtasks.exe"; Parameters: "/Create /F /TN ""Pahuna"" /SC ONSTART /RU SYSTEM /RL HIGHEST /TR ""\""{app}\pahuna.exe\"" start"""; Flags: runhidden; Check: IsMain
+; The "Pahuna" startup task is created and started in [Code] (StartPahuna), after activation.
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Pahuna"""; Flags: runhidden; Check: IsMain
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Pahuna"" dir=in action=allow protocol=TCP localport=8080 profile=private program=""{app}\pahuna.exe"""; Flags: runhidden; Check: IsMain
-Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""Pahuna"""; Flags: runhidden; Check: IsMain
 Filename: "{code:OpenerExe}"; Parameters: "{code:OpenerArgs}"; Description: "Open Pahuna"; Flags: postinstall shellexec nowait skipifsilent runasoriginaluser
 
 [UninstallRun]
@@ -227,14 +226,44 @@ begin
   Result := '';
 end;
 
-{ Activation runs after the files are copied, using the installed pahuna.exe; on failure the reason is shown. }
+{ The task that runs Pahuna in the background from when Windows starts, before anyone signs in. Made with PowerShell
+  because a schtasks.exe task only starts on mains power (a laptop on battery never starts Pahuna) and is stopped after
+  3 days. This one runs on battery, never times out, and restarts Pahuna up to 3 times if it stops. }
+procedure StartPahuna();
+var
+  Code: Integer;
+  Exe, Dir, Ps: String;
+begin
+  Exe := ExpandConstant('{app}\pahuna.exe');
+  Dir := ExpandConstant('{app}');
+  Ps := '$a=New-ScheduledTaskAction -Execute ''' + Exe + ''' -Argument ''start'' -WorkingDirectory ''' + Dir + ''';'
+    + '$t=New-ScheduledTaskTrigger -AtStartup;'
+    + '$p=New-ScheduledTaskPrincipal -UserId ''SYSTEM'' -LogonType ServiceAccount -RunLevel Highest;'
+    + '$s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)'
+    + ' -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable;'
+    + 'Register-ScheduledTask -TaskName ''Pahuna'' -Action $a -Trigger $t -Principal $p -Settings $s -Force | Out-Null';
+  if (not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Ps + '"',
+    '', SW_HIDE, ewWaitUntilTerminated, Code)) or (Code <> 0) then
+    { No PowerShell: the plain task still works on mains power. }
+    Exec(ExpandConstant('{sys}\schtasks.exe'), '/Create /F /TN "Pahuna" /SC ONSTART /RU SYSTEM /RL HIGHEST /TR "\"' + Exe + '\" start"',
+      '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\schtasks.exe'), '/Run /TN "Pahuna"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+{ Activation runs after the files are copied, using the installed pahuna.exe; on failure the reason is shown.
+  Then Pahuna is started; an update (already activated) only starts it. }
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Code: Integer;
   Log: String;
   Output: AnsiString;
 begin
-  if (CurStep <> ssPostInstall) or not IsMain() or Activated() then Exit;
+  if (CurStep <> ssPostInstall) or not IsMain() then Exit;
+  if Activated() then
+  begin
+    StartPahuna();
+    Exit;
+  end;
   Log := ExpandConstant('{tmp}\activate.txt');
   Exec(ExpandConstant('{cmd}'), '/C ""' + ExpandConstant('{app}\pahuna.exe') + '" activate ' + Trim(KeyPage.Values[0]) + ' > "' + Log + '" 2>&1"',
     '', SW_HIDE, ewWaitUntilTerminated, Code);
@@ -243,7 +272,8 @@ begin
     LoadStringFromFile(Log, Output);
     { Files stay installed; Pahuna won't start until activated, and running setup again asks for the key again. }
     MsgBox('Activation did not work:' + #13#10#13#10 + String(Output) + #13#10 + 'Run this setup again to retry. Nothing is lost.', mbError, MB_OK);
-  end;
+  end
+  else StartPahuna();
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
