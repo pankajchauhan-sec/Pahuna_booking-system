@@ -1,0 +1,72 @@
+<!doctype html>
+<!--
+  What the Pahuna shortcut opens first (installer/pahuna.iss, in Edge's app window). Pahuna runs in the background
+  and can take a minute to start after the computer is switched on. This page waits for it and then opens it,
+  so nobody sees the browser's "can't reach this page". The address comes after "?u=".
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pahuna</title>
+<style>
+  :root { --bg: #F7F7FB; --ink: #1B1A33; --muted: #5C5B73; --brand: #5046E4; --soft: #EBE9FF; --line: #DDDCEA; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #12111F; --ink: #EDECF7; --muted: #A3A2B8; --brand: #A49DFF; --soft: #24215A; --line: #2E2D45; } }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; display: grid; place-items: center; padding: 16px; }
+  main { max-width: 440px; text-align: center; }
+  .mark { width: 64px; height: 64px; border-radius: 16px; background: var(--brand); color: #fff; font: 700 34px/64px "Segoe UI", sans-serif; margin: 0 auto 20px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 8px; }
+  p { color: var(--muted); margin: 0 0 8px; }
+  .bar { height: 4px; border-radius: 2px; background: var(--soft); overflow: hidden; margin: 20px auto 0; width: 200px; }
+  .bar i { display: block; height: 100%; width: 40%; background: var(--brand); border-radius: 2px; animation: slide 1.4s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  .help { display: none; margin-top: 24px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; text-align: left; }
+  .help p { color: var(--ink); }
+  .help code { font: 13px Consolas, monospace; color: var(--muted); word-break: break-all; }
+  body.slow .help { display: block; }
+  @media (prefers-reduced-motion: reduce) { .bar i { animation: none; width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="mark" aria-hidden="true">P</div>
+  <h1 id="title">Pahuna is starting…</h1>
+  <p id="sub">This takes up to a minute after the computer is switched on.</p>
+  <div class="bar" role="progressbar" aria-label="Starting"><i></i></div>
+  <div class="help" role="alert">
+    <p id="help"></p>
+    <p id="log"><code>C:\ProgramData\Pahuna\logs\pahuna.log</code></p>
+  </div>
+</main>
+<script>
+  // Only plain http addresses on this computer or the hotel's network; anything else falls back to this computer.
+  var u = new URLSearchParams(location.search).get('u') || 'http://localhost:8080';
+  if (!/^http:\/\/[A-Za-z0-9.\-]+(:\d+)?\/?$/.test(u)) u = 'http://localhost:8080';
+  var local = /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(u);
+  if (!local) {
+    document.getElementById('title').textContent = 'Connecting to Pahuna…';
+    document.getElementById('sub').textContent = 'Waiting for the hotel’s main Pahuna computer.';
+    document.getElementById('log').style.display = 'none';
+  }
+  var started = Date.now(), slowShown = false;
+  function slow() {
+    document.body.classList.add('slow');
+    document.getElementById('help').textContent = local
+      ? 'Pahuna has not started yet. Restart this computer. If this page comes back, call Cynatech on +91 94111 34142 and tell them what this file says:'
+      : 'The main Pahuna computer is not answering. Check that it is switched on and that this computer is on the hotel’s network. If it still does not open, call Cynatech on +91 94111 34142.';
+  }
+  function check() {
+    // A reply of any kind means Pahuna is up; "no-cors" because this page is not served by Pahuna.
+    fetch(u.replace(/\/?$/, '/') + 'api/health?t=' + Date.now(), { mode: 'no-cors', cache: 'no-store' })
+      .then(function () { location.replace(u); })
+      .catch(function () {
+        if (!slowShown && Date.now() - started > 120000) { slowShown = true; slow(); }
+        setTimeout(check, 1500);
+      });
+  }
+  check();
+</script>
+</body>
+</html>

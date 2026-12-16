@@ -4,10 +4,6 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
-### Fixed: Pahuna on a PC no longer closes when its database stops mid-task (2026-12-16)
-- If the database stopped while a backup, sync or setup step had it open (for example the PC shutting down), Node treated the dropped connection as a crash and closed Pahuna. Now that step fails and says so ("Backup failed: …"), and Pahuna keeps running. The offline app opens these connections through `apps/offline/src/db-client.ts`.
-- This made the CI tests fail after 1.2.1. All the tests passed, but this crash came up as an error during the run.
-
 ### Server updates with one `git pull` (2026-12-15)
 - **GitHub builds the screens.** Every push to `main` or `staging` runs **Actions → Screens package** (`.github/workflows/screens.yml`). It builds them and stores the package on the GitHub release `screens`, named after the screens' sources (`infra/native/screens-key.sh`). The newest 20 are kept.
 - **`deploy.sh` downloads them.** It downloads the package that matches its checkout, and waits up to 20 minutes when GitHub is still building it. There's no `pack-web.mjs` on the PC and no `scp`. `--web <package>` still works, and `--build-screens` builds on a server with AVX2.
@@ -18,6 +14,19 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Fixed: setting up a hotel PC stopped at "Cannot POST /licence/activate" (2026-12-15)
 - The cloud serves the screens and the API from one address, with the API under `/api`. The hotel PCs call activation, licence renewal and sync without `/api`, so the cloud treated those calls as page requests and refused them. Setup then stopped with "Activation did not work: Cannot POST /licence/activate".
 - The cloud now sends `/licence/...` and `/sync/...` to the API. This is fixed on the server alone: setup files already handed out (1.1.0 and 1.2.0) work again with no new download. A test covers it.
+
+## [1.2.2] - 2026-12-16
+
+The hotel PC showed "localhost refused to connect" after installing 1.2.1, because the window opened before Pahuna had started (or Pahuna did not start), and nothing said why.
+
+### Fixed
+- **No more "can't reach this page".** The Pahuna shortcut first opens a "Pahuna is starting…" page (`installer/starting.html`, in the signed package). It checks every 1.5 seconds and opens Pahuna as soon as it answers. After two minutes it says what to do and where the log is. On a counter computer it says it is waiting for the main computer.
+- **Pahuna keeps a log.** Started in the background (the Windows task at boot), Pahuna writes what it prints to `C:\ProgramData\Pahuna\logs\pahuna.log` (about 1 MB, plus one older file). A start that fails now says why there.
+- Includes the fix below, from after 1.2.1.
+
+### Fixed: Pahuna no longer closes when its database stops mid-task
+- If the database stopped while a backup, sync or setup step had it open (for example the PC shutting down), Node treated the dropped connection as a crash and closed Pahuna. Now that step fails and says so ("Backup failed: …"), and Pahuna keeps running. The offline app opens these connections through `apps/offline/src/db-client.ts`.
+- This made the CI tests fail after 1.2.1. All the tests passed, but this crash came up as an error during the run.
 
 ## [1.2.1] - 2026-12-16
 Offline edition 1.2.1. It fixes the two problems from the first real install on a hotel PC.

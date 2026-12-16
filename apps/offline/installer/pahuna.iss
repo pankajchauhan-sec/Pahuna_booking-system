@@ -58,12 +58,14 @@ WindowsVersionNotSupported=Pahuna needs Windows 10 or Windows 11. This computer 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsMain
 Source: "{#Source}\pahuna.ico"; DestDir: "{app}"; Flags: ignoreversion; Check: not IsMain
+Source: "{#Source}\starting.html"; DestDir: "{app}"; Flags: ignoreversion; Check: not IsMain
 #ifdef Redist
 Source: "{#Redist}"; DestDir: "{tmp}"; DestName: "vc_redist.x64.exe"; Flags: deleteafterinstall; Check: IsMain and NeedsVCRedist
 #endif
 
 [Icons]
 ; Pahuna opens in its own window (Edge's app mode: no address bar or tabs, its own taskbar icon), or the browser without Edge.
+; The window first shows starting.html, which waits until Pahuna answers, so nobody sees "can't reach this page".
 Name: "{autodesktop}\Pahuna"; Filename: "{code:OpenerExe}"; Parameters: "{code:OpenerArgs}"; IconFilename: "{app}\pahuna.ico"
 Name: "{autoprograms}\Pahuna"; Filename: "{code:OpenerExe}"; Parameters: "{code:OpenerArgs}"; IconFilename: "{app}\pahuna.ico"
 
@@ -153,9 +155,18 @@ begin
   if Result = '' then Result := PahunaUrl('');
 end;
 
+{ The waiting page as a file:/// address (starting.html: "Pahuna is starting..." until Pahuna answers, then Pahuna itself). }
+function StartingPage(): String;
+begin
+  Result := ExpandConstant('{app}\starting.html');
+  StringChangeEx(Result, '\', '/', True);
+  StringChangeEx(Result, ' ', '%20', True);
+  Result := 'file:///' + Result + '?u=' + PahunaUrl('');
+end;
+
 function OpenerArgs(Param: String): String;
 begin
-  if EdgePath() <> '' then Result := '--app=' + PahunaUrl('') else Result := '';
+  if EdgePath() <> '' then Result := '--app=' + StartingPage() else Result := '';
 end;
 
 procedure InitializeWizard();

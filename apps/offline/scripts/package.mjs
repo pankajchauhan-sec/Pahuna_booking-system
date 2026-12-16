@@ -112,6 +112,8 @@ copyFileSync(join(pkgDir('@node-rs+argon2-win32-x64-msvc@'), '@node-rs', 'argon2
 cpSync(join(app, '..', '..', 'packages', 'db', 'migrations'), join(dir, 'migrations'), { recursive: true, filter: f => !f.endsWith('.md') });
 cpSync(webDist, join(dir, 'web'), { recursive: true });
 copyFileSync(icon, join(dir, 'pahuna.ico'));
+// What the shortcut opens first: it waits for Pahuna to start, then opens it (installer/pahuna.iss).
+copyFileSync(join(app, 'installer', 'starting.html'), join(dir, 'starting.html'));
 
 // 4. The signed list of every file, made last so it covers the code-signed exe.
 const manifest = await signManifest(dir, version, releaseKey);

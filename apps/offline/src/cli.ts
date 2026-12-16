@@ -14,7 +14,8 @@
  */
 import { startEmbedded } from '@pahuna/db/embedded';
 import { generateKeyPairSync } from 'node:crypto';
-import { existsSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { format } from 'node:util';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkPassword, formatKey, isValidKey, keyBody, ruleMessage } from '@pahuna/domain';
@@ -32,6 +33,24 @@ import { checkUpdate, runInstaller } from './update.js';
 
 const [cmd, arg] = process.argv.slice(2);
 const home = defaultHome();
+
+/**
+ * In the background (Windows starts `pahuna.exe start` at boot, with no console) everything Pahuna prints goes to
+ * logs\pahuna.log, so "Pahuna did not start" can be explained. Kept to about 1 MB plus one older file.
+ */
+if (cmd === 'start' && !process.stdout.isTTY) {
+  const dir = paths(home).logs, file = join(dir, 'pahuna.log');
+  try {
+    mkdirSync(dir, { recursive: true });
+    if (existsSync(file) && statSync(file).size > 1_000_000) renameSync(file, join(dir, 'pahuna.old.log'));
+    const write = (level: string) => (...a: unknown[]) => {
+      try { appendFileSync(file, `${new Date().toISOString()} ${level} ${format(...a)}\r\n`); } catch { /* a full disk must not stop Pahuna */ }
+    };
+    console.log = console.info = write('info'); console.warn = write('warn'); console.error = write('error');
+    console.log(`Starting Pahuna (${process.execPath})`);
+    process.on('uncaughtException', e => { console.error('Stopped by an unexpected error:', e); process.exit(1); });
+  } catch { /* no log folder: carry on without a log */ }
+}
 /** Baked in by scripts/package.mjs when PAHUNA_BUILD_CLOUD_URL is set (e.g. a preview build against a test cloud). */
 declare const __PAHUNA_CLOUD_URL__: string | undefined;
 const cloudUrl = process.env.PAHUNA_CLOUD_URL ?? (typeof __PAHUNA_CLOUD_URL__ === 'string' && __PAHUNA_CLOUD_URL__ ? __PAHUNA_CLOUD_URL__ : 'https://api.cynatech.in');
