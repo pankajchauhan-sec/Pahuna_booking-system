@@ -10,6 +10,7 @@ import { canonicalJson, REPLICATED, SYNC_BATCH_BYTES, type Notice, type SyncBatc
 import { createPrivateKey, sign } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import pg from 'pg';
+import { dbClient } from './db-client.js';
 import { OfflineError } from './errors.js';
 import { loadSettings, paths } from './home.js';
 
@@ -64,7 +65,7 @@ export async function syncNow(o: SyncOptions): Promise<SyncResult> {
   const s = loadSettings(o.home), cloudUrl = o.cloudUrl ?? s.cloudUrl, propertyId = s.propertyId;
   if (!cloudUrl || !propertyId) throw new OfflineError('not_activated', 'This computer is not activated yet.');
   const key = createPrivateKey(readFileSync(paths(o.home).deviceKey, 'utf8'));
-  const c = new pg.Client({ connectionString: o.ownerUrl });
+  const c = dbClient(o.ownerUrl);
   await c.connect();
   const result: SyncResult = { sent: 0, batches: 0, ackedTo: 0, upToDate: false };
   try {
@@ -114,7 +115,7 @@ export async function syncNow(o: SyncOptions): Promise<SyncResult> {
 
 /** For `pahuna-local status` and the fleet: how far behind the cloud is. */
 export async function syncStatus(ownerUrl: string): Promise<{ pushedAt: Date | null; triedAt: Date | null; lastError: string | null; waiting: number }> {
-  const c = new pg.Client({ connectionString: ownerUrl });
+  const c = dbClient(ownerUrl);
   await c.connect();
   try {
     const s = (await c.query<{ pushed_at: Date | null; tried_at: Date | null; last_error: string | null; pushed_to: string }>('SELECT pushed_at, tried_at, last_error, pushed_to::text FROM sync_state LIMIT 1')).rows[0];
@@ -125,7 +126,7 @@ export async function syncStatus(ownerUrl: string): Promise<{ pushedAt: Date | n
 
 /** Turns the change log on for this database (the cloud never does). New connections pick it up. */
 export async function enableTracking(ownerUrl: string, database: string): Promise<void> {
-  const c = new pg.Client({ connectionString: ownerUrl });
+  const c = dbClient(ownerUrl);
   await c.connect();
   try { await c.query(`ALTER DATABASE ${pg.escapeIdentifier(database)} SET pahuna.track_changes = 'on'`); } finally { await c.end(); }
 }

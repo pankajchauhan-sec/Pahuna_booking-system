@@ -7,6 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkS
 import { basename, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import pg from 'pg';
+import { dbClient } from './db-client.js';
 import { saveSettings } from './home.js';
 
 const FILE_RE = /^pahuna-\d{8}-\d{6}\.json\.gz$/;
@@ -31,7 +32,7 @@ const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace('T', '-'
 
 export async function backup(ownerUrl: string, dir: string, now = new Date()): Promise<string> {
   mkdirSync(dir, { recursive: true });
-  const c = new pg.Client({ connectionString: ownerUrl });
+  const c = dbClient(ownerUrl);
   await c.connect();
   try {
     await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'); // one consistent snapshot of every table
@@ -75,7 +76,7 @@ export function newestBackup(dir: string): { file: string; at: Date } | null {
 export async function restore(file: string, ownerUrl: string): Promise<Record<string, number>> {
   const dump = JSON.parse(gunzipSync(readFileSync(file)).toString('utf8')) as { format: string; v: number; migrations: string[]; order: string[]; tables: Record<string, unknown[]> };
   if (dump.format !== 'pahuna-backup' || dump.v !== 1) throw new Error('Not a Pahuna backup file.');
-  const c = new pg.Client({ connectionString: ownerUrl });
+  const c = dbClient(ownerUrl);
   await c.connect();
   try {
     const have = new Set((await c.query<{ name: string }>('SELECT name FROM schema_migration')).rows.map(r => r.name));

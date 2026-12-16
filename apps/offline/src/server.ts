@@ -9,6 +9,7 @@ import { createApp, loadConfig } from '@pahuna/api';
 import { startEmbedded } from '@pahuna/db/embedded';
 import type { AccessMode, LicenceIdentity, LicencePayload, LicenceState } from '@pahuna/domain';
 import pg from 'pg';
+import { dbClient } from './db-client.js';
 import { backup, copyBackup, newestBackup } from './backup.js';
 import { OfflineError } from './errors.js';
 import { LocalLicenceGate, plausibleUntil } from './gate.js';
@@ -136,7 +137,7 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
  * before the last renewal can't count for more than that renewal's real time, so a past clock error stays corrected.
  */
 async function newestActivity(ownerUrl: string, l: LicencePayload): Promise<Date[]> {
-  const c = new pg.Client({ connectionString: ownerUrl });
+  const c = dbClient(ownerUrl);
   await c.connect();
   try {
     const r = await c.query<{ at: Date | null }>(
@@ -151,7 +152,7 @@ async function newestActivity(ownerUrl: string, l: LicencePayload): Promise<Date
  * property row: a corrected GSTIN, address or invoice prefix reaches the next bill. Nothing else is touched.
  */
 async function applyIdentity(ownerUrl: string, propertyId: string, i: LicenceIdentity): Promise<void> {
-  const c = new pg.Client({ connectionString: ownerUrl });
+  const c = dbClient(ownerUrl);
   await c.connect();
   try {
     await c.query(`UPDATE property SET name = $2, legal_name = $3, address = $4, city = $5, gstin = $6, regime = $7, state_code = $8, invoice_prefix = $9
@@ -161,7 +162,7 @@ async function applyIdentity(ownerUrl: string, propertyId: string, i: LicenceIde
 }
 
 async function newestAuditId(ownerUrl: string): Promise<number | null> {
-  const c = new pg.Client({ connectionString: ownerUrl });
+  const c = dbClient(ownerUrl);
   await c.connect();
   try { const r = await c.query<{ id: string | null }>('SELECT max(id) AS id FROM audit_event'); return r.rows[0]?.id ? Number(r.rows[0].id) : null; }
   finally { await c.end(); }
