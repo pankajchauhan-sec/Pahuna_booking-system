@@ -193,7 +193,9 @@ function askHidden(prompt: string): Promise<string> {
 
 // exitCode rather than process.exit(): embedded PostgreSQL's exit hooks complain about a forced exit.
 main().catch((e: unknown) => {
+  // On Windows the database's own last log lines come with the error (packages/db embedded.ts); elsewhere
   // embedded-postgres rejects without a reason when the database won't start (e.g. port or disk trouble).
-  console.error(e instanceof OfflineError ? e.message : e ?? 'The local database did not start. Restart the computer; if it happens again, call Cynatech.');
+  console.error(e instanceof OfflineError || e instanceof Error ? e.message
+    : 'The local database did not start. Restart the computer; if it happens again, call Cynatech.');
   process.exitCode = 1;
 });

@@ -63,8 +63,9 @@ Source: "{#Redist}"; DestDir: "{tmp}"; DestName: "vc_redist.x64.exe"; Flags: del
 #endif
 
 [Icons]
-Name: "{autodesktop}\Pahuna"; Filename: "{code:PahunaUrl}"; IconFilename: "{app}\pahuna.ico"
-Name: "{autoprograms}\Pahuna"; Filename: "{code:PahunaUrl}"; IconFilename: "{app}\pahuna.ico"
+; Pahuna opens in its own window (Edge's app mode: no address bar or tabs, its own taskbar icon), or the browser without Edge.
+Name: "{autodesktop}\Pahuna"; Filename: "{code:OpenerExe}"; Parameters: "{code:OpenerArgs}"; IconFilename: "{app}\pahuna.ico"
+Name: "{autoprograms}\Pahuna"; Filename: "{code:OpenerExe}"; Parameters: "{code:OpenerArgs}"; IconFilename: "{app}\pahuna.ico"
 
 [Run]
 #ifdef Redist
@@ -74,11 +75,13 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Create /F /TN ""Pahuna"" /SC ONSTA
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Pahuna"""; Flags: runhidden; Check: IsMain
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Pahuna"" dir=in action=allow protocol=TCP localport=8080 profile=private program=""{app}\pahuna.exe"""; Flags: runhidden; Check: IsMain
 Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""Pahuna"""; Flags: runhidden; Check: IsMain
-Filename: "{code:PahunaUrl}"; Description: "Open Pahuna"; Flags: postinstall shellexec nowait skipifsilent
+Filename: "{code:OpenerExe}"; Parameters: "{code:OpenerArgs}"; Description: "Open Pahuna"; Flags: postinstall shellexec nowait skipifsilent runasoriginaluser
 
 [UninstallRun]
 Filename: "{sys}\schtasks.exe"; Parameters: "/End /TN ""Pahuna"""; Flags: runhidden; RunOnceId: "EndTask"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM pahuna.exe"; Flags: runhidden; RunOnceId: "Kill"
+; The database runs on its own (started by pg_ctl), so it is stopped too. The data stays in C:\ProgramData\Pahuna.
+Filename: "{app}\pgsql\bin\pg_ctl.exe"; Parameters: "stop -D ""{commonappdata}\Pahuna\db"" -m fast -w -t 60"; Flags: runhidden; RunOnceId: "StopDb"; Check: IsMain
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /F /TN ""Pahuna"""; Flags: runhidden; RunOnceId: "DeleteTask"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Pahuna"""; Flags: runhidden; RunOnceId: "Firewall"
 
@@ -127,6 +130,32 @@ function PahunaUrl(Param: String): String;
 begin
   if IsMain() then Result := 'http://localhost:8080'
   else Result := 'http://' + CleanAddress(AddressPage.Values[0]);
+end;
+
+{ Microsoft Edge (part of Windows 10 and 11), or '' when it isn't there. }
+function EdgePath(): String;
+var
+  Key: String;
+begin
+  Key := 'SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe';
+  Result := '';
+  if not RegQueryStringValue(HKLM, Key, '', Result) then
+    if not RegQueryStringValue(HKCU, Key, '', Result) then
+      Result := ExpandConstant('{commonpf32}\Microsoft\Edge\Application\msedge.exe');
+  Result := RemoveQuotes(Result);
+  if not FileExists(Result) then Result := '';
+end;
+
+{ Shortcuts open Pahuna as an app window with Edge (--app), or the address in the usual browser without Edge. }
+function OpenerExe(Param: String): String;
+begin
+  Result := EdgePath();
+  if Result = '' then Result := PahunaUrl('');
+end;
+
+function OpenerArgs(Param: String): String;
+begin
+  if EdgePath() <> '' then Result := '--app=' + PahunaUrl('') else Result := '';
 end;
 
 procedure InitializeWizard();
@@ -179,6 +208,10 @@ begin
   begin
     Exec(ExpandConstant('{sys}\schtasks.exe'), '/End /TN "Pahuna"', '', SW_HIDE, ewWaitUntilTerminated, Code);
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM pahuna.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    { The database runs on its own (pg_ctl), so stop it too, or its files can't be replaced. }
+    if FileExists(ExpandConstant('{app}\pgsql\bin\pg_ctl.exe')) then
+      Exec(ExpandConstant('{app}\pgsql\bin\pg_ctl.exe'), 'stop -D "' + ExpandConstant('{commonappdata}\Pahuna\db') + '" -m fast -w -t 60',
+        '', SW_HIDE, ewWaitUntilTerminated, Code);
   end;
   Result := '';
 end;

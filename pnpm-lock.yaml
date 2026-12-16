@@ -229,6 +229,10 @@ importers:
       vitest:
         specifier: 3.2.4
         version: 3.2.4(@types/node@22.15.30)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.33.0)
+    optionalDependencies:
+      '@embedded-postgres/windows-x64':
+        specifier: 16.15.0-beta.19
+        version: 16.15.0-beta.19
 
   packages/domain:
     dependencies:

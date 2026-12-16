@@ -47,5 +47,8 @@
     "embedded-postgres": "16.15.0-beta.19",
     "typescript": "5.9.3",
     "vitest": "3.2.4"
+  },
+  "optionalDependencies": {
+    "@embedded-postgres/windows-x64": "16.15.0-beta.19"
   }
 }

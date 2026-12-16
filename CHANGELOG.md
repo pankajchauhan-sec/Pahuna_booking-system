@@ -15,6 +15,17 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The cloud serves the screens and the API from one address, with the API under `/api`. The hotel PCs call activation, licence renewal and sync without `/api`, so the cloud treated those calls as page requests and refused them. Setup then stopped with "Activation did not work: Cannot POST /licence/activate".
 - The cloud now sends `/licence/...` and `/sync/...` to the API. This is fixed on the server alone: setup files already handed out (1.1.0 and 1.2.0) work again with no new download. A test covers it.
 
+## [1.2.1] - 2026-12-16
+Offline edition 1.2.1. It fixes the two problems from the first real install on a hotel PC.
+
+### Fixed
+- **"Activation did not work: The local database did not start."** PostgreSQL refuses to run with administrator rights. Both the installer (which runs activation) and the startup task (the SYSTEM account) have them, so the database never started, during setup or after a restart. The dashboard then couldn't open.
+  - On Windows the database is now started with `pg_ctl`, which drops those rights first (`packages/db` `embedded.ts`).
+  - A copy left running by a crash or power cut is stopped first.
+  - When it still won't start, the message carries PostgreSQL's own last log lines (`C:\ProgramData\Pahuna\db\postgres.log`) instead of nothing.
+- **Pahuna opened as a browser tab.** The desktop and Start shortcuts, and "Open Pahuna" at the end of setup, now open it in its own window: Microsoft Edge's app mode, with no address bar or tabs, and its own taskbar icon. Without Edge it falls back to the usual browser.
+- Updates and uninstall now stop the database properly before replacing or removing files.
+
 ## [1.2.0] - 2026-12-15
 Offline edition 1.2.0 and Android app 1.0.1. The release includes everything below since 1.1.0: moving in and out, and loyalty points with offers on WhatsApp.
 
