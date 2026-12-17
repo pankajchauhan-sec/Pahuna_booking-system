@@ -37,7 +37,11 @@ export class AuthController {
       where status = 'active' and password_hash is not null`)).rows as { name: string; role: Role; email: string | null; mobile: string | null }[])) } : undefined;
     // The phone app's connect screen checks an address from its own origin; these fields are public, no cookies involved.
     reply.header('access-control-allow-origin', '*');
-    return { name: t.name, city: t.city, logoUrl: t.logo_url, mode: t.mode, signIn: ['mobile', 'email'], // D-54: the offline PC accepts mobile numbers too
+    // White label (add-on): the client's own product name and colour, shown before anyone signs in.
+    const b = await withTenant(this.db, t.id, async tx => (await tx.execute(sql`select white_label, brand_name, brand_color from property`)).rows[0] as
+      { white_label: boolean; brand_name: string | null; brand_color: string | null } | undefined);
+    const brand = b?.white_label && b.brand_name && b.brand_color ? { name: b.brand_name, color: b.brand_color } : null;
+    return { name: t.name, city: t.city, logoUrl: t.logo_url, brand, mode: t.mode, signIn: ['mobile', 'email'], // D-54: the offline PC accepts mobile numbers too
       // Offline edition: the sign-in screen warns about a wrong PC date or an expiring licence before anyone signs in.
       ...(req.clock ? { clock: req.clock, licence: req.licence, access: req.access } : {}),
       // S10 (D-77): the offline PC can take the owner's one-time reset code from Cynatech, without internet.

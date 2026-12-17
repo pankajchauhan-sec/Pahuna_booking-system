@@ -284,7 +284,9 @@ export interface InvoiceSnapshot {
   docType: 'tax_invoice' | 'bill_of_supply' | 'credit_note';
   number: string;
   date: LocalDate;
-  supplier: { name: string; legalName: string; address: string; gstin: string | null; phone: string; stateCode: string; stateName: string; logoUrl: string | null; regime: Regime };
+  supplier: { name: string; legalName: string; address: string; gstin: string | null; phone: string; stateCode: string; stateName: string; logoUrl: string | null; regime: Regime;
+    /** White label (add-on): the guest's e-mail leaves out the "Pahuna · Cynatech" line. */
+    whiteLabel?: boolean };
   recipient: { name: string; gstin: string | null; address: string; stateCode: string | null; stateName: string | null };
   placeOfSupply: { code: string; name: string };
   stay: { room: string; roomType: string; guest: string; phone: string; arrival: LocalDate; departure: LocalDate; nights: number; adults: number; children: number; plan: MealPlan } | null;

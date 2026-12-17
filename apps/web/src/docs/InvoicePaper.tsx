@@ -2,6 +2,7 @@
  * The printed invoice, drawn only from the frozen snapshot stored at checkout (never from live data), so a reprint
  * years later is identical. Printed in English, as Indian tax invoices usually are. A4 for the desk, 80 mm thermal.
  */
+import { brandName } from '../brand';
 import { isRoomCharge, type InvoiceSnapshot } from '@pahuna/domain';
 import { fmtDoc, inr2, num2 } from '../format';
 
@@ -117,7 +118,7 @@ function R80({ s }: { s: InvoiceSnapshot }) {
         {s.payments.map((p, i) => <tr key={i}><td>{p.kind === 'refund' ? 'Refund' : 'Paid'} {MODE[p.mode]}</td><td className="r">{num2(p.amountPaise)}</td></tr>)}
       </tbody></table>
       <hr className="hr" />
-      <div className="c">{gst && <>SAC {[...new Set(s.lines.map(l => l.sac).filter(Boolean))].join(', ')}<br /></>}{!gst && <>{s.notes[0]}<br /></>}Thank you! Visit again.<br /><span className="text-[10px]">Powered by Pahuna</span></div>
+      <div className="c">{gst && <>SAC {[...new Set(s.lines.map(l => l.sac).filter(Boolean))].join(', ')}<br /></>}{!gst && <>{s.notes[0]}<br /></>}Thank you! Visit again.{!brandName() && <><br /><span className="text-[10px]">Powered by Pahuna</span></>}</div>
     </div>
   );
 }

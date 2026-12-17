@@ -149,7 +149,7 @@ async function newestActivity(ownerUrl: string, l: LicencePayload): Promise<Date
 
 /**
  * A renewed licence carries the business identity as Cynatech set it (S9). It is signed, so it is copied into the local
- * property row: a corrected GSTIN, address or invoice prefix reaches the next bill. Nothing else is touched.
+ * property row: a corrected GSTIN, address or invoice prefix reaches the next bill, and the logo and white label the screens.
  */
 async function applyIdentity(ownerUrl: string, propertyId: string, i: LicenceIdentity): Promise<void> {
   const c = dbClient(ownerUrl);
@@ -158,6 +158,12 @@ async function applyIdentity(ownerUrl: string, propertyId: string, i: LicenceIde
     await c.query(`UPDATE property SET name = $2, legal_name = $3, address = $4, city = $5, gstin = $6, regime = $7, state_code = $8, invoice_prefix = $9
       WHERE id = $1 AND (name, legal_name, address, city, gstin, regime, state_code, invoice_prefix) IS DISTINCT FROM ($2, $3, $4, $5, $6, $7, $8, $9)`,
       [propertyId, i.name, i.legalName, i.address, i.city, i.gstin, i.regime, i.stateCode, i.invoicePrefix]);
+    // The logo and the white label (add-on) come from clouds updated since 2026-12; an older cloud leaves them out.
+    if (i.brand !== undefined) {
+      await c.query(`UPDATE property SET logo_url = $2, white_label = $3, brand_name = $4, brand_color = $5
+        WHERE id = $1 AND (logo_url, white_label, brand_name, brand_color) IS DISTINCT FROM ($2, $3, $4, $5)`,
+        [propertyId, i.logoUrl ?? null, !!i.brand, i.brand?.name ?? null, i.brand?.color ?? null]);
+    }
   } finally { await c.end(); }
 }
 

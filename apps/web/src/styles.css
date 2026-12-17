@@ -47,7 +47,7 @@
 :root {
   --bg: #F5F6FB; --surface: #FFFFFF; --surface-2: #EEF0F8; --ink: #11142B; --muted: #646A86; --line: #E0E3EF;
   --brand: #5046E4; --brand-soft: #EBE9FF; --grad: linear-gradient(100deg, #5046E4, #7B3FE4 55%, #0891B2);
-  --side: #0B0D1F;
+  --side: #0B0D1F; --brand-strong: #5046E4; --side-tint: rgba(80, 70, 228, .22); --aurora-1: #4338CA; --aurora-2: #7C3AED;
   --vac: #127A52; --occ: #2A5DB0; --due: #B86200; --arr: #B4307D; --dirty: #8A5800; --ooo: #5F677A; --red: #B3261E;
   --red-soft: #FDECEA; --due-soft: #FFF3E0; --vac-soft: #E6F5EE;
   --occ-soft: #E7EEFA; --arr-soft: #FCEAF4; --dirty-soft: #FBF1DC; --ooo-soft: #ECEEF2; --surface-3: #E6E9F4;
@@ -59,7 +59,7 @@
 .dark {
   --bg: #090B16; --surface: #11142A; --surface-2: #171B36; --ink: #E8EAF7; --muted: #979DBE; --line: #252A4A;
   --brand: #A49DFF; --brand-soft: #24215A; --grad: linear-gradient(100deg, #7C72FF, #9B6BFF 55%, #22D3EE);
-  --side: #060815;
+  --side: #060815; --brand-strong: #5046E4; --side-tint: rgba(80, 70, 228, .22); --aurora-1: #4338CA; --aurora-2: #7C3AED;
   --vac: #6FD3A6; --occ: #86A9EA; --due: #F0A64A; --arr: #F29BCB; --dirty: #E9BC62; --ooo: #A3AABB; --red: #F19A91;
   --red-soft: #3A1715; --due-soft: #3A2A12; --vac-soft: #12332A;
   --occ-soft: #1B2742; --arr-soft: #3A1A30; --dirty-soft: #372C14; --ooo-soft: #252B32; --surface-3: #1D223F;
@@ -85,8 +85,8 @@ button { font: inherit; }
 /* Sign-in pages are always dark: aurora, faint grid, stars, ridge, frosted card (design-system §2). */
 .auth-bg { background: radial-gradient(1100px 600px at 70% -10%, #1d1f5c 0%, transparent 60%), #070818; }
 .aurora > i { position: absolute; border-radius: 50%; filter: blur(90px); animation: drift 26s ease-in-out infinite alternate; }
-.aurora .a1 { width: 620px; height: 620px; background: #4338CA; opacity: .42; left: -200px; top: -240px; }
-.aurora .a2 { width: 520px; height: 520px; background: #7C3AED; opacity: .28; right: -160px; top: 10%; animation-duration: 30s; }
+.aurora .a1 { width: 620px; height: 620px; background: var(--aurora-1); opacity: .42; left: -200px; top: -240px; }
+.aurora .a2 { width: 520px; height: 520px; background: var(--aurora-2); opacity: .28; right: -160px; top: 10%; animation-duration: 30s; }
 .aurora .a3 { width: 460px; height: 460px; background: #0891B2; opacity: .2; left: 40%; bottom: -260px; animation-duration: 34s; }
 @keyframes drift { to { transform: translate(60px, 40px) scale(1.08); } }
 .auth-grid { background-image: linear-gradient(rgba(143, 134, 255, .07) 1px, transparent 1px), linear-gradient(90deg, rgba(143, 134, 255, .07) 1px, transparent 1px); background-size: 44px 44px; mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 70%); }

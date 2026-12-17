@@ -251,14 +251,14 @@ describe('the optional service charge (D-13)', () => {
     expect([billed.sac, billed.rateBp]).toEqual([food.sac, food.rateBp]);
   });
   it('flows into the reports (item-wise by outlet, GST register) and the Tally export', async () => {
-    const items = (await call('GET', `/reports/items?from=${today}&to=${today}`, boss)).body;
+    const items = (await call('GET', `/reports/items?from=${posDay()}&to=${today}`, boss)).body;
     const out = (items.tables ?? []).find((t: { id: string }) => t.id === 'by_outlet');
     expect(out.rows[0].serviceCharge).toBeGreaterThan(0);
-    const reg = (await call('GET', `/reports/gst_register?from=${today}&to=${today}`, boss)).body;
+    const reg = (await call('GET', `/reports/gst_register?from=${posDay()}&to=${today}`, boss)).body;
     const summary = reg.tables.find((t: { id: string }) => t.id === 'tax_summary');
-    const docs = (await owner.db.execute(sql`select sum((l->>'taxablePaise')::bigint)::int as t from document d cross join lateral jsonb_array_elements(d.snapshot->'lines') l where d.doc_date = ${today}`)).rows[0] as { t: number };
+    const docs = (await owner.db.execute(sql`select sum((l->>'taxablePaise')::bigint)::int as t from document d cross join lateral jsonb_array_elements(d.snapshot->'lines') l where d.doc_date between ${posDay()} and ${today}`)).rows[0] as { t: number };
     expect(summary.totals.taxable + summary.totals.nonGst).toBe(docs.t);
-    const x = await call('GET', `/exports/tally?from=${today}&to=${today}`, boss);
+    const x = await call('GET', `/exports/tally?from=${posDay()}&to=${today}`, boss);
     expect(x.status).toBe(200);
     expect(x.text).toContain('<LEDGERNAME>Service Charge</LEDGERNAME>');
   });
@@ -302,13 +302,13 @@ describe('refund of a settled restaurant bill (D-66)', () => {
     expect((await call('POST', `/documents/${(await call('GET', `/pos/orders/${o}`, captain)).body.documentId}/credit-note`, manager, { reason: 'Wrong' })).body.code).toBe('already_paid');
   });
   it('shows as money out: daily collection, the cashier\'s shift, the leak report, restaurant settlement', async () => {
-    const col = (await call('GET', `/reports/collection?from=${today}&to=${today}`, boss)).body;
+    const col = (await call('GET', `/reports/collection?from=${posDay()}&to=${today}`, boss)).body;
     const pay = col.tables.find((t: { id: string }) => t.id === 'payments');
     expect(pay.rows.some((p: { kind: string; amount: number; area: string }) => p.kind === 'refund' && p.area === 'restaurant' && p.amount === -first.amountPaise)).toBe(true);
     const shift = (await call('GET', '/shifts', captain)).body.open;
     const paid = (await owner.db.execute(sql`select coalesce(sum(amount_paise), 0)::int as p from pos_payment p join app_user u on u.id = p.created_by where u.mobile = '9837010002' and p.mode = 'cash' and p.created_at >= ${shift.openedAt}`)).rows[0] as { p: number };
     expect(shift.expectedPaise).toBe(100_000 + paid.p - first.amountPaise);
-    const leaks = (await call('GET', `/reports/leaks?from=${today}&to=${today}`, boss)).body.sections;
+    const leaks = (await call('GET', `/reports/leaks?from=${posDay()}&to=${today}`, boss)).body.sections;
     expect(leaks.restaurantRefunds[0]).toMatchObject({ amountPaise: first.amountPaise, reason: 'Burnt naan', by: expect.any(String), approvedBy: expect.any(String) });
     const items = (await call('GET', `/reports/items?from=${posDay()}&to=${posDay()}`, boss)).body;
     expect(items.tables.find((t: { id: string }) => t.id === 'settlement').rows.find((x: { mode: string }) => x.mode === 'refund_cash').amount).toBe(-first.amountPaise);

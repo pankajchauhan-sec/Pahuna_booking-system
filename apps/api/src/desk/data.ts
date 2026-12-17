@@ -11,15 +11,15 @@ export const pgCode = (e: unknown): string | undefined => ((e as { cause?: { cod
 export const pgConstraint = (e: unknown): string | undefined => ((e as { cause?: { constraint?: string } }).cause ?? (e as { constraint?: string })).constraint;
 
 export interface Property {
-  name: string; legalName: string; address: string; gstin: string | null; phone: string; stateCode: string; logoUrl: string | null;
+  name: string; legalName: string; address: string; gstin: string | null; phone: string; stateCode: string; logoUrl: string | null; whiteLabel: boolean;
   prefix: string; regime: Regime; specifiedPremises: boolean; upiVpa: string | null; checkoutTime: string;
 }
 export async function propertyOf(tx: Tx): Promise<Property> {
-  const r = (await tx.execute(sql`select p.name, p.legal_name, p.address, p.gstin, p.phone, p.state_code, p.logo_url, p.invoice_prefix, p.regime, p.specified_premises,
+  const r = (await tx.execute(sql`select p.name, p.legal_name, p.address, p.gstin, p.phone, p.state_code, p.logo_url, p.white_label, p.invoice_prefix, p.regime, p.specified_premises,
       s.upi_vpa, coalesce(to_char(s.checkout_time, 'HH24:MI'), '11:00') as checkout_time
     from property p left join property_setting s on s.property_id = p.id`)).rows[0] as Record<string, unknown>;
   return { name: r.name as string, legalName: r.legal_name as string, address: r.address as string, gstin: r.gstin as string | null, phone: r.phone as string,
-    stateCode: r.state_code as string, logoUrl: r.logo_url as string | null, prefix: r.invoice_prefix as string, regime: r.regime as Regime,
+    stateCode: r.state_code as string, logoUrl: r.logo_url as string | null, whiteLabel: !!r.white_label, prefix: r.invoice_prefix as string, regime: r.regime as Regime,
     specifiedPremises: r.specified_premises as boolean, upiVpa: r.upi_vpa as string | null, checkoutTime: r.checkout_time as string };
 }
 export const supplierOf = (p: Property): Supplier => ({ stateCode: p.stateCode, regime: p.regime, specifiedPremises: p.specifiedPremises });

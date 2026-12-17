@@ -147,7 +147,7 @@ export function SignIn() {
         </div>
       </div>}
       {s.demo && <DemoLogins demo={s.demo} lang={lang} onPick={l => { setId(l.id); setPw(s.demo!.password); setErr({}); f.reset(); }} />}
-      <p className="mt-6 flex items-center justify-center gap-2 text-sm text-[#8C91B5]"><img src="/mark.svg" alt="" className="size-5" />{t('common.poweredBy')}</p>
+      {!s.brand && <p className="mt-6 flex items-center justify-center gap-2 text-sm text-[#8C91B5]"><img src="/mark.svg" alt="" className="size-5" />{t('common.poweredBy')}</p>}
     </AuthFrame>
   );
 }

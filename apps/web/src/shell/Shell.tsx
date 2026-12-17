@@ -18,6 +18,7 @@ import { useLive } from '../live';
 import { SetPinDialog } from '../pages/Profile';
 import { useWizard } from '../pages/wizard-query';
 import { helpUrl } from '../help';
+import { useSite } from '../session';
 
 const GROUPS = ['hotel', 'restaurant', 'money', 'settings'] as const;
 const COUNTER = ['owner', 'manager', 'frontdesk', 'captain'];
@@ -27,7 +28,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false), [switching, setSwitching] = useState(false), [theme, setTheme] = useState(currentTheme());
   const qc = useQueryClient(), nav = useNavigate(), toast = useToast(), loc = useLocation();
-  const items = navFor(me), here = areaOfPath(loc.pathname), live = useLive();
+  const items = navFor(me), here = areaOfPath(loc.pathname), live = useLive(), site = useSite(), brand = site.data?.brand;
   const lang = i18n.language as 'en' | 'hi', local = me.property.mode === 'local' && !me.cloudCopy;
   const title = loc.pathname.startsWith('/profile') ? t('profile.title') : loc.pathname.startsWith('/setup') ? t('setup.title') : here ? t(`nav.${here.area}`) : '';
   const wizard = useWizard(me), setupDue = !!wizard.data?.needed && !wizard.data.closed && !loc.pathname.startsWith('/setup');
@@ -51,9 +52,11 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
     <div className="flex h-full">
       {open && <div className="fixed inset-0 z-20 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
       <aside className={`fixed inset-y-0 left-0 z-30 flex w-[232px] flex-col bg-side text-[#C9CCE6] transition-transform lg:static lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
-        style={{ backgroundImage: 'radial-gradient(500px 300px at 0% 0%, rgba(80,70,228,.22), transparent 60%), radial-gradient(400px 300px at 100% 100%, rgba(8,145,178,.14), transparent 60%)' }} aria-label={t('shell.menu')}>
+        style={{ backgroundImage: 'radial-gradient(500px 300px at 0% 0%, var(--side-tint), transparent 60%), radial-gradient(400px 300px at 100% 100%, rgba(8,145,178,.14), transparent 60%)' }} aria-label={t('shell.menu')}>
         <div className="flex items-center gap-3 px-4 pb-4 pt-5">
-          <div className="grid size-10 place-items-center rounded-xl bg-[#E9E6FF] font-extrabold text-[#3B32B8]">{initials(me.property.name.replace(/^hotel\s+/i, ''))}</div>
+          {brand && site.data?.logoUrl
+            ? <img src={site.data.logoUrl} alt="" className="size-10 shrink-0 rounded-xl bg-white object-contain p-0.5" />
+            : <div className="grid size-10 place-items-center rounded-xl bg-[#E9E6FF] font-extrabold text-[#3B32B8]">{initials(me.property.name.replace(/^hotel\s+/i, ''))}</div>}
           <div className="min-w-0"><b className="block truncate text-[15px] text-white">{me.property.name}</b><small className="block truncate text-xs text-[#9DA2C4]">{me.property.city}</small></div>
         </div>
         <nav className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-2.5 pb-3">
@@ -76,7 +79,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
           </div>
           <button type="button" disabled={!COUNTER.includes(me.user.role) || !!me.support} onClick={() => setSwitching(true)}
             className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-white/5 disabled:cursor-default disabled:hover:bg-transparent">
-            <span className="grid size-9 place-items-center rounded-full bg-[#5046E4] text-sm font-bold text-white">{initials(me.user.name)}</span>
+            <span className="grid size-9 place-items-center rounded-full bg-[var(--brand-strong)] text-sm font-bold text-white">{initials(me.user.name)}</span>
             <span className="min-w-0"><b className="block truncate text-sm text-white">{me.user.name}</b>
               <small className="block truncate text-xs text-[#9DA2C4]">{COUNTER.includes(me.user.role) && !me.support ? t('shell.switchHint', { role: me.user.roleName[lang] }) : me.user.roleName[lang]}</small></span>
           </button>
@@ -90,8 +93,9 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
         <header className="flex min-h-15 items-center gap-3 border-b border-line bg-surface px-4">
           <button type="button" className="grid size-10 place-items-center rounded-lg hover:bg-surface-2 lg:hidden" onClick={() => setOpen(true)} aria-label={t('shell.menu')}><Icon name="menu" /></button>
           <h1 className="flex-1 truncate text-xl font-bold">{title}</h1>
-          <a href={helpUrl(lang, here?.area, loc.pathname)} target="_blank" rel="noopener" title={t('help.hint')}
-            className="flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-ink"><Icon name="help" /><span className="max-sm:sr-only">{t('help.link')}</span></a>
+          {/* The guides live on Pahuna's website, so a white-labelled app leaves the link out. */}
+          {!brand && <a href={helpUrl(lang, here?.area, loc.pathname)} target="_blank" rel="noopener" title={t('help.hint')}
+            className="flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-ink"><Icon name="help" /><span className="max-sm:sr-only">{t('help.link')}</span></a>}
           <button type="button" onClick={() => { const n = theme === 'dark' ? 'light' : 'dark'; applyTheme(n); setTheme(n); }}
             className="grid size-10 place-items-center rounded-lg text-muted hover:bg-surface-2" aria-label={t(theme === 'dark' ? 'common.light' : 'common.dark')}>
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>

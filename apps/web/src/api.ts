@@ -36,6 +36,8 @@ export interface Bilingual { en: string; hi: string }
 export interface ClockStatus { state: 'ok' | 'behind' | 'ahead' | 'suspicious'; pcTime: string; notBefore?: string; realTime?: string }
 export interface Site {
   name: string; city: string | null; logoUrl: string | null; mode: 'cloud' | 'local'; signIn: ('mobile' | 'email')[];
+  /** White label (add-on): the client's own product name and colour; null shows Pahuna. */
+  brand?: { name: string; color: string } | null;
   clock?: ClockStatus; licence?: LicenceState; access?: AccessMode;
   /** Offline PC (S10, D-77): the owner can reset their password here with Cynatech's one-time code. */
   pcReset?: boolean;

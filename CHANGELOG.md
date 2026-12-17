@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### White label, a paid add-on (2026-12-18)
+- **A client's own name, colour and logo instead of Pahuna's.** Cynatech turns it on in the console: client → **White label (add-on)** → product name and brand colour, with a light and dark preview. Only an admin can (it is billed); support and sales see whether it is on. The logo is the one in Business details.
+- **What changes for the client:** the sign-in page (their name, their colour, no "Powered by Pahuna"), the browser tab (their name and logo), the left panel (their logo), every button, link and highlight in their colour (dark mode gets a lighter shade worked out to stay readable), the word "Pahuna" in screen texts, the bill's "Powered by Pahuna" line and the "Pahuna · Cynatech" line under e-mailed invoices. The Help link to Pahuna's website is left out.
+- **Readable by rule:** a colour that white text can't be read on (below 4.5 : 1) is refused, in the console and by the API.
+- **Offline PCs** get the name, colour and logo with their next licence renewal (signed, like the GSTIN). PCs on 1.2.3 or older ignore them until updated.
+- **Not covered yet:** the Windows installer and its "Pahuna is starting" page, the Android app and the help guides still say Pahuna; a client's own web address is set up by hand on the server. See D-122.
+- Database: migration `0030_white_label.sql` (`property.white_label`, `brand_name`, `brand_color`; console action `set_brand`).
+
 ### App and website polish from the first client demo (2026-12-17)
 - **Restaurant with no tables yet.** Dine-in showed an empty area, so a new restaurant couldn't start an order. Now it says there are no tables. The owner or manager can add ten (T1–T10, 4 seats) in one tap, or open Settings → Restaurant → Tables (`?tab=tables` opens that section). Other staff are told to ask the manager.
 - **Left panel.** The menu still scrolls by wheel, touch and keyboard, but without the white scrollbar on the dark panel (`no-scrollbar` in `apps/web/src/styles.css`).

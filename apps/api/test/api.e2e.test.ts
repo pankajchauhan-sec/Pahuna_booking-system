@@ -55,7 +55,7 @@ describe('web address → property', () => {
   });
   it('sign-in page facts, no private fields', async () => {
     const r = await call('pineridge', 'GET', '/auth/site');
-    expect(r.body).toEqual({ name: 'Hotel Pine Ridge', city: 'Mussoorie', logoUrl: null, mode: 'cloud', signIn: ['mobile', 'email'] });
+    expect(r.body).toEqual({ name: 'Hotel Pine Ridge', city: 'Mussoorie', logoUrl: null, brand: null, mode: 'cloud', signIn: ['mobile', 'email'] });
     expect(r.raw.headers['x-frame-options']).toBe('DENY');
   });
 });

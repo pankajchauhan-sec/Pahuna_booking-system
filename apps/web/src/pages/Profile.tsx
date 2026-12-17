@@ -45,7 +45,7 @@ export function ProfilePage({ me }: { me: Me }) {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <div className="flex items-center gap-4">
-        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-[#5046E4] text-lg font-bold text-white">{initials(d.name)}</span>
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-[var(--brand-strong)] text-lg font-bold text-white">{initials(d.name)}</span>
         <div className="min-w-0"><h2 className="truncate text-2xl font-bold">{d.name}</h2>
           <p className="break-words text-muted">{d.roleName[lang]} · {me.property.name}{d.mobile ? ` · ${d.mobile.replace(/(\d{5})(\d{5})/, '$1 $2')}` : ''}{d.email ? ` · ${d.email}` : ''}</p></div>
       </div>

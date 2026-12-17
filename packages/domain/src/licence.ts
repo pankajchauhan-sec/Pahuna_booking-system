@@ -53,6 +53,8 @@ export interface LicenceResetCommitments { from: string; days: number; slots: nu
 export interface LicenceIdentity {
   name: string; legalName: string; address: string; city: string; gstin: string | null;
   regime: 'regular' | 'composition' | 'unregistered'; stateCode: string; invoicePrefix: string;
+  /** White label (add-on): the logo, and the client's own name and colour, or null when off. Absent from older clouds. */
+  logoUrl?: string | null; brand?: { name: string; color: string } | null;
 }
 
 /** What the PC noticed while offline; sent with the next renewal and shown on the Cynatech dashboard. */

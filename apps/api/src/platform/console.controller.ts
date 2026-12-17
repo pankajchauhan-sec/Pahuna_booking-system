@@ -7,7 +7,7 @@
  */
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, Req as R } from '@nestjs/common';
 import { newActivationKey, newConsoleCredentials, type Db } from '@pahuna/db';
-import { CONSOLE_ROLES, consoleCan, IdentityFields, identityProblem, NewClientInput, SUPPORT_MINUTES, zDay, zEmail, zPersonName, type ConsoleAction } from '@pahuna/domain';
+import { BrandInput, brandColorProblem, CONSOLE_ROLES, consoleCan, IdentityFields, identityProblem, NewClientInput, SUPPORT_MINUTES, zDay, zEmail, zPersonName, type ConsoleAction } from '@pahuna/domain';
 import { z } from 'zod';
 import { newToken, sha256 } from '../auth/sessions.js';
 import { CONFIG, DB, fail, NoTenant, parse, type Req } from '../common.js';
@@ -122,6 +122,14 @@ export class ConsoleController {
   /** Show the client's name, town and logo on pahuna.cynatech.in, or stop showing them (only with the client's OK). */
   @Post('clients/:id/on-site') @HttpCode(200)
   async onSite(@R() req: Req, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) { return this.call(await this.who(req), 'set_on_site', { id, ...parse(z.object({ show: z.boolean() }).strict(), body) }); }
+
+  /** White label (paid add-on): the client's own product name and colour instead of Pahuna's. Admin only. */
+  @Post('clients/:id/brand') @HttpCode(200)
+  async brand(@R() req: Req, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const b = parse(BrandInput, body), problem = brandColorProblem(b.color);
+    if (problem) return fail(422, 'invalid_input', problem, { fields: { color: problem } });
+    return this.call(await this.who(req), 'set_brand', { id, ...b });
+  }
 
   @Post('clients/:id/suspend') @HttpCode(200)
   async suspend(@R() req: Req, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) { return this.call(await this.who(req), 'suspend', { id, ...parse(z.object({ reason }).strict(), body) }); }
