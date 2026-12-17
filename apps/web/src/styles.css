@@ -138,3 +138,9 @@ button { font: inherit; }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Scrolls by wheel, touch and keyboard without a visible bar (the dark left panel showed a white one on Windows). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}

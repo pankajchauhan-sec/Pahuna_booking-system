@@ -56,7 +56,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <div className="grid size-10 place-items-center rounded-xl bg-[#E9E6FF] font-extrabold text-[#3B32B8]">{initials(me.property.name.replace(/^hotel\s+/i, ''))}</div>
           <div className="min-w-0"><b className="block truncate text-[15px] text-white">{me.property.name}</b><small className="block truncate text-xs text-[#9DA2C4]">{me.property.city}</small></div>
         </div>
-        <nav className="flex-1 overflow-y-auto px-2.5 pb-3">
+        <nav className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-2.5 pb-3">
           {GROUPS.map(g => {
             const list = items.filter(i => i.group === g);
             return list.length > 0 && <div key={g} className="mt-3">

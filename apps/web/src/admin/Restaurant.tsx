@@ -59,7 +59,11 @@ export function useRestaurantAdmin() {
 
 export function RestaurantSetup({ me }: { me: Me }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>('menu');
+  // ?tab=tables opens a section directly (the POS links here when there are no tables yet).
+  const [tab, setTab] = useState<Tab>(() => {
+    const q = new URLSearchParams(location.search).get('tab');
+    return q === 'tables' || q === 'printing' || q === 'outlet' ? q : 'menu';
+  });
   const { admin, setup, save, a, s, outlet } = useRestaurantAdmin();
   return (
     <div className="mx-auto max-w-6xl">

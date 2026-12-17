@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### App and website polish from the first client demo (2026-12-17)
+- **Restaurant with no tables yet.** Dine-in showed an empty area, so a new restaurant couldn't start an order. Now it says there are no tables. The owner or manager can add ten (T1–T10, 4 seats) in one tap, or open Settings → Restaurant → Tables (`?tab=tables` opens that section). Other staff are told to ask the manager.
+- **Left panel.** The menu still scrolls by wheel, touch and keyboard, but without the white scrollbar on the dark panel (`no-scrollbar` in `apps/web/src/styles.css`).
+- **Website: no blank band in the feature cards.** When a card is stretched by a taller one beside it (Money and compliance next to Owner), its screenshot now fills the space instead of sitting at the bottom under a gap.
+- **Website: faster on phones and tablets.**
+  - The screen slider pictures are WebP instead of PNG (2.2 MB → 0.77 MB for all 12), and the home page's first load on a phone went from about 1.7 MB to 1.0 MB. The PNGs stay for link previews (`og:image`).
+  - Caddy now tells browsers to keep images and fonts for a day, and the stylesheet and script for 10 minutes (`infra/native/pahuna-website.caddy`).
+
 ### Server updates with one `git pull` (2026-12-15)
 - **GitHub builds the screens.** Every push to `main` or `staging` runs **Actions → Screens package** (`.github/workflows/screens.yml`). It builds them and stores the package on the GitHub release `screens`, named after the screens' sources (`infra/native/screens-key.sh`). The newest 20 are kept.
 - **`deploy.sh` downloads them.** It downloads the package that matches its checkout, and waits up to 20 minutes when GitHub is still building it. There's no `pack-web.mjs` on the PC and no `scp`. `--web <package>` still works, and `--build-screens` builds on a server with AVX2.

@@ -10,6 +10,12 @@ pahuna.cynatech.in {
 		-Server
 	}
 	encode zstd gzip
+	# Phones and tablets keep images and fonts for a day (and use them while checking for a newer copy for a week),
+	# the stylesheet and script for 10 minutes. Pages are checked every time, so a change shows on the next visit.
+	@media path *.webp *.jpg *.jpeg *.png *.svg *.ico *.woff2 *.mp4
+	header @media Cache-Control "public, max-age=86400, stale-while-revalidate=604800"
+	@code path *.css *.js
+	header @code Cache-Control "public, max-age=600, stale-while-revalidate=86400"
 	# The enquiry form, and what the page and the demo read from the cloud: prices and the clients shown (api/site).
 	@pahuna path /api/enquiry /api/site/*
 	handle @pahuna {
