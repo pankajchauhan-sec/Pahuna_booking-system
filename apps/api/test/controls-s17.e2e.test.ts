@@ -80,7 +80,7 @@ describe('the leak report: the gaps closed in S17', () => {
     unbilled = await order('3', [{ itemId: dal.id, qty: 2 }]);
     // The KOT went to the kitchen last night and the order is still open this morning.
     await owner.db.execute(sql`update kot set business_date = ${addDays(posDay(), -1)}::date, created_at = now() - interval '26 hours' where order_id = ${unbilled}`);
-    const row = (await leaks()).unbilledKots.find((r: { link: { id: string } }) => r.link?.id === unbilled);
+    const row = (await leaks(addDays(posDay(), -1))).unbilledKots.find((r: { link: { id: string } }) => r.link?.id === unbilled);
     expect(row).toMatchObject({ amountPaise: 2 * dal.pricePaise, reason: 'Still open, no bill', link: { kind: 'order', id: unbilled }, what: expect.stringMatching(/^Order #\d+ · table 3$/) });
     expect(row.by).toBeTruthy();
     expect(row.at).toBeTruthy();

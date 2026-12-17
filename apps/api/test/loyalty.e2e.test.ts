@@ -5,7 +5,7 @@
  */
 import { createDb, type Db } from '@pahuna/db';
 import { seedDemo, startTestDatabase, type RunningDb } from '@pahuna/db/testing';
-import { istDate } from '@pahuna/domain';
+import { istDate, posDay } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -77,10 +77,10 @@ describe('loyalty points', () => {
     const anon = await billed(1, null);
     expect((await call('POST', `/pos/orders/${anon.id}/settle`, captain, { payments: [{ mode: 'points', amountPaise: 100 }, { mode: 'cash', amountPaise: anon.totalPaise - 100 }] })).body.code).toBe('no_member');
 
-    const today = istDate();
-    const col = (await call('GET', `/reports/collection?from=${today}&to=${today}`, boss)).body;
+    const today = istDate(), day = posDay();   // the restaurant's day ends at 4 am
+    const col = (await call('GET', `/reports/collection?from=${day}&to=${today}`, boss)).body;
     expect(JSON.stringify(col)).not.toContain('"points"');
-    const items = (await call('GET', `/reports/items?from=${today}&to=${today}`, boss)).body;
+    const items = (await call('GET', `/reports/items?from=${day}&to=${today}`, boss)).body;
     expect(items.tables.find((t: { id: string }) => t.id === 'settlement').rows.find((x: { mode: string }) => x.mode === 'points').amount).toBe(1_500);
   });
 
