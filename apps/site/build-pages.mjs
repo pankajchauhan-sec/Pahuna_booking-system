@@ -332,7 +332,7 @@ PAGES.push({ path: '/video.html', hi: true, title: 'Pahuna in 2 minutes: a tour 
 <p class="lead" data-hi="पहुना की असली स्क्रीनें, एक-एक करके। या ख़ुद चलाकर देखें: लाइव डेमो खोलें।">The real screens, one at a time. Or try it yourself: open the live demo.</p></div></section>
 <section class="art-sec"><div class="wrap">
   <div class="vtour" data-vtour data-video="">
-    <div class="vtour-stage">${STEPS.map(([img, en, hi, cen, chi], i) => `<figure class="vtour-slide${i ? '' : ' on'}"><picture><source type="image/png" data-hi-srcset="/img/${img}-hi.png" srcset="/img/${img}.png"><img src="/img/${img}.png" data-hi-src="/img/${img}-hi.png" alt="${en}" data-hi-alt="${hi}" width="1366" height="768" loading="${i ? 'lazy' : 'eager'}"></picture>
+    <div class="vtour-stage">${STEPS.map(([img, en, hi, cen, chi], i) => `<figure class="vtour-slide${i ? '' : ' on'}"><picture><source type="image/webp" data-hi-srcset="/img/${img}-hi.webp" srcset="/img/${img}.webp"><img src="/img/${img}.webp" data-hi-src="/img/${img}-hi.webp" alt="${en}" data-hi-alt="${hi}" width="1366" height="768" loading="${i ? 'lazy' : 'eager'}"></picture>
       <figcaption><b data-hi="${hi}">${en}</b><span data-hi="${chi}">${cen}</span></figcaption></figure>`).join('')}</div>
     <div class="vtour-bar"><button type="button" class="vtour-play" data-vtour-play aria-label="Pause" data-hi-aria="रोकें">❚❚</button>
       <div class="vtour-dots" role="tablist">${STEPS.map(([, en], i) => `<button type="button" role="tab" aria-selected="${i ? 'false' : 'true'}" aria-label="${en}" data-vtour-go="${i}"><i></i></button>`).join('')}</div></div>

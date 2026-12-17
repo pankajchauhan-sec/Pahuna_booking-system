@@ -107,6 +107,7 @@ export function Pos({ me }: { me: Me }) {
           <span className="flex-1" />
           <Legend />
         </div>
+        {!tables.length && <NoTables outletId={outlet!} admin={me.areas.includes('admin') && !readOnly} onAdded={() => void setup.refetch()} />}
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
           {tables.filter(x => (x.area || t('pos.tables')) === shownArea).map(x => {
             const o = byTable.get(x.id);
@@ -190,6 +191,30 @@ function Card({ state, title, pill, label, busy, onClick, children }: { state: '
       <span className="flex items-start justify-between gap-2"><span className="num min-w-0 truncate text-xl font-extrabold">{title}</span>{pill}</span>
       {children}
     </button>
+  );
+}
+/** A new restaurant has no tables yet: say so, and let the owner or manager add ten in one tap (renamed later in Settings). */
+function NoTables({ outletId, admin, onAdded }: { outletId: string; admin: boolean; onAdded: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast(), nav = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const addTen = async () => {
+    setBusy(true);
+    try {
+      for (let n = 1; n <= 10; n++) await api(`/pos/admin/outlets/${outletId}/tables`, { method: 'POST', body: { name: `T${n}`, area: '', seats: 4 } });
+      toast(t('pos.tablesAdded'), 'ok');
+    } catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); onAdded(); }
+  };
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-line bg-surface px-4 py-10 text-center">
+      <Icon name="utensils" size={28} className="text-brand" />
+      <b className="text-lg">{t('pos.noTables')}</b>
+      <p className="max-w-md text-muted">{admin ? t('pos.noTablesSub') : t('pos.noTablesAsk')}</p>
+      {admin && <div className="flex flex-wrap justify-center gap-2">
+        <Button kind="primary" icon="plus" busy={busy} onClick={() => void addTen()}>{t('pos.quickTables')}</Button>
+        <Button icon="gear" onClick={() => nav('/admin/restaurant?tab=tables')}>{t('pos.setUpTables')}</Button>
+      </div>}
+    </div>
   );
 }
 function NewCard({ icon, disabled, busy, onClick, children }: { icon: IconName; disabled?: boolean; busy?: boolean; onClick: () => void; children: ReactNode }) {

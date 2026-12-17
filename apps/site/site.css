@@ -400,6 +400,10 @@ html[lang=hi] .tile-h{letter-spacing:0;text-transform:none;font-size:15px}
 .tile-link:hover{text-decoration:underline;text-underline-offset:3px}.tile-link:hover svg{transform:translateX(3px)}
 .shot{margin:auto 0 0;position:relative}
 .shot img{display:block;width:100%;height:auto}
+/* A tile stretched by a taller neighbour grows its screen to fill the space (no blank band above it), cropped from the top left. */
+.shot.win{flex:1 0 auto;display:flex;flex-direction:column}
+.shot.win picture{flex:1;display:block;min-height:0}
+.shot.win img{height:100%;object-fit:cover;object-position:left top}
 .shot.win{margin-right:-26px;border-radius:12px 0 0 0;overflow:hidden;border:1px solid var(--line);border-right:0;border-bottom:0;box-shadow:0 -10px 40px -16px rgba(17,20,43,.25);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 .shot.win::before{content:"";display:block;height:22px;border-bottom:1px solid var(--line);background:radial-gradient(circle at 14px 11px,#E5675D 3.5px,transparent 4.5px),radial-gradient(circle at 27px 11px,#E8B44C 3.5px,transparent 4.5px),radial-gradient(circle at 40px 11px,#58B887 3.5px,transparent 4.5px),var(--surface-2)}
 .tile:hover .shot.win{transform:translateY(-6px)}
@@ -413,7 +417,7 @@ html[lang=hi] .tile-h{letter-spacing:0;text-transform:none;font-size:15px}
   .t-desk .tile-text{width:40%;padding-bottom:26px}
   .t-desk .shot.win{position:absolute;left:calc(40% + 54px);top:74px;right:0;bottom:0;margin:0}
   .t-desk .shot.win img{width:880px;max-width:none}
-  .t-money .shot.win{height:250px}
+  .t-money .shot.win{min-height:250px}
   .t-kitchen .shot.win img{width:150%;max-width:none}
 }
 
