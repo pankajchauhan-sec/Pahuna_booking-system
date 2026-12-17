@@ -21,6 +21,8 @@ export interface ClientDetail {
   client: Client; identity: Identity;
   /** Shown in “Hotels using Pahuna” on pahuna.cynatech.in. */
   onSite: boolean;
+  /** White label (add-on). Absent before migration 0030. */
+  whiteLabel?: { on: boolean; name: string | null; color: string | null };
   keys: { id: string; device: string | null; activatedAt: string | null; revokedAt: string | null; renewedAt: string | null; createdAt: string; activations: number }[];
   users: { id: string; name: string; role: string; status: string; mobile: string | null; email: string | null; locked: boolean; failed: number; lastActiveAt: string | null; sessions: number }[];
   payments: { id: number; at: string; amountPaise: number; mode: string; reference: string | null; from: string; to: string; by: string; note: string | null }[];

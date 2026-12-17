@@ -75,7 +75,7 @@ export function invoiceHtml(s: InvoiceSnapshot, lang: Lang = 'en'): string {
     + `<p style="margin:10px 0 0;font-weight:700">${esc(s.amountInWords)}</p>${pays}`
     + `<div style="margin-top:18px;color:#6b7090;font-size:12px">${s.notes.map(n => `<p style="margin:2px 0">${esc(n)}</p>`).join('')}`
     + `<p style="margin:6px 0 0">${lab('computer', lang)} ${esc(s.issuedBy)}. ${lab(s.pos ? 'thanksDine' : 'thanksStay', lang)}</p><p style="margin:6px 0 0">${lab('forSupplier', lang)} ${esc(sup.legalName)}</p></div>`
-    + `</div><p style="text-align:center;color:#8a8fab;font-size:11px">Pahuna · Cynatech</p></div></body></html>`;
+    + `</div>${sup.whiteLabel ? '' : '<p style="text-align:center;color:#8a8fab;font-size:11px">Pahuna · Cynatech</p>'}</div></body></html>`;
 }
 
 /** The same invoice as plain text: the email's text part, and the WhatsApp share (click-to-chat). */

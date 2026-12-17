@@ -325,4 +325,22 @@ describe('announcements, enquiries, console users, prices', () => {
     expect((await admin.post(`/platform/clients/${ids.pineridge}/on-site`, { show: false })).status).toBe(200);
     expect((await site('/site/clients')).body.clients.length).toBe(before.length);
   });
+  it('white label: only an admin turns it on; the sign-in page and the licence carry it; a pale colour is refused', async () => {
+    const signIn = async () => (await call('pineridge.cynatech.in', 'GET', '/auth/site', '')).body;
+    expect((await signIn()).brand).toBeNull();
+    const body = { on: true, name: 'Ridge Stays', color: '#0b6e4f' };
+    expect((await support.post(`/platform/clients/${ids.pineridge}/brand`, body)).status).toBe(403);
+    const pale = await admin.post(`/platform/clients/${ids.pineridge}/brand`, { ...body, color: '#F5C518' });
+    expect(pale.status).toBe(422);
+    expect(pale.body.fields.color).toMatch(/Too light/);
+    expect((await admin.post(`/platform/clients/${ids.pineridge}/brand`, body)).status).toBe(200);
+    expect((await admin.post(`/platform/clients/${ids.pineridge}/brand`, body)).body.code).toBe('no_change');
+    expect((await admin.get(`/platform/clients/${ids.pineridge}`)).body.whiteLabel).toEqual({ on: true, name: 'Ridge Stays', color: '#0B6E4F' });
+    expect((await signIn()).brand).toEqual({ name: 'Ridge Stays', color: '#0B6E4F' });
+    const lic = await one<{ i: { brand: unknown; logoUrl: unknown } }>(sql`select licence_identity(${ids.pineridge}::uuid) as i`);
+    expect(lic.i.brand).toEqual({ name: 'Ridge Stays', color: '#0B6E4F' });
+    expect(lic.i).toHaveProperty('logoUrl');
+    expect((await admin.post(`/platform/clients/${ids.pineridge}/brand`, { ...body, on: false })).status).toBe(200);
+    expect((await signIn()).brand).toBeNull();
+  });
 });

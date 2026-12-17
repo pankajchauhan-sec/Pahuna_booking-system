@@ -2459,6 +2459,31 @@
       "hint": "Shows only the name, town and logo (an https link) in “Hotels using Pahuna” on pahuna.cynatech.in, within 5 minutes. Only with the client’s OK.",
       "shown": "Now shown on the website",
       "hidden": "Removed from the website"
+    },
+    "wl": {
+      "title": "White label (add-on)",
+      "status": "Status",
+      "on": "On: the client's own name and colour",
+      "off": "Off: the app shows Pahuna",
+      "setUp": "Set up",
+      "change": "Change",
+      "name": "Product name",
+      "nameHint": "Replaces “Pahuna” on the sign-in page, the screens and the browser tab.",
+      "nameBad": "2 to 40 characters.",
+      "color": "Brand colour",
+      "colorHint": "Buttons and links. Dark mode gets a lighter shade on its own.",
+      "pick": "Pick a colour",
+      "noLogo": "None yet: add it in Business details (an https link)",
+      "hint": "A paid add-on: record the setup fee and the monthly charge under Payments. The logo comes from Business details. An offline PC shows the change after its next sync.",
+      "preview": "Preview",
+      "previewLink": "Today's arrivals",
+      "previewButton": "Check in",
+      "previewTag": "3 rooms",
+      "turnOn": "Turn on white label",
+      "save": "Save",
+      "turnOff": "Turn off",
+      "saved": "White label saved. The client sees it within a minute.",
+      "turnedOff": "White label turned off. The app shows Pahuna again."
     }
   },
   "support": {

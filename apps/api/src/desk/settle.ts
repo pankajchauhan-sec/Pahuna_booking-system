@@ -35,7 +35,7 @@ export function snapshotOf(p: Property, stay: SnapshotStay, bill: Bill, lines: F
   const rState = r.stateCode ?? null;
   return {
     v: 1, docType: d.docType, number: d.number, date: d.date,
-    supplier: { name: p.name, legalName: p.legalName, address: p.address, gstin: p.gstin, phone: p.phone, stateCode: p.stateCode, stateName: STATE_NAMES[p.stateCode] ?? '', logoUrl: p.logoUrl, regime: p.regime },
+    supplier: { name: p.name, legalName: p.legalName, address: p.address, gstin: p.gstin, phone: p.phone, stateCode: p.stateCode, stateName: STATE_NAMES[p.stateCode] ?? '', logoUrl: p.logoUrl, regime: p.regime, whiteLabel: p.whiteLabel },
     recipient: { name: r.name, gstin: r.gstin ?? null, address: r.address ?? '', stateCode: rState, stateName: rState ? STATE_NAMES[rState] ?? null : null },
     placeOfSupply: { code: bill.tax.placeOfSupply, name: STATE_NAMES[bill.tax.placeOfSupply] ?? '' },
     stay: { ...stay, nights: bill.lines.filter(l => isRoomCharge(l.chargeCode)).reduce((a, l) => a + l.quantity, 0) },

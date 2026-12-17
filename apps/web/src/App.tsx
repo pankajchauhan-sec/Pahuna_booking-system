@@ -17,6 +17,7 @@ import { Shell } from './shell/Shell';
 import { ApprovalProvider } from './ui/Approval';
 import { Button, Toasts } from './ui/kit';
 import { isConsoleHost } from './console/host';
+import { brandName, useBrand } from './brand';
 
 // Module screens load when first opened, so sign-in stays small on a slow hill-station connection.
 const Desk = lazy(() => import('./desk/Desk').then(m => ({ default: m.Desk })));
@@ -43,6 +44,11 @@ const Console = lazy(() => import('./console/Console').then(m => ({ default: m.C
 export function App() {
   // admin.cynatech.in is Cynatech's own console, not a hotel.
   if (isConsoleHost()) return <Toasts><Suspense fallback={null}><Console /></Suspense></Toasts>;
+  return <Hotel />;
+}
+
+function Hotel() {
+  useBrand();
   return (
     <Toasts><ApprovalProvider>
       <Routes>
@@ -58,7 +64,7 @@ export function App() {
 }
 
 function Splash({ children }: { children?: React.ReactNode }) {
-  return <div className="grid h-full place-items-center bg-side p-6 text-center text-[#C9CCE6]"><div><img src="/mark.svg" alt="Pahuna" className="mx-auto mb-4 size-12 animate-pulse" />{children}</div></div>;
+  return <div className="grid h-full place-items-center bg-side p-6 text-center text-[#C9CCE6]"><div>{!brandName() && <img src="/mark.svg" alt="Pahuna" className="mx-auto mb-4 size-12 animate-pulse" />}{children}</div></div>;
 }
 
 function SignedOutOnly({ children }: { children: React.ReactNode }) {

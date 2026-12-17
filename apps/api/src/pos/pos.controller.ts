@@ -400,7 +400,7 @@ export class PosController {
     const rState = recipient?.stateCode ?? null;
     const snapshot: InvoiceSnapshot = {
       v: 1, docType, number, date: today,
-      supplier: { name: `${p.name} · ${o.outlet}`, legalName: p.legalName, address: p.address, gstin: p.gstin, phone: p.phone, stateCode: p.stateCode, stateName: STATE_NAMES[p.stateCode] ?? '', logoUrl: p.logoUrl, regime: p.regime },
+      supplier: { name: `${p.name} · ${o.outlet}`, legalName: p.legalName, address: p.address, gstin: p.gstin, phone: p.phone, stateCode: p.stateCode, stateName: STATE_NAMES[p.stateCode] ?? '', logoUrl: p.logoUrl, regime: p.regime, whiteLabel: p.whiteLabel },
       recipient: { name: customer.name || o.guest_name || 'Walk-in guest', gstin, address: dl ? [dl.address, dl.landmark && `Near ${dl.landmark}`].filter(Boolean).join(', ') : '', stateCode: rState, stateName: rState ? STATE_NAMES[rState] ?? null : null },
       placeOfSupply: { code: bill.tax.placeOfSupply, name: STATE_NAMES[bill.tax.placeOfSupply] ?? '' },
       stay: null, pos: { outlet: o.outlet, where: whereOf(o), orderRef: o.ref, covers: o.covers, serviceChargeBp: scBp(o),
