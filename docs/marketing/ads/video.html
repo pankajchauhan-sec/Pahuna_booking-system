@@ -1,0 +1,147 @@
+<!doctype html>
+<!--
+  Pahuna ad video (about 24 s). video.html?lang=en|hi&f=story|square. render.mjs pauses every animation and moves it to
+  exact times with seek(t), one frame at a time, then ffmpeg joins the frames. Open it in a browser to preview (it plays).
+  Copy only states what is built (D-40) and names no other company (D-120). Prices: D-10.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pahuna ad video</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800;900&family=Mukta:wght@400;500;600;700;800&display=block" rel="stylesheet">
+<style>
+  :root{--ink:#F3F3FF;--muted:#AEB2D6;--amber:#FFB547;--grad:linear-gradient(100deg,#5046E4,#7B3FE4 55%,#0891B2);--W:1080px;--H:1920px;--k:1}
+  html.square{--H:1080px;--k:.74}
+  *{box-sizing:border-box}
+  html,body{margin:0;width:var(--W);height:var(--H);overflow:hidden;background:#070818}
+  body{font-family:Onest,Mukta,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+  html[lang=hi] body{font-family:Mukta,Onest,system-ui,sans-serif}
+  .bg{position:absolute;inset:0;background:linear-gradient(160deg,#070818,#0D1030)}
+  .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55}
+  .b1{width:900px;height:900px;background:#7B3FE4;left:-300px;top:-250px;animation:drift1 24s linear both}
+  .b2{width:800px;height:800px;background:#0891B2;right:-320px;bottom:-200px;animation:drift2 24s linear both}
+  .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(143,134,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(143,134,255,.07) 1px,transparent 1px);background-size:60px 60px;mask-image:radial-gradient(circle at 50% 45%,#000,transparent 75%)}
+  @keyframes drift1{to{transform:translate(260px,380px) scale(1.15)}}
+  @keyframes drift2{to{transform:translate(-240px,-420px) scale(1.2)}}
+  .scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 80px;opacity:0}
+  h1,h2{margin:0;font-weight:900;letter-spacing:-.025em;line-height:1.05}
+  html[lang=hi] h1,html[lang=hi] h2{letter-spacing:0;line-height:1.2;font-weight:800}
+  h1{font-size:calc(110px * var(--k))} h2{font-size:calc(92px * var(--k))}
+  .gt{background:linear-gradient(90deg,#B9B3FF,#E3B8FF 50%,#7FE3F5);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);font-size:calc(38px * var(--k));font-weight:500;margin:calc(26px * var(--k)) 0 0;line-height:1.3}
+  .line{position:relative;display:inline-block;white-space:nowrap;font-size:calc(64px * var(--k));font-weight:800;margin:calc(22px * var(--k)) 0;color:#E6E7F7}
+  .line i{position:absolute;left:-8px;right:-8px;top:54%;height:calc(10px * var(--k));border-radius:6px;background:#FF5A5A;transform-origin:left;transform:scaleX(0)}
+  .logo{height:calc(92px * var(--k))}
+  .shot{border-radius:26px;overflow:hidden;background:#fff;border:1px solid rgba(255,255,255,.2);box-shadow:0 60px 140px rgba(0,0,0,.6)}
+  .shot img{display:block;width:100%}
+  .bar{display:flex;gap:9px;padding:14px 18px;background:#EEF0F8}.bar b{width:14px;height:14px;border-radius:50%;background:#D5D8E6}
+  .chip{display:inline-flex;align-items:center;gap:12px;padding:calc(16px * var(--k)) calc(26px * var(--k));border-radius:999px;background:#1B1E44;border:1px solid rgba(164,157,255,.55);box-shadow:0 14px 40px rgba(0,0,0,.45);font-size:calc(34px * var(--k));font-weight:700;white-space:nowrap}
+  .chip i{width:14px;height:14px;border-radius:50%;background:var(--grad)}
+  .phone{border-radius:60px;padding:16px;background:#0B0D20;border:2px solid rgba(255,255,255,.2);box-shadow:0 60px 140px rgba(0,0,0,.65)}
+  .phone img{display:block;width:100%;border-radius:46px}
+  .off{display:inline-flex;align-items:center;gap:16px;padding:calc(20px * var(--k)) calc(32px * var(--k));border-radius:24px;background:linear-gradient(135deg,#FFB547,#FF8A3D);color:#1B1030;font-size:calc(38px * var(--k));font-weight:900;box-shadow:0 24px 70px rgba(255,140,60,.45)}
+  .plan{display:flex;justify-content:space-between;align-items:center;width:100%;padding:calc(26px * var(--k)) calc(36px * var(--k));border-radius:28px;background:rgba(255,255,255,.07);border:1px solid rgba(164,157,255,.32);text-align:left}
+  .plan b{font-size:calc(42px * var(--k));font-weight:800}
+  .plan span.p{font-size:calc(76px * var(--k));font-weight:900;letter-spacing:-.02em}
+  .plan.best{background:linear-gradient(135deg,rgba(80,70,228,.6),rgba(123,63,228,.5) 60%,rgba(8,145,178,.5));border-color:rgba(255,255,255,.45)}
+  .save{display:inline-block;margin-top:8px;padding:6px 16px;border-radius:999px;background:var(--amber);color:#1B1030;font-size:calc(26px * var(--k));font-weight:800}
+  .cta{display:flex;justify-content:space-between;align-items:center;width:100%;padding:calc(30px * var(--k)) calc(40px * var(--k));border-radius:30px;background:var(--grad);box-shadow:0 30px 80px rgba(80,70,228,.55);text-align:left}
+  .cta b{display:block;font-size:calc(46px * var(--k));font-weight:900}
+  .cta small{font-size:calc(32px * var(--k));font-weight:600;opacity:.95}
+  .wa{display:inline-flex;align-items:center;gap:12px;font-size:calc(38px * var(--k));font-weight:800}
+  .wa svg{width:calc(46px * var(--k));height:calc(46px * var(--k))}
+  .made{position:absolute;bottom:calc(60px * var(--k));left:0;right:0;text-align:center;color:#9EA2C8;font-size:calc(28px * var(--k));font-weight:600;opacity:0}
+  /* motion */
+  @keyframes sIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+  @keyframes sOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(.97)}}
+  @keyframes up{from{opacity:0;transform:translateY(70px)}to{opacity:1;transform:none}}
+  @keyframes pop{0%{opacity:0;transform:scale(.6)}70%{opacity:1;transform:scale(1.06)}100%{opacity:1;transform:none}}
+  @keyframes strike{to{transform:scaleX(1)}}
+  @keyframes rise{from{opacity:0;transform:translateY(240px) rotate(-6deg)}to{opacity:1;transform:rotate(-3deg)}}
+  @keyframes zoom{from{transform:scale(1)}to{transform:scale(1.08)}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+</style>
+</head>
+<body>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="grid"></div></div>
+<script>
+const qs = new URLSearchParams(location.search);
+const lang = qs.get('lang') === 'hi' ? 'hi' : 'en', square = qs.get('f') === 'square';
+document.documentElement.lang = lang; if (square) document.documentElement.classList.add('square');
+const L = (en, hi) => (lang === 'hi' ? hi : en);
+const IMG = '../../../apps/site/img/', BRAND = '../../../design/brand/';
+const TOTAL = 24;
+const E = 'cubic-bezier(.2,.8,.2,1)';
+const a = (name, start, dur = .7, ease = E) => `${name} ${dur}s ${ease} ${start}s both`;
+const st = (...anims) => `style="animation:${anims.join(',')}"`;
+const scene = (from, to, html, extra = '') => `<section class="scene" style="animation:sIn .5s ${E} ${from}s both, sOut .45s ease-in ${to - .45}s forwards;${extra}">${html}</section>`;
+const WA = '<svg viewBox="0 0 32 32"><path fill="#25D366" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3z"/><path fill="#fff" d="M23.3 19.6c-.3.9-1.8 1.7-2.5 1.8-.6.1-1.4.1-2.3-.1a20 20 0 0 1-2.1-.8 16.4 16.4 0 0 1-6.3-5.6c-.5-.6-1.5-2-1.5-3.8s.9-2.7 1.3-3.1c.3-.4.7-.5 1-.5h.7c.2 0 .5-.1.8.6l1.1 2.7c.1.2.2.5 0 .8l-.4.7-.6.6c-.2.2-.4.4-.2.8.2.4 1 1.7 2.2 2.7 1.5 1.3 2.7 1.7 3.1 1.9.4.2.6.2.8-.1l1.2-1.4c.3-.4.5-.3.8-.2l2.6 1.2c.4.2.6.3.7.4.1.2.1.9-.2 1.8z"/></svg>';
+const k = square ? .74 : 1, px = n => `${Math.round(n * k)}px`;
+
+const html = [
+  // 1 · hook (0–4 s): the old way, struck through
+  scene(0, 4.1, `
+    ${[[L('Bills written by hand?', 'हाथ से लिखे बिल?'), .25], [L('Guest register in a notebook?', 'कॉपी में मेहमान रजिस्टर?'), .85], [L('GST on a calculator?', 'कैलकुलेटर पर GST?'), 1.45]]
+      .map(([t, s]) => `<div><span class="line" ${st(a('up', s, .55))}>${t}<i ${st(a('strike', s + 1.05, .45))}></i></span></div>`).join('')}
+  `),
+  // 2 · reveal (4–7.2 s)
+  scene(4.1, 7.3, `
+    <img class="logo" src="${BRAND}pahuna-logo-dark.svg" alt="" ${st(a('pop', 4.3, .8))}>
+    <h1 style="margin-top:${px(50)}" ${st(a('up', 4.8))}>${L('There’s a <span class="gt">better way.</span>', 'अब है <span class="gt">आसान तरीका।</span>')}</h1>
+    <p class="sub" ${st(a('up', 5.3))}>${L('Hotel & restaurant software, made in Uttarakhand.', 'होटल और रेस्टोरेंट सॉफ़्टवेयर, उत्तराखंड में बना।')}</p>
+  `),
+  // 3 · front desk (7.2–11.4 s)
+  scene(7.3, 11.5, `
+    <h2 ${st(a('up', 7.45))}>${L('Every room,<br><span class="gt">at a glance.</span>', 'हर कमरा,<br><span class="gt">एक नज़र में।</span>')}</h2>
+    <div style="width:${square ? 860 : 1180}px;margin:${px(60)} 0 0 ${square ? 0 : 160}px" ${st(a('rise', 7.7, .9))}><div class="shot" ${st(a('zoom', 8.6, 2.9, 'linear'))}><div class="bar"><b></b><b></b><b></b></div><img src="${IMG}app/desk-${lang}.jpg" alt=""></div></div>
+    <div style="position:relative;z-index:2;display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-top:${px(-60)}">
+      <span class="chip" ${st(a('pop', 8.9, .55))}><i></i>${L('Aadhaar QR check-in', 'आधार QR से चेक-इन')}</span>
+      <span class="chip" ${st(a('pop', 9.3, .55))}><i></i>${L('Night audit by itself', 'नाइट ऑडिट अपने आप')}</span>
+    </div>
+  `),
+  // 4 · restaurant (11.4–15.4 s)
+  scene(11.5, 15.5, `
+    <h2 ${st(a('up', 11.65))}>${L('KOT to the kitchen.<br><span class="gt">In Hindi too.</span>', 'KOT सीधे किचन में।<br><span class="gt">हिंदी में भी।</span>')}</h2>
+    <div style="width:${square ? 760 : 940}px;margin-top:${px(70)}" ${st(a('rise', 11.9, .9))}><div class="shot"><img src="${IMG}app/kitchen-${lang}.jpg" alt=""></div></div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-top:${px(56)}">
+      <span class="chip" ${st(a('pop', 12.9, .55))}><i></i>${L('Thermal printing', 'थर्मल प्रिंटिंग')}</span>
+      <span class="chip" ${st(a('pop', 13.25, .55))}><i></i>${L('GST bill in one tap', 'एक टैप में GST बिल')}</span>
+      <span class="chip" ${st(a('pop', 13.6, .55))}><i></i>${L('UPI QR', 'UPI QR')}</span>
+    </div>
+  `),
+  // 5 · owner's phone + offline (15.4–19.2 s)
+  scene(15.5, 19.3, square ? `
+    <div style="display:flex;align-items:center;gap:60px;text-align:left">
+      <div class="phone" style="width:330px" ${st(a('rise', 15.7, .9))}><img src="${IMG}app/owner-${lang}.jpg" alt="" style="height:620px;object-fit:cover;object-position:top"></div>
+      <div><h2 ${st(a('up', 15.8))}>${L('Today’s figures<br><span class="gt">on your phone.</span>', 'आज का हिसाब<br><span class="gt">आपके फ़ोन पर।</span>')}</h2>
+        <div style="margin-top:40px" ${st(a('pop', 16.9, .6), a('pulse', 17.6, 1.2, 'ease-in-out'))}><span class="off">${L('Works without internet', 'बिना इंटरनेट भी चलता है')}</span></div></div>
+    </div>` : `
+    <h2 ${st(a('up', 15.65))}>${L('Today’s figures<br><span class="gt">on your phone.</span>', 'आज का हिसाब<br><span class="gt">आपके फ़ोन पर।</span>')}</h2>
+    <div class="phone" style="width:470px;margin-top:70px" ${st(a('rise', 15.9, .9))}><img src="${IMG}app/owner-${lang}.jpg" alt="" style="height:900px;object-fit:cover;object-position:top"></div>
+    <div style="margin-top:-60px" ${st(a('pop', 16.9, .6), a('pulse', 17.6, 1.2, 'ease-in-out'))}><span class="off">${L('Works without internet', 'बिना इंटरनेट भी चलता है')}</span></div>
+  `),
+  // 6 · prices + call to action (19.2–24 s)
+  scene(19.3, 30, `
+    <img class="logo" src="${BRAND}pahuna-logo-dark.svg" alt="" style="height:${px(70)}" ${st(a('pop', 19.4, .6))}>
+    <h1 style="margin-top:${px(40)}" ${st(a('up', 19.6))}>${L('From <span class="gt">₹399</span> a month', 'सिर्फ़ <span class="gt">₹399</span> महीना')}</h1>
+    <div style="display:grid;gap:${px(18)};width:100%;margin-top:${px(46)}">
+      <div class="plan" ${st(a('up', 20.0, .55))}><b>${L('Restaurant', 'रेस्टोरेंट')}</b><span class="p">₹399</span></div>
+      <div class="plan" ${st(a('up', 20.25, .55))}><b>${L('Rooms', 'कमरे')}</b><span class="p">₹499</span></div>
+      <div class="plan best" ${st(a('up', 20.5, .55))}><div><b>${L('Rooms + Restaurant', 'कमरे + रेस्टोरेंट')}</b><br><span class="save">${L('Save ₹99 every month', 'हर महीने ₹99 बचत')}</span></div><span class="p">₹799</span></div>
+    </div>
+    <p class="sub" style="margin-top:${px(20)}" ${st(a('fadeIn', 20.9, .5))}>${L('Per property, + GST · any number of rooms', 'हर प्रॉपर्टी, + GST · कमरे कितने भी')}</p>
+    <div style="width:100%;margin-top:${px(44)}" ${st(a('pop', 21.3, .7), a('pulse', 22.2, 1.3, 'ease-in-out'))}><div class="cta"><div><b>${L('Try free for 7 days', '7 दिन मुफ़्त आज़माएँ')}</b><small>pahuna.cynatech.in</small></div><span class="wa">${WA}94111 34142</span></div></div>
+  `, 'padding:0 72px'),
+].join('');
+document.body.insertAdjacentHTML('beforeend', html + `<div class="made" style="animation:fadeIn .6s ease 19.8s both">${L('Made in Uttarakhand by Cynatech', 'उत्तराखंड में बना · Cynatech')}</div>`);
+
+// Renderer hooks: pause everything and move to an exact time.
+window.seek = t => { for (const an of document.getAnimations()) { an.pause(); an.currentTime = Math.min(t, TOTAL) * 1000; } };
+window.VIDEO_READY = Promise.all([document.fonts.ready, ...[...document.images].map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))])
+  .then(() => { window.seek(0); return TOTAL; });
+</script>
+</body>
+</html>
