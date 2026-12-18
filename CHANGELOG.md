@@ -24,6 +24,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The demo's plan picker no longer says prices are "still to be decided".
 - Removed the old `pahuna-vs-petpooja.html` redirect (D-120: no competitor names).
 
+### Security (VAPT, 18 December 2026; report kept outside the repository)
+- Sign-in doors (login, support, password and PC reset, owner reset request, invite, pairing) now allow at most 20 failed tries a minute per connection; the Cynatech console allows 10. Successful sign-ins never count.
+- New setting `TRUST_PROXY` (default true, behind Caddy); the offline PC sets it to false so a device on the hotel network can't fake its address.
+- Android app 1.0.2: backup of app data turned off (the session can't move to another phone through a cloud backup).
+- Website: `Permissions-Policy` header (camera only for the site itself, for the demo's QR scan).
+- Dependencies: i18next 26.3.4, vite 7.3.8, vitest 3.2.6; overrides for semver, ws, cross-spawn, tinypool, minimatch. `pnpm audit --prod`: no known vulnerabilities.
+
 ### Database
 - Migration `0031_pc_identity_request.sql`: `identity_request.pc_nonce` and `licence_identity_request()`.
 - Migration `0032_prices_2026_12.sql`: the new built-in prices.

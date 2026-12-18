@@ -76,7 +76,7 @@ class AppModule {
 export async function createApp(cfg: Config, opts: { licenceGate?: LicenceGate; webRoot?: string } = {}): Promise<{ app: NestFastifyApplication; close: () => Promise<void> }> {
   const { db, pool } = createDb(cfg.DATABASE_URL);
   const webRoot = opts.webRoot ?? cfg.WEB_ROOT;
-  const adapter = new FastifyAdapter({ trustProxy: true, bodyLimit: 1_048_576, ...(webRoot ? { rewriteUrl: (req: { url?: string }) => rewriteForWeb(req.url ?? '/') } : {}) });
+  const adapter = new FastifyAdapter({ trustProxy: cfg.TRUST_PROXY, bodyLimit: 1_048_576, ...(webRoot ? { rewriteUrl: (req: { url?: string }) => rewriteForWeb(req.url ?? '/') } : {}) });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(cfg, db, opts.licenceGate ?? null), adapter, { logger: ['error', 'warn'] });
   await app.register(fastifyCookie as never);
   if (webRoot) serveWeb(app.getHttpAdapter().getInstance() as never, webRoot);

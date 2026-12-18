@@ -15,5 +15,14 @@
     "db:seed": "pnpm --filter @pahuna/db seed",
     "dev:api": "pnpm --filter @pahuna/api dev",
     "dev": "pnpm --filter @pahuna/domain --filter @pahuna/db --filter @pahuna/api build && node apps/api/scripts/dev-all.mjs"
+  },
+  "pnpm": {
+    "overrides": {
+      "semver@>=7.0.0 <7.8.6": "7.8.6",
+      "ws@>=8.0.0 <8.23.0": "8.23.0",
+      "cross-spawn@>=7.0.0 <7.1.1": "7.1.1",
+      "tinypool@<2.1.2": "2.1.2",
+      "minimatch@>=11.0.6 <11.0.10": "11.0.10"
+    }
   }
 }
