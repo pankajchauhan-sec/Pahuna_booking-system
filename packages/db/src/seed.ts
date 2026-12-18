@@ -40,7 +40,7 @@ async function seedPlatform(c: pg.Client): Promise<void> {
     [DEMO_PLATFORM.email, DEMO_PLATFORM.name, await hash(DEMO_PASSWORD, ARGON2), DEMO_PLATFORM.totpSecret]);
   // The owner's prices (D-10, 2026-11-12): per property per month, before GST. A price someone already edited stays.
   await c.query(`INSERT INTO plan_price (plan, basis, monthly_paise, yearly_months, updated_by)
-    VALUES ('rooms', 'flat', 69900, 10, 'D-10 prices'), ('rest', 'flat', 79900, 10, 'D-10 prices'), ('both', 'flat', 109900, 10, 'D-10 prices')
+    VALUES ('rooms', 'flat', 49900, 10, 'D-10 prices'), ('rest', 'flat', 39900, 10, 'D-10 prices'), ('both', 'flat', 79900, 10, 'D-10 prices')
     ON CONFLICT (plan) DO NOTHING`);
 }
 

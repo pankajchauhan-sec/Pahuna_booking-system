@@ -217,6 +217,37 @@ function renderConsoleShell(){
   $('#banner').innerHTML = '';
   $('#app').className = 'shell' + (S.collapsed ? ' collapsed' : '');
 }
+/* White label add-on (D-122): the client's own name, colour and logo instead of Pahuna's. In the demo, a swatch re-tints
+   the whole app so the visitor sees it in "their" colour; the button asks Cynatech for the best price. */
+const WL_SWATCHES = [['#5046E4', 'Pahuna'], ['#0F766E', 'Teal'], ['#B45309', 'Saffron'], ['#BE185D', 'Rose'], ['#1D4ED8', 'Royal blue'], ['#7C2D12', 'Walnut']];
+let WL_PICK = '#5046E4';
+const wlAskUrl = () => (location.pathname.startsWith('/demo/') ? '/' : 'https://pahuna.cynatech.in/') + '?addon=whitelabel#enquire';
+function wlTry(c){
+  WL_PICK = c;
+  const r = document.documentElement.style, dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+  if (c === '#5046E4') { for (const k of ['--brand', '--brand-600', '--brand-soft', '--grad']) r.removeProperty(k); return; }
+  const b = dark ? `color-mix(in srgb, ${c} 55%, white)` : c;
+  r.setProperty('--brand', b); r.setProperty('--brand-600', `color-mix(in srgb, ${b} 82%, ${dark ? 'white' : 'black'})`);
+  r.setProperty('--brand-soft', `color-mix(in srgb, ${c} ${dark ? 28 : 12}%, var(--surface))`);
+  r.setProperty('--grad', `linear-gradient(135deg, ${b} 0%, color-mix(in srgb, ${b} 70%, #0891B2) 120%)`);
+}
+function whiteLabelCard(compact = false){
+  const pros = [
+    L('Your hotel’s name and logo on the sign-in page, every screen and the browser tab', 'साइन-इन पेज, हर स्क्रीन और ब्राउज़र टैब पर आपके होटल का नाम और लोगो'),
+    L('Your brand colour across the app, checked to stay readable in light and dark', 'पूरे ऐप में आपका ब्रांड रंग, लाइट और डार्क दोनों में पढ़ने लायक'),
+    L('Bills and invoice e-mails carry only your brand', 'बिल और इनवॉइस ई-मेल पर सिर्फ़ आपका ब्रांड'),
+    L('Works on the offline PC too; Cynatech sets it up for you', 'ऑफ़लाइन PC पर भी; सेट-अप Cynatech करता है'),
+    L('Optional: your own web address, e.g. app.yourhotel.in', 'चाहें तो अपना वेब पता, जैसे app.yourhotel.in')];
+  return `<div class="card wl-card"${compact ? ' style="margin-top:4px"' : ' style="margin-bottom:16px"'}>
+    <div class="row wrap" style="gap:12px;align-items:flex-start"><span class="wl-badge">${ic('star', 'sm')}${L('Add-on', 'ऐड-ऑन')}</span>
+      <div class="grow" style="min-width:220px"><h3 style="font-size:17px">${L('White label: Pahuna in your own brand', 'व्हाइट लेबल: Pahuna आपके अपने ब्रांड में')}</h3>
+      <p class="small muted">${L('Guests and staff see your hotel’s software, not ours.', 'मेहमान और स्टाफ़ आपके होटल का सॉफ़्टवेयर देखते हैं, हमारा नहीं।')}</p></div></div>
+    ${compact ? '' : `<ul class="wl-pros">${pros.map(p => `<li>${ic('check', 'sm')}<span>${p}</span></li>`).join('')}</ul>`}
+    <div class="wl-try"><span class="small"><b>${L('Try it now:', 'अभी आज़माएँ:')}</b> ${L('pick a colour', 'रंग चुनें')}</span>
+      <span class="wl-sw" role="group" aria-label="${L('Brand colour', 'ब्रांड रंग')}">${WL_SWATCHES.map(([c, n]) => `<button class="wl-dot" data-act="wltry" data-v="${c}" style="--c:${c}" aria-label="${n}" aria-pressed="${WL_PICK === c}"></button>`).join('')}</span></div>
+    <a class="btn primary lg wl-cta" href="${wlAskUrl()}" target="_top">${ic('rupee')}${L('Get the best price from Cynatech', 'Cynatech से सबसे अच्छी कीमत पाएँ')} ${ic('arrow')}</a>
+  </div>`;
+}
 /* Client buys a plan: in the product this activates automatically when the payment confirms. */
 const BUY = {plan:'both', period:'monthly', step:'choose'};
 const planPrice = (plan, period) => period === 'yearly' ? DATA.prices[plan].y : DATA.prices[plan].m;
@@ -228,11 +259,11 @@ function openBuyPlan(){
       <div class="mb"><div class="upi" style="margin:0">${fakeQr(41)}<div><b class="num" style="font-size:24px">${inr.format(tot)}</b><p class="small">${L(PLANS[BUY.plan].n, PLANS[BUY.plan].hi)} · ${BUY.period === 'yearly' ? L('1 year', '1 साल') : L('1 month', '1 महीना')} · ${inr.format(amt)} + 18% GST</p><p class="xs muted">${L('Pay to', 'भुगतान करें')}: cynatech@okhdfc · ${L('GST invoice from Cynatech is emailed to you', 'Cynatech का GST इनवॉइस ईमेल होगा')}</p></div></div>
       <div class="note info" style="margin-top:12px">${ic('shield')}<span>${L('As soon as the payment is confirmed, your plan switches on automatically and everything you entered during the trial is back, editable.', 'भुगतान होते ही प्लान अपने आप चालू होगा और ट्रायल का सारा डेटा वापस मिलेगा।')}</span></div></div>
       <div class="mf"><button class="btn" data-act="buystep" data-v="choose">${ic('back')}${L('Back', 'पीछे')}</button><span class="grow"></span><button class="btn primary lg" data-act="buypaid">${ic('check')}${L('Payment received (demo)', 'भुगतान हो गया (डेमो)')}</button></div>`;
-    return `<div class="mh"><div class="grow"><h2>${L('Choose a plan', 'प्लान चुनें')}</h2><div class="muted small">${L('Prices are for the demo; final pricing is still to be decided.', 'कीमतें डेमो के लिए हैं।')}</div></div><button class="btn ghost icon" data-act="close">${ic('x')}</button></div>
+    return `<div class="mh"><div class="grow"><h2>${L('Choose a plan', 'प्लान चुनें')}</h2><div class="muted small">${L('Per property, + 18% GST. The price doesn’t change with the number of rooms.', 'हर प्रॉपर्टी के लिए, + 18% GST। कमरों की संख्या से कीमत नहीं बदलती।')}</div></div><button class="btn ghost icon" data-act="close">${ic('x')}</button></div>
       <div class="mb stack"><div class="seg" style="align-self:flex-start"><button data-act="buyperiod" data-v="monthly" aria-pressed="${BUY.period === 'monthly'}">${L('Monthly', 'मासिक')}</button><button data-act="buyperiod" data-v="yearly" aria-pressed="${BUY.period === 'yearly'}">${(f => f > 0 ? L(`Yearly · ${f} months free`, `सालाना · ${f} महीने फ़्री`) : L('Yearly', 'सालाना'))(12 - Math.round(DATA.prices[BUY.plan].y / DATA.prices[BUY.plan].m))}</button></div>
       <div class="paymodes">${Object.entries(PLANS).map(([k, p]) => `<button class="pm" data-act="buypick" data-v="${k}" aria-pressed="${BUY.plan === k}"><b>${L(p.n, p.hi)}</b><span>${L(...p.desc)}</span><b class="num" style="margin-top:6px;font-size:18px">${inr.format(planPrice(k, BUY.period))}<span class="muted" style="font-size:12px;font-weight:500"> / ${BUY.period === 'yearly' ? L('year', 'साल') : L('month', 'महीना')}</span></b></button>`).join('')}</div>
       ${HOTEL.plan !== BUY.plan && !(BUY.plan === 'both') ? `<div class="note warn">${ic('alert')}<span>${L(`Your trial used ${PLANS[HOTEL.plan].n}. With ${PLANS[BUY.plan].n} the other modules are greyed out, but their data is kept.`, 'दूसरे मॉड्यूल ग्रे होंगे, डेटा सुरक्षित रहेगा।')}</span></div>` : ''}
-      <div class="sum-line"><span>${L(PLANS[BUY.plan].n, PLANS[BUY.plan].hi)}</span><span class="num">${inr.format(amt)}</span></div><div class="sum-line"><span>GST 18%</span><span class="num">${inr.format(gst)}</span></div><div class="sum-line tot"><span>${L('Total', 'कुल')}</span><span class="num">${inr.format(tot)}</span></div></div>
+      <div class="sum-line"><span>${L(PLANS[BUY.plan].n, PLANS[BUY.plan].hi)}</span><span class="num">${inr.format(amt)}</span></div><div class="sum-line"><span>GST 18%</span><span class="num">${inr.format(gst)}</span></div><div class="sum-line tot"><span>${L('Total', 'कुल')}</span><span class="num">${inr.format(tot)}</span></div>${whiteLabelCard(true)}</div>
       <div class="mf"><span class="grow"></span><button class="btn" data-act="close">${t('Cancel')}</button><button class="btn primary lg" data-act="buystep" data-v="pay">${L('Continue to payment', 'भुगतान पर जाएँ')} ${ic('arrow')}</button></div>`;
   });
 }
@@ -347,6 +378,7 @@ document.addEventListener('click', e => {
     case 'soon': toast(L('Designed in a later slice', 'यह अगले चरण में डिज़ाइन होगा')); break;
     case 'upgrade': DATA.requests.unshift({id:'Q' + Date.now(), prop:HOTEL.id, kind:'upgrade', text:`Wants to change plan from ${PLANS[HOTEL.plan].n}.`, when:'Just now', status:'open'}); toast(L('Request sent to Cynatech. They will call you to add it to your plan.', 'Cynatech को अनुरोध भेजा गया। वे आपको कॉल करेंगे।')); break;
     case 'buyplan': openBuyPlan(); break;
+    case 'wltry': wlTry(a.dataset.v); render(); toast(a.dataset.v === '#5046E4' ? L('Back to Pahuna’s colours', 'Pahuna के रंग वापस') : L('This is your staff’s app in your colour. Your logo and name go in too.', 'यह आपके रंग में आपके स्टाफ़ का ऐप है। आपका लोगो और नाम भी लगेगा।')); break;
     case 'buypick': BUY.plan = a.dataset.v; renderOverlays(); break;
     case 'buyperiod': BUY.period = a.dataset.v; renderOverlays(); break;
     case 'buystep': BUY.step = a.dataset.v; renderOverlays(); break;
