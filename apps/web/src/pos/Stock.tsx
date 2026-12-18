@@ -5,6 +5,7 @@
  *   Recipes  what one portion of each dish uses (owner and managers). Sending a dish's KOT takes it off the shelf.
  *   History  per item for 7 or 30 days (bought, what it cost, used, wasted, count differences), then every move.
  */
+import { HindiInput } from '../ui/HindiInput';
 import { checkQty, checkRupees, checkText, isLow, parseQty, showQty, STOCK_EDITORS, STOCK_UNIT_LABEL, STOCK_UNITS, type Check, type StockUnit } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
@@ -193,7 +194,7 @@ function ItemDialog({ item, onClose }: { item: StockItem | null; onClose: () => 
         <Button onClick={onClose}>{t('common.cancel')}</Button><Button kind="primary" busy={busy} onClick={() => f.submit(go)}>{t('common.save')}</Button></>}>
       <form className="grid gap-3 sm:grid-cols-2" noValidate onSubmit={e => { e.preventDefault(); f.submit(go); }}>
         <FormField form={f} name="nameEn" label={t('stock.nameEn')} check={c.nameEn}>{p => <TextInput {...p} value={v.nameEn} onValue={x => setV({ ...v, nameEn: x })} max={60} autoComplete="off" placeholder="Paneer" />}</FormField>
-        <FormField form={f} name="nameHi" label={t('stock.nameHi')} check={c.nameHi}>{p => <TextInput {...p} value={v.nameHi} onValue={x => setV({ ...v, nameHi: x })} max={60} autoComplete="off" placeholder="पनीर" />}</FormField>
+        <FormField form={f} name="nameHi" label={t('stock.nameHi')} check={c.nameHi}>{p => <HindiInput {...p} from={v.nameEn} value={v.nameHi} onValue={x => setV(o => ({ ...o, nameHi: x }))} max={60} autoComplete="off" placeholder="पनीर" />}</FormField>
         <Field label={t('stock.unit')}>{id => <select id={id} className="min-h-11 w-full rounded-lg border border-line bg-surface px-3" value={v.unit} onChange={e => setV({ ...v, unit: e.target.value as StockUnit })}>
           {STOCK_UNITS.map(u => <option key={u} value={u}>{unitOf(u, lang)}</option>)}</select>}</Field>
         <FormField form={f} name="lowAtMilli" label={t('stock.lowAt', { unit: unitOf(v.unit, lang) })} hint={t('stock.lowAtHint')} check={c.low}>

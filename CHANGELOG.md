@@ -4,6 +4,36 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.2.4] - 2026-12-18
+
+Feedback from installing on the first client's PC.
+
+### Changed
+- **Every password box has Show / Hide**, including the owner's reset on the hotel PC, invites, My profile and the console, so people can check what they typed.
+- **Sign-in page in two halves on a laptop or PC.**
+  - Left: what the software does (front desk, restaurant and kitchen, GST bills, safety) and a tip that changes every 7 seconds.
+  - Right: the sign-in card.
+  - On phones only the card shows.
+  - With white label, the client's name replaces Pahuna and the Pahuna mark is left out.
+- **Hindi names write themselves.** Typing the English name of a room type, menu item, menu category, kitchen station or stock item fills the Hindi box.
+  - Works offline: a list of about 250 common hotel and menu words, plus Hindi spelling by sound for other words (Paneer Tikka → पनीर टिक्का).
+  - An **Auto** mark shows until someone edits the Hindi. After that it is never overwritten.
+- **Scrollbars** are thin and in the app's colours everywhere. The left menu has none (it still scrolls). The PC got this only now: 1.2.3 was built before the fix.
+
+### Logo
+- **Upload the logo as a picture.** In the console's business details and in the hotel's "Request a change":
+  - PNG, JPG or WebP up to 8 MB.
+  - The picture is checked, resized to 320 px and kept as a small WebP (at most 512 × 512 and 100 KB), so it also reaches offline PCs and prints on bills.
+  - The server checks the type, pixel size and file size again.
+- **A pasted link is test-loaded.** It tells you if the link is a web page (a Drive or Instagram page) instead of a picture, or if the picture is too big, with the size to use. Only https links are accepted.
+- **Why logos didn't show on the PC:** the licence renewal never carried the logo. It does now (with white label, 2026-12-18), and 1.2.4 applies it.
+
+### Request a change on an offline PC
+- The dialog explains that **Send on WhatsApp** opens WhatsApp on that computer (the app or WhatsApp Web) with the message to Cynatech already written. It goes from the client's own WhatsApp; nothing needs setting up.
+- A **QR code** opens the same message on a phone, for a PC without WhatsApp or internet.
+- **Copy the request** copies it for email.
+- An uploaded logo can't go inside the text, so the message says the picture follows in the same chat.
+
 ### White label, a paid add-on (2026-12-18)
 - **A client's own name, colour and logo instead of Pahuna's.** Cynatech turns it on in the console: client → **White label (add-on)** → product name and brand colour, with a light and dark preview. Only an admin can (it is billed); support and sales see whether it is on. The logo is the one in Business details.
 - **What changes for the client:** the sign-in page (their name, their colour, no "Powered by Pahuna"), the browser tab (their name and logo), the left panel (their logo), every button, link and highlight in their colour (dark mode gets a lighter shade worked out to stay readable), the word "Pahuna" in screen texts, the bill's "Powered by Pahuna" line and the "Pahuna · Cynatech" line under e-mailed invoices. The Help link to Pahuna's website is left out.

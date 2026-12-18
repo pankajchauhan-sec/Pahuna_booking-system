@@ -771,7 +771,7 @@ The offline edition is one installer, `Pahuna-Setup-<version>.exe`. It installs:
 
 Data lives in `C:\ProgramData\Pahuna`. Details: [apps/offline/README.md](../apps/offline/README.md).
 
-The current version is **1.2.3** (`apps/offline/package.json`).
+The current version is **1.2.4** (`apps/offline/package.json`).
 
 ### 5.1 Build the installer (on your PC)
 
@@ -794,11 +794,11 @@ The `$env:` lines tell the packager where the keys are. It **reads** them; it ne
 Expected at the end:
 - `Packaged Pahuna 1.1.0: <n> files in ...\apps\offline\release\Pahuna`;
 - **`Build fingerprint for Pahuna Admin → Releases (version 1.1.0): <64 hex characters>`**: write this down;
-- `USB update: copy Pahuna-Setup-1.2.3.exe and pahuna-update.json to the root of a USB drive.`;
+- `USB update: copy Pahuna-Setup-1.2.4.exe and pahuna-update.json to the root of a USB drive.`;
 - `Not code-signed (D-32): Windows will say "unknown publisher".`
 
 What you get, in `apps\offline\release\`:
-- `Pahuna-Setup-1.2.3.exe`: the installer, about 185 MB unpacked;
+- `Pahuna-Setup-1.2.4.exe`: the installer, about 185 MB unpacked;
 - `pahuna-update.json`: the signed description that USB updates check;
 - `Pahuna\`: the unpacked program folder.
 
@@ -839,7 +839,7 @@ A rebuilt `.exe` has a **different** fingerprint, even with the same version num
 
 **At the hotel:**
 1. Choose **one main computer**. It keeps the hotel's data and needs Windows 10 or 11, 64-bit, an Intel i3 or better, 8 GB RAM and an SSD. It needs internet **once**.
-2. Run `Pahuna-Setup-1.2.3.exe`. Windows says "unknown publisher" because the build isn't code-signed yet (D-32): click **More info → Run anyway**.
+2. Run `Pahuna-Setup-1.2.4.exe`. Windows says "unknown publisher" because the build isn't code-signed yet (D-32): click **More info → Run anyway**.
 3. The installer asks **"What is this computer for?"**. Choose **Main computer**.
    - If the PC doesn't have Microsoft's Visual C++ runtime, the installer adds it by itself. It is inside the installer, so no internet is needed for this.
 4. Type the activation key when the installer asks. The installer activates, starts Pahuna and opens `http://localhost:8080`.

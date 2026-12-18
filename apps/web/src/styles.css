@@ -69,6 +69,8 @@
 }
 
 html, body, #root { height: 100%; }
+/* Scrollbars: thin and in the page's own colours (no bright Windows bar beside the dark menu or in dialogs). */
+@layer base { * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; } }   /* base layer: the no-scrollbar utility still wins */
 /* Edge adds its own eye to password boxes; ours is the Show button. */
 input::-ms-reveal, input::-ms-clear { display: none; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; }

@@ -4,7 +4,7 @@
  * keeps the two equal. The UI only hides what the API and the database would refuse anyway.
  */
 import { z } from 'zod';
-import { zDay, zMobile, zOptionalEmail, zOptionalUrl, zPersonName } from './validation.js';
+import { zDay, zMobile, zOptionalEmail, zOptionalLogo, zPersonName } from './validation.js';
 import { isValidGstin, normaliseGstin, STATE_NAMES } from './ids.js';
 import { isValidSlug } from './access.js';
 
@@ -49,7 +49,7 @@ export const IdentityFields = z.object({
   gstin: z.string().trim().toUpperCase().refine(g => g === '' || isValidGstin(g), 'This GSTIN is not valid. Check the 15 characters.'),
   regime: z.enum(['regular', 'composition', 'unregistered']),
   invoicePrefix: z.string().trim().toUpperCase().regex(/^[A-Z]{1,5}$/, 'One to five capital letters'),
-  logoUrl: zOptionalUrl,
+  logoUrl: zOptionalLogo,
 });
 export type IdentityFields = z.infer<typeof IdentityFields>;
 export const identityProblem = (f: Partial<IdentityFields>): string | null =>

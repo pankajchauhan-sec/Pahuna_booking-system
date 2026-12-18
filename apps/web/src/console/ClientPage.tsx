@@ -4,7 +4,7 @@
  * not shown (the API and the database refuse them anyway).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { checkDate, checkGstin, checkInvoicePrefix, checkRupees, checkText, checkUrl, gstinState, isValidGstin, optional, type Check, type ConsoleAction } from '@pahuna/domain';
+import { checkDate, checkGstin, checkInvoicePrefix, checkLogo, checkRupees, checkText, checkUrl, gstinState, isValidGstin, optional, type Check, type ConsoleAction } from '@pahuna/domain';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -15,6 +15,7 @@ import { CodeInput, FormField, MoneyInput, NoteInput, TextInput, useForm, type F
 import { Button, errText, Field, Input, Modal, Note, Seg, useToast } from '../ui/kit';
 import { addDaysIso, ago, daysTo, fmtDate, fmtWhen, istDay, waLink, type ClientDetail, type ConsoleMe, type Identity, type IdRequest } from './data';
 import { WhiteLabelPanel } from './WhiteLabel';
+import { LogoField, shownValue } from '../ui/LogoField';
 import { CopyButton, Empty, Facts, PageHead, Panel, Select, ShownOnce, StatusTag, Tag, Warnings } from './parts';
 
 type Dialog = null | 'payment' | 'plan' | 'trial' | 'suspend' | 'resume' | 'identity' | 'revoke' | 'move' | 'support' | 'reset'
@@ -88,7 +89,7 @@ export function ClientPage({ me }: { me: ConsoleMe }) {
             <Facts rows={[
               [t('cn.id.name'), d.identity.name], [t('cn.id.legalName'), d.identity.legalName], [t('cn.id.address'), d.identity.address || '—'], [t('cn.id.city'), d.identity.city || '—'],
               [t('cn.id.gstin'), d.identity.gstin ? `${d.identity.gstin} · ${gstinState(d.identity.gstin)?.name ?? ''}` : t('cn.id.unregistered')],
-              [t('cn.id.regime'), t(`cn.regime.${d.identity.regime}`)], [t('cn.id.prefix'), <code key="p">{d.identity.invoicePrefix}</code>], [t('cn.id.logo'), d.identity.logoUrl ?? '—'],
+              [t('cn.id.regime'), t(`cn.regime.${d.identity.regime}`)], [t('cn.id.prefix'), <code key="p">{d.identity.invoicePrefix}</code>], [t('cn.id.logo'), shownValue(d.identity.logoUrl)],
             ]} />
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line p-3">
               <Icon name="cloud" size={18} />
@@ -234,7 +235,7 @@ function ChangeList({ changes, current }: { changes: Record<string, string>; cur
   const { t } = useTranslation();
   return (
     <ul className="mt-1.5 space-y-0.5">{Object.entries(changes).map(([k, v]) => (
-      <li key={k}><span className="text-muted">{t(FIELD_LABEL[k] ?? k)}:</span> {current && <><s className="text-muted">{current[k] || '—'}</s> → </>}<b>{v || '—'}</b></li>
+      <li key={k}><span className="text-muted">{t(FIELD_LABEL[k] ?? k)}:</span> {current && <><s className="text-muted">{shownValue(current[k])}</s> → </>}<b>{shownValue(v)}</b></li>
     ))}</ul>
   );
 }
@@ -291,7 +292,7 @@ function useSubmit<T>(form: Form, fn: () => Promise<T>, onDone?: (r: T) => void)
   return { busy, err, go: () => form.submit(send) };
 }
 /** Optional logo address: blank, or an http(s) URL of at most 300 characters (the same rule as the API). */
-const checkLogoUrl = optional(checkUrl);
+const checkLogoUrl = optional(checkLogo);
 
 function ReasonDialog({ title, note, cta, danger, optional, onClose, onGo }: { title: string; note: string; cta: string; danger?: boolean; optional?: boolean; onClose: () => void; onGo: (reason: string) => Promise<unknown> }) {
   const { t } = useTranslation();
@@ -388,7 +389,7 @@ function IdentityDialog({ id, identity, request, onClose }: { id: string; identi
   const { t } = useTranslation();
   const act = useAct();
   const init = { ...identity, gstin: identity.gstin ?? '', logoUrl: identity.logoUrl ?? '', ...(request?.changes ?? {}) } as Record<string, string>;
-  const [f, setF] = useState(init), [reply, setReply] = useState('');
+  const [f, setF] = useState(init), [reply, setReply] = useState(''), [logoProblem, setLogoProblem] = useState<string | null>(null);
   const set = (k: string) => (v: string) => setF(x => ({ ...x, [k]: v }));
   const form = useForm();
   const gst = f.gstin!.trim().toUpperCase(), state = gst && isValidGstin(gst) ? gstinState(gst) : null;
@@ -414,7 +415,8 @@ function IdentityDialog({ id, identity, request, onClose }: { id: string; identi
           {p => <CodeInput {...p} length={15} value={f.gstin ?? ''} onValue={set('gstin')} className="font-mono" />}</FormField>
         <Field label={t('cn.id.regime')}>{id2 => <Select id={id2} value={f.regime!} onChange={set('regime')} options={['regular', 'composition', 'unregistered'].map(r => ({ v: r, label: t(`cn.regime.${r}`) }))} />}</Field>
         {txt('invoicePrefix', t('cn.id.prefix'), t('cn.new.prefixHint'), 5)}
-        <div className="sm:col-span-2">{txt('logoUrl', t('cn.id.logo'), t('cn.id.logoHint'), 300)}</div>
+        <div className="sm:col-span-2"><FormField form={form} name="fields.logoUrl" label={t('cn.id.logo')} check={logoProblem ? { ok: false, code: 'logo' } : checks.logoUrl!}>
+          {p => <LogoField id={p.id} value={f.logoUrl ?? ''} onValue={set('logoUrl')} onProblem={setLogoProblem} />}</FormField></div>
       </div>
       {Object.keys(changed).length > 0 && <div className="rounded-xl bg-surface-2 p-3 text-sm"><p className="font-semibold">{t('cn.id.review')}</p><ChangeList changes={changed} current={identity as unknown as Record<string, string | null>} /></div>}
       {request && <FormField form={form} name="reply" label={t('cn.req.reply')} check={checkText(reply, 300)}>{p => <TextInput {...p} value={reply} onValue={setReply} max={300} placeholder={t('cn.req.replyHint')} autoComplete="off" />}</FormField>}

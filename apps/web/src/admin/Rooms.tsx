@@ -3,6 +3,7 @@
  * Room types with a price per meal plan (GST slab shown, never chosen), rooms added many at once ("101-108"),
  * and the desk's UPI ID and checkout time. Every change is in the audit log.
  */
+import { HindiInput } from '../ui/HindiInput';
 import { checkRupees, checkText, checkTime, checkUpi, DEFAULT_RULES, findRule, istDate, MEAL_PLANS, optional, parseRoomNumbers, PLAN_NAMES, ROOM_RATE_MAX_PAISE, UPI_VPA_RE, type Check, type MealPlan } from '@pahuna/domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -114,7 +115,7 @@ export function TypeRow({ type, readOnly, onSaved }: { type?: SetupType; readOnl
     <div className={`rounded-xl border p-4 ${type ? 'border-line' : 'border-dashed border-brand/50 bg-brand-soft/30'}`}>
       <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
         <FormField form={f} name="nameEn" label={t('rooms.nameEn')} check={enOk}>{p => <TextInput {...p} value={en} onValue={setEn} max={40} placeholder="Deluxe" autoComplete="off" disabled={readOnly} />}</FormField>
-        <FormField form={f} name="nameHi" label={t('rooms.nameHi')} check={hiOk}>{p => <TextInput {...p} value={hi} onValue={setHi} max={40} placeholder="डीलक्स" autoComplete="off" disabled={readOnly} />}</FormField>
+        <FormField form={f} name="nameHi" label={t('rooms.nameHi')} check={hiOk}>{p => <HindiInput {...p} from={en} value={hi} onValue={setHi} max={40} placeholder="डीलक्स" autoComplete="off" disabled={readOnly} />}</FormField>
         <div className="flex flex-col gap-1.5"><span className="text-sm font-semibold">{t('rooms.maxGuests')}</span><Stepper label={t('rooms.maxGuests')} value={max} min={1} max={12} onChange={setMax} /></div>
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">

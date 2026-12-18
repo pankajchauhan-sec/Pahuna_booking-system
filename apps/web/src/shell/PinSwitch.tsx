@@ -9,7 +9,7 @@ import { api, ApiError, type CounterPerson, type Me } from '../api';
 import { homePath } from '../areas';
 import { useSignedIn } from '../session';
 import { Icon } from '../ui/Icon';
-import { Button, Field, Input, Modal, Note, useToast } from '../ui/kit';
+import { Button, Field, Input, Modal, Note, useToast, PasswordInput } from '../ui/kit';
 import { PinPad } from '../ui/PinPad';
 import { initials } from './Shell';
 
@@ -67,7 +67,7 @@ export function PinSwitch({ me, onClose }: { me: Me; onClose: () => void }) {
         <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); if (password) { setErr(''); setStep('new'); } }}>
           <button type="button" onClick={() => setWho(null)} className="self-start text-sm font-semibold text-brand">← {t('common.back')}</button>
           <p className="text-lg font-semibold">{t('pin.noPinYet', { name: who.name })}</p>
-          <Field label={t('pin.yourPassword')} error={err || null}>{(id, d) => <Input id={id} aria-describedby={d} type="password" value={password} onChange={e => setPassword(e.target.value)} maxLength={128} autoFocus autoComplete="off" />}</Field>
+          <Field label={t('pin.yourPassword')} error={err || null}>{(id, d) => <PasswordInput id={id} aria-describedby={d} value={password} onChange={e => setPassword(e.target.value)} maxLength={128} autoFocus autoComplete="off" />}</Field>
           <Button kind="primary" type="submit" disabled={!password}>{t('setup.next')}</Button>
         </form>
       ) : (

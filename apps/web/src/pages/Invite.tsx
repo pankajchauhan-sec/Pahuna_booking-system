@@ -10,7 +10,7 @@ import { api, ApiError, type Me } from '../api';
 import { homePath } from '../areas';
 import { useSignedIn, useSite } from '../session';
 import { FormField, useForm } from '../ui/form';
-import { Button, Field, Input, Note } from '../ui/kit';
+import { Button, Field, Input, Note, PasswordInput } from '../ui/kit';
 
 /** The second password box: the caller shows its own "the two passwords differ" text when this fails. */
 export const sameAs = (first: string, second: string): Check => (first === second ? { ok: true, value: second } : { ok: false, code: 'required' });
@@ -48,10 +48,10 @@ export function Invite({ mode = 'invite' }: { mode?: 'invite' | 'reset' }) {
           <div className="flex flex-col gap-4 [&_label]:text-[#D6D8EE]">
             {err.form && <Note tone="danger"><span className="text-[#F8D4D0]">{err.form}</span></Note>}
             <FormField form={f} name="password" label={t('invite.password')} hint={t('invite.rules')} check={pwOk}>
-              {p => <Input {...p} type="password" value={pw} onChange={e => setPw(e.target.value)} maxLength={128} autoComplete="new-password" autoFocus />}
+              {p => <PasswordInput {...p} value={pw} onChange={e => setPw(e.target.value)} maxLength={128} autoComplete="new-password" autoFocus />}
             </FormField>
             <Field label={t('invite.confirm')} error={againErr}>
-              {(id, d) => <Input id={id} aria-describedby={d} {...f.bind('again')} type="password" value={again} onChange={e => setAgain(e.target.value)} maxLength={128} autoComplete="new-password" />}
+              {(id, d) => <PasswordInput id={id} aria-describedby={d} {...f.bind('again')} value={again} onChange={e => setAgain(e.target.value)} maxLength={128} autoComplete="new-password" />}
             </Field>
             <Button kind="primary" type="submit" busy={busy} className="mt-1 min-h-12 w-full text-base">{t('invite.submit')}</Button>
           </div>

@@ -43,6 +43,17 @@ export function Input({ invalid, className = '', ...rest }: ComponentProps<'inpu
     className={`min-h-11 w-full rounded-lg border bg-surface px-3 text-[15px] text-ink outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/15 ${bad ? 'border-red' : 'border-line'} ${className}`} />;
 }
 
+/** A password box with Show / Hide, so people can check what they typed (every password field uses it). */
+export function PasswordInput({ className = '', ...rest }: Omit<ComponentProps<'input'>, 'type'> & { invalid?: boolean }) {
+  const t = i18next.t.bind(i18next);
+  const [show, setShow] = useState(false);
+  return <div className="relative">
+    <Input {...rest} type={show ? 'text' : 'password'} className={`pr-20 ${className}`} spellCheck={false} />
+    <button type="button" onClick={() => setShow(v => !v)} aria-pressed={show} aria-label={t(show ? 'auth.hidePassword' : 'auth.showPassword')}
+      className="absolute right-1 top-1 min-h-9 rounded-md px-3 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-ink">{t(show ? 'auth.hide' : 'auth.show')}</button>
+  </div>;
+}
+
 /** Strings from the catalogues may contain <b>…</b> and nothing else; render that without innerHTML. */
 export function Rich({ text }: { text: string }) {
   return <>{text.split(/(<b>.*?<\/b>)/g).map((p, i) => (p.startsWith('<b>') ? <b key={i}>{p.slice(3, -4)}</b> : p))}</>;

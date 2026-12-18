@@ -4,7 +4,7 @@
  * On the offline PC the request goes by WhatsApp or email instead (it can't reach Cynatech from here).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { checkGstin, checkInvoicePrefix, checkText, checkUrl, optional, type Check } from '@pahuna/domain';
+import { checkGstin, checkInvoicePrefix, checkLogo, checkText, optional, type Check } from '@pahuna/domain';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, download, type Me } from '../api';
@@ -12,16 +12,18 @@ import { CodeInput, FormField, TextInput, useForm } from '../ui/form';
 import { Icon } from '../ui/Icon';
 import { Button, errText, Input, Modal, Note, useToast } from '../ui/kit';
 import { AdminTabs } from './AdminTabs';
+import { LogoField, shownValue } from '../ui/LogoField';
+import { Qr } from '../ui/Qr';
 
 interface Identity { name: string; legalName: string; address: string; city: string; gstin: string | null; regime: string; stateCode: string; invoicePrefix: string; logoUrl: string | null }
 interface Req { id: number; at: string; by: string; changes: Record<string, string>; note: string | null; status: 'open' | 'done' | 'declined'; handled_at: string | null; reply: string | null }
 const FIELDS = ['name', 'legalName', 'address', 'city', 'gstin', 'invoicePrefix', 'logoUrl'] as const;
 type Field = (typeof FIELDS)[number];
 const IDENTITY_MAX: Record<string, number> = { name: 80, legalName: 120, address: 300, city: 80, logoUrl: 300 };
-/** A logo is a web address (https://…), or blank to remove it. */
+/** A logo is a picture uploaded here (resized), an https link to one, or blank to remove it. */
 const IDENTITY_RULE: Record<Field, (s: string) => Check<unknown>> = {
   name: s => checkText(s, 80, 2), legalName: s => checkText(s, 120, 2), address: s => checkText(s, 300), city: s => checkText(s, 80),
-  gstin: optional(checkGstin), invoicePrefix: checkInvoicePrefix, logoUrl: optional(checkUrl),
+  gstin: optional(checkGstin), invoicePrefix: checkInvoicePrefix, logoUrl: optional(checkLogo),
 };
 export const CYNATECH = { phone: '9411134142', phoneText: '+91 94111 34142', email: 'support@cynatech.in' };
 
@@ -42,7 +44,7 @@ export function BusinessDetails({ me }: { me: Me }) {
             <Button icon="edit" onClick={() => setAsking(true)}>{t('business.ask')}</Button>
           </div>
           <dl className="grid gap-x-6 gap-y-2.5 text-sm sm:grid-cols-[max-content_1fr]">
-            {FIELDS.map(f => <div key={f} className="contents"><dt className="text-muted">{t(`business.f.${f}`)}</dt><dd className="font-medium">{(f === 'gstin' && !id.gstin) ? t('business.unregistered') : (id[f] || '—')}</dd></div>)}
+            {FIELDS.map(f => <div key={f} className="contents"><dt className="text-muted">{t(`business.f.${f}`)}</dt><dd className="font-medium">{(f === 'gstin' && !id.gstin) ? t('business.unregistered') : f === 'logoUrl' && id.logoUrl ? <img src={id.logoUrl} alt={t('business.f.logoUrl')} className="h-12 max-w-32 rounded-lg border border-line bg-white object-contain p-1" /> : (id[f] || '—')}</dd></div>)}
           </dl>
           <p className="mt-4 flex items-center gap-2 text-xs text-muted"><Icon name="lock" size={14} />{t('business.locked')}</p>
         </section>
@@ -54,7 +56,7 @@ export function BusinessDetails({ me }: { me: Me }) {
               <li key={r.id}>
                 <p className="flex items-center gap-2"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${r.status === 'open' ? 'bg-due-soft text-due' : r.status === 'done' ? 'bg-brand-soft text-brand' : 'bg-surface-3 text-muted'}`}>{t(`business.status.${r.status}`)}</span>
                   <span className="text-muted">{new Date(r.at).toLocaleDateString(i18n.language === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' })}</span></p>
-                <ul className="mt-1">{Object.entries(r.changes).map(([k, v]) => <li key={k}><span className="text-muted">{t(`business.f.${k}`)}:</span> {v || '—'}</li>)}</ul>
+                <ul className="mt-1">{Object.entries(r.changes).map(([k, v]) => <li key={k}><span className="text-muted">{t(`business.f.${k}`)}:</span> {shownValue(v)}</li>)}</ul>
                 {r.reply && <p className="mt-1 text-muted">Cynatech: {r.reply}</p>}
               </li>))}</ul>
           )}
@@ -69,35 +71,54 @@ export function BusinessDetails({ me }: { me: Me }) {
 
 function AskDialog({ id, offlinePc, name, onClose }: { id: Identity; offlinePc: boolean; name: string; onClose: () => void }) {
   const { t } = useTranslation();
-  const [f, setF] = useState<Record<string, string>>(Object.fromEntries(FIELDS.map(k => [k, (id[k] ?? '') as string]))), [note, setNote] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [f, setF] = useState<Record<string, string>>(Object.fromEntries(FIELDS.map(k => [k, (id[k] ?? '') as string]))), [note, setNote] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [logoProblem, setLogoProblem] = useState<string | null>(null);
   const qc = useQueryClient(), toast = useToast();
   const changes = Object.fromEntries(FIELDS.filter(k => (f[k] ?? '').trim() !== ((id[k] ?? '') as string)).map(k => [k, k === 'gstin' || k === 'invoicePrefix' ? f[k]!.trim().toUpperCase() : f[k]!.trim()]));
   const form = useForm();
   // Only what changes is checked, with the same limits as Cynatech's identity form (IdentityFields).
   const checks = Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, IDENTITY_RULE[k as Field]!(v)])) as Record<string, Check<unknown>>;
   const noteOk = checkText(note, 500);
-  const text = `${t('business.waText', { hotel: name })}\n${Object.entries(changes).map(([k, v]) => `${t(`business.f.${k}`)}: ${v}`).join('\n')}${note ? `\n${note}` : ''}`;
+  // An uploaded logo can't travel inside a WhatsApp text: the message says the picture follows in the same chat.
+  const pictureToFollow = offlinePc && (changes.logoUrl ?? '').startsWith('data:');
+  const text = `${t('business.waText', { hotel: name })}\n${Object.entries(changes).map(([k, v]) => `${t(`business.f.${k}`)}: ${k === 'logoUrl' && v.startsWith('data:') ? t('business.logoFollows') : v}`).join('\n')}${note ? `\n${note}` : ''}`;
+  const waUrl = `https://wa.me/91${CYNATECH.phone}?text=${encodeURIComponent(text)}`;
+  const copy = () => void navigator.clipboard?.writeText(`${text}\n\nCynatech: ${CYNATECH.phoneText} · ${CYNATECH.email}`).then(() => toast(t('business.copied')), () => toast(t('business.copyFailed'), 'error'));
   const send = async () => {
     setBusy(true); setErr('');
     try { await api('/admin/identity/requests', { method: 'POST', body: { changes, ...(note.trim() ? { note: note.trim() } : {}) } }); toast(t('business.sent')); void qc.invalidateQueries({ queryKey: ['business'] }); onClose(); }
     catch (e) { if (!form.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
   };
-  const allOk = Object.values(checks).every(c => c.ok) && noteOk.ok;
+  const allOk = Object.values(checks).every(c => c.ok) && noteOk.ok && !logoProblem, ready = Object.keys(changes).length > 0 && allOk;
   return (
     <Modal title={t('business.ask')} sub={t('business.askSub')} onClose={onClose} wide footer={<>
       <Button onClick={onClose}>{t('common.cancel')}</Button>
-      {offlinePc ? <a className={`btn-primary inline-flex min-h-10 items-center gap-2 rounded-[10px] px-4 font-semibold ${!Object.keys(changes).length || !allOk ? 'pointer-events-none opacity-60' : ''}`}
-        href={`https://wa.me/91${CYNATECH.phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={18} />{t('business.sendWa')}</a>
+      {offlinePc ? <>
+        <Button icon="copy" disabled={!ready} onClick={copy}>{t('business.copy')}</Button>
+        <a className={`btn-primary inline-flex min-h-10 items-center gap-2 rounded-[10px] px-4 font-semibold ${!ready ? 'pointer-events-none opacity-60' : ''}`}
+          href={waUrl} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={18} />{t('business.sendWa')}</a></>
         : <Button kind="primary" busy={busy} disabled={!Object.keys(changes).length} onClick={() => form.submit(send)}>{t('business.send')}</Button>}</>}>
       <div className="grid gap-4 sm:grid-cols-2">
         {FIELDS.map(k => <div key={k} className={k === 'address' || k === 'logoUrl' ? 'sm:col-span-2' : ''}>
           <FormField form={form} name={`changes.${k}`} label={t(`business.f.${k}`)} hint={k === 'invoicePrefix' ? t('cn.new.prefixHint') : undefined} check={checks[k] ?? null}>{p =>
             k === 'gstin' ? <CodeInput {...p} length={15} value={f[k] ?? ''} onValue={v => setF(x => ({ ...x, [k]: v }))} />
               : k === 'invoicePrefix' ? <Input {...p} value={f[k] ?? ''} onChange={e => setF(x => ({ ...x, [k]: e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5) }))} maxLength={5} autoComplete="off" autoCapitalize="characters" className="num uppercase" />
-              : <TextInput {...p} value={f[k] ?? ''} onValue={v => setF(x => ({ ...x, [k]: v }))} max={IDENTITY_MAX[k] ?? 300} autoComplete="off" inputMode={k === 'logoUrl' ? 'url' : undefined} />}</FormField></div>)}
+              : k === 'logoUrl' ? <LogoField id={p.id} value={f[k] ?? ''} onValue={v => setF(x => ({ ...x, [k]: v }))} onProblem={setLogoProblem} />
+              : <TextInput {...p} value={f[k] ?? ''} onValue={v => setF(x => ({ ...x, [k]: v }))} max={IDENTITY_MAX[k] ?? 300} autoComplete="off" />}</FormField></div>)}
         <div className="sm:col-span-2"><FormField form={form} name="note" label={t('business.note')} check={noteOk}>{p => <TextInput {...p} value={note} onValue={setNote} max={500} autoComplete="off" />}</FormField></div>
       </div>
-      {offlinePc && <div className="mt-4"><Note>{t('business.offlineNote', { phone: CYNATECH.phoneText, email: CYNATECH.email })}</Note></div>}
+      {offlinePc && <div className="mt-4 rounded-xl border border-line bg-surface-2 p-4 text-sm">
+        <p className="mb-2 font-semibold">{t('business.howTitle')}</p>
+        <div className="flex flex-wrap items-start gap-4">
+          <ol className="min-w-0 flex-1 list-decimal space-y-1.5 pl-5">
+            <li>{t('business.howWa')}</li>
+            <li>{t('business.howPhone')}</li>
+            <li>{t('business.howOther', { phone: CYNATECH.phoneText, email: CYNATECH.email })}</li>
+          </ol>
+          {ready && <figure className="flex flex-col items-center gap-1"><Qr text={waUrl} size={150} label={t('business.qr')} /><figcaption className="text-xs text-muted">{t('business.qr')}</figcaption></figure>}
+        </div>
+        {pictureToFollow && <p className="mt-3 font-semibold text-due">{t('business.logoAttach')}</p>}
+        <p className="mt-3 text-xs text-muted">{t('business.offlineNote2')}</p>
+      </div>}
       {err && <div className="mt-4"><Note tone="danger">{err}</Note></div>}
     </Modal>
   );
