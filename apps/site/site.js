@@ -16,6 +16,29 @@
   for (const el of $$('[data-hi-srcset]')) el.dataset.enSrcset = el.getAttribute('srcset');
   for (const el of $$('[data-hi-alt]')) el.dataset.enAlt = el.alt;
   const listeners = [];
+
+  /* ---------- footer: the page you are on is marked; on this page, the section in view is marked too ---------- */
+  for (const y of $$('[data-year]')) y.textContent = String(new Date().getFullYear());
+  {
+    const here = location.pathname.replace(/index\.html$/, '');
+    const same = [];
+    for (const a of $$('.foot-pages a')) {
+      const u = new URL(a.getAttribute('href'), location.href);
+      if (u.origin !== location.origin || u.pathname.replace(/index\.html$/, '') !== here) continue;
+      if (!u.hash) { a.setAttribute('aria-current', 'page'); continue; }
+      const target = document.getElementById(decodeURIComponent(u.hash.slice(1)));
+      if (target) same.push([a, target]);
+    }
+    if (same.length && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver(entries => {
+        for (const e of entries) {
+          const hit = same.find(([, t]) => t === e.target);
+          if (hit) { if (e.isIntersecting) hit[0].setAttribute('aria-current', 'location'); else hit[0].removeAttribute('aria-current'); }
+        }
+      }, { rootMargin: '-35% 0px -55% 0px' });
+      for (const [, t] of same) io.observe(t);
+    }
+  }
   function apply() {
     document.documentElement.lang = lang;
     for (const el of $$('[data-hi]')) el.innerHTML = lang === 'hi' ? el.dataset.hi : el.dataset.en;
@@ -369,8 +392,8 @@
   }
 
   /* ---------- prices: from the console (GET /api/site/prices), Monthly or Annual ---------- */
-  // The page's own numbers (D-10) stay if the API can't be reached (a local preview, or the cloud is down).
-  const PRICES = { rooms: { m: 699, months: 10, basis: 'flat' }, rest: { m: 799, months: 10, basis: 'flat' }, both: { m: 1099, months: 10, basis: 'flat' } };
+  // The page's own numbers (D-10, revised 2026-12-18) stay if the API can't be reached (a local preview, or the cloud is down).
+  const PRICES = { rooms: { m: 499, months: 10, basis: 'flat' }, rest: { m: 399, months: 10, basis: 'flat' }, both: { m: 799, months: 10, basis: 'flat' } };
   const rs = n => '₹' + Math.round(n).toLocaleString('en-IN');
   let period = 'monthly';
   try { if (sessionStorage.getItem('pahuna-period') === 'yearly') period = 'yearly'; } catch { /* private window */ }
@@ -401,18 +424,27 @@
       }
     }
   }
-  listeners.push(renderPrices);
+  // The combo's saving against buying Rooms and Restaurant separately, from the same prices (hidden if there is none).
+  function renderComboSave() {
+    const el = $('[data-combo-save]'); if (!el) return;
+    const k = period === 'yearly' ? p => p.m * p.months : p => p.m;
+    const save = k(PRICES.rooms) + k(PRICES.rest) - k(PRICES.both);
+    el.hidden = save <= 0;
+    el.textContent = period === 'yearly' ? T(`Save ${rs(save)} a year against buying both`, `दोनों अलग लेने से ${rs(save)} साल की बचत`)
+      : T(`Save ${rs(save)} every month against buying both`, `दोनों अलग लेने से हर महीने ${rs(save)} की बचत`);
+  }
+  listeners.push(renderPrices, renderComboSave);
   for (const b of $$('.bill-toggle [data-period]')) b.addEventListener('click', () => {
     period = b.dataset.period;
     try { sessionStorage.setItem('pahuna-period', period); } catch { /* private window */ }
-    renderPrices();
+    renderPrices(); renderComboSave();
   });
   const getJson = url => fetch(url, { headers: { accept: 'application/json' } }).then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
   if ($('.bill-toggle') || $('[data-pm]')) getJson('/api/site/prices').then(d => {
     for (const p of d.prices ?? []) if (PRICES[p.plan] && p.monthlyPaise > 0) PRICES[p.plan] = { m: p.monthlyPaise / 100, months: p.yearlyMonths, basis: p.basis };
-    renderPrices();
+    renderPrices(); renderComboSave();
   }).catch(() => { /* keep the page's prices */ });
-  renderPrices();
+  renderPrices(); renderComboSave();
 
   /* ---------- clients (GET /api/site/clients): shown only when Cynatech has turned some on ---------- */
   const clientsSec = $('#clients');
@@ -439,6 +471,21 @@
     clientsSec.hidden = false;
   }).catch(() => { /* no list: the section stays hidden */ });
 
+  /* ---------- White label preview: three example hotels in their own colours, one Pahuna ---------- */
+  const wlBox = $('[data-wl-demo]');
+  if (wlBox) {
+    const BRANDS = [['Himgiri Stays', 'H', '#0F766E', 'app.himgiri-stays.in'], ['Ganga Café', 'G', '#B45309', 'billing.gangacafe.in'], ['Royal Pines Resort', 'R', '#1D4ED8', 'app.royalpines.in']];
+    let i = 0;
+    const show = () => {
+      const [n, ini, c, url] = BRANDS[i];
+      wlBox.closest('.wl-show').style.setProperty('--wl', c);
+      wlBox.querySelector('[data-wl-name]').textContent = n; wlBox.querySelector('[data-wl-name2]').textContent = n;
+      wlBox.querySelector('[data-wl-initial]').textContent = ini; wlBox.querySelector('[data-wl-url]').textContent = url;
+    };
+    show();
+    if (!calm) setInterval(() => { if (document.hidden) return; i = (i + 1) % BRANDS.length; show(); }, 2600);
+  }
+
   /* ---------- enquiry form → POST /api/enquiry (same origin; Caddy forwards it to the API) ---------- */
   const form = $('#enquiry-form'), errBox = $('#form-error'), done = $('#form-done');
   if (!form) return;
@@ -456,6 +503,19 @@
     const lab = r.closest('label'); lab.classList.remove('flash'); void lab.offsetWidth; lab.classList.add('flash');
     setTimeout(() => form.elements.name.focus({ preventScroll: true }), calm ? 0 : 700);
   });
+
+  // Add-ons (White label): the button, or a link from the demo (?addon=whitelabel), fills in the message for the call.
+  const askAddon = () => {
+    const m = form.elements.message;
+    const text = T('I’d like the White label add-on (our own name, colour and logo). Please share your best price.', 'मुझे व्हाइट लेबल ऐड-ऑन चाहिए (हमारा अपना नाम, रंग और लोगो)। कृपया सबसे अच्छी कीमत बताइए।');
+    if (!m.value.includes(text)) m.value = (m.value.trim() ? `${m.value.trim()}\n` : '') + text;
+    m.dispatchEvent(new Event('input', { bubbles: true }));
+    $('#enquire').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    history.replaceState(null, '', '#enquire');
+    setTimeout(() => form.elements.name.focus({ preventScroll: true }), calm ? 0 : 700);
+  };
+  for (const el of $$('[data-addon]')) el.addEventListener('click', e => { e.preventDefault(); askAddon(); });
+  if (new URLSearchParams(location.search).get('addon') === 'whitelabel') askAddon();
 
   // Same rules as apps/api/src/enquiry.controller.ts (the server still has the last word).
   const mobile = v => v.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');

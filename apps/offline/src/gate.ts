@@ -31,6 +31,8 @@ export interface GateOptions {
   onReport?: (kind: LicenceReportKind) => void;
   /** Cynatech's announcements from the last sync (S9). */
   notices?: () => Notice[];
+  /** Sends a Business details change request to Cynatech's cloud (request.ts). */
+  sendRequest?: (r: { by: string; changes: Record<string, string>; note?: string }) => Promise<{ id: number }>;
 }
 
 export class LocalLicenceGate implements LicenceGate {
@@ -70,6 +72,9 @@ export class LocalLicenceGate implements LicenceGate {
   }
 
   notices(): Notice[] { return this.o.notices?.() ?? []; }
+  sendRequest(r: { by: string; changes: Record<string, string>; note?: string }): Promise<{ id: number }> {
+    return this.o.sendRequest ? this.o.sendRequest(r) : Promise.reject(Object.assign(new Error('Not available here.'), { code: 'no_internet' }));
+  }
 
   /**
    * S10 (D-77): the owner's one-time reset code, checked against the commitments in the signed licence on the trusted

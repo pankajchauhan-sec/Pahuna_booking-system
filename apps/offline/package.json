@@ -1,6 +1,6 @@
 {
   "name": "@pahuna/offline",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "private": true,
   "description": "Pahuna offline edition (Local Server) for a hotel's own Windows PC: activation, signed licence, embedded PostgreSQL, the same API, nightly backups.",
   "type": "module",
@@ -31,6 +31,6 @@
     "postject": "1.0.0-alpha.6",
     "rcedit": "4.0.1",
     "typescript": "5.9.3",
-    "vitest": "3.2.4"
+    "vitest": "3.2.6"
   }
 }

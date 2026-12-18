@@ -15,7 +15,7 @@ The product site: what Pahuna does, the two editions, the clickable demo and the
 
 **In production:** deployed on its own, apart from the software, on Ubuntu with Caddy and no Docker. Caddy serves this folder, `/demo/` (the v2 prototype) and `/brand/`. Once the software is live, it forwards only `/api/enquiry` to it over HTTPS. Publish: `node infra/site/pack.mjs`, upload, `sudo ./install.sh` (`infra/site/README.md`).
 
-**Copy rule (D-40):** the page lists only what is built (checked against CHANGELOG.md in S12). When a feature ships, add it; never describe a planned one. `terms.html` and `privacy.html` are drafts until the lawyer's review (D-91).
+**Copy rule (D-40):** the page lists only what is built (checked against CHANGELOG.md in S12). When a feature ships, add it; never describe a planned one. `terms.html` and `privacy.html` are final (version 1.0, in force from 18 December 2026; D-91). Change their text in both languages, then bump the version line.
 
 **Live demo form:** every link to `/demo/` first asks for four details (name, mobile, property, town) and what the visitor runs.
 - The details go to Cynatech's enquiries as a demo lead (`source: demo`). They are kept in the browser for 90 days, so the form isn't asked again.

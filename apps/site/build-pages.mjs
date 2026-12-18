@@ -10,7 +10,7 @@
  * console's live prices (GET /api/site/prices). Pages marked `hi` carry their Hindi in data-hi like the home page; the
  * others are English only and have no language button.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,7 +19,7 @@ const SITE = 'https://pahuna.cynatech.in';
 const TODAY = '2026-11-24';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const pm = (k, v) => `<span data-pm="${k}">${v}</span>`;
-const PRICE = { rooms: pm('rooms', '₹699'), rest: pm('rest', '₹799'), both: pm('both', '₹1,099'), min: pm('min', '₹699') };
+const PRICE = { rooms: pm('rooms', '₹499'), rest: pm('rest', '₹399'), both: pm('both', '₹799'), min: pm('min', '₹399') };
 
 function layout({ path, title, description, body, hi = false, schema = [], crumbs = [] }) {
   const url = `${SITE}${path}`;
@@ -69,26 +69,18 @@ ${ld.map(x => `<script type="application/ld+json">${JSON.stringify(x)}</script>`
 <main id="main" class="article">
 ${body}
 </main>
-<footer class="foot">
-  <div class="wrap foot-in">
-    <img src="/brand/pahuna-logo-dark.svg" alt="Pahuna" width="140" height="29">
-    <p>Pahuna is made by <a href="https://cynatech.in">Cynatech</a> in Uttarakhand.</p>
-    <p class="foot-contact"><a href="tel:+919411134142">+91 94111 34142</a> · <a href="https://wa.me/919411134142" target="_blank" rel="noopener">WhatsApp</a> · <a href="mailto:support@cynatech.in">support@cynatech.in</a></p>
-    <p class="foot-contact foot-legal">${FOOT_LINKS}</p>
-  </div>
-</footer>
+${FOOTER}
 <script src="/site.js"></script>
 </body>
 </html>
 `;
 }
-const FOOT_LINKS = [['/hotel-software.html', 'Hotel software'], ['/homestay-software.html', 'Homestay software'], ['/restaurant-billing-software.html', 'Restaurant billing'],
-  ['/form-c-software.html', 'Form C'], ['/switch-to-pahuna.html', 'Moving to Pahuna'], ['/integrations.html', 'Integrations'], ['/video.html', 'Video tour'], ['/blog/', 'Blog'], ['/trust.html', 'Security & trust'],
-  ['/terms.html', 'Terms'], ['/privacy.html', 'Privacy']].map(([h, t]) => `<a href="${h}">${t}</a>`).join(' · ');
+// The footer shared by every page (also pasted into index.html, privacy.html and terms.html): footer.partial.html.
+const FOOTER = readFileSync(new URL('./footer.partial.html', import.meta.url), 'utf8').trim();
 
 const app = (offers = true) => ({ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Pahuna', applicationCategory: 'BusinessApplication',
   operatingSystem: 'Windows, Android, iOS, web', url: SITE, publisher: { '@type': 'Organization', name: 'Cynatech' }, inLanguage: ['en', 'hi'],
-  ...(offers ? { offers: [['Rooms', 699], ['Restaurant', 799], ['Rooms + Restaurant', 1099]].map(([n, p]) => ({ '@type': 'Offer', name: n, price: p, priceCurrency: 'INR', description: 'Per property per month, plus GST' })) } : {}) });
+  ...(offers ? { offers: [['Rooms', 499], ['Restaurant', 399], ['Rooms + Restaurant', 799]].map(([n, p]) => ({ '@type': 'Offer', name: n, price: p, priceCurrency: 'INR', description: 'Per property per month, plus GST' })) } : {}) });
 
 const cta = `<section class="cta-band"><div class="wrap narrow">
   <h2>See it on your own screen</h2>
@@ -380,7 +372,7 @@ for (const p of PAGES) {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, layout(p));
 }
-const urls = ['/', ...PAGES.map(p => p.path)];
+const urls = ['/', ...PAGES.map(p => p.path), '/privacy.html', '/terms.html'];
 writeFileSync(join(root, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${SITE}${u}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(join(root, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /demo/\nSitemap: ${SITE}/sitemap.xml\n`);
 console.log(`Wrote ${PAGES.length} pages, sitemap.xml and robots.txt.`);

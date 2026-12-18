@@ -244,3 +244,15 @@ describe('purchase enquiries from pahuna.cynatech.in', () => {
     expect(last).toBe(429);
   });
 });
+
+describe('sign-in: failed tries are limited per connection (VAPT 2026-12)', () => {
+  it('20 wrong passwords across many accounts from one address, then 429 even for a right one; other addresses unaffected', async () => {
+    const from = '203.0.113.77';
+    for (let i = 0; i < 20; i++) {
+      const r = await call('pineridge', 'POST', '/auth/login', { body: { id: `nobody${i}@example.com`, password: 'wrongpass1' }, from });
+      expect(r.status).toBe(401);
+    }
+    expect((await call('pineridge', 'POST', '/auth/login', { body: { id: 'negi@pineridge.in', password: PW }, from })).status).toBe(429);
+    expect((await call('pineridge', 'POST', '/auth/login', { body: { id: 'negi@pineridge.in', password: PW }, from: '203.0.113.78' })).status).toBe(200);
+  });
+});

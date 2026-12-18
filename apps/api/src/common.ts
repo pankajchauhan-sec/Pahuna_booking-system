@@ -1,4 +1,5 @@
-import { HttpException, SetMetadata } from '@nestjs/common';
+import { HttpException, SetMetadata, type CallHandler, type ExecutionContext, type NestInterceptor } from '@nestjs/common';
+import { catchError, throwError, type Observable } from 'rxjs';
 import type { ResolvedProperty } from '@pahuna/db';
 import type { AccessMode, Area, LicenceState, Notice, Plan, Role } from '@pahuna/domain';
 import type { FastifyRequest } from 'fastify';
@@ -18,6 +19,9 @@ export interface LicenceGate {
   /** Cynatech's announcements, as the last sync brought them (S9). */
   notices?(): Notice[];
   /** S10 (D-77): checks the owner's one-time reset code against the signed licence, on the PC's trusted clock. */
+  /** Offline PC: sends a Business details change request to Cynatech's cloud (signed with the device key). Rejects with
+   *  an error whose `code` is 'no_internet' when the PC is offline. */
+  sendRequest?(r: { by: string; changes: Record<string, string>; note?: string }): Promise<{ id: number }>;
   resetCheck?(code: string): { ok: true; day: string; slot: number } | { ok: false; reason: 'wrong' | 'expired' | 'unavailable' };
 }
 /**
@@ -59,3 +63,29 @@ export const NoTenant = () => SetMetadata(NO_TENANT, true);
 export const Public = () => SetMetadata(PUBLIC, true);
 /** Route belongs to an area of the product: checked against the plan (module) and the role. */
 export const RequiresArea = (area: Area) => SetMetadata(AREA, area);
+
+/**
+ * Per-connection limit on FAILED tries at the doors that take a password, PIN, code or invite (VAPT 2026-12). The
+ * per-account lockout stops guessing one account; this stops trying one password across many accounts. Successful
+ * sign-ins never count, so staff behind one connection are never blocked. In memory, per API process.
+ * Use as @UseInterceptors(new FailureLimit('auth')).
+ */
+const doorFails = new Map<string, { n: number; t: number }>();
+export class FailureLimit implements NestInterceptor {
+  constructor(private readonly door: string, private readonly max = 20) {}
+  intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
+    const now = Date.now(), id = `${this.door}:${ctx.switchToHttp().getRequest<FastifyRequest>().ip ?? '?'}`, e = doorFails.get(id);
+    if (e && now - e.t <= 60_000 && e.n >= this.max) fail(429, 'too_many', 'Too many tries from this connection. Wait a minute and try again.');
+    return next.handle().pipe(catchError((err: unknown) => {
+      const status = err instanceof HttpException ? err.getStatus() : 500;
+      if (status === 401 || status === 403 || status === 404 || status === 422 || status === 429) {
+        const cur = doorFails.get(id);
+        if (!cur || now - cur.t > 60_000) {
+          if (doorFails.size > 20_000) for (const [k, v] of doorFails) if (now - v.t > 60_000) doorFails.delete(k);
+          doorFails.set(id, { n: 1, t: now });
+        } else cur.n++;
+      }
+      return throwError(() => err);
+    }));
+  }
+}

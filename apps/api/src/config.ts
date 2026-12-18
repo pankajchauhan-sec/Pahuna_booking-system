@@ -9,6 +9,8 @@ const Env = z.object({
   /** Client sites are <slug>.<base domain>. "localhost" lets developers use pineridge.localhost:3000. */
   BASE_DOMAINS: z.string().default('cynatech.in,localhost').transform(s => s.split(',').map(d => d.trim().toLowerCase()).filter(Boolean)),
   APP_ORIGIN_TEMPLATE: z.string().default('https://{slug}.cynatech.in'),
+  /** Read the visitor's address from X-Forwarded-For. Only behind Caddy (cloud); the offline PC is reached directly, so false there. */
+  TRUST_PROXY: z.enum(['true', 'false']).default('true').transform(v => v === 'true'),
   COOKIE_SECURE: z.enum(['true', 'false']).default('true').transform(v => v === 'true'),
   SESSION_HOURS: z.coerce.number().int().min(1).max(24 * 30).default(12),
   INVITE_HOURS: z.coerce.number().int().min(1).default(72),

@@ -2560,7 +2560,10 @@
     "qr": "Scan with your phone",
     "logoFollows": "picture sent in this chat",
     "logoAttach": "The logo picture can’t go inside the message: send the picture in the same WhatsApp chat after the message.",
-    "offlineNote2": "Cynatech makes the change. It reaches this computer with its next licence renewal (when it is online)."
+    "offlineNote2": "Cynatech makes the change. It reaches this computer with its next licence renewal (when it is online).",
+    "sentPc": "Request sent to Cynatech. The change reaches this computer a few minutes after Cynatech applies it.",
+    "pcNote": "This computer sends the request to Cynatech over the internet, with the logo. Cynatech makes the change, and it reaches this computer a few minutes later.",
+    "noNet": "This computer could not reach Cynatech just now (no internet?). Send the same request on WhatsApp instead:"
   },
   "profile": {
     "title": "My profile",

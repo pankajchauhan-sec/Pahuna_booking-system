@@ -1,11 +1,11 @@
-import { Body, Controller, Get, HttpCode, Inject, Post, Req as R, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Post, Req as R, Res, UseInterceptors } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
 import { ARGON2, audit, DEMO_PASSWORD, withTenant, type Db } from '@pahuna/db';
 import { canOpen, LoginInput, NewPassword, NewPin, PinInput, ROLES, type Area, type Notice, type Role } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { CONFIG, DB, fail, LICENCE_GATE, parse, Public, type LicenceGate, type Req } from '../common.js';
+import { CONFIG, DB, fail, LICENCE_GATE, FailureLimit, parse, Public, type LicenceGate, type Req } from '../common.js';
 import type { Config } from '../config.js';
 import { demoLogins } from '../demo.js';
 import { tellCynatech } from '../audit/notify.js';
@@ -53,7 +53,7 @@ export class AuthController {
    * WhatsApp when set up). Cynatech calls the owner's registered mobile, then sends a one-time reset link. Nothing about
    * the owner is shown here; one open request per 30 minutes. The offline PC uses its reset code instead.
    */
-  @Public() @Post('owner-reset-request') @HttpCode(200)
+  @Public() @Post('owner-reset-request') @HttpCode(200) @UseInterceptors(new FailureLimit('auth'))
   async ownerResetRequest(@R() req: Req) {
     const t = req.tenant!;
     if (this.gate?.resetCheck) fail(409, 'use_pc_reset', 'On this computer, use the reset code from Cynatech.');
@@ -72,7 +72,7 @@ export class AuthController {
     return { ok: true };
   }
 
-  @Public() @Post('login') @HttpCode(200)
+  @Public() @Post('login') @HttpCode(200) @UseInterceptors(new FailureLimit('auth'))
   async login(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
     const input = parse(LoginInput, body);
     // Failure counters must be saved even though the request fails, so the transaction returns an outcome instead of throwing.
@@ -134,7 +134,7 @@ export class AuthController {
    * this browser in as the owner, labelled as the agent, read-only unless an admin chose otherwise; the hotel's own audit
    * log records it, and the hotel's screens show a banner while it lasts.
    */
-  @Public() @Post('support') @HttpCode(200)
+  @Public() @Post('support') @HttpCode(200) @UseInterceptors(new FailureLimit('auth'))
   async support(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
     const { token } = parse(z.object({ token: z.string().min(20).max(100) }), body);
     const out = await withTenant(this.db, req.tenant!.id, async tx => {
@@ -155,7 +155,7 @@ export class AuthController {
   }
 
   /** The owner's password reset link that Cynatech sent (…/reset#<token>, 24 hours, one use). Every other session ends. */
-  @Public() @Post('reset-password') @HttpCode(200)
+  @Public() @Post('reset-password') @HttpCode(200) @UseInterceptors(new FailureLimit('auth'))
   async resetPassword(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
     const { token, password } = parse(z.object({ token: z.string().min(20).max(100), password: NewPassword }), body);
     const pw = await hash(password, ARGON2);
@@ -177,7 +177,7 @@ export class AuthController {
    * chooses a new password, with no internet: the PC checks the code against its signed licence. Each code works
    * once; five wrong codes lock this for 15 minutes. The code is never stored or logged, only its day and slot.
    */
-  @Public() @Post('pc-reset') @HttpCode(200)
+  @Public() @Post('pc-reset') @HttpCode(200) @UseInterceptors(new FailureLimit('auth'))
   async pcReset(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
     if (!this.gate?.resetCheck) return fail(404, 'not_here', 'Reset codes are only for the offline edition. Ask Cynatech for a reset link.');
     const { code, password } = parse(z.object({ code: z.string().trim().min(10).max(20), password: NewPassword }), body);
@@ -212,7 +212,7 @@ export class AuthController {
   }
 
   /** The WhatsApp invite link lands here: set a password, become active, and you're signed in. */
-  @Public() @Post('accept-invite') @HttpCode(200)
+  @Public() @Post('accept-invite') @HttpCode(200) @UseInterceptors(new FailureLimit('auth'))
   async acceptInvite(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
     const { token, password } = parse(z.object({ token: z.string().min(20).max(100), password: NewPassword }), body);
     const pw = await hash(password, ARGON2);
@@ -232,7 +232,7 @@ export class AuthController {
    * A phone scans the owner's pairing QR: the one-time code (10 minutes) signs this phone in as that person.
    * A housekeeper invited without a password becomes active this way. Recorded: who paired whom, when, on what device.
    */
-  @Public() @Post('pair') @HttpCode(200)
+  @Public() @Post('pair') @HttpCode(200) @UseInterceptors(new FailureLimit('auth'))
   async pair(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
     const { token } = parse(z.object({ token: z.string().min(20).max(100) }), body);
     const out = await withTenant(this.db, req.tenant!.id, async tx => {

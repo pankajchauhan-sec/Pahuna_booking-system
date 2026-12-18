@@ -80,7 +80,7 @@ function seedAll(){
     {id:'P4', n:'Himalayan Nest B&B', legal:'Himalayan Nest Stays', city:'Chopta', a:'Chopta–Tungnath Road, Rudraprayag, Uttarakhand 246419', g:'', regime:'unregistered', prefix:'HN', ph:'+91 70170 22220', upi:'hnest@okaxis', outlet:'Nest Kitchen', logo:null, checkout:'10:00', plan:'both', status:'expired', since:'18 Oct 2026', renews:'', billing:'monthly', trialEnd:-5, rooms:8, contact:'Deepak Rana · 70170 22220', mode:'local', lastSync:'4 days ago', backup:'26 Oct 23:00', version:'0.0.9'}];
   // Subscription prices (₹, excl. GST; D-10): the live console's Plans & pricing when the website can reach it
   // (LIVE_PRICES, above), else the same defaults as the cloud. A year is 10 months: 2 months free.
-  DATA.prices = LIVE_PRICES ? structuredClone(LIVE_PRICES) : {rooms:{m:699, y:6990}, rest:{m:799, y:7990}, both:{m:1099, y:10990}};
+  DATA.prices = LIVE_PRICES ? structuredClone(LIVE_PRICES) : {rooms:{m:499, y:4990}, rest:{m:399, y:3990}, both:{m:799, y:7990}};
   DATA.requests = [
     {id:'Q1', prop:'P3', kind:'identity', text:'Please change our legal name to Doon Foods & Hospitality Pvt Ltd from 1 Nov.', when:'Today 10:12', status:'open'},
     {id:'Q2', prop:'P2', kind:'upgrade', text:'Wants to add Restaurant (they serve breakfast and dinner to guests).', when:'Yesterday 18:30', status:'open'}];

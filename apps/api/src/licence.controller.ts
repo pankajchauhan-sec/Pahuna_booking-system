@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, Inject, Post, Req as R } from '@nestjs/common';
 import type { Db } from '@pahuna/db';
-import { canonicalJson, formatKey, isValidKey, keyBody, LICENCE_DAYS, networkOf, type LicenceIdentity, type LicencePayload, type RenewalRequest } from '@pahuna/domain';
+import { canonicalJson, formatKey, IdentityFields, isValidKey, keyBody, LICENCE_DAYS, networkOf, type LicenceIdentity, type LicencePayload, type PcIdentityRequest, type RenewalRequest } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { createHash, createPrivateKey, createPublicKey, sign, verify, type KeyObject } from 'node:crypto';
 import { z } from 'zod';
@@ -24,9 +24,20 @@ const RenewInput = z.object({
   signature: z.string().max(200),
 });
 
+const PcRequestInput = z.object({
+  request: z.object({
+    v: z.literal(1), propertyId: z.string().uuid(), fingerprint: z.string().regex(/^[a-f0-9]{64}$/), nonce: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+    at: z.string().datetime(), by: z.string().trim().min(1).max(80),
+    changes: z.record(z.string(), z.string()), note: z.string().trim().max(500).optional(),
+  }).strict(),
+  signature: z.string().max(200),
+});
+/** The same fields and limits as a request from the website (admin/identity). */
+const PcChanges = IdentityFields.omit({ regime: true }).partial().strict().refine(c => Object.keys(c).length > 0, 'Say what should change');
+
 /** Very small per-IP limiter, per endpoint: activation and renewal are rare, so 10 a minute per address is plenty and stops key guessing. */
 const tries = new Map<string, { n: number; t: number }>();
-function limit(what: 'activate' | 'renew', ip: string) {
+function limit(what: 'activate' | 'renew' | 'request', ip: string) {
   const id = `${what}:${ip}`, now = Date.now(), e = tries.get(id);
   if (!e || now - e.t > 60_000) { tries.set(id, { n: 1, t: now }); return; }
   if (++e.n > 10) fail(429, 'too_many', 'Too many attempts from this connection. Wait a minute and try again.');
@@ -84,6 +95,28 @@ export class LicenceController {
     // S9: the identity as Cynatech last set it travels with every renewal, so a console edit reaches the PC.
     const identity = ((await this.db.execute(sql`select licence_identity(${request.propertyId}) as i`)).rows[0] as { i: LicenceIdentity | null }).i;
     return { licence: await this.signLicence(out.property, request.fingerprint, { auditSeq: request.auditSeq, nonce: request.nonce, identity }) };
+  }
+
+  /**
+   * A Business details change asked for on an offline PC. Signed with the PC's device key like a renewal, so only the
+   * activated PC can send one; it lands in the console's Requests inbox (identity_request) like one from the website.
+   */
+  @Post('request') @HttpCode(201)
+  async identityRequest(@R() req: Req, @Body() body: unknown) {
+    limit('request', req.ip);
+    const { request, signature } = parse(PcRequestInput, body) as { request: PcIdentityRequest; signature: string };
+    const changes = parse(PcChanges, request.changes);
+    if (Math.abs(Date.now() - Date.parse(request.at)) > 86_400_000) return fail(422, 'stale_request', 'This request is too old. Check the date on this computer and send it again.');
+    const dev = (await this.db.execute(sql`select licence_device(${request.propertyId}, ${request.fingerprint}) as d`)).rows[0] as { d: { keyId: string; publicKey: string | null } | null };
+    let signedOk = false;
+    try { signedOk = !!dev.d?.publicKey && verify(null, Buffer.from(canonicalJson(request)), createPublicKey(dev.d.publicKey), Buffer.from(signature, 'base64')); }
+    catch { signedOk = false; }
+    if (!dev.d || !signedOk) return fail(403, 'not_this_pc', 'This computer could not be verified. Call Cynatech.');
+    const out = ((await this.db.execute(sql`select licence_identity_request(${dev.d.keyId}, ${request.nonce}, ${request.by}, ${JSON.stringify(changes)}::jsonb, ${request.note ?? null}) as r`))
+      .rows[0] as { r: { id?: number; error?: string } }).r;
+    if (out.error === 'too_many') return fail(429, 'too_many_requests', 'You already have requests waiting. Cynatech will answer them first.');
+    if (out.error) return fail(403, 'not_this_pc', 'This computer could not be verified. Call Cynatech.');
+    return { id: out.id };
   }
 
   /**

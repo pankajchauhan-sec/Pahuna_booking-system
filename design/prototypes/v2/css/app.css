@@ -730,3 +730,19 @@ html[lang="hi"] .au-name{font-family:"Tiro Devanagari Hindi","Fraunces",serif;li
 @media (max-width:1024px){ .shell:not(.mnav) .poweredby{display:none} } /* no room in the icon-only sidebar */
 @media (max-width:900px){ .gsearch{display:none} } /* the page title gets the top bar */
 .topbar h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+/* White label add-on card (D-122): pros, a live colour try-on and the "best price" button */
+.wl-card{flex-direction:column;align-items:stretch;gap:12px;border:1px solid color-mix(in srgb,var(--brand) 35%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--brand) 9%,var(--surface)),var(--surface) 60%)}
+.wl-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;background:var(--grad);color:#fff;font-size:12px;font-weight:700;white-space:nowrap}
+.wl-pros{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px 16px}
+.wl-pros li{display:flex;gap:8px;align-items:flex-start;font-size:13.5px}
+.wl-pros li svg{color:var(--brand);flex:none;margin-top:2px}
+.wl-try{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.wl-sw{display:inline-flex;gap:8px;flex-wrap:wrap}
+.wl-dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);background:var(--c);box-shadow:0 0 0 1px var(--line);cursor:pointer;transition:transform .15s}
+.wl-dot:hover{transform:scale(1.12)}
+.wl-dot[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+.wl-dot:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wl-cta{align-self:flex-start;background:var(--grad);border:0;color:#fff;box-shadow:0 8px 24px color-mix(in srgb,var(--brand) 35%,transparent);animation:wlGlow 2.8s ease-in-out infinite}
+@keyframes wlGlow{50%{box-shadow:0 8px 34px color-mix(in srgb,var(--brand) 60%,transparent)}}
+@media (prefers-reduced-motion:reduce){.wl-cta{animation:none}.wl-dot{transition:none}}

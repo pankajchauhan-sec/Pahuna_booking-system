@@ -115,6 +115,43 @@ describe('D-78: the owner sets the PC’s password while activating', () => {
   });
 });
 
+describe('Business details: a change asked for on the PC reaches Cynatech’s Requests', () => {
+  // A real-sized uploaded logo (about 40 KB), not only the picture header.
+  const logo = () => { const b = Buffer.alloc(40_000); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b); b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'latin1'); b.writeUInt32BE(300, 16); b.writeUInt32BE(300, 20); return `data:image/png;base64,${b.toString('base64')}`; };
+  it('sent over the internet, signed with the PC’s key, with the uploaded logo; it lands in the console’s inbox', async () => {
+    await startPc();
+    const cookie = (await login('Ganga#View2026')).cookie;
+    const r = await post('/admin/identity/requests', { changes: { city: 'Rishikesh', logoUrl: logo() }, note: 'Our new logo' }, cookie);
+    expect(r.status).toBe(201);
+    expect(r.body.cloud).toBe(true);
+    expect(await cloudDbQuery(`SELECT property_id::text AS p, changes->>'city' AS city, changes->>'logoUrl' = $2 AS logo, note, status FROM identity_request WHERE id = $1`, [r.body.id, logo()]))
+      .toEqual([{ p: ids.gangaview, city: 'Rishikesh', logo: true, note: 'Our new logo', status: 'open' }]);
+    expect(await localDb(`SELECT count(*)::int AS n FROM audit_event WHERE action = 'identity.change_requested'`)).toEqual([{ n: 1 }]);
+  });
+  it('a request not signed by this PC’s key, or a day old, is refused', async () => {
+    const s = loadSettings(home);
+    const req = { v: 1, propertyId: s.propertyId!, fingerprint: PC, nonce: randomBytes(18).toString('base64url'), at: new Date().toISOString(), by: 'Someone', changes: { city: 'Fake' } };
+    const send = (body: object, key = createPrivateKey(readFileSync(paths(home).deviceKey, 'utf8'))) => fetch(`${cloudUrl}/licence/request`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ request: body, signature: sign(null, Buffer.from(canonicalJson(body)), key).toString('base64') }) });
+    expect((await send(req, generateKeyPairSync('ed25519').privateKey)).status).toBe(403);
+    expect((await send({ ...req, at: new Date(Date.now() - 2 * DAY).toISOString() })).status).toBe(422);
+    expect(await cloudDbQuery(`SELECT count(*)::int AS n FROM identity_request WHERE changes->>'city' = 'Fake'`)).toEqual([{ n: 0 }]);
+    // The same request sent twice (a retry) is kept once.
+    const a = await (await send(req)).json() as { id: number }, b = await (await send(req)).json() as { id: number };
+    expect(a.id).toBe(b.id);
+  });
+  it('no internet: the PC says so, and the screen offers WhatsApp instead', async () => {
+    await local?.stop(); local = undefined;
+    local = await startLocalServer({ home, publicKeyPem: PUB, fingerprint: PC, appPort: await freePort(), host: '127.0.0.1', renewOnStart: false, syncInBackground: false,
+      cloudUrl: `http://127.0.0.1:${await freePort()}` });
+    const cookie = (await login('Ganga#View2026')).cookie;
+    const r = await post('/admin/identity/requests', { changes: { city: 'Haridwar' } }, cookie);
+    expect(r.status).toBe(503);
+    expect(r.body.code).toBe('no_internet');
+    await startPc();
+  });
+});
+
 describe('D-77: PC reset code', () => {
   let first = '';
   it('the console makes a short code once (online hotels get a link instead); the logs never hold the code', async () => {

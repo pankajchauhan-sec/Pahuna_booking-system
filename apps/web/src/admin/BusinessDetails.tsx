@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { checkGstin, checkInvoicePrefix, checkLogo, checkText, optional, type Check } from '@pahuna/domain';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, download, type Me } from '../api';
+import { api, ApiError, download, type Me } from '../api';
 import { CodeInput, FormField, TextInput, useForm } from '../ui/form';
 import { Icon } from '../ui/Icon';
 import { Button, errText, Input, Modal, Note, useToast } from '../ui/kit';
@@ -71,7 +71,7 @@ export function BusinessDetails({ me }: { me: Me }) {
 
 function AskDialog({ id, offlinePc, name, onClose }: { id: Identity; offlinePc: boolean; name: string; onClose: () => void }) {
   const { t } = useTranslation();
-  const [f, setF] = useState<Record<string, string>>(Object.fromEntries(FIELDS.map(k => [k, (id[k] ?? '') as string]))), [note, setNote] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [logoProblem, setLogoProblem] = useState<string | null>(null);
+  const [f, setF] = useState<Record<string, string>>(Object.fromEntries(FIELDS.map(k => [k, (id[k] ?? '') as string]))), [note, setNote] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [logoProblem, setLogoProblem] = useState<string | null>(null), [noNet, setNoNet] = useState(false);
   const qc = useQueryClient(), toast = useToast();
   const changes = Object.fromEntries(FIELDS.filter(k => (f[k] ?? '').trim() !== ((id[k] ?? '') as string)).map(k => [k, k === 'gstin' || k === 'invoicePrefix' ? f[k]!.trim().toUpperCase() : f[k]!.trim()]));
   const form = useForm();
@@ -79,24 +79,28 @@ function AskDialog({ id, offlinePc, name, onClose }: { id: Identity; offlinePc: 
   const checks = Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, IDENTITY_RULE[k as Field]!(v)])) as Record<string, Check<unknown>>;
   const noteOk = checkText(note, 500);
   // An uploaded logo can't travel inside a WhatsApp text: the message says the picture follows in the same chat.
-  const pictureToFollow = offlinePc && (changes.logoUrl ?? '').startsWith('data:');
+  const pictureToFollow = noNet && (changes.logoUrl ?? '').startsWith('data:');
   const text = `${t('business.waText', { hotel: name })}\n${Object.entries(changes).map(([k, v]) => `${t(`business.f.${k}`)}: ${k === 'logoUrl' && v.startsWith('data:') ? t('business.logoFollows') : v}`).join('\n')}${note ? `\n${note}` : ''}`;
   const waUrl = `https://wa.me/91${CYNATECH.phone}?text=${encodeURIComponent(text)}`;
   const copy = () => void navigator.clipboard?.writeText(`${text}\n\nCynatech: ${CYNATECH.phoneText} · ${CYNATECH.email}`).then(() => toast(t('business.copied')), () => toast(t('business.copyFailed'), 'error'));
   const send = async () => {
     setBusy(true); setErr('');
-    try { await api('/admin/identity/requests', { method: 'POST', body: { changes, ...(note.trim() ? { note: note.trim() } : {}) } }); toast(t('business.sent')); void qc.invalidateQueries({ queryKey: ['business'] }); onClose(); }
-    catch (e) { if (!form.fromServer(e)) setErr(errText(e)); } finally { setBusy(false); }
+    try { await api('/admin/identity/requests', { method: 'POST', body: { changes, ...(note.trim() ? { note: note.trim() } : {}) } }); toast(t(offlinePc ? 'business.sentPc' : 'business.sent')); void qc.invalidateQueries({ queryKey: ['business'] }); onClose(); }
+    catch (e) {
+      // The offline PC sends to Cynatech's cloud; without internet (or if the cloud says no) WhatsApp is the way instead.
+      if (offlinePc && e instanceof ApiError && ['no_internet', 'cloud_refused', 'ask_by_phone'].includes(e.code)) { setNoNet(true); setErr(''); }
+      else if (!form.fromServer(e)) setErr(errText(e));
+    } finally { setBusy(false); }
   };
   const allOk = Object.values(checks).every(c => c.ok) && noteOk.ok && !logoProblem, ready = Object.keys(changes).length > 0 && allOk;
   return (
     <Modal title={t('business.ask')} sub={t('business.askSub')} onClose={onClose} wide footer={<>
       <Button onClick={onClose}>{t('common.cancel')}</Button>
-      {offlinePc ? <>
+      {noNet ? <>
         <Button icon="copy" disabled={!ready} onClick={copy}>{t('business.copy')}</Button>
         <a className={`btn-primary inline-flex min-h-10 items-center gap-2 rounded-[10px] px-4 font-semibold ${!ready ? 'pointer-events-none opacity-60' : ''}`}
           href={waUrl} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={18} />{t('business.sendWa')}</a></>
-        : <Button kind="primary" busy={busy} disabled={!Object.keys(changes).length} onClick={() => form.submit(send)}>{t('business.send')}</Button>}</>}>
+        : <Button kind="primary" busy={busy} disabled={!ready} onClick={() => form.submit(send)}>{t('business.send')}</Button>}</>}>
       <div className="grid gap-4 sm:grid-cols-2">
         {FIELDS.map(k => <div key={k} className={k === 'address' || k === 'logoUrl' ? 'sm:col-span-2' : ''}>
           <FormField form={form} name={`changes.${k}`} label={t(`business.f.${k}`)} hint={k === 'invoicePrefix' ? t('cn.new.prefixHint') : undefined} check={checks[k] ?? null}>{p =>
@@ -106,7 +110,9 @@ function AskDialog({ id, offlinePc, name, onClose }: { id: Identity; offlinePc: 
               : <TextInput {...p} value={f[k] ?? ''} onValue={v => setF(x => ({ ...x, [k]: v }))} max={IDENTITY_MAX[k] ?? 300} autoComplete="off" />}</FormField></div>)}
         <div className="sm:col-span-2"><FormField form={form} name="note" label={t('business.note')} check={noteOk}>{p => <TextInput {...p} value={note} onValue={setNote} max={500} autoComplete="off" />}</FormField></div>
       </div>
-      {offlinePc && <div className="mt-4 rounded-xl border border-line bg-surface-2 p-4 text-sm">
+      {offlinePc && !noNet && <p className="mt-4 text-xs text-muted">{t('business.pcNote')}</p>}
+      {noNet && <div className="mt-4 rounded-xl border border-line bg-surface-2 p-4 text-sm">
+        <p className="mb-1 font-semibold text-due">{t('business.noNet')}</p>
         <p className="mb-2 font-semibold">{t('business.howTitle')}</p>
         <div className="flex flex-wrap items-start gap-4">
           <ol className="min-w-0 flex-1 list-decimal space-y-1.5 pl-5">

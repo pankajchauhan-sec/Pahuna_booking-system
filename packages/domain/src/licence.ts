@@ -67,6 +67,13 @@ export interface RenewalRequest {
   /** S10 (D-38): the installed build, from its signed manifest. Absent on older PCs and unpackaged (dev) runs. */
   build?: { version: string; manifestHash: string | null };
 }
+/**
+ * A Business details change asked for on an offline PC, sent to the cloud signed with the PC's device key (like a renewal),
+ * so it lands in Cynatech's Requests inbox. `at` is the PC's time; a request more than a day off is refused as a replay.
+ */
+export interface PcIdentityRequest {
+  v: 1; propertyId: string; fingerprint: string; nonce: string; at: string; by: string; changes: Record<string, string>; note?: string;
+}
 export const LICENCE_DAYS = 60, LICENCE_GRACE_DAYS = 30;
 
 /** Stable JSON (sorted keys) so the bytes that were signed can be rebuilt exactly. */

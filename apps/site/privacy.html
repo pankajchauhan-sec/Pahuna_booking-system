@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy Policy · Pahuna by Cynatech</title>
-<meta name="description" content="How Cynatech handles enquiries on pahuna.cynatech.in and guest data in Pahuna, under the DPDP Act 2023.">
+<meta name="description" content="How Cynatech collects, uses and protects personal data on pahuna.cynatech.in and in Pahuna, under the DPDP Act 2023 and the IT Act 2000.">
 <meta name="theme-color" content="#070818">
-<meta name="robots" content="noindex">
+<link rel="canonical" href="https://pahuna.cynatech.in/privacy.html">
 <link rel="icon" href="/brand/pahuna-app-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,13 +15,18 @@
 <style>
   .legal{padding:110px 0 64px}
   .legal h1{font-size:clamp(28px,6vw,40px);line-height:1.2;margin:0 0 6px}
-  .legal h2{font-size:20px;margin:34px 0 8px}
-  .legal p,.legal li{font-size:16px;max-width:46em}
+  .legal h2{font-size:20px;margin:36px 0 8px;scroll-margin-top:90px}
+  .legal p,.legal li{font-size:16px;max-width:48em;line-height:1.65}
   .legal ul{padding-left:22px;margin:8px 0}
   .legal li{margin:6px 0}
   .legal .ver{color:var(--muted);font-size:14px;margin:0 0 20px}
-  .draft{margin:0 0 24px;padding:14px 18px;border-radius:12px;border:1px solid #F2B705;background:color-mix(in srgb,#F2B705 12%,var(--surface));font-weight:600}
   .legal a{color:var(--brand)}
+  .legal-toc{margin:18px 0 8px;padding:16px 20px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+  .legal-toc ol{margin:6px 0 0;padding-left:22px;columns:2;column-gap:28px}
+  .legal-toc li{font-size:15px;margin:4px 0;break-inside:avoid}
+  .legal-toc a{text-decoration:none}
+  .legal-box{margin:12px 0;padding:14px 18px;border-radius:12px;border:1px solid var(--line);background:var(--surface);max-width:48em}
+  @media (max-width:620px){.legal-toc ol{columns:1}}
 </style>
 </head>
 <body>
@@ -39,54 +44,77 @@
 <main id="main" class="legal">
   <div class="wrap narrow">
     <h1 data-hi="प्राइवेसी पॉलिसी">Privacy Policy</h1>
-    <p class="ver" data-hi="ड्राफ़्ट 0.1 · 12 नवंबर 2026">Draft 0.1 · 12 November 2026</p>
-    <p class="draft" role="note" data-hi="ड्राफ़्ट: Cynatech के वकील की जाँच बाकी है। यह क़ानूनी सलाह नहीं है।">Draft: awaiting review by Cynatech’s lawyer. Not legal advice.</p>
-
-    <p data-hi="यह पॉलिसी बताती है कि Cynatech (देहरादून, उत्तराखंड) इस साइट पर और Pahuna सॉफ़्टवेयर में निजी जानकारी कैसे संभालता है। यह डिजिटल पर्सनल डेटा प्रोटेक्शन एक्ट, 2023 (DPDP) के हिसाब से है।">This policy explains how Cynatech (Dehradun, Uttarakhand) handles personal data on this site and in the Pahuna software. It follows the Digital Personal Data Protection Act, 2023 (DPDP).</p>
-
-    <h2 data-hi="इस साइट का फ़ॉर्म">The enquiry form on this site</h2>
+    <p class="ver" data-hi="संस्करण 1.0 · 18 दिसंबर 2026 से लागू">Version 1.0 · In force from 18 December 2026</p>
+    <p data-hi="यह पॉलिसी बताती है कि हम कौन-सा व्यक्तिगत डेटा लेते हैं, क्यों, उसे कैसे सुरक्षित रखते हैं, कब तक रखते हैं, और आपके क्या अधिकार हैं।">This policy says what personal data we collect, why, how we protect it, how long we keep it, and the rights you have.</p>
+    <nav class="legal-toc" aria-label="Contents"><b data-hi="इस पेज पर">On this page</b><ol><li><a href="#who" data-hi="हम कौन हैं">Who we are</a></li><li><a href="#roles" data-hi="हमारी दो भूमिकाएँ">Our two roles</a></li><li><a href="#collect" data-hi="हम क्या लेते हैं, और क्यों">What we collect, and why</a></li><li><a href="#ids" data-hi="मेहमानों की ID कैसे सुरक्षित है">How guest ID data is protected</a></li><li><a href="#where" data-hi="डेटा कहाँ रहता है">Where data is kept</a></li><li><a href="#share" data-hi="डेटा और कौन संभालता है">Who else handles data</a></li><li><a href="#keep" data-hi="हम कब तक रखते हैं">How long we keep it</a></li><li><a href="#security" data-hi="सुरक्षा">Security</a></li><li><a href="#breach" data-hi="अगर कुछ गड़बड़ हो">If something goes wrong</a></li><li><a href="#cookies" data-hi="कुकी और ब्राउज़र स्टोरेज">Cookies and browser storage</a></li><li><a href="#children" data-hi="बच्चे">Children</a></li><li><a href="#rights" data-hi="आपके अधिकार">Your rights</a></li><li><a href="#grievance" data-hi="शिकायत अधिकारी">Grievance Officer</a></li><li><a href="#changes" data-hi="इस पॉलिसी में बदलाव">Changes to this policy</a></li></ol></nav>
+    <h2 id="who" data-hi="1. हम कौन हैं">1. Who we are</h2>
+    <p data-hi="Pahuna होटल, होमस्टे और रेस्टोरेंट का सॉफ़्टवेयर है, जिसे <b>Cynatech</b> बनाता और चलाता है। Cynatech, पंकज चौहान का एकल स्वामित्व वाला व्यवसाय है, देहरादून, उत्तराखंड, भारत (“Cynatech”, “हम”)। यह पॉलिसी इस वेबसाइट (pahuna.cynatech.in और उसका डेमो), Pahuna के वेब और Android ऐप, Windows के लिए Pahuna ऑफ़लाइन एडिशन, और Cynatech के Pahuna Admin कंसोल पर लागू होती है।">Pahuna is software for hotels, homestays and restaurants, made and run by <b>Cynatech</b>, a sole proprietorship of Pankaj Chauhan, based in Dehradun, Uttarakhand, India (“Cynatech”, “we”, “us”). This policy covers this website (pahuna.cynatech.in and its demo), the Pahuna web and Android apps, the Pahuna offline edition for Windows, and the Pahuna Admin console that Cynatech uses to run the service.</p>
+    <p data-hi="हम डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम, 2023 और उसके नियमों (“DPDP”), सूचना प्रौद्योगिकी अधिनियम, 2000 और उचित सुरक्षा प्रथाओं के नियमों, और CERT-In के निर्देशों का पालन करते हैं।">We follow the Digital Personal Data Protection Act, 2023 and the rules made under it (together, “DPDP”), the Information Technology Act, 2000 and its rules on reasonable security practices, and the directions of CERT-In.</p>
+    <h2 id="roles" data-hi="2. हमारी दो भूमिकाएँ">2. Our two roles</h2>
     <ul>
-      <li data-hi="<b>हम क्या लेते हैं:</b> आपका नाम, मोबाइल, ईमेल (ज़रूरी नहीं), होटल का नाम, जगह, कमरों की संख्या, क्या चाहिए, कौन-सा एडिशन, आपका संदेश और आपकी सहमति।"><b>What we collect:</b> your name, mobile, email (optional), property name, town, number of rooms, what you need, which edition, your note, and your consent.</li>
-      <li data-hi="<b>क्यों:</b> सिर्फ़ आपको Pahuna के बारे में कॉल करने के लिए।"><b>Why:</b> only to call you about Pahuna.</li>
-      <li data-hi="<b>कितने समय:</b> अगर आप ग्राहक नहीं बनते, तो आख़िरी बातचीत के 12 महीने बाद मिटा दी जाती है।"><b>How long:</b> if you don’t become a client, it is deleted 12 months after the last contact.</li>
-      <li data-hi="हम आपकी जानकारी किसी को नहीं बेचते या देते।">We don’t sell or share your details.</li>
-      <li data-hi="गलत इस्तेमाल रोकने के लिए सर्वर आपका IP पता देखता है (10 मिनट में 5 से ज़्यादा फ़ॉर्म नहीं)।">The server sees your IP address to stop abuse (no more than 5 enquiries in 10 minutes).</li>
+      <li data-hi="<b>डेटा फ़िड्यूशियरी</b>: जो लोग हमसे संपर्क करते हैं (पूछताछ और डेमो फ़ॉर्म), हमारे क्लाइंट के मालिक और स्टाफ़ के खाते, और बिलिंग। इस डेटा का उपयोग क्यों और कैसे हो, यह हम तय करते हैं।"><b>Data Fiduciary</b> for the people who contact us (the enquiry and demo forms), for our clients’ owners and staff accounts as account holders, and for billing. We decide why and how this data is used.</li>
+      <li data-hi="<b>डेटा प्रोसेसर</b>: होटल या रेस्टोरेंट Pahuna में अपने मेहमानों, ग्राहकों और स्टाफ़ का जो डेटा रखता है (बुकिंग, रजिस्टर, बिल)। उस डेटा का फ़िड्यूशियरी होटल है; हम सिर्फ़ होटल के निर्देश पर, सेवा की शर्तों के तहत, उसे प्रोसेस करते हैं। <b>अगर आप Pahuna इस्तेमाल करने वाली किसी प्रॉपर्टी में ठहरे या खाना खाया, तो पहले उसी प्रॉपर्टी से संपर्क करें</b>; हम उसे आपको जवाब देने में मदद करेंगे।"><b>Data Processor</b> for the data a hotel or restaurant keeps in Pahuna about its guests, diners and staff (bookings, registers, bills). The hotel is the Data Fiduciary for that data; we process it only on the hotel’s instructions under our Terms of Service. <b>If you stayed at or ate at a property that uses Pahuna, please contact that property first</b>; we will help it answer you.</li>
     </ul>
-
-    <h2 data-hi="कुकी और ट्रैकिंग">Cookies and tracking</h2>
-    <p data-hi="इस साइट पर कोई एनालिटिक्स, विज्ञापन या ट्रैकिंग नहीं है, और कोई कुकी नहीं। आपके ब्राउज़र में सिर्फ़ तीन छोटी चीज़ें रहती हैं: आपकी भाषा, यह कि स्वागत वाली स्क्रीन देख ली, और यह कि प्राइवेसी वाली सूचना पढ़ ली। ये आपके डिवाइस से बाहर नहीं जातीं। फ़ॉन्ट Google Fonts से आते हैं।">This site has no analytics, advertising or tracking, and sets no cookies. Your browser keeps only three small values: your language, that you have seen the welcome screen, and that you have read the privacy note. They never leave your device. Fonts load from Google Fonts.</p>
-
-    <h2 data-hi="Pahuna में मेहमानों का डेटा">Guest data in Pahuna</h2>
-    <p data-hi="मेहमानों और स्टाफ़ के डेटा का फ़ैसला होटल करता है (DPDP में “डेटा फ़िड्यूशियरी”)। Cynatech होटल के कहने पर उसे संभालता है (“डेटा प्रोसेसर”)। अगर आप किसी होटल के मेहमान हैं, तो पहले होटल से पूछें।">The hotel decides about its guests’ and staff’s data (the “Data Fiduciary” under DPDP). Cynatech handles it on the hotel’s instructions (the “Data Processor”). If you are a hotel guest, ask the hotel first.</p>
+    <h2 id="collect" data-hi="3. हम क्या लेते हैं, और क्यों">3. What we collect, and why</h2>
+    <p data-hi="<b>इस वेबसाइट के पूछताछ और डेमो फ़ॉर्म।</b> आपका नाम, मोबाइल नंबर, प्रॉपर्टी का नाम, शहर, और चाहें तो ईमेल, कमरों की संख्या, क्या चाहिए, कौन-सा एडिशन और आपका संदेश, साथ में आपकी सहमति। इनका उपयोग सिर्फ़ Pahuna के बारे में आपको कॉल या संदेश करने के लिए। क़ानूनी आधार: आपकी सहमति।"><b>Enquiry and demo forms on this website.</b> Your name, mobile number, property name, town, and optionally your email, number of rooms, what you need, which edition and your message, plus your consent. We use them only to call or message you about Pahuna. Legal basis: your consent.</p>
+    <p data-hi="<b>क्लाइंट खाते।</b> मालिक और व्यवसाय की जानकारी (नाम, मोबाइल, ईमेल, क़ानूनी नाम, पता, GSTIN, प्लान, भुगतान और इनवॉइस), और क्लाइंट जिन स्टाफ़ को जोड़ता है उनके नाम, भूमिका और साइन-इन की जानकारी। उपयोग: सेवा देना, बिल बनाना, सहायता देना और टैक्स क़ानून का पालन। क़ानूनी आधार: क्लाइंट के साथ अनुबंध, और क़ानूनी दायित्व।"><b>Client accounts.</b> The owner’s and the business’s details (name, mobile, email, legal name, address, GSTIN, plan, payments and invoices), and the names, roles and sign-in details of staff the client adds. We use them to provide the service, bill for it, give support and meet tax law. Legal basis: the contract with the client, and legal obligations.</p>
+    <p data-hi="<b>सुरक्षा और सेवा के रिकॉर्ड।</b> IP पता, ब्राउज़र, साइन-इन का समय और ग़लत साइन-इन, और बदलावों का ऑडिट लॉग। ऑफ़लाइन एडिशन में: PC की पहचान (फ़िंगरप्रिंट) और नाम, वह किस नेटवर्क से जुड़ता है, ऐप का संस्करण, उसकी घड़ी, और कोई छेड़छाड़ दिखे तो उसकी सूचना; ये लाइसेंस चालू या रिन्यू होते समय भेजे जाते हैं। उपयोग: खाते सुरक्षित रखना, लाइसेंस का दुरुपयोग रोकना और गड़बड़ी ठीक करना। क़ानूनी आधार: क़ानून द्वारा मान्य उपयोग, जिनमें सुरक्षा और अनुपालन शामिल हैं।"><b>Security and service records.</b> IP addresses, browser type, sign-in times and failed sign-ins, and an audit log of changes. For the offline edition: the PC’s fingerprint and name, the network it connects from, the app version, its clock, and any tampering it detects, sent when the licence is activated or renewed. We use them to keep accounts safe, stop misuse of licences and fix faults. Legal basis: legitimate uses allowed by law, including security and compliance.</p>
+    <p data-hi="<b>मेहमानों और ग्राहकों का डेटा (डेटा प्रोसेसर के रूप में)।</b> जो प्रॉपर्टी दर्ज करती है: नाम, संपर्क, पता, क़ानून के लिए ज़रूरी ID (मास्क किया आधार, Form C के लिए पासपोर्ट और वीज़ा), ठहरने और ऑर्डर की जानकारी, बिल और भुगतान।"><b>Guest and diner data (as Data Processor).</b> What the property enters: names, contact details, addresses, ID details required by law (masked Aadhaar, passport and visa for Form C), stay and order details, bills and payments.</p>
+    <p data-hi="हम व्यक्तिगत डेटा बेचते नहीं, विज्ञापन के लिए इस्तेमाल नहीं करते, और मेहमानों की प्रोफ़ाइल नहीं बनाते। मेहमानों का डेटा सिर्फ़ उस प्रॉपर्टी का Pahuna चलाने के लिए है।">We do not sell personal data, use it for advertising, or build profiles of guests. We do not use guests’ data for anything except running the property’s Pahuna.</p>
+    <h2 id="ids" data-hi="4. मेहमानों की ID कैसे सुरक्षित है">4. How guest ID data is protected</h2>
     <ul>
-      <li data-hi="आधार के सिर्फ़ आख़िरी 4 अंक रखे जाते हैं (XXXX XXXX 1234)। पूरा नंबर डेटाबेस मानता ही नहीं, और आधार की फ़ोटो कभी नहीं रखी जाती।">Aadhaar is kept masked only (XXXX XXXX 1234). The database refuses a full number, and an Aadhaar photo is never kept.</li>
-      <li data-hi="पासपोर्ट नंबर और फ़ॉर्म C की जानकारी एन्क्रिप्ट (AES-256-GCM) करके रखी जाती है, हर होटल की अपनी चाबी से।">Passport numbers and Form C details are encrypted (AES-256-GCM) with each hotel’s own key.</li>
-      <li data-hi="दूसरे पहचान पत्रों की फ़ोटो एन्क्रिप्ट रहती हैं और अपने आप मिट जाती हैं (होटल तय करता है; पहले से 30 दिन)। रजिस्टर की जानकारी पहले से 3 साल बाद हटती है; नाम GST बिल पर रहता है।">Photos of other IDs are encrypted and erased on schedule (the hotel sets it; 30 days by default). Register details are removed after 3 years by default; the name stays on the GST invoice.</li>
-      <li data-hi="हर बदलाव ऐसे लॉग में दर्ज होता है जो बदला नहीं जा सकता, और पासपोर्ट, फ़ोटो या फ़ॉर्म C किसने देखा, यह भी।">Every change goes into a log that can’t be altered, and so does every look at a passport number, a photo or a Form C.</li>
-      <li data-hi="ऑफ़लाइन एडिशन में डेटा होटल के अपने PC पर रहता है। इंटरनेट मिलने पर उसकी कॉपी क्लाउड पर जाती है, पर पासपोर्ट नंबर, फ़ॉर्म C, ID फ़ोटो और स्टाफ़ के पासवर्ड PC से बाहर नहीं जाते।">In the offline edition the data stays on the hotel’s own PC. When online it sends a copy to the cloud, but passport numbers, Form C, ID photos and staff passwords never leave the PC.</li>
-      <li data-hi="ऑनलाइन एडिशन का डेटा भारत के डेटा सेंटर में रहता है, हर रात एन्क्रिप्टेड बैकअप के साथ।">The cloud edition’s data is kept in a data centre in India, with an encrypted backup every night.</li>
-      <li data-hi="Cynatech का सपोर्ट होटल की स्क्रीन सिर्फ़ होटल के कहने पर देखता है: कारण के साथ, सीमित समय के लिए, होटल को पट्टी दिखती है और होटल के लॉग में दर्ज होता है।">Cynatech support sees a hotel’s screens only when the hotel asks: with a reason, for a limited time, with a banner at the hotel and an entry in the hotel’s log.</li>
+      <li data-hi="आधार सिर्फ़ मास्क करके (XXXX XXXX 1234) रखा जाता है। डेटाबेस ख़ुद पूरा आधार नंबर मना कर देता है, और आधार की फ़ोटो कभी नहीं रखी जाती।">Aadhaar is stored masked only (XXXX XXXX 1234). The database itself refuses a full Aadhaar number, and an Aadhaar photo is never kept.</li>
+      <li data-hi="पासपोर्ट नंबर, वीज़ा और Form C की जानकारी, और दूसरी ID की फ़ोटो AES-256-GCM से एन्क्रिप्ट होती हैं, उसी प्रॉपर्टी की अपनी कुंजी से।">Passport numbers, visa and Form C details, and photos of other IDs are encrypted with AES-256-GCM, using a key that belongs to that property.</li>
+      <li data-hi="ID की फ़ोटो प्रॉपर्टी के तय समय पर मिट जाती हैं (पहले से 30 दिन)। रजिस्टर की जानकारी पहले से 3 साल बाद हट जाती है, सिवाय उसके जो GST बिल पर रहना ज़रूरी है।">ID photos are erased on a schedule the property sets (30 days by default). Register details are removed after 3 years by default, except what must stay on GST invoices.</li>
+      <li data-hi="हर बदलाव, और पासपोर्ट नंबर, ID फ़ोटो या Form C को हर बार देखना, ऐसे ऑडिट लॉग में दर्ज होता है जिसे बदला नहीं जा सकता।">Every change, and every look at a passport number, an ID photo or a Form C, is written to an audit log that cannot be altered.</li>
     </ul>
-
-    <h2 data-hi="ग्राहकों का खाता">Client accounts</h2>
-    <p data-hi="होटल मालिक और बिज़नेस की जानकारी (नाम, मोबाइल, ईमेल, GSTIN, प्लान, भुगतान) Cynatech सेवा देने, बिल बनाने और क़ानून के लिए रखता है। इसके लिए Cynatech ख़ुद “डेटा फ़िड्यूशियरी” है।">Cynatech keeps the owner’s and business’s details (name, mobile, email, GSTIN, plan, payments) to provide the service, bill for it and meet the law. For these, Cynatech is the Data Fiduciary.</p>
-
-    <h2 data-hi="आपके अधिकार">Your rights</h2>
-    <p data-hi="आप अपनी जानकारी देख सकते हैं, ठीक करवा सकते हैं, मिटवा सकते हैं, और सहमति वापस ले सकते हैं। फ़ॉर्म या ग्राहक खाते के लिए Cynatech से कहें; होटल में ठहरने की जानकारी के लिए होटल से। संतुष्ट न हों तो भारत के डेटा प्रोटेक्शन बोर्ड में शिकायत कर सकते हैं।">You can see, correct or erase your details, and withdraw consent. For the enquiry form or a client account, ask Cynatech; for a hotel stay, ask the hotel. If you are not satisfied, you can complain to the Data Protection Board of India.</p>
-
-    <h2 data-hi="शिकायत अधिकारी">Grievance Officer</h2>
-    <p data-hi="[नाम], Cynatech, देहरादून · <a href='mailto:support@cynatech.in'>support@cynatech.in</a> · <a href='tel:+919411134142'>+91 94111 34142</a>">[Name], Cynatech, Dehradun · <a href="mailto:support@cynatech.in">support@cynatech.in</a> · <a href="tel:+919411134142">+91 94111 34142</a></p>
-
-    <p><a href="/terms.html" data-hi="सेवा की शर्तें">Terms of Service</a> · <a href="/" data-hi="Pahuna होम">Pahuna home</a></p>
+    <h2 id="where" data-hi="5. डेटा कहाँ रहता है">5. Where data is kept</h2>
+    <ul>
+      <li data-hi="<b>ऑनलाइन एडिशन:</b> भारत में सर्वर पर, हर रात एन्क्रिप्टेड बैकअप के साथ।"><b>Online edition:</b> on servers in India, with an encrypted backup every night.</li>
+      <li data-hi="<b>ऑफ़लाइन एडिशन:</b> प्रॉपर्टी के अपने PC पर, वहीं हर रात बैकअप के साथ। इंटरनेट होने पर यह हमारे भारत के सर्वर पर एक कॉपी भेजता है ताकि मालिक फ़ोन पर आँकड़े देख सके; पासपोर्ट नंबर, Form C, ID फ़ोटो और स्टाफ़ के पासवर्ड PC से बाहर नहीं जाते।"><b>Offline edition:</b> on the property’s own PC, with a nightly backup there. When online, it sends a copy to our servers in India so the owner can see figures on the phone; passport numbers, Form C, ID photos and staff passwords never leave the PC.</li>
+      <li data-hi="हम व्यक्तिगत डेटा भारत से बाहर नहीं भेजते, सिवाय उसके जो सेक्शन 6 की सेवाओं के लिए ज़रूरी है (जैसे WhatsApp संदेश Meta के नेटवर्क से जाता है)।">We do not transfer personal data outside India, except as the services in section 6 need (for example, a WhatsApp message travels through Meta’s network).</li>
+    </ul>
+    <h2 id="share" data-hi="6. डेटा और कौन संभालता है">6. Who else handles data</h2>
+    <p data-hi="सिर्फ़ ज़रूरी सेवा-प्रदाता, जिनमें से हर एक इसे सिर्फ़ हमारे काम के लिए इस्तेमाल कर सकता है: भारत में हमारा होस्टिंग प्रदाता; इनवॉइस और साइन-इन लिंक भेजने के लिए ईमेल प्रदाता; मालिक जो संदेश चालू करे (जैसे दिन के अंत का सारांश) उनके लिए Meta का WhatsApp Business Platform; और Google Fonts, जो वेबसाइट के फ़ॉन्ट देता है और आपका IP पता देखता है। भारत का कोई क़ानून, अदालत या अधिकृत एजेंसी माँगे तो हम डेटा देते हैं।">Only the service providers we need, each bound to use it just for us: our hosting provider in India; our e-mail provider, to send invoices and sign-in links; Meta’s WhatsApp Business Platform, for messages the owner turns on (such as the day-end summary); and Google Fonts, which serves the website’s fonts and sees your IP address. We also disclose data when an Indian law, court or authorised agency requires it.</p>
+    <h2 id="keep" data-hi="7. हम कब तक रखते हैं">7. How long we keep it</h2>
+    <ul>
+      <li data-hi="जो पूछताछ क्लाइंट नहीं बनती: आख़िरी संपर्क के 12 महीने बाद मिटा दी जाती है।">Enquiries that do not become clients: deleted 12 months after the last contact.</li>
+      <li data-hi="क्लाइंट खाता और बिलिंग रिकॉर्ड: खाता चालू रहने तक, फिर जितना टैक्स और लेखा क़ानून माँगे (आम तौर पर इनवॉइस और भुगतान के लिए 8 साल)।">Client account and billing records: while the account is active, and then as long as tax and accounting law requires (generally 8 years for invoices and payments).</li>
+      <li data-hi="सुरक्षा लॉग: कम से कम 180 दिन, जैसा CERT-In माँगता है।">Security logs: at least 180 days, as CERT-In requires.</li>
+      <li data-hi="मेहमानों का डेटा: जैसा प्रॉपर्टी Pahuna में तय करे (सेक्शन 4)। क्लाइंट जाने पर हम पूरा एक्सपोर्ट देते हैं, फिर लिखित अनुरोध के 30 दिन के अंदर उसका डेटा मिटा देते हैं, सिवाय उसके जो क़ानूनन रखना ज़रूरी है।">Guest data: as the property sets it in Pahuna (see section 4). When a client leaves, we give a full export and then delete its data within 30 days of a written request, except what the law requires us to keep.</li>
+    </ul>
+    <h2 id="security" data-hi="8. सुरक्षा">8. Security</h2>
+    <p data-hi="हम उचित सुरक्षा उपाय अपनाते हैं: एन्क्रिप्टेड कनेक्शन (HTTPS), पासवर्ड सिर्फ़ Argon2 हैश के रूप में, साझा डेस्क PC पर हर व्यक्ति का अपना PIN, Cynatech स्टाफ़ के लिए दो-चरण साइन-इन, हर प्रॉपर्टी का डेटा अलग ताकि कोई दूसरी प्रॉपर्टी का डेटा न देख सके, ID डेटा का एन्क्रिप्शन, साइन किए गए लाइसेंस और अपडेट, हर रात बैकअप, और हमारे स्टाफ़ के लिए सिर्फ़ ज़रूरी पहुँच। Cynatech सहायता टीम किसी प्रॉपर्टी की स्क्रीन तभी देख सकती है जब प्रॉपर्टी कहे: कारण के साथ, सीमित समय के लिए, प्रॉपर्टी पर बैनर दिखाकर और उसके लॉग में दर्ज करके।">We use reasonable security safeguards: encrypted connections (HTTPS), passwords stored only as Argon2 hashes, personal PINs on shared desk PCs, two-step sign-in for Cynatech staff, row-level separation so one property can never read another’s data, encryption of ID data, signed licences and software updates, nightly backups, and least-privilege access for our own staff. Cynatech support can see a property’s screens only when the property asks: with a reason, for a limited time, with a banner shown at the property and an entry in its log.</p>
+    <h2 id="breach" data-hi="9. अगर कुछ गड़बड़ हो">9. If something goes wrong</h2>
+    <p data-hi="अगर व्यक्तिगत डेटा में सेंध लगे, तो हम DPDP के अनुसार प्रभावित लोगों और भारत के डेटा संरक्षण बोर्ड को सूचित करेंगे, और रिपोर्ट योग्य घटना पता चलने के 6 घंटे के अंदर CERT-In को बताएँगे। मेहमानों के डेटा के मामले में हम प्रॉपर्टी को तुरंत बताएँगे और उसके मेहमानों को सूचित करने में मदद करेंगे।">If personal data is breached, we will inform the affected people and the Data Protection Board of India as DPDP requires, and report to CERT-In within 6 hours of noticing a reportable incident. For guest data, we will inform the property without delay and help it inform its guests.</p>
+    <h2 id="cookies" data-hi="10. कुकी और ब्राउज़र स्टोरेज">10. Cookies and browser storage</h2>
+    <p data-hi="इस वेबसाइट पर कोई एनालिटिक्स, विज्ञापन या ट्रैकिंग नहीं है। आपका ब्राउज़र कुछ छोटी जानकारी रखता है जो आपके डिवाइस से बाहर नहीं जाती: आपकी भाषा, कि आपने स्वागत स्क्रीन और प्राइवेसी नोट देख लिया, कि आपने डेमो फ़ॉर्म भरा (सिर्फ़ तारीख़, 90 दिन के लिए, ताकि दोबारा न पूछा जाए), और आपने मासिक या सालाना कीमत चुनी। Pahuna ऐप आपको साइन-इन रखने के लिए एक ज़रूरी कुकी इस्तेमाल करता है; उसे बंद करने पर आप साइन-आउट हो जाएँगे।">This website has no analytics, advertising or tracking. Your browser keeps a few small values that never leave your device: your language, that you have seen the welcome screen and the privacy note, that you filled the demo form (the date only, for 90 days, so it isn’t asked again), and whether you chose monthly or annual prices. The Pahuna app uses one essential cookie to keep you signed in; it cannot be turned off without signing you out.</p>
+    <h2 id="children" data-hi="11. बच्चे">11. Children</h2>
+    <p data-hi="हमारी वेबसाइट और खाते व्यवसायों के लिए हैं, बच्चों के लिए नहीं। प्रॉपर्टी परिवार के साथ ठहरे बच्चों को दर्ज कर सकती है, जैसा मेहमान रजिस्टर का क़ानून माँगता है; वह रिकॉर्ड प्रॉपर्टी की ज़िम्मेदारी है।">Our website and accounts are for businesses and are not meant for children. Properties may record children who stay with their families, as the law on guest registers requires; the property is responsible for that record.</p>
+    <h2 id="rights" data-hi="12. आपके अधिकार">12. Your rights</h2>
+    <p data-hi="DPDP के तहत आप अपने व्यक्तिगत डेटा और उसके उपयोग का सारांश माँग सकते हैं, उसे सुधरवा, पूरा, अपडेट या मिटवा सकते हैं, कभी भी अपनी सहमति वापस ले सकते हैं (उतनी ही आसानी से जितनी से दी थी), शिकायत का समाधान पा सकते हैं, और किसी को नामित कर सकते हैं जो आपकी मृत्यु या असमर्थता पर आपकी ओर से काम करे। सहमति वापस लेने से पहले हुआ काम प्रभावित नहीं होता, और कुछ रिकॉर्ड क़ानूनन रखने ज़रूरी हैं।">Under DPDP you can ask for a summary of your personal data and how it is used, have it corrected, completed, updated or erased, withdraw your consent at any time (as easily as you gave it), have a grievance addressed, and nominate someone to act for you if you die or cannot act. Withdrawing consent does not affect what was done before, and some records must be kept by law.</p>
+    <p data-hi="नीचे दिए शिकायत अधिकारी को लिखें। हम 2 कार्य-दिवस में पावती देते हैं और 30 दिन में समाधान करते हैं। संतुष्ट न हों तो आप भारत के डेटा संरक्षण बोर्ड में शिकायत कर सकते हैं।">Write to the Grievance Officer below. We acknowledge within 2 working days and resolve within 30 days. If you are not satisfied, you may complain to the Data Protection Board of India.</p>
+    <h2 id="grievance" data-hi="13. शिकायत अधिकारी">13. Grievance Officer</h2>
+    <div class="legal-box" data-hi="<b>पंकज चौहान</b>, शिकायत अधिकारी, Cynatech, देहरादून, उत्तराखंड, भारत<br><a href='mailto:support@cynatech.in'>support@cynatech.in</a> · <a href='tel:+919411134142'>+91 94111 34142</a> (WhatsApp भी)<br>सोमवार से शनिवार, सुबह 10 से शाम 6 बजे (IST)"><b>Pankaj Chauhan</b>, Grievance Officer, Cynatech, Dehradun, Uttarakhand, India<br><a href="mailto:support@cynatech.in">support@cynatech.in</a> · <a href="tel:+919411134142">+91 94111 34142</a> (WhatsApp too)<br>Monday to Saturday, 10 am to 6 pm IST</div>
+    <h2 id="changes" data-hi="14. इस पॉलिसी में बदलाव">14. Changes to this policy</h2>
+    <p data-hi="कोई भी बदलाव यहाँ नए संस्करण और तारीख़ के साथ दिखेगा। अगर बदलाव से आपके दिए डेटा का उपयोग बदलता है, तो हम क्लाइंट को लागू होने से कम से कम 30 दिन पहले ईमेल या ऐप में बताएँगे।">We will post any change here with a new version and date. If a change affects how we use data you gave us, we will tell clients by e-mail or in the app at least 30 days before it applies.</p>
+    <p data-hi="<a href='/terms.html'>सेवा की शर्तें</a> · <a href='/trust.html'>सुरक्षा और भरोसा</a> · <a href='/'>Pahuna होम</a>"><a href="/terms.html">Terms of Service</a> · <a href="/trust.html">Security &amp; trust</a> · <a href="/">Pahuna home</a></p>
   </div>
 </main>
 
 <footer class="foot">
-  <div class="wrap foot-in">
-    <img src="/brand/pahuna-logo-dark.svg" alt="Pahuna" width="140" height="29">
-    <p data-hi="Pahuna, <a href='https://cynatech.in'>Cynatech</a> का प्रोडक्ट। उत्तराखंड में बना।">Pahuna is made by <a href="https://cynatech.in">Cynatech</a> in Uttarakhand.</p>
-    <p class="foot-contact"><a href="tel:+919411134142">+91 94111 34142</a> · <a href="https://wa.me/919411134142" target="_blank" rel="noopener">WhatsApp</a> · <a href="mailto:support@cynatech.in">support@cynatech.in</a></p>
-    <p class="foot-contact foot-legal"><a href="/terms.html" data-hi="शर्तें">Terms</a> · <a href="/privacy.html" data-hi="प्राइवेसी">Privacy</a></p>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-col foot-brand">
+        <a class="foot-logo" href="/" aria-label="Pahuna home"><img src="/brand/pahuna-logo-dark.svg" alt="Pahuna" width="140" height="29"></a>
+        <p data-hi="होटल, होमस्टे और रेस्टोरेंट के लिए सॉफ़्टवेयर। <a href='https://cynatech.in'>Cynatech</a> का प्रोडक्ट, उत्तराखंड में बना।">Software for hotels, homestays and restaurants. Made by <a href="https://cynatech.in">Cynatech</a> in Uttarakhand.</p>
+        <p class="foot-contact"><a class="foot-chip" href="tel:+919411134142">+91 94111 34142</a><a class="foot-chip" href="https://wa.me/919411134142" target="_blank" rel="noopener">WhatsApp</a><a class="foot-chip" href="mailto:support@cynatech.in">support@cynatech.in</a></p>
+      </div>
+      <div class="foot-col"><h2 class="foot-h" data-hi="प्रोडक्ट">Product</h2><nav class="foot-pages" aria-label="Product"><a class="foot-chip" href="/hotel-software.html" data-hi="होटल सॉफ़्टवेयर">Hotel software</a><a class="foot-chip" href="/homestay-software.html" data-hi="होमस्टे सॉफ़्टवेयर">Homestay software</a><a class="foot-chip" href="/restaurant-billing-software.html" data-hi="रेस्टोरेंट बिलिंग">Restaurant billing</a><a class="foot-chip" href="/form-c-software.html" data-hi="Form C">Form C</a><a class="foot-chip" href="/integrations.html" data-hi="इंटीग्रेशन">Integrations</a><a class="foot-chip" href="/#white-label" data-hi="व्हाइट लेबल">White label</a><a class="foot-chip" href="/#prices" data-hi="कीमत">Prices</a></nav></div>
+      <div class="foot-col"><h2 class="foot-h" data-hi="जानें">Learn</h2><nav class="foot-pages" aria-label="Learn"><a class="foot-chip" href="/demo/?tour" data-hi="लाइव डेमो">Live demo</a><a class="foot-chip" href="/video.html" data-hi="वीडियो टूर">Video tour</a><a class="foot-chip" href="/blog/" data-hi="ब्लॉग">Blog</a><a class="foot-chip" href="/switch-to-pahuna.html" data-hi="पहुना पर आना">Moving to Pahuna</a></nav></div>
+      <div class="foot-col"><h2 class="foot-h" data-hi="कंपनी">Company</h2><nav class="foot-pages" aria-label="Company"><a class="foot-chip" href="/trust.html" data-hi="सुरक्षा और भरोसा">Security &amp; trust</a><a class="foot-chip" href="/privacy.html" data-hi="प्राइवेसी पॉलिसी">Privacy policy</a><a class="foot-chip" href="/terms.html" data-hi="सेवा की शर्तें">Terms of service</a><a class="foot-chip" href="/privacy.html#grievance" data-hi="शिकायत अधिकारी">Grievance officer</a><a class="foot-chip" href="/#enquire" data-hi="संपर्क करें">Contact us</a></nav></div>
+    </div>
+    <div class="foot-bottom"><span>© <span data-year>2026</span> Cynatech · <span data-hi="देहरादून, उत्तराखंड, भारत">Dehradun, Uttarakhand, India</span></span><span data-hi="कीमतें + GST · डेटा भारत में">Prices + GST · Data stored in India</span></div>
   </div>
 </footer>
 <script src="/site.js"></script>
