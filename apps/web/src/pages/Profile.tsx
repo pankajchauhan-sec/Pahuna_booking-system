@@ -12,7 +12,7 @@ import { setLang } from '../i18n';
 import { initials } from '../shell/Shell';
 import { FormField, useForm } from '../ui/form';
 import { Icon } from '../ui/Icon';
-import { Button, errText, Field, Input, Modal, Note, Seg, useToast } from '../ui/kit';
+import { Button, errText, Field, Input, Modal, Note, Seg, useToast, PasswordInput } from '../ui/kit';
 import { sameAs } from './Invite';
 import { PinPad } from '../ui/PinPad';
 import { InstallHint } from '../shell/InstallHint';
@@ -93,9 +93,9 @@ function PasswordForm({ disabled }: { disabled: boolean }) {
   return (
     <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-3 sm:items-start">
       {err.form && <div className="sm:col-span-3"><Note tone="danger">{err.form}</Note></div>}
-      <Field label={t('profile.current')} error={curErr}>{(id, d) => <Input id={id} aria-describedby={d} {...f.bind('current')} aria-invalid={!!curErr || undefined} type="password" value={cur} onChange={e => setCur(e.target.value)} maxLength={128} autoComplete="current-password" disabled={disabled} />}</Field>
-      <FormField form={f} name="password" label={t('invite.password')} check={pwOk}>{p => <Input {...p} type="password" value={pw} onChange={e => setPw(e.target.value)} maxLength={128} autoComplete="new-password" disabled={disabled} />}</FormField>
-      <Field label={t('invite.confirm')} error={againErr}>{(id, d) => <Input id={id} aria-describedby={d} {...f.bind('again')} type="password" value={again} onChange={e => setAgain(e.target.value)} maxLength={128} autoComplete="new-password" disabled={disabled} />}</Field>
+      <Field label={t('profile.current')} error={curErr}>{(id, d) => <PasswordInput id={id} aria-describedby={d} {...f.bind('current')} aria-invalid={!!curErr || undefined} value={cur} onChange={e => setCur(e.target.value)} maxLength={128} autoComplete="current-password" disabled={disabled} />}</Field>
+      <FormField form={f} name="password" label={t('invite.password')} check={pwOk}>{p => <PasswordInput {...p} value={pw} onChange={e => setPw(e.target.value)} maxLength={128} autoComplete="new-password" disabled={disabled} />}</FormField>
+      <Field label={t('invite.confirm')} error={againErr}>{(id, d) => <PasswordInput id={id} aria-describedby={d} {...f.bind('again')} value={again} onChange={e => setAgain(e.target.value)} maxLength={128} autoComplete="new-password" disabled={disabled} />}</Field>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3"><p className="flex-1 text-sm text-muted">{t('invite.rules')} {t('profile.othersOut')}</p>
         <Button kind="primary" type="submit" busy={busy} disabled={disabled}>{t('profile.changePassword')}</Button></div>
     </form>
@@ -130,7 +130,7 @@ export function SetPinDialog({ hasPin, onClose, onDone, later }: { hasPin: boole
       <div className="flex flex-col items-center gap-4">
         {phase === 'current' && byPassword ? (
           <form className="flex w-full flex-col gap-4" onSubmit={e => { e.preventDefault(); if (current) { setErr(''); setPhase('new'); } }}>
-            <Field label={t('profile.yourPassword')} error={err || null}>{(id, d) => <Input id={id} aria-describedby={d} type="password" value={current} onChange={e => setCurrent(e.target.value)} maxLength={128} autoFocus autoComplete="current-password" />}</Field>
+            <Field label={t('profile.yourPassword')} error={err || null}>{(id, d) => <PasswordInput id={id} aria-describedby={d} value={current} onChange={e => setCurrent(e.target.value)} maxLength={128} autoFocus autoComplete="current-password" />}</Field>
             <Button kind="primary" type="submit" disabled={!current}>{t('setup.next')}</Button>
             <button type="button" onClick={() => { setByPassword(false); setCurrent(''); setErr(''); }} className="text-sm font-semibold text-brand hover:underline">{t('profile.usePin')}</button>
           </form>

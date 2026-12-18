@@ -81,6 +81,8 @@ export const RULE_MESSAGES = {
   upi: { en: 'A UPI ID looks like hotelname@okaxis', hi: 'UPI ID ऐसा होता है: hotelname@okaxis' },
   time: { en: 'Use a time like 11:00', hi: 'समय ऐसे लिखें: 11:00' },
   url: { en: 'A web address starting with https://', hi: 'https:// से शुरू होने वाला वेब पता' },
+  logo: { en: 'Upload a PNG, JPG or WebP picture, or paste an https:// link to the picture itself', hi: 'PNG, JPG या WebP तस्वीर अपलोड करें, या सीधे तस्वीर का https:// लिंक डालें' },
+  logo_big: { en: 'The logo can be at most {max} × {max} pixels and 100 KB. Use Upload: it resizes the picture for you.', hi: 'लोगो ज़्यादा से ज़्यादा {max} × {max} पिक्सेल और 100 KB हो। अपलोड से डालें: तस्वीर अपने आप छोटी हो जाएगी।' },
   list_max: { en: 'At most {max}', hi: 'ज़्यादा से ज़्यादा {max}' },
   date_range: { en: 'The end date must be on or after the start date', hi: 'आख़िरी तारीख़ शुरू की तारीख़ के बाद की हो' },
   amount_needed: { en: 'Enter an amount', hi: 'रक़म लिखें' },
@@ -276,6 +278,39 @@ export function checkSlug(input: string): Check {
 }
 
 /** A web address (a logo): http or https only, at most 300 characters. */
+/** Logos: an uploaded picture is stored as a small data URL (resized in the browser), so it also reaches offline PCs. */
+export const LOGO = { maxSide: 512, maxBytes: 100_000, side: 320 } as const;
+
+/** Type, width, height and size of an uploaded logo (PNG or WebP data URL), read from its header; null if it isn't one. */
+export function logoInfo(dataUrl: string): { type: 'png' | 'webp'; width: number; height: number; bytes: number } | null {
+  const m = /^data:image\/(png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  if (!m) return null;
+  const b64 = m[2]!, bytes = Math.floor(b64.length * 3 / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
+  let h: number[];
+  try { h = [...(globalThis as unknown as { atob(s: string): string }).atob(b64.slice(0, 64))].map(c => c.charCodeAt(0)); } catch { return null; }
+  const at = (i: number) => h[i] ?? 0, tag = (i: number) => String.fromCharCode(at(i), at(i + 1), at(i + 2), at(i + 3));
+  if (m[1] === 'png') {
+    if (at(0) !== 0x89 || tag(1).slice(0, 3) !== 'PNG' || tag(12) !== 'IHDR') return null;
+    return { type: 'png', width: (at(16) << 24 | at(17) << 16 | at(18) << 8 | at(19)) >>> 0, height: (at(20) << 24 | at(21) << 16 | at(22) << 8 | at(23)) >>> 0, bytes };
+  }
+  if (tag(0) !== 'RIFF' || tag(8) !== 'WEBP') return null;
+  const c = tag(12);
+  if (c === 'VP8 ') return { type: 'webp', width: (at(26) | at(27) << 8) & 0x3fff, height: (at(28) | at(29) << 8) & 0x3fff, bytes };
+  if (c === 'VP8L') return { type: 'webp', width: 1 + ((at(22) & 0x3f) << 8 | at(21)), height: 1 + ((at(24) & 0xf) << 10 | at(23) << 2 | (at(22) & 0xc0) >> 6), bytes };
+  if (c === 'VP8X') return { type: 'webp', width: 1 + (at(24) | at(25) << 8 | at(26) << 16), height: 1 + (at(27) | at(28) << 8 | at(29) << 16), bytes };
+  return null;
+}
+
+/** A logo: an https link to the picture, or a picture uploaded here (PNG/WebP, at most 512 × 512 and 100 KB). */
+export function checkLogo(input: string): Check {
+  const s = input.trim();
+  if (!s) return bad('required');
+  if (!s.startsWith('data:')) { const u = checkUrl(s); return u.ok && /^https:\/\//i.test(s) ? u : bad('logo'); }
+  const i = logoInfo(s);
+  if (!i) return bad('logo');
+  return i.width > LOGO.maxSide || i.height > LOGO.maxSide || i.bytes > LOGO.maxBytes || i.width < 1 || i.height < 1 ? bad('logo_big', { max: LOGO.maxSide }) : ok(s);
+}
+
 export function checkUrl(input: string): Check {
   const s = input.trim();
   if (!s) return bad('required');
@@ -425,6 +460,7 @@ export const zSlug = zRule(checkSlug);
 export const zPrinterAddress = zRule(checkPrinterAddress);
 export const zOptionalPrinterAddress = zRule(optional(checkPrinterAddress));
 export const zOptionalUrl = zRule(optional(checkUrl));
+export const zOptionalLogo = zRule(optional(checkLogo));
 export const zPassword = zRule(checkPassword);
 export const zNewPin = zRule(checkNewPin);
 /** A real calendar date, YYYY-MM-DD. */

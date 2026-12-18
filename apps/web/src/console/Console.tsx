@@ -14,7 +14,7 @@ import i18n from '../i18n';
 import { applyTheme, currentTheme } from '../theme';
 import { Icon, type IconName } from '../ui/Icon';
 import { EmailInput, FormField, useForm } from '../ui/form';
-import { Button, errText, Field, Input, Note } from '../ui/kit';
+import { Button, errText, Field, Input, Note, PasswordInput } from '../ui/kit';
 import { useConsoleMe, type ConsoleMe } from './data';
 
 const Overview = lazy(() => import('./Overview').then(m => ({ default: m.Overview })));
@@ -56,7 +56,7 @@ function ConsoleSignIn() {
         <div className="mb-5 flex items-center gap-3"><img src="/mark.svg" alt="" className="size-10" /><div><b className="block text-lg">Pahuna Admin</b><small className="text-muted">Cynatech</small></div></div>
         <div className="flex flex-col gap-4">
           <FormField form={form} name="email" label={t('console.email')} check={checkEmail(email)}>{p => <EmailInput {...p} autoComplete="username" value={email} onValue={setEmail} autoFocus />}</FormField>
-          <FormField form={form} name="password" label={t('console.password')} check={password ? null : { ok: false, code: 'required' }}>{p => <Input {...p} type="password" autoComplete="current-password" maxLength={128} value={password} onChange={e => setPassword(e.target.value)} />}</FormField>
+          <FormField form={form} name="password" label={t('console.password')} check={password ? null : { ok: false, code: 'required' }}>{p => <PasswordInput {...p} autoComplete="current-password" maxLength={128} value={password} onChange={e => setPassword(e.target.value)} />}</FormField>
           <Field label={t('console.code')} hint={t('console.codeHint')}>{(id, d) => <Input id={id} aria-describedby={d} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
             onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} className="num text-lg tracking-[0.4em]" placeholder="000000" />}</Field>
           {err && <Note tone="danger">{err}</Note>}

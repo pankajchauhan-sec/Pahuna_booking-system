@@ -1,4 +1,5 @@
 /** Requests: identity changes clients asked for (Admin → Business details). Apply opens the client's identity editor. */
+import { shownValue } from '../ui/LogoField';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,7 +35,7 @@ export function Requests() {
                 {Object.entries(r.changes).map(([k, v]) => k === 'ownerReset'
                   ? <tr key={k} className="border-t border-line"><td className="w-40 py-1.5 font-semibold text-due">{t(LABEL[k]!)}</td><td className="py-1.5 font-semibold" colSpan={2}>{v}</td></tr>
                   : <tr key={k} className="border-t border-line"><td className="w-40 py-1.5 text-muted">{t(LABEL[k] ?? k)}</td>
-                  <td className="py-1.5"><s className="text-muted">{r.current?.[k] || '—'}</s></td><td className="py-1.5 font-semibold">→ {v || '—'}</td></tr>)}
+                  <td className="py-1.5"><s className="text-muted">{shownValue(r.current?.[k])}</s></td><td className="py-1.5 font-semibold">→ {shownValue(v)}</td></tr>)}
               </tbody></table>
               {r.note && <p className="mt-2 text-sm text-muted">“{r.note}”</p>}
               {r.reply && <p className="mt-2 text-sm">{t('cn.req.replied', { who: r.handledBy })}: {r.reply}</p>}

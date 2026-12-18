@@ -26,6 +26,8 @@
     "password": "Password",
     "show": "Show",
     "hide": "Hide",
+    "showPassword": "Show the password",
+    "hidePassword": "Hide the password",
     "submit": "Sign in",
     "busy": "Signing in…",
     "forgot": "Forgot your password? Staff: ask the owner to send you a new invite.",
@@ -41,7 +43,30 @@
     "badIdLocal": "Enter your registered email address.",
     "noPassword": "Enter your password.",
     "noSite": "There is no property at this address. Check the link, or ask Cynatech.",
-    "unreachable": "Can’t reach Pahuna. Check the connection to the server, then try again."
+    "unreachable": "Can’t reach Pahuna. Check the connection to the server, then try again.",
+    "aside": {
+      "label": "About Pahuna",
+      "tagLocal": "Pahuna · runs on this computer, even without internet",
+      "tagCloud": "Pahuna · on any computer or phone",
+      "title": "Your hotel and restaurant, run from one screen.",
+      "sub": "Rooms, guests, the restaurant and GST bills in one place, in English and Hindi.",
+      "rooms": "Front desk and rooms",
+      "roomsSub": "Bookings, check-in with ID, housekeeping and the room chart.",
+      "restaurant": "Restaurant and kitchen",
+      "restaurantSub": "Table orders, KOTs to the kitchen, stock used by each dish.",
+      "gst": "GST bills and reports",
+      "gstSub": "Correct GST on every bill, daily collection and the Tally export.",
+      "safe": "Safe and in your control",
+      "safeSub": "Backups, a record of every change, and each person sees only their own work.",
+      "tip": "Tip:",
+      "tips": {
+        "0": "Staff on a shared counter can switch with their own 4-digit PIN, without signing out.",
+        "1": "Press Show next to a password to check what you typed.",
+        "2": "The night audit closes the day: after it, bills of that day can’t be changed, only corrected today.",
+        "3": "Give a dish its recipe and its ingredients come off stock by themselves when the order goes to the kitchen.",
+        "4": "Every screen also works in Hindi: switch the language at the top right."
+      }
+    }
   },
   "clock": {
     "behind": "<b>This computer’s date is in the past</b> ({{pc}}). It should be {{good}} or later. Correct the date and time in Windows, then reload. Until then you can view and print, but not make new bills.",
@@ -2524,7 +2549,18 @@
     "sent": "Request sent to Cynatech",
     "note": "Anything Cynatech should know",
     "offlineNote": "This computer works offline, so the request goes on WhatsApp to Cynatech ({{phone}}), or email {{email}}. The change reaches this PC with its next licence renewal.",
-    "waText": "Pahuna: please change the business details of {{hotel}}:"
+    "waText": "Pahuna: please change the business details of {{hotel}}:",
+    "copy": "Copy the request",
+    "copied": "Copied. Paste it in WhatsApp, an email or a message to Cynatech.",
+    "copyFailed": "Couldn’t copy. Select the text and copy it by hand.",
+    "howTitle": "How to send it from this computer",
+    "howWa": "Send on WhatsApp opens WhatsApp on this computer (the app, or WhatsApp Web) with the message already written to Cynatech. Check it and press Send there. It goes from your own WhatsApp; nothing is set up in Pahuna.",
+    "howPhone": "No WhatsApp or internet on this computer? Scan the code with your phone’s camera: WhatsApp opens on the phone with the same message.",
+    "howOther": "Or copy the request and email it to {{email}}, or call {{phone}}.",
+    "qr": "Scan with your phone",
+    "logoFollows": "picture sent in this chat",
+    "logoAttach": "The logo picture can’t go inside the message: send the picture in the same WhatsApp chat after the message.",
+    "offlineNote2": "Cynatech makes the change. It reaches this computer with its next licence renewal (when it is online)."
   },
   "profile": {
     "title": "My profile",
@@ -3173,5 +3209,25 @@
     "stopped": "Said stop",
     "saidStop": "Said stop",
     "preview": "The message"
+  },
+  "logo": {
+    "upload": "Upload picture",
+    "replace": "Upload another",
+    "remove": "Remove",
+    "none": "No logo",
+    "preview": "Logo preview",
+    "orLink": "Or paste a link to the picture",
+    "linkPlaceholder": "or paste a link: https://…/logo.png",
+    "hint": "PNG, JPG or WebP, up to 8 MB. It is resized to {{side}} pixels and kept here, so it also shows on offline computers and on bills.",
+    "uploaded": "Ready: resized to {{w}} × {{h}} pixels ({{kb}} KB).",
+    "notImage": "This file isn’t a picture. Use a PNG, JPG or WebP.",
+    "fileBig": "This file is {{mb}} MB. Use a picture under 8 MB.",
+    "linkOk": "Picture found: {{w}} × {{h}} pixels.",
+    "linkBroken": "This link doesn’t open as a picture. It may be a web page (a Google Drive, Instagram or website page) instead of the picture itself. Upload the picture instead.",
+    "linkBig": "This picture is {{w}} × {{h}} pixels: too big for a logo. Save it at most 512 × 512, or download it and use Upload picture, which resizes it."
+  },
+  "hindi": {
+    "auto": "Auto",
+    "autoHint": "Written from the English name. Check it, and correct it if needed: once you change it, it stays as you wrote it."
   }
 }

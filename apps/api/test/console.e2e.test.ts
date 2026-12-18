@@ -197,6 +197,13 @@ describe('identity: only Cynatech changes it, the client asks', () => {
     expect(after.identity.invoicePrefix).toBe('PRH');
     expect(after.requests[0]).toMatchObject({ status: 'done', reply: 'Done' });
     expect((await admin.post(`/platform/clients/${ids.pineridge}/identity`, { fields: { invoicePrefix: 'TOOLONG' } })).status).toBe(422); // D-31
+    // An uploaded logo: a small PNG is kept and reaches the licence; a big one or another kind of file is refused.
+    const png = (w: number, h: number) => { const b = Buffer.alloc(33); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b); b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'latin1'); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return `data:image/png;base64,${b.toString('base64')}`; };
+    expect((await admin.post(`/platform/clients/${ids.pineridge}/identity`, { fields: { logoUrl: png(2000, 2000) } })).status).toBe(422);
+    expect((await admin.post(`/platform/clients/${ids.pineridge}/identity`, { fields: { logoUrl: 'data:text/html;base64,PGgxPg==' } })).status).toBe(422);
+    expect((await admin.post(`/platform/clients/${ids.pineridge}/identity`, { fields: { logoUrl: png(320, 200) } })).status).toBe(200);
+    expect((await one<{ i: { logoUrl: string } }>(sql`select licence_identity(${ids.pineridge}::uuid) as i`)).i.logoUrl).toBe(png(320, 200));
+    expect((await admin.post(`/platform/clients/${ids.pineridge}/identity`, { fields: { logoUrl: '' } })).status).toBe(200);
   });
 });
 

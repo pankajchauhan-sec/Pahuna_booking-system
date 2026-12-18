@@ -3,7 +3,7 @@
  * A wrong PC clock or an expiring licence is shown here, before anyone signs in, so it is fixed first.
  */
 import { checkPassword, isResetCodeShape, parseLoginId, showMobile, typeEmail, typeMobile } from '@pahuna/domain';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import { api, ApiError, type Me, type Site } from '../api';
@@ -12,10 +12,10 @@ import { setLang } from '../i18n';
 import { useSignedIn, useSite } from '../session';
 import { FormField, useForm } from '../ui/form';
 import { Icon } from '../ui/Icon';
-import { Button, Field, Input, Note, Rich } from '../ui/kit';
+import { Button, Field, Input, Note, Rich, PasswordInput } from '../ui/kit';
 import { sameAs } from './Invite';
 
-export function AuthFrame({ children }: { children: ReactNode }) {
+export function AuthFrame({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   const { t, i18n } = useTranslation();
   return (
     <div className="dark auth-bg relative isolate flex min-h-full items-center justify-center overflow-hidden px-4 py-16 text-[#E8EAF7]">
@@ -27,15 +27,58 @@ export function AuthFrame({ children }: { children: ReactNode }) {
       </svg>
       <button type="button" onClick={() => setLang(i18n.language === 'hi' ? 'en' : 'hi')} aria-label={t('common.languageLabel')}
         className="absolute right-4 top-4 min-h-10 rounded-lg border border-white/20 bg-white/5 px-3.5 text-sm font-semibold hover:bg-white/10">{t('common.language')}</button>
-      <div className="w-full max-w-[420px]">{children}</div>
+      {aside
+        ? <div className="grid w-full max-w-[1100px] items-center gap-12 lg:grid-cols-[minmax(0,1fr)_420px] xl:gap-20">
+            <div className="hidden lg:block">{aside}</div>
+            <div className="mx-auto w-full max-w-[420px]">{children}</div>
+          </div>
+        : <div className="w-full max-w-[420px]">{children}</div>}
     </div>
+  );
+}
+
+const POINTS = [
+  { icon: 'bed', key: 'rooms' }, { icon: 'utensils', key: 'restaurant' }, { icon: 'receipt', key: 'gst' }, { icon: 'shield', key: 'safe' },
+] as const;
+const TIPS = 5;
+
+/**
+ * The left half of the sign-in page on a laptop or PC: what the software does, and a tip that changes every few seconds.
+ * Hidden on phones, where the sign-in card is all there is room for. White label: "Pahuna" in these texts becomes the
+ * client's name (i18n post-processor), and the Pahuna mark is left out.
+ */
+function SignInAside({ site }: { site: Site }) {
+  const { t } = useTranslation();
+  const [tip, setTip] = useState(() => Math.floor(Math.random() * TIPS));
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = setInterval(() => setTip(n => (n + 1) % TIPS), 7000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <section aria-label={t('auth.aside.label')} className="max-w-[560px]">
+      <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-sm text-[#C9C6F5]">
+        {!site.brand && <img src="/mark.svg" alt="" className="size-4" />}{t(site.mode === 'local' ? 'auth.aside.tagLocal' : 'auth.aside.tagCloud')}</p>
+      <h2 className="text-[40px] font-extrabold leading-[1.1] tracking-tight text-white">{t('auth.aside.title')}</h2>
+      <p className="mt-4 text-lg text-[#B9BDDD]">{t('auth.aside.sub')}</p>
+      <ul className="mt-8 grid gap-4 sm:grid-cols-2">
+        {POINTS.map(x => <li key={x.key} className="glass flex gap-3 rounded-2xl p-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--brand-strong)]/25 text-white"><Icon name={x.icon} size={20} /></span>
+          <span className="min-w-0"><b className="block text-white">{t(`auth.aside.${x.key}`)}</b><small className="block text-sm leading-snug text-[#A6ABCB]">{t(`auth.aside.${x.key}Sub`)}</small></span>
+        </li>)}
+      </ul>
+      <div className="mt-8 flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[.04] p-4" aria-live="polite">
+        <Icon name="sparkle" size={20} className="mt-0.5 shrink-0 text-[#F0C36A]" />
+        <p className="text-sm text-[#D5D7EE]"><b className="text-white">{t('auth.aside.tip')}</b> {t(`auth.aside.tips.${tip}`)}</p>
+      </div>
+    </section>
   );
 }
 
 export function PropertyMark({ site }: { site: Pick<Site, 'name' | 'logoUrl'> }) {
   const initials = site.name.split(/\s+/).filter(w => !/^(hotel|the)$/i.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase();
   return site.logoUrl
-    ? <img src={site.logoUrl} alt="" className="size-14 rounded-2xl object-cover" />
+    ? <img src={site.logoUrl} alt="" className="size-14 rounded-2xl bg-white object-contain p-1" />
     : <div className="grid size-14 place-items-center rounded-2xl bg-[#E9E6FF] text-lg font-extrabold text-[#3B32B8]" aria-hidden="true">{initials || 'P'}</div>;
 }
 
@@ -100,9 +143,9 @@ export function SignIn() {
   /** Digits are a mobile number (kept to 10, shown 98370 10001); a letter or @ makes it an email (no spaces). */
   const typeId = (raw: string) => (/[a-z@]/i.test(raw) ? typeEmail(raw) : showMobile(typeMobile(raw)));
 
-  if (resetting) return <AuthFrame><PcReset site={s} onBack={() => setResetting(false)} /></AuthFrame>;
+  if (resetting) return <AuthFrame aside={<SignInAside site={s} />}><PcReset site={s} onBack={() => setResetting(false)} /></AuthFrame>;
   return (
-    <AuthFrame>
+    <AuthFrame aside={<SignInAside site={s} />}>
       <form onSubmit={submit} noValidate key={shake} className={`glass rounded-2xl p-7 shadow-2xl ${shake ? 'shake' : ''}`}>
         <div className="mb-6 flex items-center gap-4">
           <PropertyMark site={s} />
@@ -192,10 +235,10 @@ function PcReset({ site, onBack }: { site: Site; onBack: () => void }) {
             autoCapitalize="characters" spellCheck={false} className="num text-lg tracking-[0.2em]" placeholder="XXXXX-XXXXX" maxLength={14} />}
         </Field>
         <FormField form={f} name="password" label={t('invite.password')} hint={t('invite.rules')} check={pwOk}>
-          {p => <Input {...p} type="password" value={pw} onChange={e => setPw(e.target.value)} maxLength={128} autoComplete="new-password" />}
+          {p => <PasswordInput {...p} value={pw} onChange={e => setPw(e.target.value)} maxLength={128} autoComplete="new-password" />}
         </FormField>
         <Field label={t('invite.confirm')} error={againErr}>
-          {(id, d) => <Input id={id} aria-describedby={d} {...f.bind('again')} type="password" value={again} onChange={e => setAgain(e.target.value)} maxLength={128} autoComplete="new-password" />}
+          {(id, d) => <PasswordInput id={id} aria-describedby={d} {...f.bind('again')} value={again} onChange={e => setAgain(e.target.value)} maxLength={128} autoComplete="new-password" />}
         </Field>
         <Button kind="primary" type="submit" busy={busy} className="mt-1 min-h-12 w-full text-base">{t('pcreset.submit')}</Button>
         <button type="button" onClick={onBack} className="min-h-10 text-sm font-semibold text-[#C9C6F5] hover:underline">← {t('pcreset.back')}</button>

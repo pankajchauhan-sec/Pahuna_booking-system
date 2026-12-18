@@ -26,3 +26,4 @@ export * from './owner-alerts.js';
 export * from './inventory.js';
 export * from './loyalty.js';
 export * from './brand.js';
+export * from './hindi.js';

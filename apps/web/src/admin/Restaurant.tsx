@@ -2,6 +2,7 @@
  * Admin → Restaurant: the outlet and its bill series, the menu (English + Hindi, veg mark, the station that makes it,
  * quick notes), tables, kitchen stations with their printers, and the Hub for cloud hotels.
  */
+import { HindiInput } from '../ui/HindiInput';
 import {
   checkInt, checkInvoicePrefix, checkLabel, checkPercent, checkPrinterAddress, checkRupees, checkText, checkUpi, MENU_PRICE_MAX_PAISE, optional, SERVICE_CHARGE_MAX_PCT, type Check,
 } from '@pahuna/domain';
@@ -112,7 +113,7 @@ export function MenuEditor({ s, a, outletId, save }: { s: PosSetup; a: AdminData
       ))}
       <form className="flex flex-wrap items-start gap-2 border-t border-line pt-4" noValidate onSubmit={e => { e.preventDefault(); f.submit(addCategory); }}>
         <FormField form={f} name="nameEn" label={t('rest.newCategory')} check={catOk}>{p => <TextInput {...p} value={cat} onValue={setCat} max={60} autoComplete="off" />}</FormField>
-        <FormField form={f} name="nameHi" label={t('rest.inHindi')} check={catHiOk}>{p => <TextInput {...p} value={catHi} onValue={setCatHi} max={60} autoComplete="off" />}</FormField>
+        <FormField form={f} name="nameHi" label={t('rest.inHindi')} check={catHiOk}>{p => <HindiInput {...p} from={cat} value={catHi} onValue={setCatHi} max={60} autoComplete="off" />}</FormField>
         <Button type="submit" icon="plus" className="mt-7">{t('rest.addCategory')}</Button>
       </form>
       {edit && <ItemForm item={edit} cats={cats} stations={a.stations} onClose={() => setEdit(null)} onSave={async b => { if (await save(edit.id ? `/pos/admin/items/${edit.id}` : '/pos/admin/items', b)) setEdit(null); }}
@@ -142,7 +143,7 @@ function ItemForm({ item, cats, stations, onClose, onSave, onRemove }: { item: P
       <Button kind="primary" onClick={() => f.submit(save)}>{t('common.save')}</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <FormField form={f} name="nameEn" label={t('rest.nameEn')} check={c.nameEn}>{p => <TextInput {...p} value={v.nameEn} onValue={x => setV({ ...v, nameEn: x })} max={60} autoComplete="off" autoFocus />}</FormField>
-        <FormField form={f} name="nameHi" label={t('rest.nameHi')} check={c.nameHi}>{p => <TextInput {...p} value={v.nameHi} onValue={x => setV({ ...v, nameHi: x })} max={60} autoComplete="off" />}</FormField>
+        <FormField form={f} name="nameHi" label={t('rest.nameHi')} check={c.nameHi}>{p => <HindiInput {...p} from={v.nameEn} value={v.nameHi} onValue={x => setV(o => ({ ...o, nameHi: x }))} max={60} autoComplete="off" />}</FormField>
         <FormField form={f} name="pricePaise" label={t('rest.price')} check={c.price}>{p => <MoneyInput {...p} value={v.price} onValue={x => setV({ ...v, price: x })} />}</FormField>
         <FormField form={f} name="shortCode" label={t('rest.shortCode')} hint={t('rest.shortCodeHint')}>{p => <CodeInput {...p} length={6} value={v.shortCode} onValue={x => setV({ ...v, shortCode: x })} />}</FormField>
         <FormField form={f} name="categoryId" label={t('rest.category')} check={c.categoryId}>{p => <select {...p} className={sel} value={v.categoryId} onChange={e => setV({ ...v, categoryId: e.target.value })}>{!v.categoryId && <option value="" />}{cats.map(x => <option key={x.id} value={x.id}>{x.nameEn}</option>)}</select>}</FormField>
@@ -253,7 +254,7 @@ export function StationsCard({ a, save }: { a: AdminData; save: Save }) {
         </li>))}</ul>
       <form className="mt-3 flex flex-wrap items-start gap-2 border-t border-line pt-3" noValidate onSubmit={e => { e.preventDefault(); f.submit(add); }}>
         <FormField form={f} name="nameEn" label={t('rest.newStation')} check={nameOk}>{p => <TextInput {...p} value={name} onValue={setName} max={60} autoComplete="off" placeholder={t('rest.newStationHint')} />}</FormField>
-        <FormField form={f} name="nameHi" label={t('rest.inHindi')} check={hiOk}>{p => <TextInput {...p} value={nameHi} onValue={setNameHi} max={60} autoComplete="off" />}</FormField>
+        <FormField form={f} name="nameHi" label={t('rest.inHindi')} check={hiOk}>{p => <HindiInput {...p} from={name} value={nameHi} onValue={setNameHi} max={60} autoComplete="off" />}</FormField>
         <Button type="submit" icon="plus" className="mt-7">{t('rest.addStation')}</Button>
       </form>
     </Card>
