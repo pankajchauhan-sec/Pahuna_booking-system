@@ -1,0 +1,189 @@
+<!doctype html>
+<!--
+  Pahuna social banners. Every ad is a fixed-size box; render.mjs screenshots each one to PNG at 1:1.
+  Open banners.html?lang=en or ?lang=hi. Copy only states what is built (D-40) and names no other company (D-120).
+  Prices: D-10 (₹399 Restaurant, ₹499 Rooms, ₹799 both, + GST).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pahuna banners</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800;900&family=Mukta:wght@400;500;600;700;800&display=block" rel="stylesheet">
+<style>
+  :root{--night:#070818;--night2:#0D1030;--ink:#F3F3FF;--muted:#AEB2D6;--brand:#5046E4;--violet:#7B3FE4;--cyan:#0891B2;--amber:#FFB547;--amber2:#FFC567;
+    --grad:linear-gradient(100deg,#5046E4,#7B3FE4 55%,#0891B2)}
+  *{box-sizing:border-box}
+  body{margin:0;padding:40px;background:#222;display:flex;flex-direction:column;gap:40px;align-items:flex-start;font-family:Onest,Mukta,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  html[lang=hi] body{font-family:Mukta,Onest,system-ui,sans-serif}
+  .ad{position:relative;overflow:hidden;color:var(--ink);background:radial-gradient(900px 700px at 85% -10%,rgba(123,63,228,.55),transparent 60%),radial-gradient(800px 600px at -10% 110%,rgba(8,145,178,.40),transparent 60%),linear-gradient(160deg,var(--night) 0%,var(--night2) 100%);flex:none}
+  .ad::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(143,134,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(143,134,255,.07) 1px,transparent 1px);background-size:54px 54px;mask-image:radial-gradient(circle at 50% 40%,#000 0%,transparent 75%)}
+  .ad > *{position:relative}
+  .sq{width:1080px;height:1080px}
+  .story{width:1080px;height:1920px}
+  .wide{width:1200px;height:628px}
+  .logo{height:46px;display:block;align-self:flex-start;width:auto}
+  .kick{display:inline-flex;align-items:center;gap:10px;padding:10px 20px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);font-size:24px;font-weight:700;color:var(--amber2);letter-spacing:.02em}
+  h1{margin:0;font-weight:900;letter-spacing:-.025em;line-height:1.02}
+  html[lang=hi] h1{letter-spacing:0;line-height:1.18;font-weight:800}
+  .gt{background:linear-gradient(90deg,#B9B3FF,#E3B8FF 50%,#7FE3F5);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);font-weight:500;line-height:1.35;margin:0}
+  .chips{display:flex;flex-wrap:wrap;gap:12px}
+  .chip{display:inline-flex;align-items:center;gap:10px;padding:12px 20px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(164,157,255,.35);font-size:25px;font-weight:600;white-space:nowrap}
+  .chip i{width:12px;height:12px;border-radius:50%;background:var(--grad);flex:none}
+  .shot{border-radius:22px;overflow:hidden;border:1px solid rgba(255,255,255,.18);box-shadow:0 50px 120px rgba(0,0,0,.6),0 0 0 8px rgba(255,255,255,.04);background:#fff}
+  .shot img{display:block;width:100%}
+  .bar{display:flex;align-items:center;gap:8px;padding:12px 16px;background:#EEF0F8}
+  .bar b{width:12px;height:12px;border-radius:50%;background:#D5D8E6}
+  .phone{border-radius:56px;padding:14px;background:#0B0D20;border:2px solid rgba(255,255,255,.18);box-shadow:0 60px 140px rgba(0,0,0,.65)}
+  .phone img{display:block;width:100%;border-radius:44px}
+  .price{display:flex;align-items:baseline;gap:8px;font-weight:900}
+  .price small{font-size:.38em;font-weight:600;color:var(--muted)}
+  .badge{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;background:conic-gradient(from 200deg,#FFB547,#FF8A3D,#FFB547);color:#1B1030;font-weight:900;text-align:center;box-shadow:0 20px 60px rgba(255,181,71,.35)}
+  .cta{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:26px 34px;border-radius:26px;background:var(--grad);box-shadow:0 24px 70px rgba(80,70,228,.55)}
+  .cta b{font-size:34px;font-weight:800}
+  .cta span{font-size:26px;font-weight:600;opacity:.95}
+  .wa{display:inline-flex;align-items:center;gap:10px;font-weight:700}
+  .wa svg{width:34px;height:34px}
+  .foot{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:center;padding:0 56px;height:96px;background:rgba(0,0,0,.35);border-top:1px solid rgba(255,255,255,.1);font-size:26px;font-weight:600;color:#D9D6FF}
+  .plan{border-radius:28px;padding:22px 32px;background:rgba(255,255,255,.06);border:1px solid rgba(164,157,255,.3);display:flex;justify-content:space-between;align-items:center;gap:20px}
+  .plan.best{background:linear-gradient(135deg,rgba(80,70,228,.55),rgba(123,63,228,.45) 60%,rgba(8,145,178,.45));border-color:rgba(255,255,255,.4);box-shadow:0 30px 80px rgba(80,70,228,.45)}
+  .plan h3{margin:0;font-size:38px;font-weight:800}
+  .plan p{margin:6px 0 0;font-size:24px;color:var(--muted)}
+  .plan .amt{font-size:76px;font-weight:900;letter-spacing:-.02em;white-space:nowrap}
+  .plan .amt small{font-size:26px;font-weight:600;color:var(--muted);margin-left:6px}
+  .save{display:inline-block;margin-top:10px;padding:6px 14px;border-radius:999px;background:var(--amber);color:#1B1030;font-size:22px;font-weight:800}
+  .wlf{position:absolute;width:460px;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 40px 100px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25)}
+  .wlf .top{display:flex;align-items:center;gap:14px;padding:18px 20px;color:#fff;font-size:26px;font-weight:800}
+  .wlf .top em{display:grid;place-items:center;width:46px;height:46px;border-radius:13px;background:rgba(255,255,255,.22);font-style:normal}
+  .wlf .bd{padding:18px 20px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .wlf .bd span{border-radius:12px;border:1px solid #E3E6F1;padding:12px;color:#5D6382;font-size:17px}
+  .wlf .bd span b{display:block;font-size:26px;color:var(--c);margin-top:4px}
+  .wlf .rows{padding:0 20px 18px;display:grid;gap:8px}
+  .wlf .rows i{display:block;height:14px;border-radius:7px;background:#EEF0F8}
+  .wlf .rows i:first-child{background:var(--c);width:40%;height:30px;border-radius:10px}
+</style>
+</head>
+<body>
+<script>
+const lang = new URLSearchParams(location.search).get('lang') === 'hi' ? 'hi' : 'en';
+document.documentElement.lang = lang;
+const L = (en, hi) => (lang === 'hi' ? hi : en);
+const IMG = '../../../apps/site/img/', BRAND = '../../../design/brand/';
+const shot = n => `${IMG}app/${n}-${lang}.jpg`;
+const WA = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#25D366" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3z"/><path fill="#fff" d="M23.3 19.6c-.3.9-1.8 1.7-2.5 1.8-.6.1-1.4.1-2.3-.1a20 20 0 0 1-2.1-.8 16.4 16.4 0 0 1-6.3-5.6c-.5-.6-1.5-2-1.5-3.8s.9-2.7 1.3-3.1c.3-.4.7-.5 1-.5h.7c.2 0 .5-.1.8.6l1.1 2.7c.1.2.2.5 0 .8l-.4.7-.6.6c-.2.2-.4.4-.2.8.2.4 1 1.7 2.2 2.7 1.5 1.3 2.7 1.7 3.1 1.9.4.2.6.2.8-.1l1.2-1.4c.3-.4.5-.3.8-.2l2.6 1.2c.4.2.6.3.7.4.1.2.1.9-.2 1.8z"/></svg>';
+const CTA = (big) => `<div class="cta"><div><b>${L('7 days free', '7 दिन मुफ़्त')}</b><div style="font-size:${big ? 26 : 22}px;font-weight:600;opacity:.92;margin-top:4px">pahuna.cynatech.in</div></div><span class="wa">${WA}94111 34142</span></div>`;
+const FOOT = `<div class="foot"><span>${L('Made in Uttarakhand by Cynatech', 'उत्तराखंड में बना · Cynatech')}</span><span>${L('Prices + GST', 'कीमतें + GST')}</span></div>`;
+const chips = list => `<div class="chips">${list.map(c => `<span class="chip"><i></i>${c}</span>`).join('')}</div>`;
+
+const ADS = {
+  // ---------------------------------------------------------------- square feed posts (1080 × 1080)
+  'sq-hotel': ['sq', `
+    <div style="position:absolute;inset:64px 64px 120px">
+      <img class="logo" src="${BRAND}pahuna-logo-dark.svg" alt="">
+      <h1 style="font-size:${L(86, 78)}px;margin-top:40px">${L('Your whole hotel,<br><span class="gt">on one screen.</span>', 'आपका पूरा होटल,<br><span class="gt">एक स्क्रीन पर।</span>')}</h1>
+      <div style="margin-top:30px">${chips([L('Aadhaar QR check-in', 'आधार QR से चेक-इन'), L('GST bills', 'GST बिल'), L('Police register & Form C', 'पुलिस रजिस्टर और Form C'), L('Works without internet', 'बिना इंटरनेट भी')])}</div>
+      <div class="shot" style="position:absolute;left:0;right:-160px;top:${L(500, 520)}px;height:430px;transform:rotate(-3deg);transform-origin:left top"><div class="bar"><b></b><b></b><b></b></div><img src="${shot('desk')}" alt=""></div>
+      <div class="badge" style="position:absolute;right:-6px;top:0;width:210px;height:210px"><span style="font-size:26px">${L('from', 'सिर्फ़')}</span><span style="font-size:62px;line-height:1">₹399</span><span style="font-size:22px">${L('/month', '/महीना')}</span></div>
+    </div>${FOOT}`],
+  'sq-restaurant': ['sq', `
+    <img src="${IMG}photos/food.jpg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.34">
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,8,24,.65),rgba(7,8,24,.94) 65%)"></div>
+    <div style="position:absolute;inset:64px 64px 120px">
+      <span class="kick">${L('For restaurants, dhabas and cafés', 'रेस्टोरेंट, ढाबा और कैफ़े के लिए')}</span>
+      <h1 style="font-size:${L(92, 82)}px;margin-top:30px">${L('KOT to the kitchen.<br><span class="gt">Bill in one tap.</span>', 'KOT सीधे किचन में।<br><span class="gt">बिल एक टैप में।</span>')}</h1>
+      <div class="shot" style="position:absolute;left:0;width:620px;bottom:150px;transform:rotate(-2deg)"><img src="${shot('kitchen')}" alt=""></div>
+      <div style="position:absolute;right:0;bottom:150px;width:330px;display:grid;gap:14px">
+        ${[L('Hindi KOT slips', 'हिंदी KOT पर्ची'), L('Kitchen screen', 'किचन स्क्रीन'), L('Thermal printing', 'थर्मल प्रिंटिंग'), L('UPI QR on the bill', 'बिल पर UPI QR'), L('Stock & recipes', 'स्टॉक और रेसिपी')].map(x => `<span class="chip" style="justify-content:flex-start"><i></i>${x}</span>`).join('')}
+      </div>
+      <div style="position:absolute;left:0;right:0;bottom:0">${CTA()}</div>
+    </div>${FOOT}`],
+  'sq-price': ['sq', `
+    <div style="position:absolute;inset:64px 64px 120px;display:flex;flex-direction:column">
+      <img class="logo" src="${BRAND}pahuna-logo-dark.svg" alt="">
+      <h1 style="font-size:${L(76, 68)}px;margin-top:28px">${L('Honest prices.<br><span class="gt">Every room included.</span>', 'सीधी कीमत।<br><span class="gt">कमरे कितने भी हों।</span>')}</h1>
+      <div style="display:grid;gap:14px;margin-top:28px">
+        <div class="plan"><div><h3>${L('Restaurant', 'रेस्टोरेंट')}</h3><p>${L('Tables, KOT, GST bills', 'टेबल, KOT, GST बिल')}</p></div><div class="amt">₹399<small>${L('/mo', '/माह')}</small></div></div>
+        <div class="plan"><div><h3>${L('Rooms', 'कमरे')}</h3><p>${L('Front desk, registers, GST', 'फ्रंट डेस्क, रजिस्टर, GST')}</p></div><div class="amt">₹499<small>${L('/mo', '/माह')}</small></div></div>
+        <div class="plan best"><div><h3>${L('Rooms + Restaurant', 'कमरे + रेस्टोरेंट')}</h3><span class="save">${L('Save ₹99 every month', 'हर महीने ₹99 बचत')}</span></div><div class="amt">₹799<small>${L('/mo', '/माह')}</small></div></div>
+      </div>
+      <p class="sub" style="font-size:24px;margin-top:18px">${L('Per property, + GST · Annual plan: 2 months free · Nothing is ever deleted', 'हर प्रॉपर्टी, + GST · सालाना प्लान: 2 महीने मुफ़्त · कुछ नहीं मिटता')}</p>
+    </div>${FOOT}`],
+  'sq-offline': ['sq', `
+    <div style="position:absolute;inset:64px 64px 120px">
+      <span class="kick">${L('Internet in the hills comes and goes', 'पहाड़ों में इंटरनेट आता-जाता है')}</span>
+      <h1 style="font-size:${L(96, 86)}px;margin-top:30px">${L('No internet?<br><span class="gt">Keep billing.</span>', 'इंटरनेट नहीं?<br><span class="gt">बिलिंग चालू रहेगी।</span>')}</h1>
+      <p class="sub" style="font-size:32px;margin-top:24px;max-width:840px">${L('The offline edition runs on your own computer. Check-ins, KOTs and GST bills work with no internet; it syncs when the line is back.', 'ऑफ़लाइन एडिशन आपके अपने कंप्यूटर पर चलता है। चेक-इन, KOT और GST बिल बिना इंटरनेट चलते हैं; इंटरनेट आते ही सिंक।')}</p>
+      <div style="position:absolute;left:0;right:0;bottom:170px;display:flex;gap:18px">
+        ${[['60', L('days at a time without internet', 'दिन तक बिना इंटरनेट')], ['0', L('full Aadhaar numbers stored', 'पूरे आधार नंबर सेव')], ['1', L('backup every night', 'बैकअप हर रात')]].map(([n, t]) => `<div style="flex:1;border-radius:26px;padding:26px;background:rgba(255,255,255,.06);border:1px solid rgba(164,157,255,.3)"><div style="font-size:96px;font-weight:900;line-height:1" class="gt">${n}</div><div style="font-size:26px;color:var(--muted);margin-top:8px;font-weight:600">${t}</div></div>`).join('')}
+      </div>
+      <div style="position:absolute;left:0;right:0;bottom:0">${CTA()}</div>
+    </div>${FOOT}`],
+  'sq-whitelabel': ['sq', `
+    <div style="position:absolute;inset:64px 64px 120px">
+      <span class="kick">${L('Add-on · White label', 'ऐड-ऑन · व्हाइट लेबल')}</span>
+      <h1 style="font-size:${L(92, 82)}px;margin-top:30px">${L('Your brand.<br><span class="gt">Our engine.</span>', 'आपका ब्रांड।<br><span class="gt">हमारा इंजन।</span>')}</h1>
+      <p class="sub" style="font-size:30px;margin-top:20px;max-width:820px">${L('Your hotel’s name, colour and logo on every screen, bill and e-mail.', 'हर स्क्रीन, बिल और ई-मेल पर आपके होटल का नाम, रंग और लोगो।')}</p>
+      ${[['#0F766E', 'H', 'Himgiri Stays', 0, 465, -6], ['#B45309', 'G', 'Ganga Café', 260, 495, 2], ['#1D4ED8', 'R', 'Royal Pines', 470, 450, 7]].map(([c, i, n, x, y, r]) => `<div class="wlf" style="--c:${c};left:${x}px;top:${y}px;transform:rotate(${r}deg)"><div class="top" style="background:${c}"><em>${i}</em>${n}</div><div class="bd"><span>${L('In house', 'ठहरे')}<b>18</b></span><span>${L('Arrivals', 'आगमन')}<b>6</b></span><span>${L('Today', 'आज')}<b>₹41k</b></span></div><div class="rows"><i></i><i></i><i></i></div></div>`).join('')}
+      <div style="position:absolute;left:0;right:0;bottom:0"><div class="cta"><b>${L('Get the best price', 'सबसे अच्छी कीमत पाएँ')}</b><span class="wa">${WA}94111 34142</span></div></div>
+    </div>${FOOT}`],
+
+  // ---------------------------------------------------------------- WhatsApp status / stories (1080 × 1920)
+  'story-hotel': ['story', `
+    <div style="position:absolute;inset:90px 72px 140px">
+      <img class="logo" src="${BRAND}pahuna-logo-dark.svg" alt="" style="height:56px">
+      <h1 style="font-size:${L(108, 96)}px;margin-top:56px">${L('Run your hotel<br>from <span class="gt">your phone.</span>', 'होटल चलाइए<br><span class="gt">अपने फ़ोन से।</span>')}</h1>
+      <p class="sub" style="font-size:36px;margin-top:26px">${L('Today’s figures, alerts and bills, wherever you are.', 'आज का हिसाब, अलर्ट और बिल, आप कहीं भी हों।')}</p>
+      <div class="phone" style="position:absolute;left:50%;top:520px;width:400px;transform:translateX(-50%) rotate(-3deg)"><img src="${shot('owner')}" alt=""></div>
+      <div class="badge" style="position:absolute;right:-10px;top:720px;width:240px;height:240px;transform:rotate(8deg)"><span style="font-size:28px">${L('from', 'सिर्फ़')}</span><span style="font-size:72px;line-height:1">₹399</span><span style="font-size:24px">${L('/month', '/महीना')}</span></div>
+      <div style="position:absolute;left:0;right:0;bottom:176px;display:flex;justify-content:center">${chips([L('Aadhaar QR check-in', 'आधार QR चेक-इन'), L('GST bills', 'GST बिल'), L('Works offline', 'ऑफ़लाइन भी')])}</div>
+      <div style="position:absolute;left:0;right:0;bottom:0">${CTA(true)}</div>
+    </div>${FOOT}`],
+  'story-price': ['story', `
+    <div style="position:absolute;inset:90px 72px 140px;display:flex;flex-direction:column">
+      <img class="logo" src="${BRAND}pahuna-logo-dark.svg" alt="" style="height:56px">
+      <span class="kick" style="margin-top:60px;align-self:flex-start">${L('Hotel & restaurant software', 'होटल और रेस्टोरेंट सॉफ़्टवेयर')}</span>
+      <h1 style="font-size:${L(112, 100)}px;margin-top:30px">${L('Starts at<br><span class="gt">₹399 a month.</span>', 'शुरुआत सिर्फ़<br><span class="gt">₹399 महीना।</span>')}</h1>
+      <div style="display:grid;gap:22px;margin-top:60px">
+        <div class="plan"><div><h3>${L('Restaurant', 'रेस्टोरेंट')}</h3><p>${L('Tables, KOT, kitchen screen', 'टेबल, KOT, किचन स्क्रीन')}</p></div><div class="amt">₹399</div></div>
+        <div class="plan"><div><h3>${L('Rooms', 'कमरे')}</h3><p>${L('Front desk, registers, Form C', 'फ्रंट डेस्क, रजिस्टर, Form C')}</p></div><div class="amt">₹499</div></div>
+        <div class="plan best"><div><h3>${L('Rooms + Restaurant', 'कमरे + रेस्टोरेंट')}</h3><span class="save">${L('Save ₹99 every month', 'हर महीने ₹99 बचत')}</span></div><div class="amt">₹799</div></div>
+      </div>
+      <p class="sub" style="font-size:32px;margin-top:30px">${L('Per property per month, + GST. Any number of rooms. Annual plan: 2 months free.', 'हर प्रॉपर्टी, हर महीना, + GST। कमरे कितने भी। सालाना प्लान: 2 महीने मुफ़्त।')}</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:44px">
+        ${[L('Works without internet', 'बिना इंटरनेट भी चलता है'), L('GST bills & Form C', 'GST बिल और Form C'), L('Hindi & English', 'हिंदी और अंग्रेज़ी'), L('Nothing is ever deleted', 'कुछ भी नहीं मिटता')].map(x => `<div style="display:flex;align-items:center;gap:14px;padding:22px 24px;border-radius:22px;background:rgba(255,255,255,.05);border:1px solid rgba(164,157,255,.25);font-size:28px;font-weight:700"><span style="display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--grad);flex:none;font-size:24px">✓</span>${x}</div>`).join('')}
+      </div>
+      <div style="margin-top:auto">${CTA(true)}</div>
+    </div>${FOOT}`],
+  'story-restaurant': ['story', `
+    <img src="${IMG}photos/food.jpg" alt="" style="position:absolute;left:0;right:0;top:0;width:100%;height:1100px;object-fit:cover;opacity:.5">
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,8,24,.4),rgba(7,8,24,.96) 55%)"></div>
+    <div style="position:absolute;inset:90px 72px 140px">
+      <img class="logo" src="${BRAND}pahuna-logo-dark.svg" alt="" style="height:56px">
+      <h1 style="font-size:${L(112, 98)}px;margin-top:330px">${L('Orders in.<br>KOT out.<br><span class="gt">Bill done.</span>', 'ऑर्डर आया।<br>KOT गया।<br><span class="gt">बिल तैयार।</span>')}</h1>
+      <div class="shot" style="margin-top:56px;transform:rotate(-2deg)"><img src="${shot('kitchen')}" alt=""></div>
+      <div style="margin-top:46px">${chips([L('Hindi KOT', 'हिंदी KOT'), L('Thermal printer', 'थर्मल प्रिंटर'), L('UPI QR', 'UPI QR'), L('GST bill', 'GST बिल')])}</div>
+      <div style="display:flex;align-items:center;gap:26px;margin-top:44px"><div class="badge" style="width:210px;height:210px;flex:none"><span style="font-size:26px">${L('only', 'सिर्फ़')}</span><span style="font-size:64px;line-height:1">₹399</span><span style="font-size:22px">${L('/month', '/महीना')}</span></div><p class="sub" style="font-size:32px">${L('Restaurant plan, per outlet + GST. Try every feature free for 7 days.', 'रेस्टोरेंट प्लान, हर आउटलेट + GST। हर फ़ीचर 7 दिन मुफ़्त आज़माएँ।')}</p></div>
+      <div style="position:absolute;left:0;right:0;bottom:0">${CTA(true)}</div>
+    </div>${FOOT}`],
+
+  // ---------------------------------------------------------------- link ad (1200 × 628)
+  'wide-hotel': ['wide', `
+    <div style="position:absolute;inset:48px 0 48px 56px;width:560px">
+      <img class="logo" src="${BRAND}pahuna-logo-dark.svg" alt="" style="height:38px">
+      <h1 style="font-size:${L(58, 52)}px;margin-top:28px">${L('Hotel & restaurant software that <span class="gt">works without internet.</span>', 'होटल और रेस्टोरेंट सॉफ़्टवेयर, <span class="gt">बिना इंटरनेट भी।</span>')}</h1>
+      <p class="sub" style="font-size:22px;margin-top:18px">${L('GST bills · Aadhaar QR check-in · KOT · Form C · Hindi', 'GST बिल · आधार QR चेक-इन · KOT · Form C · हिंदी')}</p>
+      <div style="display:flex;gap:14px;align-items:center;margin-top:26px"><span class="cta" style="padding:16px 24px;border-radius:16px"><b style="font-size:24px">${L('From ₹399/month · 7 days free', '₹399/महीना से · 7 दिन मुफ़्त')}</b></span></div>
+    </div>
+    <div class="shot" style="position:absolute;left:660px;top:70px;width:720px;transform:rotate(-3deg)"><div class="bar"><b></b><b></b><b></b></div><img src="${shot('desk')}" alt=""></div>`],
+};
+for (const [name, [size, html]] of Object.entries(ADS)) {
+  const d = document.createElement('div');
+  d.className = `ad ${size}`; d.id = `ad-${name}`; d.dataset.name = name; d.innerHTML = html;
+  document.body.append(d);
+}
+window.ADS_READY = Promise.all([document.fonts.ready, ...[...document.images].map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))]).then(() => true);
+</script>
+</body>
+</html>
