@@ -2473,7 +2473,29 @@
       "on": "Released on",
       "notes": "Notes",
       "notesHint": "What changed, for support",
-      "addButton": "Add build"
+      "addButton": "Add build",
+      "offer": "Offer to customers",
+      "offered": "Offered to offline PCs since {{date}} ({{who}})",
+      "stopOffer": "Stop offering",
+      "offerStopped": "No longer offered",
+      "offerTitle": "Offer Pahuna {{version}} to offline PCs",
+      "offerSub": "Every offline PC on an older version downloads it in the background at its next sync, then shows the owner Update now. Nothing installs by itself.",
+      "file": "Update file (pahuna-update.json)",
+      "fileHint": "Open pahuna-update.json from the build folder and paste all of it. Each PC checks Cynatech's signature before using it.",
+      "badFile": "Paste the whole pahuna-update.json from the build",
+      "wrongVersion": "This file is for {{file}}, not {{version}}",
+      "url": "Download address of the installer",
+      "urlHint": "Where the installer is uploaded, starting with https://",
+      "urlHintFile": "The full https:// address of {{file}}, uploaded where the PCs can download it",
+      "badUrl": "An address starting with https://",
+      "whatsNew": "What's new (English)",
+      "whatsNewHint": "One or two lines the owner sees, e.g. Faster bills and a new day-end report.",
+      "whatsNewHi": "What's new (Hindi)",
+      "badWhatsNew": "Say in a line what is new",
+      "offerSafety": "Only the owner's click installs it, after a backup. A file that isn't signed by Cynatech, or a download that doesn't match it, is thrown away by the PC.",
+      "offerButton": "Offer to customers",
+      "offerDone": "Pahuna {{version}} offered: PCs get it within minutes of their next sync",
+      "cancel": "Cancel"
     },
     "site": {
       "title": "On the website",
@@ -3232,5 +3254,21 @@
   "hindi": {
     "auto": "Auto",
     "autoHint": "Written from the English name. Check it, and correct it if needed: once you change it, it stays as you wrote it."
+  },
+  "update": {
+    "ready": "Pahuna {{version}} is ready.",
+    "downloading": "Downloading Pahuna {{version}} in the background ({{progress}}%). Keep working; nothing changes until you choose Update now.",
+    "askOwner": "The owner can install it from this banner.",
+    "now": "Update now",
+    "tryAgain": "Try again",
+    "later": "Later",
+    "confirmTitle": "Update to Pahuna {{version}}?",
+    "whatsNew": "What's new:",
+    "step1": "Finish any bill or check-in being made. Pahuna stops for about 2 minutes, on every screen and phone.",
+    "step2": "A backup of the hotel's data is taken first. Bills, guests and settings are kept.",
+    "step3": "Pahuna starts again by itself; this page reloads into the new version.",
+    "confirm": "Update now",
+    "installingTitle": "Updating to Pahuna {{version}}…",
+    "installingBody": "About 2 minutes. Don't switch off this computer. This page comes back by itself."
   }
 }

@@ -9,12 +9,16 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { checkPastDate, checkText } from '@pahuna/domain';
 import { FormField, NoteInput, useForm } from '../ui/form';
-import { Button, errText, Field, Input, Note, useToast } from '../ui/kit';
+import { Button, errText, Field, Input, Modal, Note, useToast } from '../ui/kit';
 import { useAct } from './ClientPage';
 import { fmtDate, istDay, type ConsoleMe } from './data';
 import { CopyButton, Empty, PageHead, Panel } from './parts';
 
-interface Release { id: number; version: string; hash: string; releasedOn: string; notes: string; addedBy: string; addedAt: string; pcs: number }
+interface Release {
+  id: number; version: string; hash: string; releasedOn: string; notes: string; addedBy: string; addedAt: string; pcs: number;
+  /** 1.3.0: offered to offline PCs over the internet (they show the owner "Update now"; nothing installs by itself). */
+  offer: { url: string; whatsNew: string; whatsNewHi: string; at: string; by: string; size: number | null } | null;
+}
 
 export function Releases({ me }: { me: ConsoleMe }) {
   const { t, i18n } = useTranslation();
@@ -42,6 +46,7 @@ export function Releases({ me }: { me: ConsoleMe }) {
                   </div>
                   {r.notes && <p className="mt-1">{r.notes}</p>}
                   <p className="mt-0.5 text-xs text-muted">{t('cn.rel.addedBy', { who: r.addedBy, date: fmtDate(r.addedAt, i18n.language) })}</p>
+                  <OfferRow r={r} me={me} />
                 </li>))}
             </ul>)}
         </Panel>
@@ -81,5 +86,62 @@ function AddRelease() {
         <Button kind="primary" type="submit" busy={busy}>{t('cn.rel.addButton')}</Button>
       </form>
     </Panel>
+  );
+}
+
+/** 1.3.0: offer a build to every offline PC on an older version, or stop offering it. */
+function OfferRow({ r, me }: { r: Release; me: ConsoleMe }) {
+  const { t, i18n } = useTranslation();
+  const act = useAct(), toast = useToast();
+  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  const can = me.can.includes('offer_update');
+  const stop = async () => {
+    setBusy(true);
+    try { await act(`/platform/releases/${r.id}/withdraw`, {}, t('cn.rel.offerStopped')); } catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      {r.offer ? (
+        <>
+          <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-bold text-brand">{t('cn.rel.offered', { who: r.offer.by, date: fmtDate(r.offer.at, i18n.language) })}</span>
+          {can && <Button kind="secondary" busy={busy} onClick={() => void stop()}>{t('cn.rel.stopOffer')}</Button>}
+        </>
+      ) : can && <Button kind="secondary" icon="download" onClick={() => setOpen(true)}>{t('cn.rel.offer')}</Button>}
+      {open && <OfferForm r={r} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function OfferForm({ r, onClose }: { r: Release; onClose: () => void }) {
+  const { t } = useTranslation();
+  const act = useAct();
+  const [file, setFile] = useState(''), [url, setUrl] = useState(''), [en, setEn] = useState(''), [hi, setHi] = useState(''), [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<{ file?: string; url?: string; en?: string; form?: string }>({});
+  const parsed = (() => { try { return JSON.parse(file) as { payload?: { version?: string; file?: string } }; } catch { return null; } })();
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const bad = {
+      file: !parsed?.payload ? t('cn.rel.badFile') : parsed.payload.version !== r.version ? t('cn.rel.wrongVersion', { file: parsed.payload.version, version: r.version }) : undefined,
+      url: /^https:\/\/\S+$/.test(url.trim()) ? undefined : t('cn.rel.badUrl'),
+      en: en.trim().length >= 3 ? undefined : t('cn.rel.badWhatsNew'),
+    };
+    setErr(bad);
+    if (bad.file || bad.url || bad.en) return;
+    setBusy(true);
+    try { await act(`/platform/releases/${r.id}/offer`, { file: parsed, url: url.trim(), whatsNew: en.trim(), whatsNewHi: hi.trim() }, t('cn.rel.offerDone', { version: r.version })); onClose(); }
+    catch (e2) { setErr({ form: errText(e2) }); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title={t('cn.rel.offerTitle', { version: r.version })} sub={t('cn.rel.offerSub')} onClose={() => !busy && onClose()}
+      footer={<><Button onClick={onClose} disabled={busy}>{t('cn.rel.cancel')}</Button><Button kind="primary" type="submit" form="offer-form" busy={busy}>{t('cn.rel.offerButton')}</Button></>}>
+      <form id="offer-form" onSubmit={e => void submit(e)} noValidate className="flex flex-col gap-4">
+        {err.form && <Note tone="danger">{err.form}</Note>}
+        <Field label={t('cn.rel.file')} hint={t('cn.rel.fileHint')} error={err.file}>{(id, d) => <NoteInput id={id} aria-describedby={d} aria-invalid={!!err.file} value={file} onValue={setFile} max={4000} rows={5} className="font-mono text-xs" spellCheck={false} />}</Field>
+        <Field label={t('cn.rel.url')} hint={parsed?.payload?.file ? t('cn.rel.urlHintFile', { file: parsed.payload.file }) : t('cn.rel.urlHint')} error={err.url}>{(id, d) => <Input id={id} aria-describedby={d} value={url} onChange={e => setUrl(e.target.value)} maxLength={500} placeholder="https://pahuna.cynatech.in/downloads/" invalid={!!err.url} inputMode="url" autoComplete="off" />}</Field>
+        <Field label={t('cn.rel.whatsNew')} error={err.en}>{(id, d) => <NoteInput id={id} aria-describedby={d} aria-invalid={!!err.en} value={en} onValue={setEn} max={600} rows={2} placeholder={t('cn.rel.whatsNewHint')} />}</Field>
+        <Field label={t('cn.rel.whatsNewHi')}>{(id, d) => <NoteInput id={id} aria-describedby={d} value={hi} onValue={setHi} max={600} rows={2} lang="hi" />}</Field>
+        <Note>{t('cn.rel.offerSafety')}</Note>
+      </form>
+    </Modal>
   );
 }

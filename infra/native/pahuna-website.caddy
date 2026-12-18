@@ -31,6 +31,15 @@ pahuna.cynatech.in {
 		root * /var/www/pahuna-website/current/demo
 		file_server
 	}
+	# 1.3.0: installers for the online update (Console → Releases → Offer to customers). Plain files, no folder listing;
+	# resumable (Range). Upload: scp Pahuna-Setup-<version>.exe to /var/www/pahuna-downloads/ (docs/install-and-migrate.md).
+	# Each PC checks Cynatech's release signature and the file's hash, so the address itself needs no secrecy.
+	handle_path /downloads/* {
+		root * /var/www/pahuna-downloads
+		header Cache-Control "public, max-age=86400"
+		header X-Robots-Tag "noindex"
+		file_server
+	}
 	handle_path /brand/* {
 		root * /var/www/pahuna-website/current/brand
 		file_server

@@ -19,6 +19,7 @@ import { sendIdentityRequest } from './request.js';
 import { renew } from './renew.js';
 import { addReport } from './reports.js';
 import { enableTracking, readNotices, syncNow, type SyncResult } from './sync.js';
+import { Updater, type UpdaterOptions } from './online-update.js';
 
 export interface LocalServer {
   url: string; licence: LicencePayload; licenceState: LicenceState; access: AccessMode;
@@ -26,6 +27,8 @@ export interface LocalServer {
   renewNow: () => Promise<boolean>;
   /** Send changes to the cloud now (also runs by itself every 2 minutes). null when offline or refused. */
   syncNow: () => Promise<SyncResult | null>;
+  /** 1.3.0: the online update (also checked after every sync). */
+  updater: Updater;
   stop: () => Promise<void>;
 }
 
@@ -52,6 +55,10 @@ export interface StartOptions {
   appVersion?: string;
   /** S10 (D-38): the signed manifest's hash of the installed build (null when unpackaged). */
   manifestHash?: string | null;
+  /** 1.3.0: Cynatech's release public key; without it (unpackaged), no online updates. */
+  releasePublicKey?: string;
+  /** Tests: stand-ins for starting the installer and for the download. */
+  updateLaunch?: UpdaterOptions['launch']; updateFetch?: typeof fetch;
 }
 const SYNC_EVERY_MS = 2 * 60_000;
 
@@ -72,9 +79,14 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
   const db = await startEmbedded({ dir: p.db, port: s.dbPort, ownerPassword: s.ownerPassword, appPassword: s.appPassword, database: s.database, persistent: true, quiet: true });
   await enableTracking(db.ownerUrl, s.database); // before the API opens its connections
   let api: Awaited<ReturnType<typeof createApp>> | undefined, gate: LocalLicenceGate | undefined;
+  // 1.3.0: online updates (only a packaged build knows Cynatech's release key and its own version).
+  const updater = new Updater({ home: o.home, ownerUrl: db.ownerUrl, backupsDir: p.backups, publicKeyPem: o.releasePublicKey ?? '', installed: build.version,
+    ...(o.updateLaunch ? { launch: o.updateLaunch } : {}), ...(o.updateFetch ? { fetch: o.updateFetch } : {}), ...(o.now ? { now: o.now } : {}) });
+  updater.startup();
   try {
     gate = new LocalLicenceGate(chk.payload, p.clock, await newestActivity(db.ownerUrl, chk.payload), {
       ...(o.now ? { clock: o.now } : {}), onReport: kind => addReport(o.home, kind, o.now?.()), notices: () => readNotices(o.home),
+      updater,
       sendRequest: r => sendIdentityRequest({ home: o.home, fingerprint, ...(o.cloudUrl ? { cloudUrl: o.cloudUrl } : {}), ...(o.now ? { now: o.now } : {}), ...r }),
     });
     api = await createApp(loadConfig({
@@ -96,6 +108,7 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
   };
   const server: LocalServer = {
     url: `http://localhost:${s.appPort}`, licence: chk.payload, licenceState: gate.check().licence, access: gate.check().access,
+    updater,
     renewNow: async () => {
       try {
         const l = await renew({ ...renewOpts, auditSeq: await newestAuditId(db.ownerUrl) });
@@ -116,6 +129,7 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
           meta: { appVersion: build.version, manifestHash: build.manifestHash, backupAt: b?.at.toISOString() ?? null, backupCopyAt: st.backupCopiedAt ?? null } });
         // Cynatech changed the plan, status, dates or identity after our licence was signed: fetch the new one now.
         if (r.licenceChangedAt && Date.parse(r.licenceChangedAt) > Date.parse(server.licence.issuedAt)) { lastRenewTry = Date.now(); await server.renewNow(); }
+        void updater.check(); // downloads a newer offered build in the background; never installs
         return r;
       } catch (e) {
         if (!(e instanceof OfflineError && e.code === 'no_internet')) console.error('Sync:', (e as Error).message);

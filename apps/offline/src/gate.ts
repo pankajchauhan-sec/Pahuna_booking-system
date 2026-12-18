@@ -9,7 +9,7 @@
  */
 import { checkResetCode, type ClockStatus, type LicenceGate, type ResetCheck } from '@pahuna/api';
 import {
-  CLOCK_TOLERANCE_MS, istDay, LICENCE_GRACE_DAYS, offlineAccess, trustedClock, type LicencePayload, type LicenceReportKind, type Notice, type OfflineAccess, type TrustedClock,
+  CLOCK_TOLERANCE_MS, istDay, LICENCE_GRACE_DAYS, offlineAccess, trustedClock, type LicencePayload, type LicenceReportKind, type Notice, type OfflineAccess, type UpdateStatus, type TrustedClock,
 } from '@pahuna/domain';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
@@ -33,6 +33,8 @@ export interface GateOptions {
   notices?: () => Notice[];
   /** Sends a Business details change request to Cynatech's cloud (request.ts). */
   sendRequest?: (r: { by: string; changes: Record<string, string>; note?: string }) => Promise<{ id: number }>;
+  /** 1.3.0: the online update (online-update.ts). */
+  updater?: { status(): UpdateStatus; install(by: string): Promise<{ version: string }> };
 }
 
 export class LocalLicenceGate implements LicenceGate {
@@ -72,6 +74,10 @@ export class LocalLicenceGate implements LicenceGate {
   }
 
   notices(): Notice[] { return this.o.notices?.() ?? []; }
+  updateStatus(): UpdateStatus | undefined { return this.o.updater?.status(); }
+  installUpdate(by: string): Promise<{ version: string }> {
+    return this.o.updater ? this.o.updater.install(by) : Promise.reject(Object.assign(new Error('Updates are not available on this computer.'), { code: 'no_update' }));
+  }
   sendRequest(r: { by: string; changes: Record<string, string>; note?: string }): Promise<{ id: number }> {
     return this.o.sendRequest ? this.o.sendRequest(r) : Promise.reject(Object.assign(new Error('Not available here.'), { code: 'no_internet' }));
   }

@@ -1,7 +1,6 @@
-import { HttpException, SetMetadata, type CallHandler, type ExecutionContext, type NestInterceptor } from '@nestjs/common';
-import { catchError, throwError, type Observable } from 'rxjs';
+import { HttpException, SetMetadata } from '@nestjs/common';
 import type { ResolvedProperty } from '@pahuna/db';
-import type { AccessMode, Area, LicenceState, Notice, Plan, Role } from '@pahuna/domain';
+import type { AccessMode, Area, LicenceState, Notice, Plan, Role, UpdateStatus } from '@pahuna/domain';
 import type { FastifyRequest } from 'fastify';
 import type { output, ZodType } from 'zod';
 
@@ -22,6 +21,9 @@ export interface LicenceGate {
   /** Offline PC: sends a Business details change request to Cynatech's cloud (signed with the device key). Rejects with
    *  an error whose `code` is 'no_internet' when the PC is offline. */
   sendRequest?(r: { by: string; changes: Record<string, string>; note?: string }): Promise<{ id: number }>;
+  /** 1.3.0, offline PC: the online update (online-update.ts). Installing only ever starts from the owner's click. */
+  updateStatus?(): UpdateStatus | undefined;
+  installUpdate?(by: string): Promise<{ version: string }>;
   resetCheck?(code: string): { ok: true; day: string; slot: number } | { ok: false; reason: 'wrong' | 'expired' | 'unavailable' };
 }
 /**
@@ -68,24 +70,32 @@ export const RequiresArea = (area: Area) => SetMetadata(AREA, area);
  * Per-connection limit on FAILED tries at the doors that take a password, PIN, code or invite (VAPT 2026-12). The
  * per-account lockout stops guessing one account; this stops trying one password across many accounts. Successful
  * sign-ins never count, so staff behind one connection are never blocked. In memory, per API process.
- * Use as @UseInterceptors(new FailureLimit('auth')).
+ * Fastify hooks (registered in app.ts), not a Nest interceptor, so no second copy of rxjs is loaded.
  */
+const DOORS: Record<string, { door: string; max: number }> = {
+  '/auth/login': { door: 'auth', max: 20 }, '/auth/support': { door: 'auth', max: 20 }, '/auth/reset-password': { door: 'auth', max: 20 },
+  '/auth/pc-reset': { door: 'auth', max: 20 }, '/auth/owner-reset-request': { door: 'auth', max: 20 }, '/auth/accept-invite': { door: 'auth', max: 20 },
+  '/auth/pair': { door: 'auth', max: 20 }, '/platform/login': { door: 'console', max: 10 },
+};
+const FAILED = new Set([401, 403, 404, 422, 429]);
 const doorFails = new Map<string, { n: number; t: number }>();
-export class FailureLimit implements NestInterceptor {
-  constructor(private readonly door: string, private readonly max = 20) {}
-  intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const now = Date.now(), id = `${this.door}:${ctx.switchToHttp().getRequest<FastifyRequest>().ip ?? '?'}`, e = doorFails.get(id);
-    if (e && now - e.t <= 60_000 && e.n >= this.max) fail(429, 'too_many', 'Too many tries from this connection. Wait a minute and try again.');
-    return next.handle().pipe(catchError((err: unknown) => {
-      const status = err instanceof HttpException ? err.getStatus() : 500;
-      if (status === 401 || status === 403 || status === 404 || status === 422 || status === 429) {
-        const cur = doorFails.get(id);
-        if (!cur || now - cur.t > 60_000) {
-          if (doorFails.size > 20_000) for (const [k, v] of doorFails) if (now - v.t > 60_000) doorFails.delete(k);
-          doorFails.set(id, { n: 1, t: now });
-        } else cur.n++;
-      }
-      return throwError(() => err);
-    }));
-  }
+type HookReq = { method: string; url: string; ip: string };
+type HookReply = { statusCode: number; code(n: number): HookReply; send(b: unknown): unknown };
+const doorOf = (req: HookReq) => (req.method === 'POST' ? DOORS[req.url.split('?')[0]!] : undefined);
+export function failureLimits(app: { addHook(name: 'onRequest' | 'onResponse', fn: (req: HookReq, reply: HookReply) => Promise<unknown>): unknown }): void {
+  app.addHook('onRequest', async (req, reply) => {
+    const d = doorOf(req);
+    if (!d) return;
+    const e = doorFails.get(`${d.door}:${req.ip}`);
+    if (e && Date.now() - e.t <= 60_000 && e.n >= d.max) return reply.code(429).send({ code: 'too_many', message: 'Too many tries from this connection. Wait a minute and try again.' });
+  });
+  app.addHook('onResponse', async (req, reply) => {
+    const d = doorOf(req);
+    if (!d || !FAILED.has(reply.statusCode)) return;
+    const id = `${d.door}:${req.ip}`, now = Date.now(), cur = doorFails.get(id);
+    if (!cur || now - cur.t > 60_000) {
+      if (doorFails.size > 20_000) for (const [k, v] of doorFails) if (now - v.t > 60_000) doorFails.delete(k);
+      doorFails.set(id, { n: 1, t: now });
+    } else cur.n++;
+  });
 }

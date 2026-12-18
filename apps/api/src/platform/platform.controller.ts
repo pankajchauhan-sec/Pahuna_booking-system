@@ -4,7 +4,7 @@
  * S4 brings the fleet screen: every hotel, cloud or offline, with its licence, last sync, backups and open alerts.
  * Reads across hotels go only through SECURITY DEFINER functions, after the console session is checked here.
  */
-import { Body, Controller, Get, HttpCode, Inject, Param, ParseIntPipe, Post, Query, Req as R, Res, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, ParseIntPipe, Post, Query, Req as R, Res } from '@nestjs/common';
 import { verify as argonVerify } from '@node-rs/argon2';
 import { type Db } from '@pahuna/db';
 import { CONSOLE_ACTIONS, consoleCan, SYNC_STALE_HOURS, type ConsoleAction, type ConsoleRole } from '@pahuna/domain';
@@ -13,7 +13,7 @@ import type { FastifyReply } from 'fastify';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { newToken, sha256 } from '../auth/sessions.js';
-import { CONFIG, DB, fail, FailureLimit, NoTenant, parse, type Req } from '../common.js';
+import { CONFIG, DB, fail, NoTenant, parse, type Req } from '../common.js';
 import type { Config } from '../config.js';
 import { siteFromHost } from '../tenancy.js';
 import { consoleCall } from './console-call.js';
@@ -74,7 +74,7 @@ export class PlatformController {
   private here(req: Req) { consoleHere(this.cfg, req); }
   private who(req: Req) { return consoleWho(this.db, this.cfg, req); }
 
-  @Post('login') @HttpCode(200) @UseInterceptors(new FailureLimit('console', 10))
+  @Post('login') @HttpCode(200)
   async login(@R() req: Req, @Body() body: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
     this.here(req);
     const input = parse(LoginInput, body);
