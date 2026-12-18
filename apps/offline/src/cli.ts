@@ -106,7 +106,7 @@ async function main(): Promise<void> {
     case 'start': {
       const web = await webRoot();
       const s = await startLocalServer({ home, publicKeyPem: publicKey(), ...(web ? { webRoot: web } : {}), appVersion: install?.ok ? install.version : 'dev',
-        manifestHash: install?.ok ? install.manifestHash : null });
+        manifestHash: install?.ok ? install.manifestHash : null, ...(install?.ok ? { releasePublicKey: RELEASE_PUBLIC_KEY } : {}) });
       console.log(`${s.licence.name} is running at ${s.url} (licence: ${s.licenceState.state}). Phones on this Wi-Fi use this PC's IP address. Ctrl+C stops it.`);
       if (s.access.mode === 'read_only' && s.access.reason === 'clock_behind') console.warn("WARNING: this PC's date and time are set in the past. Pahuna is view-only until the clock is corrected.");
       else if (s.access.mode === 'read_only' && s.access.reason === 'clock_ahead') console.warn("WARNING: this PC's date and time are ahead of the real time. Pahuna is view-only until the clock is corrected.");

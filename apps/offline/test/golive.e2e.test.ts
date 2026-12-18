@@ -8,15 +8,16 @@
 import { createApp, loadConfig, resetSecret, shownCode } from '@pahuna/api';
 import { listAlerts } from '@pahuna/db';
 import { DEMO_PLATFORM, freePort, seedDemo, startTestDatabase, type RunningDb } from '@pahuna/db/testing';
-import { canonicalJson, istDay, type RenewalRequest } from '@pahuna/domain';
+import { canonicalJson, istDay, type RenewalRequest, type UpdateStatus } from '@pahuna/domain';
 import { createHmac, createPrivateKey, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
-import { request } from 'node:http';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { createServer, request, type Server } from 'node:http';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { activate, loadSettings, OfflineError, paths, startLocalServer, type LocalServer } from '../src/index.js';
+import { activate, loadSettings, OfflineError, paths, startLocalServer, type LocalServer, type StartOptions } from '../src/index.js';
+import { signUpdate, type UpdateFile as SignedUpdate } from '../src/update.js';
 
 const PC = 'f'.repeat(64), PC2 = '9'.repeat(64);
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
@@ -59,11 +60,11 @@ const cloudDbQuery = async <T>(q: string, args: unknown[] = []) => {
   const c = new pg.Client({ connectionString: cloudDb.ownerUrl }); await c.connect();
   try { return (await c.query(q, args)).rows as T[]; } finally { await c.end(); }
 };
-const startPc = async (now?: Date) => {
+const startPc = async (now?: Date, extra: Partial<StartOptions> = {}) => {
   await local?.stop(); local = undefined;
   const started = Date.now();
   local = await startLocalServer({ home, publicKeyPem: PUB, fingerprint: PC, appPort: await freePort(), host: '127.0.0.1', renewOnStart: false, syncInBackground: false,
-    ...(now ? { now: () => new Date(now.getTime() + (Date.now() - started)) } : {}), appVersion: '1.0.0', manifestHash: 'ab'.repeat(32) });
+    ...(now ? { now: () => new Date(now.getTime() + (Date.now() - started)) } : {}), appVersion: '1.0.0', manifestHash: 'ab'.repeat(32), ...extra });
   return local;
 };
 
@@ -149,6 +150,118 @@ describe('Business details: a change asked for on the PC reaches Cynatech’s Re
     expect(r.status).toBe(503);
     expect(r.body.code).toBe('no_internet');
     await startPc();
+  });
+});
+
+describe('1.3.0: online update — offered in the console, downloaded by the PC, installed only on the owner’s click', () => {
+  const rel = generateKeyPairSync('ed25519'), REL_PUB = rel.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+  const REL_PRIV = rel.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  const good = randomBytes(300_000), bad = Buffer.from(good); bad.writeUInt8(bad.readUInt8(1234) ^ 0xff, 1234);
+  let serve = good, hits = 0, dl: Server, dlBase = '', file: SignedUpdate, releaseId = 0;
+  const launched: string[] = [];
+  const pcOpts = { releasePublicKey: REL_PUB, updateLaunch: (installer: string) => { launched.push(installer); },
+    updateFetch: ((url: string, init?: RequestInit) => fetch(url.replace('https://downloads.example/', dlBase), init)) as typeof fetch };
+  const status = async (cookie: string) => (await (await fetch(`${local!.url}/auth/update-status`, { headers: { cookie } })).json() as { update: UpdateStatus | null }).update;
+
+  beforeAll(async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pahuna-build-')), exe = join(dir, 'Pahuna-Setup-1.3.0.exe');
+    writeFileSync(exe, good);
+    file = await signUpdate(exe, '1.3.0', REL_PRIV);
+    dl = createServer((req, res) => { hits++; res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': serve.length }); res.end(serve); });
+    await new Promise<void>(ok => dl.listen(0, '127.0.0.1', ok));
+    dlBase = `http://127.0.0.1:${(dl.address() as { port: number }).port}/`;
+  });
+  afterAll(() => { dl?.close(); });
+
+  it('the console checks the update file against the release, then offers it', async () => {
+    releaseId = (await cloud('POST', '/platform/releases', { version: '1.3.0', hash: 'cd'.repeat(32), releasedOn: istDay(new Date().toISOString()), notes: 'online update test' })).body.id;
+    const offer = { file, url: 'https://downloads.example/Pahuna-Setup-1.3.0.exe', whatsNew: 'Faster bills.', whatsNewHi: 'तेज़ बिल।' };
+    expect((await cloud('POST', `/platform/releases/${releaseId}/offer`, { ...offer, url: 'http://downloads.example/x.exe' })).status).toBe(422);
+    const other = await signUpdate(join(tmpdir(), 'x'), '1.2.9', REL_PRIV).catch(() => null);
+    expect(other).toBeNull(); // no such file: signing needs the real installer
+    const wrong = await cloud('POST', `/platform/releases/${releaseId}/offer`, { ...offer, file: { ...file, payload: { ...file.payload, version: '1.2.9' } } });
+    expect([wrong.status, wrong.body.code]).toEqual([422, 'bad_update_file']);
+    expect((await cloud('POST', `/platform/releases/${releaseId}/offer`, offer)).status).toBe(200);
+    const listed = (await cloud('GET', '/platform/releases')).body.releases.find((r: { id: number }) => r.id === releaseId);
+    expect(listed.offer).toMatchObject({ url: offer.url, whatsNew: 'Faster bills.', size: good.length });
+  });
+
+  it('the next sync brings it; the PC downloads and checks it, and the owner sees Update now (nothing installs by itself)', async () => {
+    await startPc(undefined, pcOpts);
+    const cookie = (await login('Ganga#View2026')).cookie;
+    expect((await status(cookie))?.state).toBe('none');
+    await local!.syncNow();
+    await local!.updater.check();
+    expect(await status(cookie)).toMatchObject({ state: 'ready', installed: '1.0.0', version: '1.3.0', whatsNew: 'Faster bills.', whatsNewHi: 'तेज़ बिल।' });
+    expect(readFileSync(join(home, 'updates', 'Pahuna-Setup-1.3.0.exe')).equals(good)).toBe(true);
+    expect(launched).toEqual([]);
+    await local!.updater.check(); // already downloaded: not fetched again
+    expect(hits).toBe(1);
+  });
+
+  it('Update now: a backup first, then the installer starts outside Pahuna; it is in the hotel’s audit log', async () => {
+    const cookie = (await login('Ganga#View2026')).cookie;
+    const before = readdirSync(join(home, 'backups')).length;
+    const r = await post('/admin/update/install', {}, cookie);
+    expect([r.status, r.body.version]).toEqual([202, '1.3.0']);
+    expect(launched).toEqual([join(home, 'updates', 'Pahuna-Setup-1.3.0.exe')]);
+    expect(readdirSync(join(home, 'backups')).length).toBe(before + 1);
+    expect((await status(cookie))?.state).toBe('installing');
+    expect(await localDb(`SELECT count(*)::int AS n FROM audit_event WHERE action = 'system.update_started'`)).toEqual([{ n: 1 }]);
+  });
+
+  it('Pahuna comes back on 1.3.0: the update is done and its installer cleaned up', async () => {
+    await local!.stop(); local = undefined;
+    local = await startLocalServer({ home, publicKeyPem: PUB, fingerprint: PC, appPort: await freePort(), host: '127.0.0.1', renewOnStart: false, syncInBackground: false,
+      appVersion: '1.3.0', manifestHash: 'cd'.repeat(32), ...pcOpts });
+    const cookie = (await login('Ganga#View2026')).cookie;
+    await local.updater.check();
+    expect((await status(cookie))?.state).toBe('none');
+    expect(existsSync(join(home, 'updates', 'Pahuna-Setup-1.3.0.exe'))).toBe(false);
+    expect(existsSync(join(home, 'updates', 'installing.json'))).toBe(false);
+  });
+
+  it('an install that did not finish: the owner is told, still on the old version, and can try again', async () => {
+    writeFileSync(join(home, 'updates', 'installing.json'), JSON.stringify({ version: '1.3.0', from: '1.0.0', at: new Date().toISOString(), by: 'Ritu' }));
+    await startPc(undefined, pcOpts);
+    const cookie = (await login('Ganga#View2026')).cookie;
+    expect(await status(cookie)).toMatchObject({ state: 'failed', installed: '1.0.0', version: '1.3.0' });
+    expect((await status(cookie))?.error).toMatch(/did not finish/);
+    await local!.updater.check(); // downloads it again (the clean-up only removes older installers; this one was removed above)
+    expect(await status(cookie)).toMatchObject({ state: 'failed', version: '1.3.0' });
+  });
+
+  it('a download that does not match Cynatech’s signed file is thrown away', async () => {
+    rmSync(join(home, 'updates'), { recursive: true, force: true });
+    serve = bad;
+    await startPc(undefined, pcOpts);
+    const cookie = (await login('Ganga#View2026')).cookie;
+    await local!.updater.check();
+    const s = await status(cookie);
+    expect(s?.state).toBe('failed');
+    expect(s?.error).toMatch(/did not match/);
+    expect(readdirSync(join(home, 'updates'))).toEqual([]);
+    expect((await post('/admin/update/install', {}, cookie)).status).toBe(409);
+    await local!.updater.check(); // the click started a fresh download (of the bad file again): let it finish
+    serve = good;
+  });
+
+  it('an offer not signed with Cynatech’s release key is ignored', async () => {
+    const fake = { ...file, signature: sign(null, Buffer.from(canonicalJson(file.payload)), generateKeyPairSync('ed25519').privateKey).toString('base64') };
+    writeFileSync(paths(home).updateOffer, JSON.stringify({ file: fake, url: 'https://downloads.example/Pahuna-Setup-1.3.0.exe', whatsNew: '', whatsNewHi: '' }));
+    const n = hits;
+    await local!.updater.check();
+    expect((await status((await login('Ganga#View2026')).cookie))?.state).toBe('none');
+    expect(hits).toBe(n);
+  });
+
+  it('Cynatech stops offering it: the next sync takes the offer away', async () => {
+    expect((await cloud('POST', `/platform/releases/${releaseId}/withdraw`)).status).toBe(200);
+    await local!.syncNow();
+    expect(existsSync(paths(home).updateOffer)).toBe(false);
+    await local!.updater.check();
+    expect((await status((await login('Ganga#View2026')).cookie))?.state).toBe('none');
+    await startPc(); // back to the PC as the later tests expect it
   });
 });
 
@@ -240,6 +353,6 @@ describe('D-38: builds Cynatech never released', () => {
     await local!.syncNow();
     expect((await unknownAlerts(ids.gangaview!)).map(a => a.detail)).toEqual([expect.objectContaining({ hash: 'ab'.repeat(32) })]);
     const releases = (await cloud('GET', '/platform/releases')).body.releases;
-    expect(releases[0]).toMatchObject({ version: '1.0.0', hash: known });
+    expect(releases.find((r: { version: string }) => r.version === '1.0.0')).toMatchObject({ version: '1.0.0', hash: known });
   });
 });

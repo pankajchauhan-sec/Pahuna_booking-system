@@ -37,17 +37,27 @@ export async function checkUpdate(dir: string, publicKeyPem: string, installedVe
   const path = join(dir, UPDATE_FILE);
   if (!existsSync(path)) throw new OfflineError('no_update', `No Pahuna update found in ${dir}. The drive needs ${UPDATE_FILE} and the installer from Cynatech.`);
   let u: UpdateFile;
-  try {
-    u = JSON.parse(readFileSync(path, 'utf8')) as UpdateFile;
-    if (!verify(null, Buffer.from(canonicalJson(u.payload)), createPublicKey(publicKeyPem), Buffer.from(u.signature, 'base64'))) throw new Error();
-  } catch { throw new OfflineError('update_not_genuine', 'This update is not signed by Cynatech. Do not install it; call Cynatech.'); }
-  const p = u.payload;
-  if (p.product !== 'pahuna-offline' || basename(p.file) !== p.file) throw new OfflineError('update_not_genuine', 'This update is not for the Pahuna offline edition.');
+  try { u = JSON.parse(readFileSync(path, 'utf8')) as UpdateFile; } catch { throw notGenuine(); }
+  const p = verifyUpdateFile(u, publicKeyPem);
   const installer = join(dir, p.file);
   if (!existsSync(installer) || statSync(installer).size !== p.size || await sha256File(installer) !== p.sha256)
     throw new OfflineError('update_damaged', 'The installer on the drive is damaged or was changed. Copy it again from Cynatech.');
   if (!newerVersion(p.version, installedVersion)) throw new OfflineError('update_not_newer', `Pahuna ${installedVersion} is installed; this drive has ${p.version}. Nothing to do.`);
   return { installer, version: p.version };
+}
+
+const notGenuine = () => new OfflineError('update_not_genuine', 'This update is not signed by Cynatech. Do not install it; call Cynatech.');
+
+/** Cynatech's release signature and the product; shared by the USB update and the online update (online-update.ts). */
+export function verifyUpdateFile(u: UpdateFile, publicKeyPem: string): UpdatePayload {
+  try {
+    if (!u || typeof u.signature !== 'string' || !u.payload) throw new Error();
+    if (!verify(null, Buffer.from(canonicalJson(u.payload)), createPublicKey(publicKeyPem), Buffer.from(u.signature, 'base64'))) throw new Error();
+  } catch { throw notGenuine(); }
+  const p = u.payload;
+  if (p.product !== 'pahuna-offline' || basename(p.file) !== p.file || !/^[\w.-]+\.exe$/i.test(p.file) || !/^[0-9a-f]{64}$/.test(p.sha256) || !(p.size > 0))
+    throw new OfflineError('update_not_genuine', 'This update is not for the Pahuna offline edition.');
+  return p;
 }
 
 /** Windows: Inno Setup's silent mode stops the service, replaces the program and starts it again. */

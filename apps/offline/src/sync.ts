@@ -6,9 +6,9 @@
  * or days without internet. Safe to repeat: sending the same rows again changes nothing on the cloud.
  * What never leaves the PC: encrypted passport numbers, Form C details, ID photos, staff, passwords, sessions.
  */
-import { canonicalJson, REPLICATED, SYNC_BATCH_BYTES, type Notice, type SyncBatch, type SyncMeta, type SyncRow } from '@pahuna/domain';
+import { canonicalJson, REPLICATED, SYNC_BATCH_BYTES, type Notice, type UpdateOffer, type SyncBatch, type SyncMeta, type SyncRow } from '@pahuna/domain';
 import { createPrivateKey, sign } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import pg from 'pg';
 import { dbClient } from './db-client.js';
 import { OfflineError } from './errors.js';
@@ -25,6 +25,8 @@ export interface SyncResult {
   licenceChangedAt?: string | null;
   /** Cynatech's announcements for this hotel, as of this sync. */
   notices?: Notice[];
+  /** 1.3.0: the newest build Cynatech offers (null: none). Saved for online-update.ts, which checks it before using it. */
+  update?: UpdateOffer | null;
 }
 
 /** The announcements the last sync brought, for the banner (an unreadable file just means none). */
@@ -95,7 +97,7 @@ export async function syncNow(o: SyncOptions): Promise<SyncResult> {
         await c.query("UPDATE sync_state SET tried_at = now(), last_error = 'offline' WHERE property_id = $1", [propertyId]);
         throw new OfflineError('no_internet', 'No internet right now; the hotel\'s data will sync next time this computer is online.');
       }
-      const body = await res.json().catch(() => ({})) as { ackedTo?: number; code?: string; message?: string; licenceChangedAt?: string | null; notices?: Notice[] };
+      const body = await res.json().catch(() => ({})) as { ackedTo?: number; code?: string; message?: string; licenceChangedAt?: string | null; notices?: Notice[]; update?: UpdateOffer | null };
       if (!res.ok || body.ackedTo == null) {
         await c.query('UPDATE sync_state SET tried_at = now(), last_error = $2 WHERE property_id = $1', [propertyId, (body.code ?? `http_${res.status}`).slice(0, 60)]);
         throw new OfflineError(body.code ?? 'sync_failed', body.message ?? `Sync failed (${res.status}).`);
@@ -107,6 +109,11 @@ export async function syncNow(o: SyncOptions): Promise<SyncResult> {
       result.sent += batchRows.length; result.batches++; result.ackedTo = acked;
       if (body.licenceChangedAt !== undefined) result.licenceChangedAt = body.licenceChangedAt;
       if (Array.isArray(body.notices)) { result.notices = body.notices; writeFileSync(paths(o.home).notices, JSON.stringify(body.notices)); }
+      // An older cloud sends no "update" at all: then the saved offer stays as it was.
+      if (body.update !== undefined) {
+        result.update = body.update && typeof body.update === 'object' ? body.update : null;
+        if (result.update) writeFileSync(paths(o.home).updateOffer, JSON.stringify(result.update)); else rmSync(paths(o.home).updateOffer, { force: true });
+      }
       if (!changes.length) { result.upToDate = true; break; }
     }
   } finally { await c.end(); }

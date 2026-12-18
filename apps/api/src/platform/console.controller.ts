@@ -40,6 +40,15 @@ const ReleaseInput = z.object({
   hash: z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/, 'The 64-character SHA-256 from the build sheet'),
   releasedOn: isoDate, notes: z.string().trim().max(500).default(''),
 }).strict();
+/** 1.3.0: offer a released build to every offline PC. The whole pahuna-update.json from the build, and where it is downloaded from. */
+const OfferInput = z.object({
+  file: z.object({
+    payload: z.object({ product: z.literal('pahuna-offline'), version: z.string().max(40), file: z.string().max(120), sha256: z.string().regex(/^[0-9a-f]{64}$/), size: z.number().int().positive(), builtAt: z.string().max(40) }).strict(),
+    signature: z.string().min(40).max(200),
+  }).strict(),
+  url: z.string().trim().max(500).url().refine(u => u.startsWith('https://'), 'The download address must start with https://'),
+  whatsNew: z.string().trim().min(3, 'Say in a line what is new').max(600), whatsNewHi: z.string().trim().max(600).default(''),
+}).strict();
 const PriceInput = z.object({ basis: z.enum(['per_room', 'flat']), monthlyPaise: z.number().int().min(0).max(100_000_000), yearlyMonths: z.number().int().min(1).max(12) }).strict();
 
 type Client = Record<string, unknown> & { id: string; mode: string; status: string; trialEndsAt: string | null; validUntil: string | null };
@@ -279,6 +288,15 @@ export class ConsoleController {
   async addRelease(@R() req: Req, @Body() body: unknown) {
     return this.call(await this.who(req), 'add_release', parse(ReleaseInput, body));
   }
+
+  /** 1.3.0: offline PCs on an older build get this one at their next sync (2 minutes) and show the owner "Update now". */
+  @Post('releases/:id/offer') @HttpCode(200)
+  async offerUpdate(@R() req: Req, @Param('id', ParseIntPipe) id: number, @Body() body: unknown) {
+    return this.call(await this.who(req), 'offer_update', { id, ...parse(OfferInput, body) });
+  }
+
+  @Post('releases/:id/withdraw') @HttpCode(200)
+  async withdrawUpdate(@R() req: Req, @Param('id', ParseIntPipe) id: number) { return this.call(await this.who(req), 'withdraw_update', { id }); }
 
   @Get('prices')
   async prices(@R() req: Req) { return { prices: await this.call(await this.who(req), 'prices') }; }

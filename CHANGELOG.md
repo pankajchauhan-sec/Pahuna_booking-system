@@ -4,6 +4,16 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-18
+
+### New: online updates for the offline PC (D-123)
+- **Console → Releases → Offer to customers**: paste the build's signed `pahuna-update.json`, the installer's https:// download address and what's new (English and Hindi). Stop offering any time.
+- Every offline PC on an older version gets the offer with its next sync (every 2 minutes), downloads the installer in the background (a broken download resumes), and checks Cynatech's release signature, the size and the SHA-256. Anything that doesn't match is deleted; an offer not signed with the release key is ignored.
+- The dashboard shows **Pahuna 1.3.x is ready — Update now** to the owner (others see that an update is coming). **Nothing installs by itself.** Update now takes a backup first, then starts the installer as a one-time Windows task, so stopping Pahuna doesn't stop the installer; every screen waits and reloads into the new version.
+- An install that didn't finish is shown to the owner at the next start (still on the old version, data safe) with **Try again**.
+- The website server serves installers from `/downloads/` (`/var/www/pahuna-downloads`).
+- The sign-in failure limit (1.2.5 security pass) now uses Fastify hooks instead of a Nest interceptor.
+
 ## [1.2.5] - 2026-12-18
 
 ### Fixed

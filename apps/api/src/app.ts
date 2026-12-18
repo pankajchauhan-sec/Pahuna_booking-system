@@ -12,7 +12,7 @@ import { DocumentsController } from './billing/documents.controller.js';
 import { BookingsController } from './bookings/bookings.controller.js';
 import { GroupController } from './bookings/group.controller.js';
 import { HkController, MyWorkController } from './hk/hk.controller.js';
-import { CONFIG, DB, LICENCE_GATE, type LicenceGate } from './common.js';
+import { CONFIG, DB, LICENCE_GATE, type LicenceGate, failureLimits } from './common.js';
 import { DeskController } from './desk/desk.controller.js';
 import type { Config } from './config.js';
 import { EnquiryController } from './enquiry.controller.js';
@@ -30,6 +30,7 @@ import { OwnerController, SyncController } from './sync.controller.js';
 import { PlatformController } from './platform/platform.controller.js';
 import { ConsoleController } from './platform/console.controller.js';
 import { IdentityController } from './admin/identity.controller.js';
+import { UpdateController } from './admin/update.controller.js';
 import { HubController, PosAdminController } from './pos/pos-admin.controller.js';
 import { StockController } from './pos/stock.controller.js';
 import { KdsController, PosController } from './pos/pos.controller.js';
@@ -54,7 +55,7 @@ class AppModule {
     return {
       module: AppModule,
       controllers: [HealthController, AuthController, StaffController, LicenceController, EnquiryController, SiteController, DeskController, DocumentsController, RoomsSetupController, BookingsController, GroupController, HkController, MyWorkController, LiveController,
-        GuestsController, RegistersController, PrivacyController, SyncController, OwnerController, PlatformController, ConsoleController, IdentityController,
+        GuestsController, RegistersController, PrivacyController, SyncController, OwnerController, PlatformController, ConsoleController, IdentityController, UpdateController,
         PosController, KdsController, PosAdminController, HubController, StockController,
         ShiftsController, ApproversController, ControlsController, ControlSettingsController,
         AuditController, SummarySettingsController, TallyController, ReportsController,
@@ -80,6 +81,7 @@ export async function createApp(cfg: Config, opts: { licenceGate?: LicenceGate; 
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.forRoot(cfg, db, opts.licenceGate ?? null), adapter, { logger: ['error', 'warn'] });
   await app.register(fastifyCookie as never);
   if (webRoot) serveWeb(app.getHttpAdapter().getInstance() as never, webRoot);
+  failureLimits(app.getHttpAdapter().getInstance() as never); // VAPT 2026-12: failed sign-in tries per connection
   if (cfg.DEMO_MODE) // the public demo (demo.ts): refused before any guard or controller runs; the URL is already without /api
     app.getHttpAdapter().getInstance().addHook('onRequest', async (req, reply) => {
       if (demoRefuses(req.method, req.url)) return reply.code(403).header('content-type', 'application/json').send(JSON.stringify(DEMO_REFUSED));

@@ -46,8 +46,10 @@ export class SyncController {
     // S9: the reply also says when Cynatech last changed this hotel's licence (plan, status, dates, identity, key), so
     // the PC renews at once instead of within 6 hours, and carries Cynatech's announcements for the banner. A faked
     // reply could at most make the PC renew early; the plan itself only ever comes from the signed licence.
-    const extra = ((await this.db.execute(sql`select sync_reply(${batch.propertyId}) as r`)).rows[0] as { r: { licenceChangedAt: string | null; notices: unknown[] } }).r;
-    return { ackedTo: Number(acked.a), licenceChangedAt: extra.licenceChangedAt ? new Date(extra.licenceChangedAt).toISOString() : null, notices: extra.notices };
+    // 1.3.0: and the newest build Cynatech offers. A faked offer can't install anything: the PC checks Cynatech's release
+    // signature and the file's hash, and only the owner's click starts the installer.
+    const extra = ((await this.db.execute(sql`select sync_reply(${batch.propertyId}) as r`)).rows[0] as { r: { licenceChangedAt: string | null; notices: unknown[]; update?: unknown } }).r;
+    return { ackedTo: Number(acked.a), licenceChangedAt: extra.licenceChangedAt ? new Date(extra.licenceChangedAt).toISOString() : null, notices: extra.notices, update: extra.update ?? null };
   }
 }
 

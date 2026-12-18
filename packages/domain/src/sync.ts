@@ -93,3 +93,23 @@ export function ownerDay(x: OwnerDayInput): OwnerDay {
     next7: Array.from({ length: 7 }, (_, i) => addDays(today, i)).map(date => ({ date, occupied: x.stays.filter(s => holding(s, date)).length })),
   };
 }
+
+// ---- online updates for the offline PC (1.3.0) ---------------------------------------------------------------------
+/** The USB update's pahuna-update.json: signed with Cynatech's release key; the PC checks it before anything else. */
+export interface UpdateFilePayload { product: 'pahuna-offline'; version: string; file: string; sha256: string; size: number; builtAt: string }
+export interface SignedUpdateFile { payload: UpdateFilePayload; signature: string }
+/** What a sync reply carries when Cynatech offers a build (Console → Releases). */
+export interface UpdateOffer { file: SignedUpdateFile; url: string; whatsNew: string; whatsNewHi: string }
+/**
+ * What the hotel's screens show. Never installs by itself (the installer isn't code-signed yet, so Windows may ask a
+ * question nobody is there to answer): the owner or an admin clicks Update now.
+ */
+export interface UpdateStatus {
+  state: 'none' | 'downloading' | 'ready' | 'installing' | 'failed';
+  installed: string;
+  version?: string; whatsNew?: string; whatsNewHi?: string; size?: number;
+  /** 0–100 while downloading. */
+  progress?: number;
+  /** Plain words for the owner when state is failed (a bad download, or the last install did not finish). */
+  error?: string;
+}
