@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.2.5] - 2026-12-18
+
+### Fixed
+- **An uploaded logo could not be saved.** The server refused any field longer than 2,000 characters and an uploaded logo is about 40,000, so Save said "This is needed" under the logo. A logo may now be as long as the logo limit allows (100 KB), and a field that is really too long says "At most … characters". Upload a picture or paste a link: either one is enough.
+
+### Changed
+- **A Business details change asked for on the hotel PC now reaches Cynatech's Requests inbox**, with the uploaded logo, like a request from the website. The PC sends it over the internet, signed with its own device key (as with licence renewals), so only the activated PC can send one; a resend after a dropped connection is kept once. When Cynatech applies it, the PC gets the change within minutes (the next sync). With no internet, the screen says so and offers WhatsApp, the QR code and Copy as before.
+- The test for logos now uses a real-sized upload (40 KB) instead of a 33-byte header, which is how the length limit slipped through.
+
+### Database
+- Migration `0031_pc_identity_request.sql`: `identity_request.pc_nonce` and `licence_identity_request()`.
+
 ## [1.2.4] - 2026-12-18
 
 Feedback from installing on the first client's PC.

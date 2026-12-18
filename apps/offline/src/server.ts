@@ -15,6 +15,7 @@ import { OfflineError } from './errors.js';
 import { LocalLicenceGate, plausibleUntil } from './gate.js';
 import { ensureIdKey, loadSettings, paths, withUsableDbPort } from './home.js';
 import { checkLicence, deviceFingerprint } from './licence.js';
+import { sendIdentityRequest } from './request.js';
 import { renew } from './renew.js';
 import { addReport } from './reports.js';
 import { enableTracking, readNotices, syncNow, type SyncResult } from './sync.js';
@@ -74,6 +75,7 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
   try {
     gate = new LocalLicenceGate(chk.payload, p.clock, await newestActivity(db.ownerUrl, chk.payload), {
       ...(o.now ? { clock: o.now } : {}), onReport: kind => addReport(o.home, kind, o.now?.()), notices: () => readNotices(o.home),
+      sendRequest: r => sendIdentityRequest({ home: o.home, fingerprint, ...(o.cloudUrl ? { cloudUrl: o.cloudUrl } : {}), ...(o.now ? { now: o.now } : {}), ...r }),
     });
     api = await createApp(loadConfig({
       DATABASE_URL: db.appUrl, FIXED_SITE: chk.payload.slug, BASE_DOMAINS: 'localhost', ID_KEY_FILE: ensureIdKey(o.home),

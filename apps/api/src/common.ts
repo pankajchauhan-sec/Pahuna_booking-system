@@ -18,6 +18,9 @@ export interface LicenceGate {
   /** Cynatech's announcements, as the last sync brought them (S9). */
   notices?(): Notice[];
   /** S10 (D-77): checks the owner's one-time reset code against the signed licence, on the PC's trusted clock. */
+  /** Offline PC: sends a Business details change request to Cynatech's cloud (signed with the device key). Rejects with
+   *  an error whose `code` is 'no_internet' when the PC is offline. */
+  sendRequest?(r: { by: string; changes: Record<string, string>; note?: string }): Promise<{ id: number }>;
   resetCheck?(code: string): { ok: true; day: string; slot: number } | { ok: false; reason: 'wrong' | 'expired' | 'unavailable' };
 }
 /**

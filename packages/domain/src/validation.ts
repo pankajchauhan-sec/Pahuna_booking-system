@@ -433,8 +433,9 @@ export function checkServerAddress(input: string): Check {
 
 // ---- zod: the same rules on the server -----------------------------------------------------------------
 /** A zod string that runs a rule and keeps its cleaned value; the issue message is the rule's English text. */
-export const zRule = <T>(rule: (s: string) => Check<T>) => z.string({ error: RULE_MESSAGES.required.en })
-  .max(2000).transform((v, ctx): T => {
+/** A zod string checked by one of the rules above. `max` only stops absurd input early; the rule itself sets the real limit. */
+export const zRule = <T>(rule: (s: string) => Check<T>, max = 2000) => z.string({ error: iss => ((iss as { code?: string }).code === 'too_big' ? ruleMessage('text_long', 'en', { max }) : RULE_MESSAGES.required.en) })
+  .max(max).transform((v, ctx): T => {
     const r = rule(v);
     if (!r.ok) { ctx.addIssue({ code: 'custom', message: ruleMessage(r.code, 'en', r.params) }); return z.NEVER; }
     return r.value;
@@ -460,7 +461,8 @@ export const zSlug = zRule(checkSlug);
 export const zPrinterAddress = zRule(checkPrinterAddress);
 export const zOptionalPrinterAddress = zRule(optional(checkPrinterAddress));
 export const zOptionalUrl = zRule(optional(checkUrl));
-export const zOptionalLogo = zRule(optional(checkLogo));
+/** An uploaded logo is a data URL of up to LOGO.maxBytes, which base64 makes a third longer. */
+export const zOptionalLogo = zRule(optional(checkLogo), Math.ceil(LOGO.maxBytes * 4 / 3) + 100);
 export const zPassword = zRule(checkPassword);
 export const zNewPin = zRule(checkNewPin);
 /** A real calendar date, YYYY-MM-DD. */
