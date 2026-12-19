@@ -46,7 +46,9 @@ export class AuthController {
       // Offline edition: the sign-in screen warns about a wrong PC date or an expiring licence before anyone signs in.
       ...(req.clock ? { clock: req.clock, licence: req.licence, access: req.access } : {}),
       // S10 (D-77): the offline PC can take the owner's one-time reset code from Cynatech, without internet.
-      ...(this.gate?.resetCheck ? { pcReset: true } : {}), ...(demo ? { demo } : {}) };
+      ...(this.gate?.resetCheck ? { pcReset: true } : {}), ...(demo ? { demo } : {}),
+      // The cloud's copy of a hotel that runs on its own PC: only the owner's summary, with its own password (staff and PC passwords never leave the PC).
+      ...(req.cloudCopy ? { cloudCopy: true } : {}) };
   }
 
   /**

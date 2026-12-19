@@ -109,6 +109,15 @@ describe('console changes reach the offline PC', () => {
     expect(local!.licence.identity).toMatchObject({ legalName: 'Ritu Bhatt Homestays' });
   });
 
+  it('online orders turned on in the console reach the PC at its next sync; the plan comes from the signed licence', async () => {
+    expect((await cloud('POST', `/platform/clients/${gangaview}/online-orders`, { on: true })).status).toBe(200);
+    await local!.syncNow();
+    const ritu = await signIn();
+    expect(local!.licence.identity).toMatchObject({ onlineOrders: true });
+    // The restaurant module came with the plan change above (licence), not from the PC's own database.
+    expect((await localGet('/online-orders/settings', ritu)).on).toBe(true);
+  });
+
   it('an announcement for all hotels arrives with the sync reply and shows on the PC', async () => {
     expect((await cloud('POST', '/platform/announcements', { en: 'Cynatech office closed on 15 Nov. Call +91 94111 34142 for urgent help.', tone: 'warn', properties: null, until: '2099-01-01' })).status).toBe(201);
     const ritu = await signIn();

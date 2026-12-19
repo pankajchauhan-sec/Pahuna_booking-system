@@ -65,8 +65,11 @@
         "2": "The night audit closes the day: after it, bills of that day can’t be changed, only corrected today.",
         "3": "Give a dish its recipe and its ingredients come off stock by themselves when the order goes to the kitchen.",
         "4": "Every screen also works in Hindi: switch the language at the top right."
-      }
-    }
+      },
+      "tagCopy": "Pahuna · the owner's summary, on any phone"
+    },
+    "toCopy": "to {{name}}'s online owner summary",
+    "copyNote": "This is the owner's summary on the internet. Its password is separate from the one on the shop's computer. Staff sign in on the computer, not here. Forgot it? Use \"Owner: forgot your password?\" below."
   },
   "clock": {
     "behind": "<b>This computer’s date is in the past</b> ({{pc}}). It should be {{good}} or later. Correct the date and time in Windows, then reload. Until then you can view and print, but not make new bills.",

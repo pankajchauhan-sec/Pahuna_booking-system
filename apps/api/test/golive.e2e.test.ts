@@ -247,7 +247,10 @@ describe('Releases in the console (D-38)', () => {
     const admin = r.cookie!, hashHex = 'ab'.repeat(32);
     const post = (body: unknown, cookie = admin) => call('', 'POST', '/platform/releases', { host: 'admin.cynatech.in', cookie, body });
     expect((await post({ version: '1.0.0', hash: 'xyz', releasedOn: '2026-11-12' })).status).toBe(422);
+    // A PC that installed the build before it was registered raised an "Unknown build" alert; adding the build closes it.
+    await owner.db.execute(sql`insert into licence_alert (kind, detail) values ('unknown_build', ${JSON.stringify({ version: '1.0.0', hash: hashHex })}::jsonb)`);
     expect((await post({ version: '1.0.0', hash: hashHex, releasedOn: '2026-11-12', notes: 'First release' })).status).toBe(201);
+    expect(await one<{ n: number }>(sql`select count(*)::int as n from licence_alert where kind = 'unknown_build' and seen_at is null and detail->>'hash' = ${hashHex}`)).toEqual({ n: 0 });
     expect((await post({ version: '1.0.1', hash: hashHex, releasedOn: '2026-11-12' })).status).toBe(409);
     const list = (await call('', 'GET', '/platform/releases', { host: 'admin.cynatech.in', cookie: admin })).body.releases;
     expect(list).toMatchObject([{ version: '1.0.0', hash: hashHex, notes: 'First release', addedBy: expect.any(String), pcs: 0 }]);

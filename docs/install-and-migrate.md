@@ -829,6 +829,7 @@ Until you add it, every PC on that build raises an "Unknown build" alert.
 | 1.2.3 | `25ce0a5124e8371923c1d8aec84123c9ff39f2835e6f166df7ae8203c0d4b950` (built 2026-12-16; installer SHA-256 `212a10f3b966f709dbb7046371600d4864a3bb52966b50eceb9c6750d58e84e5`, files in `D:\Pahuna-release-1.2.3`). |
 | 1.2.4 | `3f0c11a077f1f925953de0af300ffa4d65094ba8fe03b37dce921c37cd404325` (built 2026-12-18; installer SHA-256 `6c793bc0b3057a5b162b98e61d37c808ccbeef3492b22d0adc1ae8b522ac9cc1`, files in `D:\Pahuna-release-1.2.4`). |
 | 1.3.0 | `d561ad4fb8be366aedcbecac8ed0b86e6a8dc2d73d92400d1149642350ceb8e9` (built 2026-12-19; installer SHA-256 `24bfbd3911d6375cbe85cc6e2455e667b23714fd6938e11e7b3678264d28b2cd`, files in `D:\Pahuna-release-1.3.0`). |
+| 1.4.0 | `83a0597c74193bf4fba8ebd398018229e0d46b2c476efe0a0213779bb64c602d` (built 2026-12-19; installer SHA-256 `2b04cd58ca28d289bbb6cb2e3a6a2c02ad76cf89fcdcc8001fde84c797fae9ea`, files in `D:\Pahuna-release-1.4.0`). |
 | 1.2.0 | `442ed3028246c2a4bdb505ea66655c018f554d2b32b38b8f12cf81a2a30bb6df` (built 2026-12-15; installer SHA-256 `f167ee842bc4e625d83428c75e8dddad7b625a6dab79e3d8eac93de90a8cc798`, files in `D:\Pahuna-release-1.2.0`). |
 
 A rebuilt `.exe` has a **different** fingerprint, even with the same version number. Register each build you hand out.
