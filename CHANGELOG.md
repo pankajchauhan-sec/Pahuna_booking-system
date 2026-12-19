@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- **Signing in on the internet to a hotel that runs on its own PC** no longer says "on this computer". It says this is the owner's online summary, that its password is separate from the PC's, and that staff sign in on the PC. (The PC's passwords never leave the PC, so the PC password doesn't work on the web address.)
+- Docs: the 1.4.0 build fingerprint (install guide, 5.2).
+
 ## [1.4.0] - 2026-12-19
 
 ### New: online orders from the restaurant's own link and QR code (add-on, D-124)

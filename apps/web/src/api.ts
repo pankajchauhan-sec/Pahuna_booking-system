@@ -41,6 +41,8 @@ export interface Site {
   clock?: ClockStatus; licence?: LicenceState; access?: AccessMode;
   /** Offline PC (S10, D-77): the owner can reset their password here with Cynatech's one-time code. */
   pcReset?: boolean;
+  /** The cloud's copy of a hotel that runs on its own PC: the owner's summary only, with a password separate from the PC's. */
+  cloudCopy?: boolean;
   /** The public demo (DEMO_MODE on the server): who to sign in as, with the shared demo password. */
   demo?: { password: string; logins: { name: string; role: Role; roleName: Bilingual; id: string }[] };
 }

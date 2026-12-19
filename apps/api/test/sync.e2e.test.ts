@@ -85,6 +85,8 @@ describe("the owner's view", () => {
     const ritu = await login('gangaview', 'ritu.bhatt@gmail.com');
     const me = (await call('gangaview.cynatech.in', 'GET', '/auth/me', ritu)).body;
     expect(me).toMatchObject({ areas: ['owner'], cloudCopy: true });
+    // Its sign-in page says this is the owner's online summary (not "on this computer").
+    expect((await call('gangaview.cynatech.in', 'GET', '/auth/site', '')).body).toMatchObject({ mode: 'local', cloudCopy: true });
     expect((await call('gangaview.cynatech.in', 'GET', '/desk/rack', ritu)).body.code).toBe('runs_on_pc');
     const d = (await call('gangaview.cynatech.in', 'GET', '/owner/today', ritu)).body;
     expect(d).toMatchObject({ source: 'synced_copy', stale: false, appVersion: '1.0.0', rooms: { total: 2, outOfOrder: 1, occupied: 1 }, collected: { totalPaise: 350_000 } });

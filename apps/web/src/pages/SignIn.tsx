@@ -58,7 +58,7 @@ function SignInAside({ site }: { site: Site }) {
   return (
     <section aria-label={t('auth.aside.label')} className="max-w-[560px]">
       <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-sm text-[#C9C6F5]">
-        {!site.brand && <img src="/mark.svg" alt="" className="size-4" />}{t(site.mode === 'local' ? 'auth.aside.tagLocal' : 'auth.aside.tagCloud')}</p>
+        {!site.brand && <img src="/mark.svg" alt="" className="size-4" />}{t(site.cloudCopy ? 'auth.aside.tagCopy' : site.mode === 'local' ? 'auth.aside.tagLocal' : 'auth.aside.tagCloud')}</p>
       <h2 className="text-[40px] font-extrabold leading-[1.1] tracking-tight text-white">{t('auth.aside.title')}</h2>
       <p className="mt-4 text-lg text-[#B9BDDD]">{t('auth.aside.sub')}</p>
       <ul className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -121,7 +121,7 @@ export function SignIn() {
     return <AuthFrame><div className="glass rounded-2xl p-7 text-center"><Icon name="alert" size={28} className="mx-auto mb-3 text-[#F0A64A]" />
       <p>{t(noSite ? 'auth.noSite' : 'auth.unreachable')}</p>{!noSite && <Button className="mt-4" onClick={() => void site.refetch()}>{t('common.retry')}</Button>}</div></AuthFrame>;
   }
-  const s = site.data, local = s.mode === 'local', emailOnly = !s.signIn.includes('mobile'), lang = i18n.language;
+  const s = site.data, local = s.mode === 'local' && !s.cloudCopy, emailOnly = !s.signIn.includes('mobile'), lang = i18n.language;
 
   // The same rule as the API's LoginInput: a 10-digit mobile (6–9 first) or a complete email; the offline PC: email only.
   const parsed = parseLoginId(id);
@@ -150,13 +150,14 @@ export function SignIn() {
         <div className="mb-6 flex items-center gap-4">
           <PropertyMark site={s} />
           <div><h1 className="text-2xl font-bold text-white">{t('auth.title')}</h1>
-            <p className="text-[#A6ABCB]">{t(local ? 'auth.toLocal' : 'auth.to', { name: s.name })}</p></div>
+            <p className="text-[#A6ABCB]">{t(s.cloudCopy ? 'auth.toCopy' : local ? 'auth.toLocal' : 'auth.to', { name: s.name })}</p></div>
         </div>
         <div className="mb-5 flex flex-col gap-3">
           {s.clock && s.clock.state !== 'ok' && <Note tone="warn" icon="clock"><span className="text-[#F3E3C8]"><Rich text={t(`clock.${s.clock.state}`, {
             pc: when(s.clock.pcTime, lang), good: when(s.clock.state === 'ahead' ? s.clock.realTime : s.clock.notBefore, lang) })} /></span></Note>}
           {s.licence?.state === 'grace' && <Note tone="warn"><span className="text-[#F3E3C8]">{t('licence.grace', { count: s.licence.daysLeft })}</span></Note>}
           {s.licence?.state === 'expired' && <Note tone="danger"><span className="text-[#F8D4D0]">{t('licence.expired')}</span></Note>}
+          {s.cloudCopy && <Note><span className="text-[#D6D8EE]">{t('auth.copyNote')}</span></Note>}
           {err.form && <Note tone="danger"><span className="font-semibold text-[#FFD9D4]">{err.form}</span></Note>}
         </div>
         <div className="flex flex-col gap-4 [&_label]:text-[#D6D8EE]">
