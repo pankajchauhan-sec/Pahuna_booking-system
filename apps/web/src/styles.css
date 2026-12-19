@@ -69,6 +69,9 @@
 }
 
 html, body, #root { height: 100%; }
+/* No rubber-band bounce or swipe-back: with a laptop touchpad, Edge otherwise slides the whole app up, down or sideways
+   past the end of a list and shows an empty strip at the edge (seen on a hotel's front desk, 1.3.0). */
+html, body { overscroll-behavior: none; }
 /* Scrollbars: thin and in the page's own colours (no bright Windows bar beside the dark menu or in dialogs). */
 @layer base { * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; } }   /* base layer: the no-scrollbar utility still wins */
 /* Edge adds its own eye to password boxes; ours is the Show button. */

@@ -49,7 +49,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
   };
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-full overflow-hidden">
       {open && <div className="fixed inset-0 z-20 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
       <aside className={`fixed inset-y-0 left-0 z-30 flex w-[232px] flex-col bg-side text-[#C9CCE6] transition-transform lg:static lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
         style={{ backgroundImage: 'radial-gradient(500px 300px at 0% 0%, var(--side-tint), transparent 60%), radial-gradient(400px 300px at 100% 100%, rgba(8,145,178,.14), transparent 60%)' }} aria-label={t('shell.menu')}>
@@ -117,7 +117,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
             <Icon name="lock" size={18} className="text-due" />{t(`readOnly.${me.access.reason}`)}
           </div>
         )}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">{children}</main>
+        <main className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">{children}</main>
       </div>
       {switching && <PinSwitch me={me} onClose={() => setSwitching(false)} />}
       {askPin && <SetPinDialog hasPin={false} later onClose={() => { remember('pahuna-pin-later'); setAskPin(false); }}
