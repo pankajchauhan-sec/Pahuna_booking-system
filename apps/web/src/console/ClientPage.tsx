@@ -15,6 +15,7 @@ import { CodeInput, FormField, MoneyInput, NoteInput, TextInput, useForm, type F
 import { Button, errText, Field, Input, Modal, Note, Seg, useToast } from '../ui/kit';
 import { addDaysIso, ago, daysTo, fmtDate, fmtWhen, istDay, waLink, type ClientDetail, type ConsoleMe, type Identity, type IdRequest } from './data';
 import { WhiteLabelPanel } from './WhiteLabel';
+import { OnlineOrdersPanel } from './OnlineOrdersPanel';
 import { LogoField, shownValue } from '../ui/LogoField';
 import { CopyButton, Empty, Facts, PageHead, Panel, Select, ShownOnce, StatusTag, Tag, Warnings } from './parts';
 
@@ -111,6 +112,7 @@ export function ClientPage({ me }: { me: ConsoleMe }) {
           </Panel>
 
           <WhiteLabelPanel d={d} canSet={can('set_brand')} />
+          {c.plan !== 'rooms' && <OnlineOrdersPanel d={d} canSet={can('set_online_orders')} />}
 
           <Panel title={t('cn.people.title')} icon="users" actions={can('sign_out_all') && <Button className="!min-h-9" kind="ghost" icon="logout" onClick={run(async () => {
             const r = await act<{ ended: number }>(`/platform/clients/${c.id}/sign-out`, {}); toast(t('cn.people.signedOut', { count: r.ended }));

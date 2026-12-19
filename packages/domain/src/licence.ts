@@ -55,6 +55,8 @@ export interface LicenceIdentity {
   regime: 'regular' | 'composition' | 'unregistered'; stateCode: string; invoicePrefix: string;
   /** White label (add-on): the logo, and the client's own name and colour, or null when off. Absent from older clouds. */
   logoUrl?: string | null; brand?: { name: string; color: string } | null;
+  /** Online orders (add-on, D-124): on or off. Absent from clouds older than 2026-12-20. */
+  onlineOrders?: boolean;
 }
 
 /** What the PC noticed while offline; sent with the next renewal and shown on the Cynatech dashboard. */

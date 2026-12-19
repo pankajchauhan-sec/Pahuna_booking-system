@@ -40,6 +40,10 @@ const BusinessDetails = lazy(() => import('./admin/BusinessDetails').then(m => (
 const LoyaltyPage = lazy(() => import('./loyalty/LoyaltyPage').then(m => ({ default: m.LoyaltyPage })));
 const SetupWizard = lazy(() => import('./pages/SetupWizard').then(m => ({ default: m.SetupWizard })));
 const Console = lazy(() => import('./console/Console').then(m => ({ default: m.Console })));
+const OnlineSettings = lazy(() => import('./admin/OnlineSettings').then(m => ({ default: m.OnlineSettings })));
+// The customer's order page (online orders add-on): no sign-in.
+const OrderPage = lazy(() => import('./order/OrderPage').then(m => ({ default: m.OrderPage })));
+const OrderStatus = lazy(() => import('./order/OrderStatus').then(m => ({ default: m.OrderStatus })));
 
 export function App() {
   // admin.cynatech.in is Cynatech's own console, not a hotel.
@@ -57,6 +61,8 @@ function Hotel() {
         <Route path="/reset" element={<Invite mode="reset" />} />
         <Route path="/support" element={<SupportLanding />} />
         <Route path="/pair" element={<Pair />} />
+        <Route path="/order" element={<Suspense fallback={null}><OrderPage /></Suspense>} />
+        <Route path="/order/s/:token" element={<Suspense fallback={null}><OrderStatus /></Suspense>} />
         <Route path="*" element={<SignedIn />} />
       </Routes>
     </ApprovalProvider></Toasts>
@@ -99,6 +105,7 @@ function AreaRoutes({ me }: { me: Me }) {
       {me.areas.includes('admin') && <Route path="/admin/business" element={<BusinessDetails me={me} />} />}
       {me.areas.includes('admin') && <Route path="/admin/loyalty" element={<LoyaltyPage me={me} />} />}
       {me.areas.includes('admin') && hasModule(me.property.plan, 'rest') && <Route path="/admin/restaurant" element={<RestaurantSetup me={me} />} />}
+      {me.areas.includes('admin') && hasModule(me.property.plan, 'rest') && !me.cloudCopy && <Route path="/admin/online" element={<OnlineSettings me={me} />} />}
       {AREAS.filter(a => a.area !== 'admin').map(a => {
         const item = items.find(i => i.area === a.area);
         const built = a.area === 'desk' ? <Desk me={me} /> : a.area === 'bookings' ? <Bookings me={me} /> : a.area === 'hk' ? <HkBoard me={me} /> : a.area === 'staffapp' ? <MyWork me={me} /> : a.area === 'billing' ? <Billing me={me} />

@@ -140,6 +140,12 @@ export class ConsoleController {
     return this.call(await this.who(req), 'set_brand', { id, ...b });
   }
 
+  /** Online orders (paid add-on, D-124): the client's order page and the orders inbox. Admin only. */
+  @Post('clients/:id/online-orders') @HttpCode(200)
+  async onlineOrders(@R() req: Req, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.call(await this.who(req), 'set_online_orders', { id, ...parse(z.object({ on: z.boolean() }).strict(), body) });
+  }
+
   @Post('clients/:id/suspend') @HttpCode(200)
   async suspend(@R() req: Req, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) { return this.call(await this.who(req), 'suspend', { id, ...parse(z.object({ reason }).strict(), body) }); }
 
