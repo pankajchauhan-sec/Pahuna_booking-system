@@ -1,0 +1,215 @@
+<!doctype html>
+<!--
+  Pahuna "solution" film (about 38 s): the problems of a hotel, restaurant, dhaba or café, and how Pahuna solves them.
+  solution.html?lang=en|hi&f=story|square; render with PAHUNA_AD_PAGE=solution node render.mjs video <outDir> <ffmpeg>.
+  Same engine as video.html: render.mjs pauses every animation and moves it to
+  exact times with seek(t), one frame at a time, then ffmpeg joins the frames. Open it in a browser to preview (it plays).
+  Copy only states what is built (D-40) and names no other company (D-120). Prices: D-10.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pahuna solution film</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800;900&family=Mukta:wght@400;500;600;700;800&display=block" rel="stylesheet">
+<style>
+  :root{--ink:#F3F3FF;--muted:#AEB2D6;--amber:#FFB547;--grad:linear-gradient(100deg,#5046E4,#7B3FE4 55%,#0891B2);--W:1080px;--H:1920px;--k:1}
+  html.square{--H:1080px;--k:.74}
+  *{box-sizing:border-box}
+  html,body{margin:0;width:var(--W);height:var(--H);overflow:hidden;background:#070818}
+  body{font-family:Onest,Mukta,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+  html[lang=hi] body{font-family:Mukta,Onest,system-ui,sans-serif}
+  .bg{position:absolute;inset:0;background:linear-gradient(160deg,#070818,#0D1030)}
+  .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55}
+  .b1{width:900px;height:900px;background:#7B3FE4;left:-300px;top:-250px;animation:drift1 38s linear both}
+  .b2{width:800px;height:800px;background:#0891B2;right:-320px;bottom:-200px;animation:drift2 38s linear both}
+  .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(143,134,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(143,134,255,.07) 1px,transparent 1px);background-size:60px 60px;mask-image:radial-gradient(circle at 50% 45%,#000,transparent 75%)}
+  @keyframes drift1{to{transform:translate(260px,380px) scale(1.15)}}
+  @keyframes drift2{to{transform:translate(-240px,-420px) scale(1.2)}}
+  .scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 80px;opacity:0}
+  h1,h2{margin:0;font-weight:900;letter-spacing:-.025em;line-height:1.05}
+  html[lang=hi] h1,html[lang=hi] h2{letter-spacing:0;line-height:1.2;font-weight:800}
+  h1{font-size:calc(110px * var(--k))} h2{font-size:calc(92px * var(--k))}
+  .gt{background:linear-gradient(90deg,#B9B3FF,#E3B8FF 50%,#7FE3F5);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);font-size:calc(38px * var(--k));font-weight:500;margin:calc(26px * var(--k)) 0 0;line-height:1.3}
+  .line{position:relative;display:inline-block;white-space:nowrap;font-size:calc(64px * var(--k));font-weight:800;margin:calc(22px * var(--k)) 0;color:#E6E7F7}
+  .line i{position:absolute;left:-8px;right:-8px;top:54%;height:calc(10px * var(--k));border-radius:6px;background:#FF5A5A;transform-origin:left;transform:scaleX(0)}
+  .logo{height:calc(92px * var(--k))}
+  .shot{border-radius:26px;overflow:hidden;background:#fff;border:1px solid rgba(255,255,255,.2);box-shadow:0 60px 140px rgba(0,0,0,.6)}
+  .shot img{display:block;width:100%}
+  .bar{display:flex;gap:9px;padding:14px 18px;background:#EEF0F8}.bar b{width:14px;height:14px;border-radius:50%;background:#D5D8E6}
+  .chip{display:inline-flex;align-items:center;gap:12px;padding:calc(16px * var(--k)) calc(26px * var(--k));border-radius:999px;background:#1B1E44;border:1px solid rgba(164,157,255,.55);box-shadow:0 14px 40px rgba(0,0,0,.45);font-size:calc(34px * var(--k));font-weight:700;white-space:nowrap}
+  .chip i{width:14px;height:14px;border-radius:50%;background:var(--grad)}
+  .phone{border-radius:60px;padding:16px;background:#0B0D20;border:2px solid rgba(255,255,255,.2);box-shadow:0 60px 140px rgba(0,0,0,.65)}
+  .phone img{display:block;width:100%;border-radius:46px}
+  .off{display:inline-flex;align-items:center;gap:16px;padding:calc(20px * var(--k)) calc(32px * var(--k));border-radius:24px;background:linear-gradient(135deg,#FFB547,#FF8A3D);color:#1B1030;font-size:calc(38px * var(--k));font-weight:900;box-shadow:0 24px 70px rgba(255,140,60,.45)}
+  .plan{display:flex;justify-content:space-between;align-items:center;width:100%;padding:calc(26px * var(--k)) calc(36px * var(--k));border-radius:28px;background:rgba(255,255,255,.07);border:1px solid rgba(164,157,255,.32);text-align:left}
+  .plan b{font-size:calc(42px * var(--k));font-weight:800}
+  .plan span.p{font-size:calc(76px * var(--k));font-weight:900;letter-spacing:-.02em}
+  .plan.best{background:linear-gradient(135deg,rgba(80,70,228,.6),rgba(123,63,228,.5) 60%,rgba(8,145,178,.5));border-color:rgba(255,255,255,.45)}
+  .save{display:inline-block;margin-top:8px;padding:6px 16px;border-radius:999px;background:var(--amber);color:#1B1030;font-size:calc(26px * var(--k));font-weight:800}
+  .cta{display:flex;justify-content:space-between;align-items:center;width:100%;padding:calc(30px * var(--k)) calc(40px * var(--k));border-radius:30px;background:var(--grad);box-shadow:0 30px 80px rgba(80,70,228,.55);text-align:left}
+  .cta b{display:block;font-size:calc(46px * var(--k));font-weight:900}
+  .cta small{font-size:calc(32px * var(--k));font-weight:600;opacity:.95}
+  .wa{display:inline-flex;align-items:center;gap:12px;font-size:calc(38px * var(--k));font-weight:800}
+  .wa svg{width:calc(46px * var(--k));height:calc(46px * var(--k))}
+  .made{position:absolute;bottom:calc(60px * var(--k));left:0;right:0;text-align:center;color:#9EA2C8;font-size:calc(28px * var(--k));font-weight:600;opacity:0}
+  /* motion */
+  @keyframes sIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+  @keyframes sOut{from{opacity:1;transform:none}to{opacity:0;transform:scale(.97)}}
+  @keyframes up{from{opacity:0;transform:translateY(70px)}to{opacity:1;transform:none}}
+  @keyframes pop{0%{opacity:0;transform:scale(.6)}70%{opacity:1;transform:scale(1.06)}100%{opacity:1;transform:none}}
+  @keyframes strike{to{transform:scaleX(1)}}
+  @keyframes rise{from{opacity:0;transform:translateY(240px) rotate(-6deg)}to{opacity:1;transform:rotate(-3deg)}}
+  @keyframes zoom{from{transform:scale(1)}to{transform:scale(1.08)}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .biz{display:grid;grid-template-columns:repeat(2,1fr);gap:calc(26px * var(--k));width:calc(860px * var(--k))}
+  .bz{display:flex;flex-direction:column;align-items:center;gap:calc(14px * var(--k));padding:calc(34px * var(--k)) 0;border-radius:32px;background:rgba(255,255,255,.06);border:1px solid rgba(164,157,255,.35)}
+  .bz span{display:grid;place-items:center;width:calc(110px * var(--k));height:calc(110px * var(--k));border-radius:28px;background:var(--grad);color:#fff}
+  .bz svg{width:58%;height:58%}
+  .bz b{font-size:calc(46px * var(--k));font-weight:800}
+  .warm{color:var(--amber)}
+  .pains{display:grid;gap:calc(26px * var(--k));width:100%}
+  .pain{display:flex;align-items:center;gap:calc(26px * var(--k));padding:calc(30px * var(--k)) calc(36px * var(--k));border-radius:26px;background:rgba(255,90,90,.09);border:1px solid rgba(255,120,120,.35);text-align:left;font-size:calc(44px * var(--k));font-weight:700;line-height:1.25}
+  .pain i{flex:none;display:grid;place-items:center;width:calc(64px * var(--k));height:calc(64px * var(--k));border-radius:50%;background:#FF5A5A;color:#fff;font-style:normal;font-weight:900}
+  .tag{display:inline-flex;align-items:center;gap:14px;margin-bottom:calc(26px * var(--k));padding:calc(12px * var(--k)) calc(24px * var(--k));border-radius:999px;background:rgba(255,181,71,.14);color:var(--amber);font-size:calc(32px * var(--k));font-weight:800}
+  .tag svg{width:calc(38px * var(--k));height:calc(38px * var(--k))}
+  .chips{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:calc(-40px * var(--k))}
+  .ticks p{display:flex;align-items:center;gap:20px;margin:calc(18px * var(--k)) 0 0;font-size:calc(40px * var(--k));font-weight:700;text-align:left}
+  .ticks i{flex:none;display:grid;place-items:center;width:calc(54px * var(--k));height:calc(54px * var(--k));border-radius:50%;background:#2BB673;color:#fff;font-style:normal;font-weight:900;font-size:.8em}
+  .vs{width:100%;display:grid;gap:calc(14px * var(--k))}
+  .vh,.vr{display:grid;grid-template-columns:1fr 1fr;gap:calc(14px * var(--k));text-align:left}
+  .vh span{padding:0 calc(26px * var(--k));font-size:calc(30px * var(--k));font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .vh .us{color:#B9B3FF}
+  .vr span{display:flex;align-items:center;gap:16px;padding:calc(24px * var(--k)) calc(26px * var(--k));border-radius:22px;font-size:calc(34px * var(--k));font-weight:700;line-height:1.2}
+  .vr .no{background:rgba(255,255,255,.05);color:#9EA2C8;text-decoration:line-through;text-decoration-color:rgba(255,90,90,.7)}
+  .vr .yes{background:linear-gradient(135deg,rgba(80,70,228,.55),rgba(8,145,178,.45));border:1px solid rgba(255,255,255,.3)}
+  .vr i{flex:none;display:grid;place-items:center;width:calc(44px * var(--k));height:calc(44px * var(--k));border-radius:50%;font-style:normal;font-weight:900;font-size:.75em;text-decoration:none}
+  .vr .no i{background:#FF5A5A33;color:#FF7A7A}.vr .yes i{background:#2BB673;color:#fff}
+  @keyframes slide{from{opacity:0;transform:translateX(-90px)}to{opacity:1;transform:none}}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+</style>
+</head>
+<body>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="grid"></div></div>
+<script>
+const qs = new URLSearchParams(location.search);
+const lang = qs.get('lang') === 'hi' ? 'hi' : 'en', square = qs.get('f') === 'square';
+document.documentElement.lang = lang; if (square) document.documentElement.classList.add('square');
+const L = (en, hi) => (lang === 'hi' ? hi : en);
+const IMG = '../../../apps/site/img/', BRAND = '../../../design/brand/';
+const TOTAL = 38;
+const E = 'cubic-bezier(.2,.8,.2,1)';
+const a = (name, start, dur = .7, ease = E) => `${name} ${dur}s ${ease} ${start}s both`;
+const st = (...anims) => `style="animation:${anims.join(',')}"`;
+const scene = (from, to, html, extra = '') => `<section class="scene" style="animation:sIn .5s ${E} ${from}s both, sOut .45s ease-in ${to - .45}s forwards;${extra}">${html}</section>`;
+const WA = '<svg viewBox="0 0 32 32"><path fill="#25D366" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3z"/><path fill="#fff" d="M23.3 19.6c-.3.9-1.8 1.7-2.5 1.8-.6.1-1.4.1-2.3-.1a20 20 0 0 1-2.1-.8 16.4 16.4 0 0 1-6.3-5.6c-.5-.6-1.5-2-1.5-3.8s.9-2.7 1.3-3.1c.3-.4.7-.5 1-.5h.7c.2 0 .5-.1.8.6l1.1 2.7c.1.2.2.5 0 .8l-.4.7-.6.6c-.2.2-.4.4-.2.8.2.4 1 1.7 2.2 2.7 1.5 1.3 2.7 1.7 3.1 1.9.4.2.6.2.8-.1l1.2-1.4c.3-.4.5-.3.8-.2l2.6 1.2c.4.2.6.3.7.4.1.2.1.9-.2 1.8z"/></svg>';
+const k = square ? .74 : 1, px = n => `${Math.round(n * k)}px`;
+
+const ICON = {
+  hotel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V8l9-4 9 4v12"/><path d="M3 20h18M8 20v-5h8v5M8 10h.01M12 10h.01M16 10h.01"/></svg>',
+  rest: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-3 4.5-3 7.5h3V21"/></svg>',
+  dhaba: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18a9 9 0 0 1-18 0zM8 7c0-1.5 1-1.5 1-3M12 7c0-1.5 1-1.5 1-3M16 7c0-1.5 1-1.5 1-3"/></svg>',
+  cafe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/></svg>',
+};
+const pains = [
+  [L('Cash doesn’t match the bills.', 'कैश और बिल मेल नहीं खाते।'), 4.75],
+  [L('Orders get lost on the way to the kitchen.', 'ऑर्डर किचन तक पहुँचते-पहुँचते खो जाते हैं।'), 5.45],
+  [L('GST and police registers eat your evenings.', 'GST और पुलिस रजिस्टर में शाम निकल जाती है।'), 6.15],
+  [L('You can’t leave the counter for a day.', 'एक दिन भी काउंटर नहीं छोड़ सकते।'), 6.85],
+  [L('The internet goes, billing stops.', 'इंटरनेट गया, बिलिंग रुकी।'), 7.55],
+];
+const rows = [
+  [L('English screens only', 'सिर्फ़ अंग्रेज़ी स्क्रीन'), L('Hindi and English', 'हिंदी और अंग्रेज़ी')],
+  [L('Stops without internet', 'इंटरनेट बिना बंद'), L('Works without internet', 'बिना इंटरनेट चलता है')],
+  [L('Rooms and food in separate apps', 'कमरे और खाना अलग-अलग ऐप में'), L('Rooms + restaurant together', 'कमरे + रेस्टोरेंट एक साथ')],
+  [L('You start from zero', 'शुरुआत ज़ीरो से'), L('Your Excel data moved in', 'आपका Excel डेटा अंदर')],
+  [L('Priced per room', 'हर कमरे का अलग दाम'), L('Any number of rooms', 'कमरे कितने भी')],
+];
+const shotW = square ? 760 : 920;
+
+const html = [
+  // 1 · who it is for (0–4.3 s)
+  scene(0, 4.3, `
+    <div class="biz">${[['hotel', L('Hotel', 'होटल'), .2], ['rest', L('Restaurant', 'रेस्टोरेंट'), .45], ['dhaba', L('Dhaba', 'ढाबा'), .7], ['cafe', L('Café', 'कैफ़े'), .95]]
+      .map(([i, t, s]) => `<div class="bz" ${st(a('pop', s, .6))}><span>${ICON[i]}</span><b>${t}</b></div>`).join('')}</div>
+    <h2 style="margin-top:${px(70)}" ${st(a('up', 1.6))}>${L('Different businesses.<br><span class="warm">Same headaches.</span>', 'काम अलग-अलग।<br><span class="warm">परेशानियाँ वही।</span>')}</h2>
+  `),
+  // 2 · the problems (4.3–9.9 s)
+  scene(4.3, 9.9, `
+    <div class="pains">${pains.map(([t, s]) => `<div class="pain" ${st(a('slide', s, .55))}><i>!</i>${t}</div>`).join('')}</div>
+  `),
+  // 3 · the turn (9.9–13.4 s)
+  scene(9.9, 13.4, `
+    <p class="sub" style="margin:0 0 ${px(26)}" ${st(a('up', 10.1))}>${L('You don’t need more software.', 'आपको और सॉफ़्टवेयर नहीं चाहिए।')}</p>
+    <h1 ${st(a('up', 10.6))}>${L('You need these<br><span class="gt">solved.</span>', 'आपको चाहिए<br><span class="gt">इनका हल।</span>')}</h1>
+    <img class="logo" style="margin-top:${px(60)}" src="${BRAND}pahuna-logo-dark.svg" alt="" ${st(a('pop', 11.5, .7))}>
+  `),
+  // 4 · hotel (13.4–18.1 s)
+  scene(13.4, 18.1, `
+    <span class="tag" ${st(a('up', 13.5, .5))}>${ICON.hotel}${L('Hotels & homestays', 'होटल और होमस्टे')}</span>
+    <h2 ${st(a('up', 13.7))}>${L('Guests in, <span class="gt">registers done.</span>', 'मेहमान अंदर, <span class="gt">रजिस्टर तैयार।</span>')}</h2>
+    <div style="width:${shotW}px;margin-top:${px(50)}" ${st(a('rise', 14.0, .9))}><div class="shot" ${st(a('zoom', 14.9, 3.2, 'linear'))}><div class="bar"><b></b><b></b><b></b></div><img src="${IMG}app/desk-${lang}.jpg" alt=""></div></div>
+    <div class="chips">
+      <span class="chip" ${st(a('pop', 15.0, .5))}><i></i>${L('Aadhaar QR check-in', 'आधार QR से चेक-इन')}</span>
+      <span class="chip" ${st(a('pop', 15.35, .5))}><i></i>${L('Police register & Form C', 'पुलिस रजिस्टर और Form C')}</span>
+      <span class="chip" ${st(a('pop', 15.7, .5))}><i></i>${L('Last room never sold twice', 'आख़िरी कमरा दो बार नहीं बिकता')}</span>
+    </div>
+  `),
+  // 5 · restaurant, dhaba, café (18.1–22.8 s)
+  scene(18.1, 22.8, `
+    <span class="tag" ${st(a('up', 18.2, .5))}>${ICON.rest}${L('Restaurants, dhabas & cafés', 'रेस्टोरेंट, ढाबा और कैफ़े')}</span>
+    <h2 ${st(a('up', 18.4))}>${L('Every order <span class="gt">reaches the kitchen.</span>', 'हर ऑर्डर <span class="gt">किचन तक पहुँचे।</span>')}</h2>
+    <div style="width:${square ? 700 : 900}px;margin-top:${px(50)}" ${st(a('rise', 18.7, .9))}><div class="shot"><img src="${IMG}app/kitchen-${lang}.jpg" alt=""></div></div>
+    <div class="chips">
+      <span class="chip" ${st(a('pop', 19.7, .5))}><i></i>${L('KOT straight to the kitchen', 'KOT सीधे किचन में')}</span>
+      <span class="chip" ${st(a('pop', 20.05, .5))}><i></i>${L('GST bill + UPI QR in one tap', 'एक टैप में GST बिल + UPI QR')}</span>
+      <span class="chip" ${st(a('pop', 20.4, .5))}><i></i>${L('Out of stock greys out on every phone', 'ख़त्म हुई डिश हर फ़ोन पर बंद')}</span>
+    </div>
+  `),
+  // 6 · the owner (22.8–27.5 s)
+  scene(22.8, 27.5, square ? `
+    <div style="display:flex;align-items:center;gap:56px;text-align:left">
+      <div class="phone" style="width:320px;flex:none" ${st(a('rise', 23.0, .9))}><img src="${IMG}app/owner-${lang}.jpg" alt="" style="height:560px;object-fit:cover;object-position:left top"></div>
+      <div><h2 ${st(a('up', 23.0))}>${L('Away from the counter?<br><span class="gt">Still in control.</span>', 'काउंटर से दूर?<br><span class="gt">फिर भी पूरा कंट्रोल।</span>')}</h2>
+        <div class="ticks">${[[L('Discounts & cancels need a manager PIN', 'छूट और कैंसिल पर मैनेजर PIN'), 24.0], [L('Leak report: who, when, why', 'लीक रिपोर्ट: किसने, कब, क्यों'), 24.4], [L('Day-end summary on WhatsApp', 'दिन का हिसाब WhatsApp पर'), 24.8]].map(([t, s]) => `<p ${st(a('slide', s, .5))}><i>✓</i>${t}</p>`).join('')}</div></div>
+    </div>` : `
+    <h2 ${st(a('up', 22.95))}>${L('Away from the counter?<br><span class="gt">Still in control.</span>', 'काउंटर से दूर?<br><span class="gt">फिर भी पूरा कंट्रोल।</span>')}</h2>
+    <div class="phone" style="width:430px;margin-top:${px(56)}" ${st(a('rise', 23.2, .9))}><img src="${IMG}app/owner-${lang}.jpg" alt="" style="height:760px;object-fit:cover;object-position:top"></div>
+    <div class="ticks" style="margin-top:${px(44)}">${[[L('Discounts & cancels need a manager PIN', 'छूट और कैंसिल पर मैनेजर PIN'), 24.0], [L('Leak report: who, when, why', 'लीक रिपोर्ट: किसने, कब, क्यों'), 24.4], [L('Day-end summary on WhatsApp', 'दिन का हिसाब WhatsApp पर'), 24.8]].map(([t, s]) => `<p ${st(a('slide', s, .5))}><i>✓</i>${t}</p>`).join('')}</div>
+  `),
+  // 7 · usually vs with Pahuna (27.5–33.3 s)
+  scene(27.5, 33.3, `
+    <h2 ${st(a('up', 27.6))}>${L('Not just a product.<br><span class="gt">A solution.</span>', 'सिर्फ़ प्रोडक्ट नहीं।<br><span class="gt">पूरा समाधान।</span>')}</h2>
+    <div class="vs" style="margin-top:${px(54)}">
+      <div class="vh" ${st(a('fadeIn', 28.1, .4))}><span>${L('Usually', 'आमतौर पर')}</span><span class="us">${L('With Pahuna', 'Pahuna के साथ')}</span></div>
+      ${rows.map(([x, y], n) => `<div class="vr" ${st(a('up', 28.4 + n * .45, .5))}><span class="no"><i>✕</i>${x}</span><span class="yes"><i>✓</i>${y}</span></div>`).join('')}
+    </div>
+  `, 'padding:0 60px'),
+  // 8 · price + call to action (33.3–38 s)
+  scene(33.3, 50, `
+    <img class="logo" src="${BRAND}pahuna-logo-dark.svg" alt="" style="height:${px(70)}" ${st(a('pop', 33.4, .6))}>
+    <h1 style="margin-top:${px(40)}" ${st(a('up', 33.6))}>${L('From <span class="gt">₹399</span> a month', 'सिर्फ़ <span class="gt">₹399</span> महीना')}</h1>
+    <div style="display:grid;gap:${px(18)};width:100%;margin-top:${px(46)}">
+      <div class="plan" ${st(a('up', 34.0, .55))}><b>${L('Restaurant · Dhaba · Café', 'रेस्टोरेंट · ढाबा · कैफ़े')}</b><span class="p">₹399</span></div>
+      <div class="plan" ${st(a('up', 34.25, .55))}><b>${L('Rooms', 'कमरे')}</b><span class="p">₹499</span></div>
+      <div class="plan best" ${st(a('up', 34.5, .55))}><div><b>${L('Rooms + Restaurant', 'कमरे + रेस्टोरेंट')}</b><br><span class="save">${L('Save ₹99 every month', 'हर महीने ₹99 बचत')}</span></div><span class="p">₹799</span></div>
+    </div>
+    <p class="sub" style="margin-top:${px(20)}" ${st(a('fadeIn', 34.9, .5))}>${L('Per property, + GST · any number of rooms', 'हर प्रॉपर्टी, + GST · कमरे कितने भी')}</p>
+    <div style="width:100%;margin-top:${px(44)}" ${st(a('pop', 35.3, .7), a('pulse', 36.2, 1.3, 'ease-in-out'))}><div class="cta"><div><b>${L('Try free for 7 days', '7 दिन मुफ़्त आज़माएँ')}</b><small>pahuna.cynatech.in</small></div><span class="wa">${WA}94111 34142</span></div></div>
+  `, 'padding:0 72px'),
+].join('');
+document.body.insertAdjacentHTML('beforeend', html + `<div class="made" style="animation:fadeIn .6s ease 33.8s both">${L('Made in Uttarakhand by Cynatech', 'उत्तराखंड में बना · Cynatech')}</div>`);
+
+// Renderer hooks: pause everything and move to an exact time.
+window.seek = t => { for (const an of document.getAnimations()) { an.pause(); an.currentTime = Math.min(t, TOTAL) * 1000; } };
+// Every font file the film needs (Hindi glyphs included) is fetched up front: all of its text, in every weight, nearly invisible.
+const ALL = document.body.textContent.replace(/\s+/g, ' ');
+document.body.insertAdjacentHTML('beforeend', `<div aria-hidden="true" style="position:absolute;left:0;top:0;width:10px;height:10px;overflow:hidden;opacity:.01">${[400, 500, 600, 700, 800, 900].map(w => `<span style="font-weight:${w}">${ALL}</span>`).join('')}</div>`);
+const FONTS = [];
+window.VIDEO_READY = Promise.all([document.fonts.ready, ...FONTS, ...[...document.images].map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))])
+  .then(() => { window.seek(0); return TOTAL; });
+</script>
+</body>
+</html>
