@@ -505,17 +505,22 @@
   });
 
   // Add-ons (White label): the button, or a link from the demo (?addon=whitelabel), fills in the message for the call.
-  const askAddon = () => {
+  const ADDON_TEXT = {
+    whitelabel: ['I’d like the White label add-on (our own name, colour and logo). Please share your best price.', 'मुझे व्हाइट लेबल ऐड-ऑन चाहिए (हमारा अपना नाम, रंग और लोगो)। कृपया सबसे अच्छी कीमत बताइए।'],
+    online: ['I’d like the Online orders add-on (customers order from our own link and QR code). Please share your best price.', 'मुझे ऑनलाइन ऑर्डर ऐड-ऑन चाहिए (ग्राहक हमारे अपने लिंक और QR कोड से ऑर्डर करें)। कृपया सबसे अच्छी कीमत बताइए।'],
+  };
+  const askAddon = (which = 'whitelabel') => {
     const m = form.elements.message;
-    const text = T('I’d like the White label add-on (our own name, colour and logo). Please share your best price.', 'मुझे व्हाइट लेबल ऐड-ऑन चाहिए (हमारा अपना नाम, रंग और लोगो)। कृपया सबसे अच्छी कीमत बताइए।');
+    const text = T(...(ADDON_TEXT[which] ?? ADDON_TEXT.whitelabel));
     if (!m.value.includes(text)) m.value = (m.value.trim() ? `${m.value.trim()}\n` : '') + text;
     m.dispatchEvent(new Event('input', { bubbles: true }));
     $('#enquire').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
     history.replaceState(null, '', '#enquire');
     setTimeout(() => form.elements.name.focus({ preventScroll: true }), calm ? 0 : 700);
   };
-  for (const el of $$('[data-addon]')) el.addEventListener('click', e => { e.preventDefault(); askAddon(); });
-  if (new URLSearchParams(location.search).get('addon') === 'whitelabel') askAddon();
+  for (const el of $$('[data-addon]')) el.addEventListener('click', e => { e.preventDefault(); askAddon(el.dataset.addon); });
+  const addonAsked = new URLSearchParams(location.search).get('addon');
+  if (addonAsked && ADDON_TEXT[addonAsked]) askAddon(addonAsked);
 
   // Same rules as apps/api/src/enquiry.controller.ts (the server still has the last word).
   const mobile = v => v.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');

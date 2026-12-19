@@ -4,9 +4,17 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-19
+
 ### Fixed
+- **On the offline PC, the plan comes from the signed licence everywhere.** The PC's access check read the plan saved in its own database, so after Cynatech changed a PC hotel's plan, screens could open while the server still said "This is not part of your plan".
+- **Adding a build in Console → Releases closes its "Unknown build" alerts.** A PC that installed a build before it was registered kept the alert open after the build was added (migration `0035`).
 - **Signing in on the internet to a hotel that runs on its own PC** no longer says "on this computer". It says this is the owner's online summary, that its password is separate from the PC's, and that staff sign in on the PC. (The PC's passwords never leave the PC, so the PC password doesn't work on the web address.)
 - Docs: the 1.4.0 build fingerprint (install guide, 5.2).
+
+### Website
+- Restaurant page: a section on the Online orders add-on, with its own link (`#online-orders`). Home page: Online orders and free WhatsApp updates next to White label. "Ask about Online orders" fills in the enquiry message. Privacy policy: what the order page keeps.
+- Docs: `docs/online-orders-go-live.md`, the steps to put a restaurant on online orders and to promote it.
 
 ## [1.4.0] - 2026-12-19
 

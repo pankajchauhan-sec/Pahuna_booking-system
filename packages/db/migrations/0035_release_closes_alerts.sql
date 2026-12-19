@@ -14,3 +14,7 @@ BEGIN
 END $$;
 ALTER FUNCTION pc_add_release(platform_user, jsonb) OWNER TO pahuna_platform;
 REVOKE ALL ON FUNCTION pc_add_release(platform_user, jsonb) FROM PUBLIC;
+
+-- Alerts already open for builds Cynatech has since registered (for example 1.4.0, installed before it was added).
+UPDATE licence_alert a SET seen_at = now(), seen_by = 'Releases'
+  WHERE a.kind = 'unknown_build' AND a.seen_at IS NULL AND EXISTS (SELECT 1 FROM known_build b WHERE b.manifest_hash = a.detail->>'hash');

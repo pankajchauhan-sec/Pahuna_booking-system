@@ -157,6 +157,16 @@ PAGES.push({ path: '/restaurant-billing-software.html', title: 'Restaurant and d
     'A manager PIN for discounts and for cancelling food the kitchen already has.',
     'An audit log of every change, which nobody can edit.',
   ]))
+  // 1.4.0 (D-124): the Online orders add-on. Its own anchor, so the home page and ads can link straight to it.
+  + sec('Online orders from your own link and QR code', '<p><b>Add-on.</b> Customers in offices, IT parks and housing societies order from <b>your own page</b>, such as yourcafe.cynatech.in/order. They open it from a QR poster or a link you share. No app to install, and no commission on each order.</p>'
+    + list([
+      '<b>You run the menu.</b> Sold-out dishes grey out as soon as the kitchen marks them. Choose which dishes show online, your hours, delivery charge, minimum order and the buildings you deliver to.',
+      '<b>Your counter rings</b> for every new order. Accept with a time (15 to 90 minutes) and the KOT goes to the kitchen, or reject with a reason.',
+      '<b>The customer follows the order</b> on a status page: sent, preparing, on the way, delivered. Cash or UPI on delivery.',
+      '<b>Free WhatsApp updates</b> from your own WhatsApp Business: each step has a ready message; staff just press Send.',
+      '<b>Works with the offline PC</b> too, while it has internet. If the PC goes quiet, the page shows closed, so nobody orders into a switched-off computer.',
+      'Pause orders in a rush with one tap, and print the QR poster from Pahuna.',
+    ]) + '<p class="cta-row"><a class="btn line" href="/?addon=online#enquire">Ask about Online orders</a></p>').replace('<section class="art-sec">', '<section class="art-sec" id="online-orders">')
   + sec('Moving from another POS?', '<p>Export your menu, stock and old bills to Excel from your current software and import them. Pahuna understands the usual column names and shows a preview before anything is saved. <a href="/switch-to-pahuna.html">How moving works</a></p>')
   + sec('Price', `<p class="price-line">Restaurant plan: ${PRICE.rest} a month + GST. Captain app, kitchen screen, Tally export and GST reports are included. <a href="/#prices">All prices</a></p>`) + cta });
 
