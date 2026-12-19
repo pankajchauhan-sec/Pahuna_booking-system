@@ -20,6 +20,8 @@ import { renew } from './renew.js';
 import { addReport } from './reports.js';
 import { enableTracking, readNotices, syncNow, type SyncResult } from './sync.js';
 import { Updater, type UpdaterOptions } from './online-update.js';
+import { relayOrders } from './orders.js';
+import { ONLINE_POLL_MS } from '@pahuna/domain';
 
 export interface LocalServer {
   url: string; licence: LicencePayload; licenceState: LicenceState; access: AccessMode;
@@ -49,7 +51,7 @@ export interface StartOptions {
   renewOnStart?: boolean;
   /** The web app (apps/web build) to serve at / with the API under /api. Without it, only the API runs (tests). */
   webRoot?: string;
-  /** Sync to the cloud in the background (default true). */
+  /** Sync to the cloud in the background (default true). Also fetches online orders (add-on) every 15 seconds. */
   syncInBackground?: boolean;
   /** The installed version, reported with each sync (the fleet screen shows it). */
   appVersion?: string;
@@ -136,10 +138,20 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
         return null;
       } finally { syncing = false; }
     },
-    stop: async () => { clearInterval(hourly); clearInterval(syncer); gate!.save(); await api!.close(); await db.stop(); },
+    stop: async () => { clearInterval(hourly); clearInterval(syncer); clearInterval(orders); gate!.save(); await api!.close(); await db.stop(); },
   };
   let syncing = false;
   const syncer = setInterval(() => { if (o.syncInBackground !== false) void server.syncNow(); }, SYNC_EVERY_MS); syncer.unref();
+  // D-124 online orders: new orders from the cloud, and what happened to them back to it (only while the add-on is on).
+  let relaying = false, relayQuietUntil = 0;
+  const orders = setInterval(() => {
+    if (o.syncInBackground === false || relaying || Date.now() < relayQuietUntil) return;
+    relaying = true;
+    relayOrders({ ownerUrl: db.ownerUrl, home: o.home, fingerprint, ...(o.cloudUrl ? { cloudUrl: o.cloudUrl } : {}), ...(o.now ? { now: o.now } : {}) })
+      .then(r => { if (!r.on) relayQuietUntil = Date.now() + 60_000; }) // add-on off: look again in a minute (cheap: one local query)
+      .catch(e => { if (!(e instanceof OfflineError && (e.code === 'no_internet' || e.code === 'not_activated'))) console.error('Online orders:', (e as Error).message); })
+      .finally(() => { relaying = false; });
+  }, ONLINE_POLL_MS); orders.unref();
   let lastRenewTry = 0;
   const maybeRenew = () => { if (Date.now() - lastRenewTry > RENEW_EVERY_MS - 60_000) { lastRenewTry = Date.now(); void server.renewNow(); } };
   const hourly = setInterval(() => { void nightly(); maybeRenew(); }, 3_600_000); hourly.unref();
@@ -180,6 +192,8 @@ async function applyIdentity(ownerUrl: string, propertyId: string, i: LicenceIde
         WHERE id = $1 AND (logo_url, white_label, brand_name, brand_color) IS DISTINCT FROM ($2, $3, $4, $5)`,
         [propertyId, i.logoUrl ?? null, !!i.brand, i.brand?.name ?? null, i.brand?.color ?? null]);
     }
+    // Online orders (add-on, D-124), from clouds updated since 2026-12-20.
+    if (i.onlineOrders !== undefined) await c.query('UPDATE property SET online_orders = $2 WHERE id = $1 AND online_orders IS DISTINCT FROM $2', [propertyId, i.onlineOrders]);
   } finally { await c.end(); }
 }
 

@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-19
+
+### New: online orders from the restaurant's own link and QR code (add-on, D-124)
+- **The customer's order page** at `<client>.cynatech.in/order`, in English and Hindi, with no app and no sign-in. It shows the menu (sold-out dishes greyed out, veg marks, search), a cart, the customer's details (name, mobile, company, a building picked from the restaurant's list, floor, delivery time or as soon as possible, a note) and cash or UPI on delivery. Prices always come from the menu; the server works them out again. The customer's details are remembered on their phone for the next order.
+- **The status page** follows the order: sent → preparing (with the promised time) → on the way → delivered, or the reason it was rejected. It refreshes by itself, has **Send order on WhatsApp** (the order written out to the restaurant's number) and **Call**, and never shows the phone number.
+- **On the restaurant screen**, a new order rings every few seconds until someone answers. **Accept** with 15–90 minutes turns it into a delivery order at the customer's prices and sends the KOT. **Reject** asks for a reason (quick reasons, or the cashier's own). Then **Out for delivery** and **Delivered**, through the existing delivery flow. Each step has a one-tap message from the restaurant's own WhatsApp (free; staff press Send). **Pause orders** works at a rush hour.
+- **Admin → Online orders** (owner): hours, which outlet's menu, delivery charge, minimum order, buildings, the restaurant's WhatsApp, a note, and which dishes show online. It also has the order link, a printable QR poster, and a free WhatsApp Business setup guide.
+- **The offline PC** fetches new orders from the cloud every 15 seconds while it has internet, signed with its device key, and sends each change of status back. If it is silent for 3 minutes, the order page says closed, so nobody orders into a switched-off computer.
+- **Console → client → Online orders** (admin): on or off, billed like white label; an offline PC picks it up at its next sync. The panel shows when the PC last fetched orders.
+- Limits: 10 orders per connection in 10 minutes (counting only placed orders), and 3 unanswered orders per mobile.
+- Migration `0034`; user guide "Online orders" (English and Hindi).
+
 ## [1.3.0] - 2026-12-18
 
 ### New: online updates for the offline PC (D-123)

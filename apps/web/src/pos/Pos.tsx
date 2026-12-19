@@ -18,6 +18,7 @@ import { FormField, MoneyInput, PhoneInput, TextInput, useForm } from '../ui/for
 import { Button, Chip, errText, Modal, Note, Seg, useToast } from '../ui/kit';
 import { StockSheet } from './Kds';
 import { OrderScreen } from './OrderScreen';
+import { OnlineBanner, OnlineSheet, useOnlineOrders, useRing } from './OnlineOrders';
 import type { FloorOrder, PosBill, PosDue, PosSetup } from './types';
 
 const mins = (iso: string) => Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
@@ -36,7 +37,10 @@ export function Pos({ me }: { me: Me }) {
   const kitchen = me.areas.includes('kds');
   const kots = useQuery({ queryKey: ['kds', null], enabled: kitchen, queryFn: () => api<{ kots: Kot[] }>('/kds'), refetchInterval: 60_000 });
   const [tab, setTab] = useState<Tab>('dine'), [area, setArea] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<null | 'bills' | 'stock' | 'room' | 'delivery' | 'dues'>(null);
+  const [sheet, setSheet] = useState<null | 'bills' | 'stock' | 'room' | 'delivery' | 'dues' | 'online'>(null);
+  // D-124: online orders (add-on); rings while one waits for an answer.
+  const online = useOnlineOrders(!me.cloudCopy);
+  useRing(online.data?.on ? online.data.orders.filter(o => o.status === 'new').length : 0);
   // ?order=<id> opens that order (links from the leak report and the owner's alerts, S17).
   const [open, setOpen] = useState<string | null>(() => new URLSearchParams(location.search).get('order')), [opening, setOpening] = useState('');
   const readOnly = me.access.mode === 'read_only';
@@ -77,6 +81,7 @@ export function Pos({ me }: { me: Me }) {
     <div className="mx-auto max-w-7xl">
       {s.outlets.length > 1 && <div className="mb-3 flex flex-wrap gap-2">{s.outlets.map(o => <Chip key={o.id} on={o.id === outlet} onClick={() => setOutletId(o.id)}>{o.nameEn}</Chip>)}</div>}
 
+      {online.data?.on && <OnlineBanner data={online.data} onOpen={() => setSheet('online')} />}
       <div className="mb-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <Stat label={t('pos.kpi.sales')} value={inr(sales)} sub={t('pos.kpi.salesSub', { count: settled.length })} onClick={() => setSheet('bills')} />
         <Stat label={t('pos.kpi.running')} value={String(running.length)} sub={t('pos.kpi.runningSub', { amount: inr(running.reduce((a, o) => a + o.amountPaise, 0)) })} />
@@ -159,6 +164,7 @@ export function Pos({ me }: { me: Me }) {
       {sheet === 'stock' && <StockSheet setup={s} onClose={() => setSheet(null)} />}
       {sheet === 'delivery' && <NewDeliverySheet busy={opening === 'delivery'} onClose={() => setSheet(null)} onStart={body => start('delivery', { covers: 1, ...body })} />}
       {sheet === 'dues' && <DuesSheet readOnly={readOnly} onClose={() => setSheet(null)} />}
+      {sheet === 'online' && online.data?.on && <OnlineSheet me={me} data={online.data} onClose={() => setSheet(null)} onOpenOrder={id => { setSheet(null); setOpen(id); }} />}
       {sheet === 'bills' && outlet && <BillsSheet outletId={outlet} onClose={() => setSheet(null)} onOpen={id => { setSheet(null); setOpen(id); }} />}
       {open && <OrderScreen id={open} setup={s} me={me} onClose={() => { setOpen(null); void floor.refetch(); }} />}
     </div>

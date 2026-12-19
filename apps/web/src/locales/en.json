@@ -2531,6 +2531,21 @@
       "turnOff": "Turn off",
       "saved": "White label saved. The client sees it within a minute.",
       "turnedOff": "White label turned off. The app shows Pahuna again."
+    },
+    "oo": {
+      "title": "Online orders (add-on)",
+      "status": "Status",
+      "on": "On: order page and orders inbox",
+      "off": "Off",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "turnedOn": "Online orders turned on. The client sets hours, buildings and dishes in Admin → Online orders.",
+      "turnedOff": "Online orders turned off. The order page now says the restaurant doesn't take online orders.",
+      "page": "Order page",
+      "lastFetch": "PC last fetched orders",
+      "never": "Not yet",
+      "hint": "A paid add-on: record the charge under Payments. The client's order page goes live once the owner turns on “Taking online orders”.",
+      "hintOffline": "A paid add-on: record the charge under Payments. The offline PC picks it up at its next sync (within a few minutes when online), then fetches orders every 15 seconds while it has internet. If the PC is off or offline for 3 minutes, the order page says closed."
     }
   },
   "support": {
@@ -3270,5 +3285,243 @@
     "confirm": "Update now",
     "installingTitle": "Updating to Pahuna {{version}}…",
     "installingBody": "About 2 minutes. Don't switch off this computer. This page comes back by itself."
+  },
+  "order": {
+    "lang": "Change language",
+    "notHere": "This restaurant doesn’t take online orders here.",
+    "lastOrder": "Your order #{{ref}}: see where it is",
+    "closed": {
+      "off": "This restaurant doesn’t take online orders.",
+      "paused": "The restaurant has paused online orders for a short while. You can look at the menu; please order again in a little while.",
+      "hours": "Closed for online orders right now. Orders are taken from {{from}} to {{to}}.",
+      "pc_offline": "The restaurant can’t receive online orders at this moment. Please call them, or try again in a few minutes.",
+      "no_menu": "The online menu isn’t ready yet.",
+      "inactive": "This restaurant doesn’t take online orders."
+    },
+    "hours": "Orders {{from}} – {{to}}",
+    "deliveryFee": "Delivery {{amount}}",
+    "freeDelivery": "Free delivery",
+    "minimum": "Minimum order {{amount}}",
+    "search": "Search dishes",
+    "categories": "Menu sections",
+    "soldOut": "Sold out",
+    "add": "Add",
+    "noMatch": "No dish matches that.",
+    "viewCart_one": "{{count}} item · {{amount}} · Checkout",
+    "viewCart_other": "{{count}} items · {{amount}} · Checkout",
+    "veg": "Veg",
+    "nonVeg": "Non-veg",
+    "checkout": "Your order",
+    "back": "Back to menu",
+    "place": "Place order · {{amount}}",
+    "subtotal": "Food",
+    "delivery": "Delivery",
+    "free": "Free",
+    "total": "Total",
+    "belowMin": "Add {{amount}} more to reach the minimum order.",
+    "f": {
+      "name": "Your name",
+      "phone": "Mobile number",
+      "phoneHint": "The restaurant calls or WhatsApps you on this number.",
+      "company": "Company / office",
+      "building": "Building / tower",
+      "pickBuilding": "Pick your building",
+      "floor": "Floor, wing or desk",
+      "floorPh": "e.g. 4th floor, B wing",
+      "when": "When",
+      "asap": "As soon as possible",
+      "note": "Note for the restaurant",
+      "notePh": "e.g. less spicy, call at reception",
+      "pay": "Pay on delivery"
+    },
+    "pay": {
+      "cash": "Cash",
+      "upi": "UPI"
+    },
+    "privacy": "Your name, mobile and address go only to this restaurant, for this order.",
+    "st": {
+      "notFound": "We can’t find this order. Check the link, or call the restaurant.",
+      "order": "Order #{{ref}}",
+      "title": {
+        "new": "Order sent to the restaurant",
+        "accepted": "Confirmed: being prepared",
+        "out": "On the way",
+        "delivered": "Delivered. Enjoy your meal!",
+        "rejected": "The restaurant couldn’t take this order",
+        "cancelled": "This order was cancelled"
+      },
+      "eta": "Reaches you in about {{mins}} minutes (around {{time}}).",
+      "keepReady": "Please keep {{amount}} ready ({{pay}}).",
+      "progress": "Order progress",
+      "step": {
+        "new": "Sent",
+        "accepted": "Preparing",
+        "out": "On the way",
+        "delivered": "Delivered"
+      },
+      "waiting": "The restaurant will confirm in a few minutes. This page updates by itself.",
+      "slow": "The restaurant hasn’t answered yet. Please call or WhatsApp them.",
+      "sendWa": "Send order on WhatsApp",
+      "call": "Call the restaurant",
+      "waHint": "Sending it on WhatsApp too helps the restaurant see your order quickly.",
+      "items": "Your order",
+      "again": "Order something else"
+    },
+    "allDay": "Open for orders all day"
+  },
+  "online": {
+    "tab": "Online orders",
+    "title": "Online orders",
+    "waiting_one": "{{count}} new online order: answer it",
+    "waiting_other": "{{count}} new online orders: answer them",
+    "paused": "Paused: the order page says closed",
+    "taking": "Taking orders",
+    "pcSilent": "This PC can’t reach the internet: no new orders are coming",
+    "pcSilentLong": "This PC hasn’t reached Cynatech’s cloud for a few minutes, so the order page tells customers you’re closed. Check the internet; orders come in again on their own.",
+    "going_one": "{{count}} on the way or being prepared",
+    "going_other": "{{count}} on the way or being prepared",
+    "hours": "Orders taken {{from}} – {{to}}",
+    "settings": "Settings",
+    "pause": "Pause orders",
+    "resume": "Take orders again",
+    "pausedToast": "Paused. Customers see “closed” within a minute.",
+    "openedToast": "Taking online orders again.",
+    "copyLink": "Copy order link",
+    "copied": "Link copied",
+    "group": {
+      "new": "New: waiting for you",
+      "going": "In progress",
+      "done": "Done today"
+    },
+    "ago": "{{mins}} min ago",
+    "status": {
+      "new": "New",
+      "accepted": "Preparing",
+      "out": "Out for delivery",
+      "delivered": "Delivered",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled"
+    },
+    "floor": "floor {{floor}}",
+    "asap": "As soon as possible",
+    "at": "At {{time}}",
+    "promised": "promised by {{time}}",
+    "note": "Note",
+    "pay": {
+      "cash": "Cash on delivery",
+      "upi": "UPI on delivery"
+    },
+    "withDelivery": "incl. delivery {{amount}}",
+    "accept": "Accept",
+    "reject": "Reject",
+    "openOrder": "Open bill",
+    "out": "Out for delivery",
+    "delivered": "Delivered",
+    "none": "No online orders yet today. Share your order link or put up the QR poster (Admin → Online orders).",
+    "accepted": "Accepted: the kitchen has it. Now tell the customer on WhatsApp.",
+    "rejected": "Rejected. Tell the customer on WhatsApp.",
+    "sentOut": "Out for delivery. Tell the customer on WhatsApp.",
+    "markedDelivered": "Delivered.",
+    "kotLater": "Accepted, but the KOT didn’t go: send it from the order.",
+    "acceptTitle": "Accept order #{{ref}}",
+    "acceptSub": "How long until it reaches the customer? They see this time.",
+    "acceptGo": "Accept · {{mins}} min",
+    "mins": "{{mins}} min",
+    "wantedAt": "The customer asked for {{time}}.",
+    "why": {
+      "busy": "Too busy right now",
+      "closing": "Kitchen closing",
+      "finished": "A dish is finished",
+      "area": "Outside our delivery area"
+    },
+    "rejectTitle": "Reject order #{{ref}}",
+    "rejectSub": "The customer sees the reason.",
+    "reason": "Reason",
+    "reasonPh": "Or write your own",
+    "wa": {
+      "accepted": "WhatsApp: confirmed",
+      "out": "WhatsApp: on the way",
+      "delivered": "WhatsApp: thank you",
+      "rejected": "WhatsApp: sorry",
+      "title": "Free WhatsApp Business setup",
+      "sub": "Use the restaurant’s own WhatsApp: free, and every message comes from your number. Pahuna writes each message; you press Send.",
+      "yourLink": "your order link",
+      "step": {
+        "app": {
+          "t": "Install WhatsApp Business (free).",
+          "d": "On the restaurant’s phone, from the Play Store or App Store, with the number customers know. Put the same number in “Restaurant’s WhatsApp” above."
+        },
+        "profile": {
+          "t": "Business profile:",
+          "d": "add the address, hours, and the order link in the website field: {{url}}"
+        },
+        "greeting": {
+          "t": "Greeting message:",
+          "d": "Business tools → Greeting message: “Hello! Order online here: {{url}} You can follow your order on the same page.”"
+        },
+        "away": {
+          "t": "Away message:",
+          "d": "set it to your closed hours, with the order link, so nobody waits for an answer at night."
+        },
+        "quick": {
+          "t": "Quick replies:",
+          "d": "for example /menu (the link), /late (“Sorry, 10 more minutes”), /thanks."
+        },
+        "labels": {
+          "t": "Labels:",
+          "d": "New order, Paid, Delivered, Regular. Customers who send their order from the status page come in already written out."
+        },
+        "desktop": {
+          "t": "WhatsApp on this computer:",
+          "d": "link WhatsApp Web or the Windows app to the business phone (Linked devices), so the WhatsApp buttons here open it on this PC."
+        }
+      },
+      "never": "Pahuna never sends WhatsApp messages by itself. Software that does this without WhatsApp’s official system gets numbers banned."
+    },
+    "set": {
+      "title": "Online orders",
+      "what": "Customers near you (offices, an IT park, your area) order from your own link or QR code. The order rings on your restaurant screen; you accept it, it goes to the kitchen, and you mark it out for delivery and delivered. No commission per order.",
+      "addOn": "Online orders is an add-on. Ask Cynatech to turn it on for you.",
+      "saved": "Saved. The order page shows it within a minute.",
+      "sub": "What customers see on your order page, and when you take orders.",
+      "open": "Taking online orders",
+      "openHint": "Off: the order page says closed. Staff can also pause it from the restaurant screen at a busy hour.",
+      "outlet": "Menu of",
+      "from": "Orders from",
+      "to": "Orders until",
+      "toHint": "Earlier than “from” means after midnight.",
+      "delivery": "Delivery charge",
+      "deliveryHint": "Blank or 0: free delivery.",
+      "min": "Minimum order",
+      "minHint": "Food total before delivery. Blank: no minimum.",
+      "whatsapp": "Restaurant’s WhatsApp",
+      "whatsappHint": "Customers send their order and call on this number. Your WhatsApp Business number.",
+      "buildings": "Buildings customers pick from",
+      "buildingsHint": "One per line, up to {{max}}: IT park towers, office buildings, societies. Leave empty to let customers type their building.",
+      "buildingsPh": "Tower A\nTower B\nCyber Park Block 3",
+      "tooMany": "Up to {{max}} buildings.",
+      "badBuilding": "Each building name needs 2 to 60 letters.",
+      "note": "Note on the order page",
+      "noteHint": "Up to 200 letters.",
+      "notePh": "e.g. Free delivery in the IT park. Lunch thali every weekday.",
+      "linkTitle": "Your order link and QR poster",
+      "noLink": "The link appears once this PC has reached Cynatech’s cloud (it needs the internet for online orders).",
+      "qrLabel": "QR code of the order link",
+      "linkSub": "Share it on WhatsApp and with office admins, and put the poster up in lobbies, canteens and lifts.",
+      "printPoster": "Print QR poster",
+      "preview": "Open order page",
+      "menuTitle": "Dishes shown online",
+      "menuSub": "{{count}} of {{total}} dishes show online. Untick a dish that doesn’t travel well. Sold out today? Mark it in Menu & stock at the counter: it greys out on the order page too (within about 2 minutes on the offline PC).",
+      "noItems": "No dishes yet. Add the menu in Admin → Restaurant.",
+      "soldOut": "Sold out"
+    },
+    "poster": {
+      "top": "Hungry at work?",
+      "sub": "Order online. We deliver to your desk.",
+      "scan": "Scan to order",
+      "steps": "Pick dishes → your building and floor → pay cash or UPI on delivery",
+      "call": "Questions? Call or WhatsApp {{phone}}"
+    },
+    "allDay": "Orders taken all day"
   }
 }

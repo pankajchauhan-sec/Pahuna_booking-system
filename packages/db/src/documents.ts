@@ -14,7 +14,7 @@ export async function nextDocSeq(tx: Tx, docType: 'tax_invoice' | 'bill_of_suppl
 }
 
 /** The next booking number for this property (1001, 1002, …), inside the caller's transaction. */
-export async function nextCounter(tx: Tx, name: 'booking' | `order:${string}` | `kot:${string}`, start = 1001): Promise<number> {
+export async function nextCounter(tx: Tx, name: 'booking' | 'online' | `order:${string}` | `kot:${string}`, start = 1001): Promise<number> {
   const r = await tx.execute(sql`insert into property_counter (property_id, name, next_value) values (current_property_id(), ${name}, ${start + 1})
     on conflict (property_id, name) do update set next_value = property_counter.next_value + 1 returning next_value - 1 as n`);
   return Number((r.rows[0] as { n: number }).n);

@@ -27,3 +27,4 @@ export * from './inventory.js';
 export * from './loyalty.js';
 export * from './brand.js';
 export * from './hindi.js';
+export * from './online.js';
