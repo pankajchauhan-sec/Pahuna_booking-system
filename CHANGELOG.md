@@ -14,6 +14,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - The website server serves installers from `/downloads/` (`/var/www/pahuna-downloads`).
 - The sign-in failure limit (1.2.5 security pass) now uses Fastify hooks instead of a Nest interceptor.
 
+### Fixed
+- **The screen no longer slides around.** Scrolling with a laptop touchpad past the end of a list made Edge bounce the whole app up, down or sideways and leave an empty strip at the edge (seen on a hotel's front desk). The bounce and swipe-back are off; only the page area scrolls.
+
 ## [1.2.5] - 2026-12-18
 
 ### Fixed

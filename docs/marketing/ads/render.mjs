@@ -1,6 +1,7 @@
 // Renders the Pahuna ads with headless Microsoft Edge (no other tools needed for banners).
 //   node docs/marketing/ads/render.mjs banners <outDir>                     → PNG per ad and language
 //   node docs/marketing/ads/render.mjs video <outDir> <ffmpeg.exe> [only]   → MP4 per format and language (H.264, WhatsApp-ready)
+//   (set PAHUNA_AD_PAGE=solution for the longer "solution" film in solution.html; the default is video.html)
 //   node docs/marketing/ads/render.mjs frames <outDir> <lang> <story|square> <t1,t2,…>  → still frames to check the video
 //   (chunk <framesDir> <lang> <fmt> <from> <to>: used by video; one fresh Edge per 90 frames, because a long-running
 //   headless Edge slows to a stop after a few hundred full-size screenshots)
@@ -13,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const PAGE = process.env.PAHUNA_AD_PAGE === 'solution' ? 'solution' : 'video', NAME = PAGE === 'solution' ? 'pahuna-solution' : 'pahuna-ad';
 const [mode, outDir, ffmpeg, only] = process.argv.slice(2);
 if (!['banners', 'video', 'frames', 'chunk'].includes(mode) || !outDir) { console.error('usage: render.mjs banners|video <outDir> [ffmpeg] [only]'); process.exit(2); }
 mkdirSync(outDir, { recursive: true });
@@ -28,6 +30,8 @@ let id = 0; const waiting = new Map();
 ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); } });
 const send = (method, params = {}) => new Promise(r => { const n = ++id; waiting.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
 const evaluate = async expr => (await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value;
+// Seek, then wait for any font file the new frame needs (Hindi glyphs load on first use) and a moment to paint.
+const settle = t => `(async () => { window.seek(${t}); void document.body.offsetHeight; await document.fonts.ready; await new Promise(r => setTimeout(r, 80)); })()`;
 const open = async (file, w, h) => {
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: pathToFileURL(join(here, file)).href.replace(/%3F/g, '?') });
@@ -39,10 +43,11 @@ try {
     const [, , lang, fmt, from, to] = process.argv.slice(2);
     const [w, h] = fmt === 'square' ? [1080, 1080] : [1080, 1920];
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-    await send('Page.navigate', { url: `${pathToFileURL(join(here, 'video.html')).href}?lang=${lang}&f=${fmt}` });
-    await sleep(800); await evaluate('window.VIDEO_READY');
+    await send('Page.navigate', { url: `${pathToFileURL(join(here, `${PAGE}.html`)).href}?lang=${lang}&f=${fmt}` });
+    await sleep(800); await evaluate('window.VIDEO_READY'); await sleep(3500); // Edge paints web-font text only after its ~3 s block period
     for (let i = Number(from); i < Number(to); i++) {
-      await evaluate(`window.seek(${(i / 30).toFixed(4)})`);
+      await evaluate(settle((i / 30).toFixed(4)));
+      if (i === Number(from)) await send('Page.captureScreenshot', { format: 'jpeg', quality: 10 }); // the first capture after loading lags one frame: take it twice
       const s = await send('Page.captureScreenshot', { fromSurface: true, format: 'jpeg', quality: 94, clip: { x: 0, y: 0, width: w, height: h, scale: 1 } });
       writeFileSync(join(outDir, `f${String(i).padStart(5, '0')}.jpg`), Buffer.from(s.result.data, 'base64'));
     }
@@ -50,10 +55,11 @@ try {
     const [, , lang, fmt, times] = process.argv.slice(2);
     const [w, h] = fmt === 'square' ? [1080, 1080] : [1080, 1920];
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-    await send('Page.navigate', { url: `${pathToFileURL(join(here, 'video.html')).href}?lang=${lang}&f=${fmt}` });
-    await sleep(800); await evaluate('window.VIDEO_READY');
+    await send('Page.navigate', { url: `${pathToFileURL(join(here, `${PAGE}.html`)).href}?lang=${lang}&f=${fmt}` });
+    await sleep(800); await evaluate('window.VIDEO_READY'); await sleep(3500); // Edge paints web-font text only after its ~3 s block period
     for (const t of times.split(',')) {
-      await evaluate(`window.seek(${t})`);
+      await evaluate(settle(t));
+      await send('Page.captureScreenshot', { format: 'jpeg', quality: 10 }); // see chunk: a capture can lag one frame
       const s = await send('Page.captureScreenshot', { fromSurface: true, format: 'jpeg', quality: 80, clip: { x: 0, y: 0, width: w, height: h, scale: 0.5 } });
       const f = join(outDir, `frame-${fmt}-${lang}-${t}.jpg`); writeFileSync(f, Buffer.from(s.result.data, 'base64')); console.log(f);
     }
@@ -76,10 +82,10 @@ try {
     const FPS = 30;
     for (const [fmt, w, h] of [['story', 1080, 1920], ['square', 1080, 1080]]) {
       for (const lang of ['en', 'hi']) {
-        const name = `pahuna-ad-${fmt}-${lang}`;
+        const name = `${NAME}-${fmt}-${lang}`;
         if (only && !name.includes(only)) continue;
         await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-        await send('Page.navigate', { url: `${pathToFileURL(join(here, 'video.html')).href}?lang=${lang}&f=${fmt}` });
+        await send('Page.navigate', { url: `${pathToFileURL(join(here, `${PAGE}.html`)).href}?lang=${lang}&f=${fmt}` });
         await sleep(800);
         const total = await evaluate('window.VIDEO_READY');
         const frames = Math.round(total * FPS), dir = mkdtempSync(join(tmpdir(), 'frames-'));

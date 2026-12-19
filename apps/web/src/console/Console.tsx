@@ -124,7 +124,7 @@ function ConsoleApp({ me }: { me: ConsoleMe }) {
             );
           })}
         </nav>
-        <main className="min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+        <main className="min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
           <div className="mx-auto max-w-7xl">
             <Suspense fallback={<p className="text-muted">{t('common.loading')}</p>}>
               <Routes>
