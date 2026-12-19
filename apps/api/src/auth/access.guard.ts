@@ -77,7 +77,8 @@ export class AccessGuard implements CanActivate {
     const area = meta<Area>(AREA);
     if (area) {
       const mod = AREA_MODULE[area];
-      if (mod && !hasModule(tenant.plan, mod)) return fail(403, 'module_not_in_plan', 'This is not part of your plan. Ask Cynatech to add it.');
+      // The plan as this request sees it: on the offline PC, from the signed licence (req.tenant), not the PC's own database.
+      if (mod && !hasModule(req.tenant!.plan, mod)) return fail(403, 'module_not_in_plan', 'This is not part of your plan. Ask Cynatech to add it.');
       if (!roleCanOpen(user.role, area)) return fail(403, 'role_not_allowed', 'Your role can’t open this.');
       if (req.cloudCopy && area !== 'owner') return fail(403, 'runs_on_pc', 'This hotel runs on its own PC. Open Pahuna there; here you can see the owner’s summary.');
     }
