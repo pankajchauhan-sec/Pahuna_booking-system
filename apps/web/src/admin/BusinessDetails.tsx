@@ -4,7 +4,7 @@
  * On the offline PC the request goes by WhatsApp or email instead (it can't reach Cynatech from here).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { checkGstin, checkInvoicePrefix, checkLogo, checkText, optional, type Check } from '@pahuna/domain';
+import { checkGstin, checkInvoicePrefix, checkLogo, checkText, optional, syncProblem, type Check, type PcSyncStatus } from '@pahuna/domain';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, download, type Me } from '../api';
@@ -61,6 +61,7 @@ export function BusinessDetails({ me }: { me: Me }) {
               </li>))}</ul>
           )}
         </section>
+        {offlinePc && <CloudCopy />}
         <MyData me={me} />
         </div>
       </div>}
@@ -150,6 +151,43 @@ function MyData({ me }: { me: Me }) {
       <p className="mb-3 text-sm text-muted">{t('mydata.sub')}</p>
       <Button busy={busy} icon="download" onClick={() => void go()}>{t('mydata.button')}</Button>
       <p className="mt-2 text-xs text-muted">{t('mydata.note')}</p>
+    </section>
+  );
+}
+
+/**
+ * 1.4.2, offline PC: is the hotel's data reaching Cynatech's cloud? When it last went, what's waiting, the problem in
+ * plain words, and Sync now (sends at once and shows the result). Anyone in Admin can press it.
+ */
+function CloudCopy() {
+  const { t, i18n } = useTranslation();
+  const qc = useQueryClient(), toast = useToast();
+  const q = useQuery({ queryKey: ['pc-sync'], queryFn: () => api<{ sync: PcSyncStatus }>('/admin/sync'), refetchInterval: 30_000 });
+  const [busy, setBusy] = useState(false);
+  const s = q.data?.sync, problem = syncProblem(s?.problem), hi = i18n.language === 'hi';
+  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(hi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : t('business.sync.never'));
+  const now = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ sync: PcSyncStatus }>('/admin/sync', { method: 'POST' });
+      qc.setQueryData(['pc-sync'], r);
+      if (r.sync.problem) toast(t('business.sync.stillFailing'), 'error'); else toast(t('business.sync.done'));
+    } catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+      <h2 className="mb-1 flex flex-wrap items-center gap-2 font-bold"><Icon name="cloud" size={18} className="text-brand" />{t('business.sync.title')}
+        {s && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${s.problem ? 'bg-due-soft text-due' : 'bg-brand-soft text-brand'}`}>{t(s.problem ? 'business.sync.failing' : 'business.sync.ok')}</span>}</h2>
+      <p className="mb-3 text-sm text-muted">{t('business.sync.sub')}</p>
+      {q.isError && <Note tone="danger">{errText(q.error)}</Note>}
+      {s && <dl className="mb-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-muted">{t('business.sync.lastSynced')}</dt><dd className="font-medium">{when(s.lastSynced)}</dd>
+        <dt className="text-muted">{t('business.sync.tried')}</dt><dd className="font-medium">{when(s.triedAt)}</dd>
+        <dt className="text-muted">{t('business.sync.waiting')}</dt><dd className="num font-medium">{s.waiting}</dd>
+      </dl>}
+      {problem && <div className="mb-3"><Note tone={problem.kind === 'network' ? 'warn' : 'danger'}>{hi ? problem.hi : problem.en} <span className="num text-xs opacity-70">({s?.problem})</span></Note></div>}
+      <Button icon="cloud" busy={busy || !!s?.running} onClick={() => void now()}>{busy || s?.running ? t('business.sync.running') : t('business.sync.now')}</Button>
+      <p className="mt-2 text-xs text-muted">{t('business.sync.note')}</p>
     </section>
   );
 }

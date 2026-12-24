@@ -35,15 +35,18 @@ const [cmd, arg] = process.argv.slice(2);
 const home = defaultHome();
 
 /**
- * In the background (Windows starts `pahuna.exe start` at boot, with no console) everything Pahuna prints goes to
- * logs\pahuna.log, so "Pahuna did not start" can be explained. Kept to about 1 MB plus one older file.
+ * Everything `pahuna.exe start` prints also goes to logs\pahuna.log, so "Pahuna did not start" or "it doesn't sync"
+ * can be explained. 1.4.2: always, not only without a console (a PC that starts it with a console window logged
+ * nothing). Kept to about 1 MB plus one older file.
  */
-if (cmd === 'start' && !process.stdout.isTTY) {
+if (cmd === 'start') {
   const dir = paths(home).logs, file = join(dir, 'pahuna.log');
   try {
     mkdirSync(dir, { recursive: true });
     if (existsSync(file) && statSync(file).size > 1_000_000) renameSync(file, join(dir, 'pahuna.old.log'));
-    const write = (level: string) => (...a: unknown[]) => {
+    const tty = !!process.stdout.isTTY, shown = { info: console.log.bind(console), warn: console.warn.bind(console), error: console.error.bind(console) };
+    const write = (level: 'info' | 'warn' | 'error') => (...a: unknown[]) => {
+      if (tty) shown[level](...a);
       try { appendFileSync(file, `${new Date().toISOString()} ${level} ${format(...a)}\r\n`); } catch { /* a full disk must not stop Pahuna */ }
     };
     console.log = console.info = write('info'); console.warn = write('warn'); console.error = write('error');

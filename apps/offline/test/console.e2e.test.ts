@@ -118,6 +118,27 @@ describe('console changes reach the offline PC', () => {
     expect((await localGet('/online-orders/settings', ritu)).on).toBe(true);
   });
 
+  it('1.4.2: the PC reports how its sync goes; Sync now on the PC; "Send everything again" from the console', async () => {
+    const ritu = await signIn();
+    await local!.syncNow();
+    let d = (await cloud('GET', `/platform/clients/${gangaview}`)).body;
+    expect(d.syncHealth).toMatchObject({ lastError: null, waiting: 0, appVersion: 'dev', resendAskedAt: null });
+    expect(Date.now() - Date.parse(d.syncHealth.reportedAt)).toBeLessThan(60_000);
+    // Admin → Business details → Cloud copy → Sync now.
+    const r = await fetch(`${local!.url}/admin/sync`, { method: 'POST', headers: { 'x-pahuna': '1', cookie: ritu } });
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { sync: unknown }).sync).toMatchObject({ problem: null, waiting: 0, running: false, lastSynced: expect.any(String) });
+    // Console: send everything again. The PC hears it in the reply to its note, queues every row and says when.
+    expect((await cloud('POST', `/platform/clients/${gangaview}/resend`, {})).status).toBe(200);
+    d = (await cloud('GET', `/platform/clients/${gangaview}`)).body;
+    expect(d.syncHealth.resendAskedAt).toEqual(expect.any(String));
+    await local!.syncNow(); // hears the request, queues every row (this test PC has no hotel data yet) and says so
+    expect((await local!.syncNow())!.upToDate).toBe(true); // sends them
+    d = (await cloud('GET', `/platform/clients/${gangaview}`)).body;
+    expect(Date.parse(d.syncHealth.resentAt)).toBeGreaterThanOrEqual(Date.parse(d.syncHealth.resendAskedAt));
+    expect((await cloud('GET', `/platform/audit?propertyId=${gangaview}`)).body.entries.map((e: { action: string }) => e.action)).toContain('resend_all');
+  });
+
   it('an announcement for all hotels arrives with the sync reply and shows on the PC', async () => {
     expect((await cloud('POST', '/platform/announcements', { en: 'Cynatech office closed on 15 Nov. Call +91 94111 34142 for urgent help.', tone: 'warn', properties: null, until: '2099-01-01' })).status).toBe(201);
     const ritu = await signIn();

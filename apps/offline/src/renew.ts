@@ -7,7 +7,7 @@ import { canonicalJson, type LicenceReport, type RenewalRequest } from '@pahuna/
 import { createPrivateKey, randomBytes, sign } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { OfflineError } from './errors.js';
+import { netProblem, OfflineError } from './errors.js';
 import { loadSettings, paths } from './home.js';
 import { deviceFingerprint, verifyLicence, type LicenceFile } from './licence.js';
 import { clearReports, readReports } from './reports.js';
@@ -38,7 +38,7 @@ export async function renew(o: RenewOptions): Promise<LicenceFile> {
     res = await fetch(new URL('/licence/renew', cloudUrl), {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ request, signature }), signal: AbortSignal.timeout(30_000),
     });
-  } catch { throw new OfflineError('no_internet', 'No internet right now; the licence will renew next time this computer is online.'); }
+  } catch (e) { throw Object.assign(new OfflineError('no_internet', `Couldn't reach Cynatech's cloud (${netProblem(e)}); the licence will renew next time this computer is online.`), { why: netProblem(e) }); }
   const body = await res.json().catch(() => ({})) as { code?: string; message?: string; licence?: LicenceFile };
   if (!res.ok || !body.licence) throw new OfflineError(body.code ?? 'renewal_failed', body.message ?? `Renewal failed (${res.status}).`);
   const l = body.licence;

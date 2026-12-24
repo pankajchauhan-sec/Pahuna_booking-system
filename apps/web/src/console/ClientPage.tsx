@@ -4,7 +4,7 @@
  * not shown (the API and the database refuse them anyway).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { checkDate, checkGstin, checkInvoicePrefix, checkLogo, checkRupees, checkText, checkUrl, gstinState, isValidGstin, optional, type Check, type ConsoleAction } from '@pahuna/domain';
+import { checkDate, checkGstin, checkInvoicePrefix, checkLogo, checkRupees, checkText, checkUrl, gstinState, isValidGstin, optional, syncProblem, type Check, type ConsoleAction } from '@pahuna/domain';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -165,6 +165,7 @@ export function ClientPage({ me }: { me: ConsoleMe }) {
               [t('cn.pc.backup'), `${ago(c.backupAt, t)} · ${c.backupCopyAt ? t('console.copyOk') : t('console.noCopy')}`],
               [t('cn.pc.key'), liveKey ? t(liveKey.activatedAt ? 'cn.pc.keyInUse' : 'cn.pc.keyWaiting') : t('cn.pc.keyNone')],
             ]} />
+            <SyncHealthBox id={c.id} h={d.syncHealth} canResend={can('resend_all')} />
             {d.keys.length > 1 && <details className="mt-3 text-sm"><summary className="cursor-pointer text-muted">{t('cn.pc.history', { count: d.keys.length })}</summary>
               <ul className="mt-2 space-y-1">{d.keys.map(k => <li key={k.id} className="text-muted">{fmtDate(k.createdAt, lang)} · {k.device ?? '—'} {k.revokedAt ? `· ${t('cn.pc.revokedOn', { date: fmtDate(k.revokedAt, lang) })}` : `· ${t('cn.pc.live')}`}</li>)}</ul></details>}
             <p className="mt-3 text-xs text-muted">{t('cn.pc.reaches')}</p>
@@ -458,5 +459,36 @@ function SupportDialog({ id, admin, onClose, onOpened }: { id: string; admin: bo
         <span><b>{t('cn.support.allowChanges')}</b><span className="block text-muted">{t('cn.support.allowChangesHint')}</span></span></label>}
       {s.err && <Note tone="danger">{s.err}</Note>}
     </Dialog>
+  );
+}
+
+/**
+ * 1.4.2: what the PC itself says about its sync, after each attempt (every 2 minutes while Pahuna runs). Shows the
+ * reason a PC isn't syncing ("Last sync 5 days ago" alone doesn't). "Send everything again" makes the PC queue all its
+ * data for the next sync, for a cloud copy that looks incomplete.
+ */
+function SyncHealthBox({ id, h, canResend }: { id: string; h: ClientDetail['syncHealth']; canResend: boolean }) {
+  const { t, i18n } = useTranslation();
+  const act = useAct(), toast = useToast(), [busy, setBusy] = useState(false);
+  if (h === undefined) return null;
+  const problem = syncProblem(h?.lastError), hi = i18n.language === 'hi';
+  const asked = !!h?.resendAskedAt && (!h.resentAt || h.resentAt < h.resendAskedAt);
+  const resend = async () => {
+    setBusy(true);
+    try { await act(`/platform/clients/${id}/resend`, {}, t('cn.sync.asked')); } catch (e) { toast(errText(e), 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-3 rounded-xl border border-line bg-surface-2 p-3 text-sm">
+      <p className="mb-1.5 flex flex-wrap items-center gap-2 font-semibold">{t('cn.sync.title')}
+        {h && (h.lastError ? <Tag tone={problem?.kind === 'network' ? 'warn' : 'bad'}>{t('cn.sync.failing')}</Tag> : <Tag tone="ok">{t('cn.sync.ok')}</Tag>)}</p>
+      {!h ? <p className="text-muted">{t('cn.sync.none')}</p> : <>
+        {problem && <p className="mb-1.5">{hi ? problem.hi : problem.en} <span className="num text-xs text-muted">({h.lastError})</span></p>}
+        <p className="text-muted">{t('cn.sync.tried', { when: ago(h.triedAt, t) })} · {t('cn.sync.waiting', { count: h.waiting ?? 0 })} · {t('cn.sync.reported', { when: ago(h.reportedAt, t) })}</p>
+        {asked && <p className="mt-1.5 text-due">{t('cn.sync.askedBy', { who: h.resendAskedBy ?? '—', when: ago(h.resendAskedAt, t) })}</p>}
+        {h.resentAt && !asked && <p className="mt-1.5 text-muted">{t('cn.sync.resent', { when: ago(h.resentAt, t) })}</p>}
+      </>}
+      {canResend && <Button className="mt-2 !min-h-9" icon="upload" busy={busy} onClick={() => void resend()}>{t('cn.sync.resend')}</Button>}
+      <p className="mt-1.5 text-xs text-muted">{t('cn.sync.resendHint')}</p>
+    </div>
   );
 }

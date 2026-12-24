@@ -69,3 +69,18 @@ For Cynatech. It covers what we do, what the restaurant does, and how to promote
 ## 5. The phone app (APK)
 
 There is nothing new to install. The Pahuna app is a shell that opens the restaurant's own Pahuna, so phones show online orders as soon as the PC or the cloud has them. Captains and managers see the banner and hear the ring while the app is open on the POS screen. Customers never need the app: they use the order link.
+
+## 6. When the order page says "paused" or the console says "no sync"
+
+The order page, its menu and its "open / paused" switch come from the PC's **cloud copy**. If the PC doesn't sync, the page keeps the old settings (for example "paused"), even though online orders are on in the console.
+
+1. **Console → client → Licence and PC → "Sync, as the PC reports it"** (PCs on 1.4.2 or later). It shows the last try, how many changes are waiting, and the reason in plain words:
+   - *No internet*: the PC isn't online.
+   - *An antivirus or the office network is checking secure connections*: allow `C:\Program Files\Pahuna\pahuna.exe` in the antivirus (web protection / HTTPS scanning), or test with a phone hotspot.
+   - *The connection was cut off*: a firewall or proxy is blocking pahuna.exe; allow it.
+   - *The cloud didn't accept the data (code)*: our side. Check the API log on the server for that time.
+2. **On the PC: Admin → Business details → Cloud copy → Sync now.** It sends at once and shows the result.
+3. If the cloud copy looks incomplete after a long break, press **Send everything again** in the console. The PC queues all its data and sends it within 2 minutes.
+4. More detail is in `C:\ProgramData\Pahuna\logs\pahuna.log` on the PC. From 1.4.2 it is always written; each problem is written once, and "working again" is written when it recovers.
+
+"Licence renewed" can be recent while "Last sync" is old. Renewal is a small request; sync carries the data. The note in step 1 says which part fails.

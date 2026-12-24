@@ -7,7 +7,7 @@
  */
 import { createApp, loadConfig } from '@pahuna/api';
 import { startEmbedded } from '@pahuna/db/embedded';
-import type { AccessMode, LicenceIdentity, LicencePayload, LicenceState } from '@pahuna/domain';
+import type { AccessMode, LicenceIdentity, LicencePayload, LicenceState, PcSyncStatus } from '@pahuna/domain';
 import pg from 'pg';
 import { dbClient } from './db-client.js';
 import { backup, copyBackup, newestBackup } from './backup.js';
@@ -18,7 +18,7 @@ import { checkLicence, deviceFingerprint } from './licence.js';
 import { sendIdentityRequest } from './request.js';
 import { renew } from './renew.js';
 import { addReport } from './reports.js';
-import { enableTracking, readNotices, syncNow, type SyncResult } from './sync.js';
+import { enableTracking, queueEverything, readNotices, sendSyncHealth, syncNow, syncStatus, type SyncResult } from './sync.js';
 import { Updater, type UpdaterOptions } from './online-update.js';
 import { relayOrders } from './orders.js';
 import { ONLINE_POLL_MS } from '@pahuna/domain';
@@ -63,6 +63,8 @@ export interface StartOptions {
   updateLaunch?: UpdaterOptions['launch']; updateFetch?: typeof fetch;
 }
 const SYNC_EVERY_MS = 2 * 60_000;
+/** 1.4.2: a sync still running after this long is treated as stuck, so the next one can start. */
+const SYNC_STUCK_MS = 10 * 60_000;
 
 export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
   const p = paths(o.home), fingerprint = o.fingerprint ?? deviceFingerprint();
@@ -85,10 +87,14 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
   const updater = new Updater({ home: o.home, ownerUrl: db.ownerUrl, backupsDir: p.backups, publicKeyPem: o.releasePublicKey ?? '', installed: build.version,
     ...(o.updateLaunch ? { launch: o.updateLaunch } : {}), ...(o.updateFetch ? { fetch: o.updateFetch } : {}), ...(o.now ? { now: o.now } : {}) });
   updater.startup();
+  // Filled in once the database is up (below); the API's Admin → Business details calls them through the gate.
+  const notReady = () => Promise.reject(Object.assign(new Error('Pahuna is still starting.'), { code: 'starting' }));
+  const syncHooks: { status: () => Promise<PcSyncStatus>; now: () => Promise<PcSyncStatus> } = { status: notReady, now: notReady };
   try {
     gate = new LocalLicenceGate(chk.payload, p.clock, await newestActivity(db.ownerUrl, chk.payload), {
       ...(o.now ? { clock: o.now } : {}), onReport: kind => addReport(o.home, kind, o.now?.()), notices: () => readNotices(o.home),
       updater,
+      sync: { status: () => syncHooks.status(), now: () => syncHooks.now() },
       sendRequest: r => sendIdentityRequest({ home: o.home, fingerprint, ...(o.cloudUrl ? { cloudUrl: o.cloudUrl } : {}), ...(o.now ? { now: o.now } : {}), ...r }),
     });
     api = await createApp(loadConfig({
@@ -118,30 +124,67 @@ export async function startLocalServer(o: StartOptions): Promise<LocalServer> {
         if (l.payload.identity) await applyIdentity(db.ownerUrl, l.payload.propertyId, l.payload.identity).catch(e => console.error('Identity update:', (e as Error).message));
         return true;
       } catch (e) {
-        if (!(e instanceof OfflineError && e.code === 'no_internet')) console.error('Licence renewal:', (e as Error).message);
+        console.error('Licence renewal:', (e as Error).message); // 1.4.2: "no internet" too, with its reason (at most every hour)
         return false;
       }
     },
-    syncNow: async () => {
-      if (syncing) return null;
-      syncing = true;
-      try {
-        const st = loadSettings(o.home), b = newestBackup(p.backups);
-        const r = await syncNow({ ownerUrl: db.ownerUrl, home: o.home, fingerprint, ...(o.cloudUrl ? { cloudUrl: o.cloudUrl } : {}),
-          meta: { appVersion: build.version, manifestHash: build.manifestHash, backupAt: b?.at.toISOString() ?? null, backupCopyAt: st.backupCopiedAt ?? null } });
-        // Cynatech changed the plan, status, dates or identity after our licence was signed: fetch the new one now.
-        if (r.licenceChangedAt && Date.parse(r.licenceChangedAt) > Date.parse(server.licence.issuedAt)) { lastRenewTry = Date.now(); await server.renewNow(); }
-        void updater.check(); // downloads a newer offered build in the background; never installs
-        return r;
-      } catch (e) {
-        if (!(e instanceof OfflineError && e.code === 'no_internet')) console.error('Sync:', (e as Error).message);
-        return null;
-      } finally { syncing = false; }
-    },
+    syncNow: async () => (await runSync()).result,
     stop: async () => { clearInterval(hourly); clearInterval(syncer); clearInterval(orders); gate!.save(); await api!.close(); await db.stop(); },
   };
-  let syncing = false;
-  const syncer = setInterval(() => { if (o.syncInBackground !== false) void server.syncNow(); }, SYNC_EVERY_MS); syncer.unref();
+  /**
+   * One sync, then the health note to the cloud (1.4.2). Only one runs at a time; one that hasn't finished after
+   * SYNC_STUCK_MS is treated as stuck (a lost connection that never ends), so the next one can start instead of
+   * every later sync being skipped for good. Problems go to the log once each (not every 2 minutes), and when
+   * syncing works again, the log says so.
+   */
+  let syncing: Promise<{ result: SyncResult | null; problem: string | null }> | null = null, syncingSince = 0, syncSeq = 0, loggedProblem: string | null = null, healthBusy = false;
+  const runSync = (): Promise<{ result: SyncResult | null; problem: string | null }> => {
+    if (syncing && Date.now() - syncingSince < SYNC_STUCK_MS) return syncing;
+    if (syncing) console.error(`Sync: the last sync was still running after ${SYNC_STUCK_MS / 60_000} minutes; starting a new one.`);
+    syncingSince = Date.now();
+    const mine = ++syncSeq;
+    const run = (async () => {
+      let result: SyncResult | null = null, problem: string | null = null;
+      try {
+        const st = loadSettings(o.home), b = newestBackup(p.backups);
+        result = await syncNow({ ownerUrl: db.ownerUrl, home: o.home, fingerprint, ...(o.cloudUrl ? { cloudUrl: o.cloudUrl } : {}),
+          meta: { appVersion: build.version, manifestHash: build.manifestHash, backupAt: b?.at.toISOString() ?? null, backupCopyAt: st.backupCopiedAt ?? null } });
+        if (loggedProblem) console.log(`Sync: working again (${result.sent} changes sent).`);
+        loggedProblem = null;
+        // Cynatech changed the plan, status, dates or identity after our licence was signed: fetch the new one now.
+        if (result.licenceChangedAt && Date.parse(result.licenceChangedAt) > Date.parse(server.licence.issuedAt)) { lastRenewTry = Date.now(); await server.renewNow(); }
+        void updater.check(); // downloads a newer offered build in the background; never installs
+      } catch (e) {
+        problem = (e as { why?: string }).why ?? (e instanceof OfflineError ? e.code : 'pc_error');
+        if (problem !== loggedProblem) console.error('Sync:', (e as Error).message);
+        loggedProblem = problem;
+      }
+      // How it went, to Cynatech's console; the reply may ask for everything again (console: "Send everything again").
+      if (!healthBusy) {
+        healthBusy = true;
+        try {
+          const reply = await sendSyncHealth({ ownerUrl: db.ownerUrl, home: o.home, fingerprint, appVersion: build.version, ...(o.cloudUrl ? { cloudUrl: o.cloudUrl } : {}) });
+          if (reply?.resend) {
+            await queueEverything(db.ownerUrl, o.home);
+            console.log('Sync: Cynatech asked for all data again; it is queued and goes with the next sync.');
+            await sendSyncHealth({ ownerUrl: db.ownerUrl, home: o.home, fingerprint, appVersion: build.version, ...(o.cloudUrl ? { cloudUrl: o.cloudUrl } : {}) }); // "done" for the console
+          }
+        } catch (e) { console.error('Sync note:', (e as Error).message); } finally { healthBusy = false; }
+      }
+      // Cleared before the result is handed back, so a Sync now right after this one really runs again.
+      if (syncSeq === mine) syncing = null;
+      return { result, problem };
+    })();
+    syncing = run;
+    return run;
+  };
+  const syncStatusNow = async (): Promise<PcSyncStatus> => {
+    const s = await syncStatus(db.ownerUrl);
+    return { lastSynced: s.pushedAt?.toISOString() ?? null, triedAt: s.triedAt?.toISOString() ?? null, problem: s.lastError, waiting: s.waiting, running: !!syncing };
+  };
+  syncHooks.status = syncStatusNow;
+  syncHooks.now = async () => { await runSync(); return syncStatusNow(); };
+  const syncer = setInterval(() => { if (o.syncInBackground !== false) void runSync(); }, SYNC_EVERY_MS); syncer.unref();
   // D-124 online orders: new orders from the cloud, and what happened to them back to it (only while the add-on is on).
   let relaying = false, relayQuietUntil = 0;
   const orders = setInterval(() => {

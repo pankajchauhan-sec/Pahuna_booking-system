@@ -12,7 +12,7 @@ import { canonicalJson, type OnlineRelayRequest, type OnlineRelayUpdate, type On
 import { createPrivateKey, randomBytes, sign } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dbClient } from './db-client.js';
-import { OfflineError } from './errors.js';
+import { netProblem, OfflineError } from './errors.js';
 import { loadSettings, paths } from './home.js';
 
 export interface RelayOptions { ownerUrl: string; home: string; fingerprint: string; cloudUrl?: string; now?: () => Date }
@@ -40,7 +40,7 @@ export async function relayOrders(o: RelayOptions): Promise<RelayResult> {
     let res: Response;
     try {
       res = await fetch(new URL('/sync/orders', cloudUrl), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ request, signature }), signal: AbortSignal.timeout(20_000) });
-    } catch { throw new OfflineError('no_internet', 'No internet right now.'); }
+    } catch (e) { throw Object.assign(new OfflineError('no_internet', `No internet right now (${netProblem(e)}).`), { why: netProblem(e) }); }
     const body = await res.json().catch(() => ({})) as { on?: boolean; orderUrl?: string; orders?: CloudOrder[]; code?: string; message?: string };
     if (!res.ok || !Array.isArray(body.orders)) throw new OfflineError(body.code ?? 'relay_failed', body.message ?? `The cloud answered ${res.status}.`);
 

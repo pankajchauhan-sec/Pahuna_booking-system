@@ -27,8 +27,60 @@ export interface SyncMeta {
   manifestHash?: string | null;
 }
 export interface SyncBatch { v: 1; propertyId: string; fingerprint: string; from: number; to: number; rows: SyncRow[]; meta: SyncMeta; sentAt: string }
-/** Keeps each request well under the API's 1 MB body limit. */
+/** Keeps each request well under the API's 1 MB body limit (counted in bytes: Hindi text takes 3 bytes a letter). */
 export const SYNC_BATCH_BYTES = 600_000;
+
+/**
+ * 1.4.2: the PC's note after each sync attempt (POST /sync/health, signed like the sync), so Cynatech sees why a PC
+ * isn't syncing. `lastError` is a short code: net:<code> (could not connect), timeout, http_<status>, or the cloud's code.
+ */
+export interface SyncHealth {
+  triedAt: string | null; pushedAt: string | null; lastError: string | null; waiting: number; appVersion: string;
+  /** When the PC last queued all its data again because Cynatech asked (null: never). */
+  resentAt: string | null;
+}
+export interface SyncHealthRequest extends SyncHealth { v: 1; propertyId: string; fingerprint: string; at: string }
+/** 1.4.2: the offline PC's own sync status, for Admin → Business details ("Cloud copy") and its Sync now button. */
+export interface PcSyncStatus {
+  /** When the cloud last took this PC's changes. */
+  lastSynced: string | null;
+  /** The last attempt, successful or not. */
+  triedAt: string | null;
+  /** Short code of the last attempt's problem (see syncProblem), null when it worked. */
+  problem: string | null;
+  /** Changes on this PC the cloud doesn't have yet. */
+  waiting: number;
+  running: boolean;
+}
+
+/**
+ * A sync problem code in plain words, for the PC's owner and for Cynatech's console. Unknown codes fall back to
+ * "the cloud said no", with the code shown next to it.
+ */
+export function syncProblem(code: string | null | undefined): { en: string; hi: string; kind: 'network' | 'blocked' | 'cloud' | 'pc' } | null {
+  if (!code) return null;
+  const net = code.startsWith('net:') ? code.slice(4) : code === 'offline' ? 'offline' : null;
+  if (net === 'ENOTFOUND' || net === 'EAI_AGAIN' || net === 'offline' || net === 'ENETUNREACH')
+    return { kind: 'network', en: 'No internet on this computer (it couldn’t find api.cynatech.in).', hi: 'इस कंप्यूटर पर इंटरनेट नहीं है (api.cynatech.in नहीं मिला)।' };
+  if (net && /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|UNABLE_TO_GET_ISSUER/.test(net))
+    return { kind: 'blocked', en: 'An antivirus or the office network is checking secure connections, so Pahuna can’t trust Cynatech’s certificate. Allow pahuna.exe in the antivirus (web protection / HTTPS scanning), or try a phone hotspot.', hi: 'एंटीवायरस या ऑफ़िस नेटवर्क सुरक्षित कनेक्शन जाँच रहा है, इसलिए Pahuna को Cynatech का सर्टिफ़िकेट भरोसेमंद नहीं लगता। एंटीवायरस में pahuna.exe को अनुमति दें (वेब सुरक्षा / HTTPS स्कैनिंग), या फ़ोन हॉटस्पॉट से देखें।' };
+  if (net === 'ECONNREFUSED' || net === 'ECONNRESET' || net === 'EPIPE' || net === 'UND_ERR_SOCKET' || net === 'EACCES' || net === 'EPERM')
+    return { kind: 'blocked', en: 'The connection was cut off: a firewall, antivirus or proxy may be blocking pahuna.exe. Allow it, or try a phone hotspot.', hi: 'कनेक्शन बीच में कट गया: फ़ायरवॉल, एंटीवायरस या प्रॉक्सी pahuna.exe को रोक रहा हो सकता है। उसे अनुमति दें, या फ़ोन हॉटस्पॉट से देखें।' };
+  if (code === 'timeout' || net === 'ETIMEDOUT' || net === 'UND_ERR_CONNECT_TIMEOUT')
+    return { kind: 'network', en: 'The internet is too slow right now; Pahuna will try again in 2 minutes.', hi: 'इंटरनेट अभी बहुत धीमा है; Pahuna 2 मिनट में फिर कोशिश करेगा।' };
+  if (net) return { kind: 'network', en: `Pahuna couldn’t connect to Cynatech’s cloud (${net}).`, hi: `Pahuna, Cynatech के क्लाउड से नहीं जुड़ पाया (${net})।` };
+  if (code === 'http_413' || code === 'FST_ERR_CTP_BODY_TOO_LARGE')
+    return { kind: 'cloud', en: 'Too much data in one go; Pahuna now sends it in smaller parts.', hi: 'एक बार में बहुत ज़्यादा डेटा; Pahuna अब इसे छोटे हिस्सों में भेजता है।' };
+  if (code === 'not_this_pc')
+    return { kind: 'pc', en: 'The cloud doesn’t recognise this computer as the hotel’s activated PC. Call Cynatech.', hi: 'क्लाउड इस कंप्यूटर को होटल का चालू PC नहीं मानता। Cynatech को फ़ोन करें।' };
+  if (code === 'too_many')
+    return { kind: 'cloud', en: 'Too many tries from this connection; Pahuna waits a minute and tries again.', hi: 'इस कनेक्शन से बहुत ज़्यादा कोशिशें; Pahuna एक मिनट रुककर फिर कोशिश करेगा।' };
+  if (code === 'stuck')
+    return { kind: 'pc', en: 'The last sync stopped halfway; Pahuna started it again.', hi: 'पिछला सिंक बीच में रुक गया था; Pahuna ने उसे फिर शुरू किया।' };
+  if (/^http_5\d\d$/.test(code) || code === 'internal')
+    return { kind: 'cloud', en: `Cynatech’s cloud had a problem taking the data (${code}). Cynatech can see this; nothing is lost on this computer.`, hi: `Cynatech के क्लाउड में डेटा लेने में दिक्कत आई (${code})। Cynatech को यह दिखता है; इस कंप्यूटर पर कुछ नहीं खोया।` };
+  return { kind: 'cloud', en: `The cloud didn’t accept the data (${code}). Nothing is lost on this computer; call Cynatech.`, hi: `क्लाउड ने डेटा नहीं लिया (${code})। इस कंप्यूटर पर कुछ नहीं खोया; Cynatech को फ़ोन करें।` };
+}
 /** Owner warning and Cynatech alert after this long without a sync (D-16). */
 export const SYNC_STALE_HOURS = 72;
 

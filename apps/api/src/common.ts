@@ -1,6 +1,6 @@
 import { HttpException, SetMetadata } from '@nestjs/common';
 import type { ResolvedProperty } from '@pahuna/db';
-import type { AccessMode, Area, LicenceState, Notice, Plan, Role, UpdateStatus } from '@pahuna/domain';
+import type { AccessMode, Area, LicenceState, Notice, PcSyncStatus, Plan, Role, UpdateStatus } from '@pahuna/domain';
 import type { FastifyRequest } from 'fastify';
 import type { output, ZodType } from 'zod';
 
@@ -24,6 +24,9 @@ export interface LicenceGate {
   /** 1.3.0, offline PC: the online update (online-update.ts). Installing only ever starts from the owner's click. */
   updateStatus?(): UpdateStatus | undefined;
   installUpdate?(by: string): Promise<{ version: string }>;
+  /** 1.4.2, offline PC: how its sync to the cloud is going, and Sync now (resolves after the attempt, with the new status). */
+  syncStatus?(): Promise<PcSyncStatus>;
+  syncNow?(): Promise<PcSyncStatus>;
   resetCheck?(code: string): { ok: true; day: string; slot: number } | { ok: false; reason: 'wrong' | 'expired' | 'unavailable' };
 }
 /**

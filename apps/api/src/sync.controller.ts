@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req as R } from '@nestjs/common';
 import { withTenant, type Db, type Tx } from '@pahuna/db';
-import { canonicalJson, istDate, networkOf, ownerDay, REPLICATED, SYNC_STALE_HOURS, type SyncBatch } from '@pahuna/domain';
+import { canonicalJson, istDate, networkOf, ownerDay, REPLICATED, SYNC_STALE_HOURS, type SyncBatch, type SyncHealthRequest } from '@pahuna/domain';
 import { sql } from 'drizzle-orm';
 import { createPublicKey, verify } from 'node:crypto';
 import { z } from 'zod';
@@ -12,6 +12,16 @@ const PushInput = z.object({
     v: z.literal(1), propertyId: z.string().uuid(), fingerprint: z.string().min(8).max(200), from: z.number().int().min(0), to: z.number().int().min(0),
     rows: z.array(SyncRowIn).max(5000), meta: z.object({ appVersion: z.string().max(40), backupAt: z.string().nullable(), backupCopyAt: z.string().nullable(), manifestHash: z.string().regex(/^[0-9a-f]{64}$/).nullable().optional() }), sentAt: z.string(),
   }).refine(b => b.to >= b.from && b.rows.every(r => r.c <= b.to), 'bad range'),
+  signature: z.string().max(200),
+});
+
+const iso = z.string().datetime({ offset: true }).nullable();
+const HealthInput = z.object({
+  request: z.object({
+    v: z.literal(1), propertyId: z.string().uuid(), fingerprint: z.string().min(8).max(200), at: z.string().datetime({ offset: true }),
+    triedAt: iso, pushedAt: iso, lastError: z.string().max(120).nullable(), waiting: z.number().int().min(0).max(100_000_000),
+    appVersion: z.string().max(40), resentAt: iso,
+  }).strict(),
   signature: z.string().max(200),
 });
 
@@ -50,6 +60,24 @@ export class SyncController {
     // signature and the file's hash, and only the owner's click starts the installer.
     const extra = ((await this.db.execute(sql`select sync_reply(${batch.propertyId}) as r`)).rows[0] as { r: { licenceChangedAt: string | null; notices: unknown[]; update?: unknown } }).r;
     return { ackedTo: Number(acked.a), licenceChangedAt: extra.licenceChangedAt ? new Date(extra.licenceChangedAt).toISOString() : null, notices: extra.notices, update: extra.update ?? null };
+  }
+
+  /**
+   * 1.4.2: the PC's note after each sync attempt, sent even when the sync itself failed: when it last tried, when we
+   * last took its changes, how many are waiting and the problem's code. Cynatech's console shows it on the client page.
+   * The reply says whether Cynatech asked for all the data again. No clock check: a PC with a wrong clock must still
+   * be able to say what's wrong.
+   */
+  @Post('health') @HttpCode(200)
+  async health(@R() req: Req, @Body() body: unknown) {
+    limit(req.ip);
+    const { request, signature } = parse(HealthInput, body) as { request: SyncHealthRequest; signature: string };
+    const dev = (await this.db.execute(sql`select licence_device(${request.propertyId}, ${request.fingerprint}) as d`)).rows[0] as { d: { keyId: string; publicKey: string | null } | null };
+    let ok = false;
+    try { ok = !!dev.d?.publicKey && verify(null, Buffer.from(canonicalJson(request)), createPublicKey(dev.d.publicKey), Buffer.from(signature, 'base64')); } catch { ok = false; }
+    if (!ok) return fail(403, 'not_this_pc', 'This computer is not the activated PC of this hotel.');
+    const r = (await this.db.execute(sql`select sync_health_note(${request.propertyId}, ${JSON.stringify(request)}::jsonb) as r`)).rows[0] as { r: { resend: boolean } };
+    return { resend: r.r.resend };
   }
 }
 

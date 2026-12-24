@@ -2506,7 +2506,7 @@
       "off": "Not on the website",
       "show": "Show on website",
       "hide": "Remove from website",
-      "hint": "Shows only the name, town and logo (an https link) in “Hotels using Pahuna” on pahuna.cynatech.in, within 5 minutes. Only with the client’s OK.",
+      "hint": "Shows only the name, town and logo (uploaded picture or https link) in “Hotels using Pahuna” on pahuna.cynatech.in, within 5 minutes. Only with the client’s OK.",
       "shown": "Now shown on the website",
       "hidden": "Removed from the website"
     },
@@ -2523,7 +2523,7 @@
       "color": "Brand colour",
       "colorHint": "Buttons and links. Dark mode gets a lighter shade on its own.",
       "pick": "Pick a colour",
-      "noLogo": "None yet: add it in Business details (an https link)",
+      "noLogo": "None yet: add it in Business details (upload a picture or paste an https link)",
       "hint": "A paid add-on: record the setup fee and the monthly charge under Payments. The logo comes from Business details. An offline PC shows the change after its next sync.",
       "preview": "Preview",
       "previewLink": "Today's arrivals",
@@ -2549,6 +2549,21 @@
       "never": "Not yet",
       "hint": "A paid add-on: record the charge under Payments. The client's order page goes live once the owner turns on “Taking online orders”.",
       "hintOffline": "A paid add-on: record the charge under Payments. The offline PC picks it up at its next sync (within a few minutes when online), then fetches orders every 15 seconds while it has internet. If the PC is off or offline for 3 minutes, the order page says closed."
+    },
+    "sync": {
+      "title": "Sync, as the PC reports it",
+      "ok": "Working",
+      "failing": "Not syncing",
+      "none": "No report yet. PCs report how their sync is going from version 1.4.2.",
+      "tried": "Last try {{when}}",
+      "waiting_one": "{{count}} change waiting",
+      "waiting_other": "{{count}} changes waiting",
+      "reported": "reported {{when}}",
+      "resend": "Send everything again",
+      "resendHint": "The PC queues all its data again and sends it with its next sync (within 2 minutes while Pahuna runs). For a cloud copy that looks incomplete.",
+      "asked": "Asked: the PC sends everything at its next sync",
+      "askedBy": "Asked by {{who}} {{when}}; waiting for the PC",
+      "resent": "Everything was queued again {{when}}"
     }
   },
   "support": {
@@ -2603,7 +2618,22 @@
     "offlineNote2": "Cynatech makes the change. It reaches this computer with its next licence renewal (when it is online).",
     "sentPc": "Request sent to Cynatech. The change reaches this computer a few minutes after Cynatech applies it.",
     "pcNote": "This computer sends the request to Cynatech over the internet, with the logo. Cynatech makes the change, and it reaches this computer a few minutes later.",
-    "noNet": "This computer could not reach Cynatech just now (no internet?). Send the same request on WhatsApp instead:"
+    "noNet": "This computer could not reach Cynatech just now (no internet?). Send the same request on WhatsApp instead:",
+    "sync": {
+      "title": "Cloud copy",
+      "sub": "This computer sends the hotel's changes to Cynatech's cloud every 2 minutes while it has internet, for the owner's phone and as an extra copy.",
+      "lastSynced": "Last sent",
+      "tried": "Last try",
+      "waiting": "Changes waiting",
+      "now": "Sync now",
+      "running": "Sending…",
+      "ok": "Working",
+      "failing": "Not syncing",
+      "done": "Sent. The cloud copy is up to date.",
+      "stillFailing": "Still not sent. The reason is shown above.",
+      "never": "never",
+      "note": "Nothing is lost while it can't sync: everything stays on this computer and goes the next time it works."
+    }
   },
   "profile": {
     "title": "My profile",

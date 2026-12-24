@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-24
+
+### Fixed
+- **Sync no longer breaks on large batches with Hindi text.** The PC measured each batch in letters, not bytes. Hindi takes 3 bytes a letter, so a batch could pass the cloud's 1 MB limit and be refused every time, and the PC never got past it.
+- **A sync that hangs no longer stops all later syncs.** One still running after 10 minutes is treated as stuck, and the next one starts.
+- **The real reason a sync or renewal failed** is kept and logged, not a plain "no internet": for example no DNS, a connection cut by a firewall or antivirus, an antivirus checking HTTPS, a slow line, or the cloud refusing the data. The log notes each problem once, and notes when syncing works again.
+- **`logs\pahuna.log` is always written** when Pahuna starts, also on PCs that start it with a console window (those logged nothing).
+- **Website "Hotels using Pahuna"** shows an uploaded logo, not only an https link (a client with an uploaded logo showed its initials).
+
+### New
+- **Admin → Business details → Cloud copy** (offline PC): when the hotel's data last reached the cloud, the last try, how many changes are waiting, the problem in plain words (English and Hindi), and **Sync now**.
+- **Console → client → Licence and PC → Sync, as the PC reports it:** after every attempt (every 2 minutes while Pahuna runs), the PC sends a small signed note even when the sync fails, so the console shows *why* a PC isn't syncing. **Send everything again** (admin, support) makes the PC queue all its data for its next sync.
+- Migration `0036`.
+
 ## [1.4.1] - 2026-12-19
 
 ### Fixed

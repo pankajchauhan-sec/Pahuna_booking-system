@@ -30,6 +30,8 @@ export interface Settings {
   cloudUrl?: string; propertyId?: string;
   /** A second disk or USB drive for a copy of every nightly backup (`pahuna-local backup-copy D:\PahunaBackups`). */
   backupCopyDir?: string; backupCopiedAt?: string;
+  /** 1.4.2: when this PC last queued all its data again because Cynatech asked ("Send everything again"). */
+  resentAt?: string;
 }
 
 export const paths = (home: string) => ({

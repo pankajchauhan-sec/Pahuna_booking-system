@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ownerDay, REPLICATED } from '../src/index.js';
+import { ownerDay, REPLICATED, syncProblem } from '../src/index.js';
 
 const today = '2026-11-08';
 describe("the owner's day", () => {
@@ -40,5 +40,21 @@ describe("the owner's day", () => {
     expect(REPLICATED.form_c).toContain('details_enc');
     expect(Object.keys(REPLICATED)).not.toContain('id_image');
     expect(Object.keys(REPLICATED)).not.toContain('app_user');
+  });
+});
+
+describe('1.4.2: a sync problem in plain words', () => {
+  it('tells no internet, a blocking antivirus or firewall, a slow line and the cloud apart', () => {
+    expect(syncProblem(null)).toBeNull();
+    expect(syncProblem('net:ENOTFOUND')!.kind).toBe('network');
+    expect(syncProblem('offline')!.kind).toBe('network'); // what PCs before 1.4.2 saved
+    expect(syncProblem('net:UNABLE_TO_GET_ISSUER_CERT_LOCALLY')).toMatchObject({ kind: 'blocked', en: expect.stringContaining('antivirus') });
+    expect(syncProblem('net:SELF_SIGNED_CERT_IN_CHAIN')!.kind).toBe('blocked');
+    expect(syncProblem('net:ECONNRESET')).toMatchObject({ kind: 'blocked', en: expect.stringContaining('firewall') });
+    expect(syncProblem('timeout')!.en).toContain('slow');
+    expect(syncProblem('http_413')!.kind).toBe('cloud');
+    expect(syncProblem('http_500')!.en).toContain('http_500');
+    expect(syncProblem('not_this_pc')!.kind).toBe('pc');
+    expect(syncProblem('something_new')).toMatchObject({ kind: 'cloud', en: expect.stringContaining('something_new'), hi: expect.stringContaining('something_new') });
   });
 });
