@@ -87,7 +87,9 @@ export async function syncNow(o: SyncOptions): Promise<SyncResult> {
     for (;;) {
       const from = Number((await c.query<{ p: string }>('SELECT pushed_to::text AS p FROM sync_state WHERE property_id = $1', [propertyId])).rows[0]!.p);
       result.ackedTo = from;
-      const changes = (await c.query<{ id: string; tbl: string; pk: string }>('SELECT id::text, tbl, pk FROM sync_change WHERE id > $1 ORDER BY id LIMIT $2', [from, o.pageSize ?? 2000])).rows;
+      // 1.4.3: ordered by the number itself (sync_change.id). "ORDER BY id" sorted the text column named id, so "100"
+      // came before "99": once the numbers grew a digit, the batch's `to` was too low and the cloud refused it ("bad range").
+      const changes = (await c.query<{ id: string; tbl: string; pk: string }>('SELECT sync_change.id::text AS id, tbl, pk FROM sync_change WHERE sync_change.id > $1 ORDER BY sync_change.id LIMIT $2', [from, o.pageSize ?? 2000])).rows;
       // Nothing changed: one empty batch still tells the cloud this PC is alive, and brings back its reply (S9).
       if (!changes.length && result.batches > 0) { result.upToDate = true; break; }
       const rows = changes.length ? await readRows(c, changes) : [];

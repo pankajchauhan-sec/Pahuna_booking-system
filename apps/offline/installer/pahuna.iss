@@ -55,6 +55,13 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 [Messages]
 WindowsVersionNotSupported=Pahuna needs Windows 10 or Windows 11. This computer has an older Windows.%n%nPlease update Windows, or open Pahuna on this computer's browser from the hotel's main Pahuna computer. Cynatech can help: +91 94111 34142.
 
+; 1.4.3: an update first removes the old screens and migrations. Their file names change with each build, so files
+; left behind by the previous version made Pahuna's own file check refuse to start ("file_added: web/assets/...").
+; Data lives in C:\ProgramData\Pahuna and is never touched here.
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\web"; Check: IsMain
+Type: filesandordirs; Name: "{app}\migrations"; Check: IsMain
+
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsMain
 Source: "{#Source}\pahuna.ico"; DestDir: "{app}"; Flags: ignoreversion; Check: not IsMain
