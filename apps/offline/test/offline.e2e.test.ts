@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { activate, backup, OfflineError, paths, restore, startLocalServer, type LocalServer } from '../src/index.js';
+import { queueEverything } from '../src/sync.js';
 
 const PW = 'Pahuna@2026';
 const PC = 'a'.repeat(64), OTHER_PC = 'b'.repeat(64);
@@ -129,6 +130,9 @@ describe('running offline', () => {
     expect(first).toMatchObject({ upToDate: true });
     expect(first!.sent).toBeGreaterThanOrEqual(6);
     expect((await local!.syncNow())!.sent).toBe(0); // nothing new: nothing sent
+    // 1.4.2 "Send everything again": every row is queued once more and goes with the next sync (repeats change nothing).
+    await queueEverything(ownerUrl(), home);
+    expect((await local!.syncNow())!.sent).toBeGreaterThanOrEqual(6); // the room type, 3 rooms, the guest and the ID record above
     const cloud = new pg.Client({ connectionString: cloudDb.ownerUrl });
     await cloud.connect();
     try {

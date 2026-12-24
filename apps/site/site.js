@@ -454,7 +454,9 @@
     const box = $('[data-clients]'), track = $('.marquee-track', box);
     const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
     const initials = n => n.split(/\s+/).filter(w => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map(w => [...w][0]).join('').toUpperCase();
-    const item = (c, copy) => `<li class="client"${copy ? ' aria-hidden="true"' : ''}>${c.logo && /^https:\/\//.test(c.logo)
+    // A logo: an https link, or a picture uploaded in the console (a small PNG/WebP/JPEG data address; the page's rules allow those).
+    const logoOk = l => typeof l === 'string' && (/^https:\/\//.test(l) || /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(l));
+    const item = (c, copy) => `<li class="client"${copy ? ' aria-hidden="true"' : ''}>${logoOk(c.logo)
       ? `<span class="logo"><img src="${esc(c.logo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`
       : `<span class="logo mono" aria-hidden="true">${esc(initials(c.name))}</span>`}<div><b>${esc(c.name)}</b>${c.city ? `<small>${esc(c.city)}</small>` : ''}</div></li>`;
     // Enough clients to fill a wide screen: a slow loop (the list twice, the copy hidden from screen readers).

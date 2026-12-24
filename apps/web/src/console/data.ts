@@ -25,6 +25,9 @@ export interface ClientDetail {
   whiteLabel?: { on: boolean; name: string | null; color: string | null };
   /** Online orders (add-on, D-124); lastFetch: when the client's offline PC last fetched orders. */
   onlineOrders?: { on: boolean; lastFetch: string | null };
+  /** 1.4.2: the offline PC's own note after each sync attempt (absent before migration 0036; null until a 1.4.2 PC reports). */
+  syncHealth?: { reportedAt: string; triedAt: string | null; pushedAt: string | null; lastError: string | null; waiting: number | null; appVersion: string | null;
+    resendAskedAt: string | null; resendAskedBy: string | null; resentAt: string | null } | null;
   keys: { id: string; device: string | null; activatedAt: string | null; revokedAt: string | null; renewedAt: string | null; createdAt: string; activations: number }[];
   users: { id: string; name: string; role: string; status: string; mobile: string | null; email: string | null; locked: boolean; failed: number; lastActiveAt: string | null; sessions: number }[];
   payments: { id: number; at: string; amountPaise: number; mode: string; reference: string | null; from: string; to: string; by: string; note: string | null }[];

@@ -146,6 +146,10 @@ export class ConsoleController {
     return this.call(await this.who(req), 'set_online_orders', { id, ...parse(z.object({ on: z.boolean() }).strict(), body) });
   }
 
+  /** 1.4.2: the offline PC queues all its data again and sends it with its next sync (it hears this in its sync note's reply). */
+  @Post('clients/:id/resend') @HttpCode(200)
+  async resend(@R() req: Req, @Param('id', ParseUUIDPipe) id: string) { return this.call(await this.who(req), 'resend_all', { id }); }
+
   @Post('clients/:id/suspend') @HttpCode(200)
   async suspend(@R() req: Req, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) { return this.call(await this.who(req), 'suspend', { id, ...parse(z.object({ reason }).strict(), body) }); }
 

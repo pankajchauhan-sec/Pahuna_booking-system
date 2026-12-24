@@ -330,6 +330,12 @@ describe('announcements, enquiries, console users, prices', () => {
     expect(after.length).toBe(before.length + 1);
     const shown = after.find(c => !before.some(b => b.name === c.name))!;
     expect(Object.keys(shown).sort()).toEqual(['city', 'logo', 'name']);   // nothing else leaves the database
+    // 1.4.2: an uploaded logo (a small PNG kept as a data address) shows on the website too, not only an https link.
+    const b = Buffer.alloc(2_000); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b); b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'latin1'); b.writeUInt32BE(200, 16); b.writeUInt32BE(200, 20);
+    const logo = `data:image/png;base64,${b.toString('base64')}`;
+    expect((await admin.post(`/platform/clients/${ids.pineridge}/identity`, { fields: { logoUrl: logo } })).status).toBe(200);
+    expect(((await site('/site/clients')).body.clients as Record<string, unknown>[]).find(c => c.name === shown.name)!.logo).toBe(logo);
+    expect((await admin.post(`/platform/clients/${ids.pineridge}/identity`, { fields: { logoUrl: '' } })).status).toBe(200);
     expect((await admin.post(`/platform/clients/${ids.pineridge}/on-site`, { show: false })).status).toBe(200);
     expect((await site('/site/clients')).body.clients.length).toBe(before.length);
   });

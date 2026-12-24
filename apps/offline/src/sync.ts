@@ -6,13 +6,13 @@
  * or days without internet. Safe to repeat: sending the same rows again changes nothing on the cloud.
  * What never leaves the PC: encrypted passport numbers, Form C details, ID photos, staff, passwords, sessions.
  */
-import { canonicalJson, REPLICATED, SYNC_BATCH_BYTES, type Notice, type UpdateOffer, type SyncBatch, type SyncMeta, type SyncRow } from '@pahuna/domain';
+import { canonicalJson, REPLICATED, SYNC_BATCH_BYTES, type Notice, type UpdateOffer, type SyncBatch, type SyncHealthRequest, type SyncMeta, type SyncRow } from '@pahuna/domain';
 import { createPrivateKey, sign } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import pg from 'pg';
 import { dbClient } from './db-client.js';
-import { OfflineError } from './errors.js';
-import { loadSettings, paths } from './home.js';
+import { netProblem, OfflineError } from './errors.js';
+import { loadSettings, paths, saveSettings } from './home.js';
 
 export interface SyncOptions {
   ownerUrl: string; home: string; fingerprint: string; meta: SyncMeta; cloudUrl?: string;
@@ -39,11 +39,23 @@ export function readNotices(home: string): Notice[] {
 const tables = Object.keys(REPLICATED);
 const keyCol = (t: string) => (t === 'property_setting' ? 'property_id' : t === 'day_kpi' ? 'business_date' : 'id');
 
+/** Every row of every sent table, marked as changed once more (the cloud keeps the newest copy, so repeats are harmless). */
+async function queueAll(c: pg.Client): Promise<void> {
+  for (const t of tables) await c.query(`INSERT INTO sync_change (property_id, tbl, pk) SELECT property_id, $1, ${keyCol(t)}::text FROM ${pg.escapeIdentifier(t)}`, [t]);
+}
+
 /** The first sync after install or upgrade: every existing row is "changed" once. */
 async function ensureStarted(c: pg.Client, propertyId: string): Promise<void> {
   const r = await c.query('INSERT INTO sync_state (property_id) VALUES ($1) ON CONFLICT DO NOTHING RETURNING property_id', [propertyId]);
-  if (!r.rowCount) return;
-  for (const t of tables) await c.query(`INSERT INTO sync_change (property_id, tbl, pk) SELECT property_id, $1, ${keyCol(t)}::text FROM ${pg.escapeIdentifier(t)}`, [t]);
+  if (r.rowCount) await queueAll(c);
+}
+
+/** "Send everything again" (Cynatech asked from the console): queues every row for the next sync. */
+export async function queueEverything(ownerUrl: string, home: string): Promise<void> {
+  const c = dbClient(ownerUrl);
+  await c.connect();
+  try { await queueAll(c); } finally { await c.end(); }
+  saveSettings(home, { resentAt: new Date().toISOString() });
 }
 
 /** The rows as they are now, minus the columns that stay on the PC. */
@@ -83,7 +95,7 @@ export async function syncNow(o: SyncOptions): Promise<SyncResult> {
       const batchRows: SyncRow[] = [];
       let bytes = 0;
       for (const r of rows) {
-        const size = JSON.stringify(r).length;
+        const size = Buffer.byteLength(JSON.stringify(r)); // bytes, not letters: Hindi names take 3 bytes a letter
         if (batchRows.length && bytes + size > (o.batchBytes ?? SYNC_BATCH_BYTES)) break;
         batchRows.push(r); bytes += size;
       }
@@ -93,14 +105,15 @@ export async function syncNow(o: SyncOptions): Promise<SyncResult> {
       let res: Response;
       try {
         res = await fetch(new URL('/sync/push', cloudUrl), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ batch, signature }), signal: AbortSignal.timeout(60_000) });
-      } catch {
-        await c.query("UPDATE sync_state SET tried_at = now(), last_error = 'offline' WHERE property_id = $1", [propertyId]);
-        throw new OfflineError('no_internet', 'No internet right now; the hotel\'s data will sync next time this computer is online.');
+      } catch (e) {
+        const why = netProblem(e);
+        await c.query('UPDATE sync_state SET tried_at = now(), last_error = $2 WHERE property_id = $1', [propertyId, why]);
+        throw Object.assign(new OfflineError('no_internet', `Couldn't reach Cynatech's cloud (${why}); the hotel's data will sync next time.`), { why });
       }
       const body = await res.json().catch(() => ({})) as { ackedTo?: number; code?: string; message?: string; licenceChangedAt?: string | null; notices?: Notice[]; update?: UpdateOffer | null };
       if (!res.ok || body.ackedTo == null) {
         await c.query('UPDATE sync_state SET tried_at = now(), last_error = $2 WHERE property_id = $1', [propertyId, (body.code ?? `http_${res.status}`).slice(0, 60)]);
-        throw new OfflineError(body.code ?? 'sync_failed', body.message ?? `Sync failed (${res.status}).`);
+        throw Object.assign(new OfflineError(body.code ?? 'sync_failed', `${body.message ?? 'Sync failed'} (${body.code ?? `http_${res.status}`}).`), { why: body.code ?? `http_${res.status}` });
       }
       const acked = Math.min(to, body.ackedTo);
       await c.query('UPDATE sync_state SET pushed_to = greatest(pushed_to, $2), pushed_at = now(), tried_at = now(), last_error = null WHERE property_id = $1', [propertyId, acked]);
@@ -129,6 +142,29 @@ export async function syncStatus(ownerUrl: string): Promise<{ pushedAt: Date | n
     const waiting = Number((await c.query<{ n: string }>('SELECT count(*)::text AS n FROM sync_change WHERE id > $1', [s?.pushed_to ?? 0])).rows[0]!.n);
     return { pushedAt: s?.pushed_at ?? null, triedAt: s?.tried_at ?? null, lastError: s?.last_error ?? null, waiting };
   } finally { await c.end(); }
+}
+
+/**
+ * 1.4.2: after each sync attempt, a small signed note to the cloud with how it went (see SyncHealth), so Cynatech's
+ * console shows why a PC isn't syncing. Returns the cloud's reply, or null when it couldn't be sent (an older cloud
+ * without /sync/health answers 404: also null). Never throws.
+ */
+export async function sendSyncHealth(o: { ownerUrl: string; home: string; fingerprint: string; appVersion: string; cloudUrl?: string }): Promise<{ resend: boolean } | null> {
+  try {
+    const s = loadSettings(o.home), cloudUrl = o.cloudUrl ?? s.cloudUrl, propertyId = s.propertyId;
+    if (!cloudUrl || !propertyId) return null;
+    const st = await syncStatus(o.ownerUrl);
+    const request: SyncHealthRequest = {
+      v: 1, propertyId, fingerprint: o.fingerprint, at: new Date().toISOString(), appVersion: o.appVersion.slice(0, 40),
+      triedAt: st.triedAt?.toISOString() ?? null, pushedAt: st.pushedAt?.toISOString() ?? null, lastError: st.lastError?.slice(0, 120) ?? null, waiting: st.waiting,
+      resentAt: s.resentAt ?? null,
+    };
+    const signature = sign(null, Buffer.from(canonicalJson(request)), createPrivateKey(readFileSync(paths(o.home).deviceKey, 'utf8'))).toString('base64');
+    const res = await fetch(new URL('/sync/health', cloudUrl), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ request, signature }), signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) return null;
+    const body = await res.json().catch(() => ({})) as { resend?: boolean };
+    return { resend: body.resend === true };
+  } catch { return null; }
 }
 
 /** Turns the change log on for this database (the cloud never does). New connections pick it up. */

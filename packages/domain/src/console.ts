@@ -28,6 +28,7 @@ export const CONSOLE_ACTIONS = {
   pc_reset_code: AS, releases: ALL, add_release: A,
   set_on_site: ASA, set_brand: A,
   offer_update: A, withdraw_update: A, set_online_orders: A,
+  resend_all: AS,
 } as const satisfies Record<string, ConsoleRole[]>;
 export type ConsoleAction = keyof typeof CONSOLE_ACTIONS;
 export const consoleCan = (role: ConsoleRole, action: ConsoleAction) => (CONSOLE_ACTIONS[action] as readonly ConsoleRole[]).includes(role);
