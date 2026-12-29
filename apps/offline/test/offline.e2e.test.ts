@@ -133,6 +133,15 @@ describe('running offline', () => {
     // 1.4.2 "Send everything again": every row is queued once more and goes with the next sync (repeats change nothing).
     await queueEverything(ownerUrl(), home);
     expect((await local!.syncNow())!.sent).toBeGreaterThanOrEqual(6); // the room type, 3 rooms, the guest and the ID record above
+    // 1.4.3: change numbers that grow a digit (99 → 100) in one batch. Sorted as text, "100" came before "99", the batch
+    // said "up to 99" while carrying change 101, and the cloud refused it ("bad range") for good.
+    const seq = new pg.Client({ connectionString: ownerUrl() });
+    await seq.connect();
+    try { await seq.query(`SELECT setval('sync_change_id_seq', 95)`); } finally { await seq.end(); }
+    await queueEverything(ownerUrl(), home);
+    const crossing = await local!.syncNow();
+    expect(crossing).toMatchObject({ upToDate: true });
+    expect(crossing!.ackedTo).toBeGreaterThanOrEqual(101);
     const cloud = new pg.Client({ connectionString: cloudDb.ownerUrl });
     await cloud.connect();
     try {

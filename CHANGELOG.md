@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-24
+
+### Fixed
+- **The offline PC syncs again after its change numbers grow a digit.** The PC sorted its waiting changes as text, so "100" came before "99". From then on, every batch said it went "up to 99" while carrying change 100 or later, and the cloud refused it ("bad range", shown by 1.4.2's Cloud copy). Present since offline sync began. After updating, press **Send everything again** in the console once: with more than 2,000 waiting changes, the old order could have skipped some.
+- **Installing over an older version no longer stops Pahuna from starting.** The installer left the previous version's screen files behind, and Pahuna's own file check refused to start ("file_added: web/assets/…"). It now removes the old screens and migrations first; the hotel's data, in C:\ProgramData\Pahuna, is not touched.
+
 ## [1.4.2] - 2026-12-24
 
 ### Fixed
